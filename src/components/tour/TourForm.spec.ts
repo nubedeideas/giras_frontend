@@ -1,0 +1,387 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import i18n from '@/i18n'
+import { useToursStore } from '@/stores/tours'
+import type { TourFull } from '@/composables/useTours'
+import type { Tour } from '@/types'
+import { jsonResponse } from '@/test/http'
+import { defaultTourZone } from '@/utils/timezones'
+import TourForm from './TourForm.vue'
+
+function storeTour(uuid: string, id: number, extra: Partial<Tour> = {}): Tour {
+  return {
+    id,
+    uuid,
+    name: `Gira ${uuid}`,
+    artist_name: 'Artista',
+    start_date: '2026-12-01',
+    end_date: '2026-12-31',
+    status: 'active',
+    currency: 'EUR',
+    color: '#a8d800',
+    owner_email: 'a@b.c',
+    timezone: 'Europe/Madrid',
+    enable_notifications: true,
+    notifications_paused_at: null,
+    settings: { color: '#a8d800', start_city: 'Vigo' },
+    ...extra,
+  }
+}
+
+function full(uuid: string, extra: Record<string, unknown> = {}): TourFull {
+  return {
+    uuid,
+    name: `Gira ${uuid}`,
+    artist_name: 'Artista',
+    start_date: '2026-12-01',
+    end_date: '2026-12-31',
+    status: 'active',
+    currency: 'EUR',
+    settings: { color: '#a8d800', start_city: 'Vigo' },
+    notes: '',
+    description: '',
+    genre: '',
+    budget: null,
+    team_size: null,
+    start_city: '',
+    end_city: '',
+    contacts_text: '',
+    poster_image: null,
+    timezone: 'Europe/Madrid',
+    spotify_artist_id: null,
+    spotify_followers: null,
+    show_day_alert_enabled: true,
+    show_day_alert_time: null,
+    show_day_alert_default_time: '09:00',
+    show_day_alert_available: false,
+    current_user_is_admin: true,
+    ...extra,
+  } as unknown as TourFull
+}
+
+const empty = { count: 0, next: null, previous: null, results: [] }
+
+type Handler = (
+  url: string,
+  init?: RequestInit
+) => Response | undefined | Promise<Response | undefined>
+
+/** fetch por URL: PATCH devuelve el detalle + lo enviado; grupos vacíos; el resto, `extra`. */
+function setupFetch(detail: TourFull, extra: Handler = () => undefined) {
+  const fn = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input)
+    const custom = await extra(url, init)
+    if (custom) return custom
+    if (init?.method === 'PATCH') {
+      const body = JSON.parse(String(init.body))
+      return jsonResponse({ ...detail, ...body })
+    }
+    if (init?.method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      return jsonResponse({ ...full('C'), ...body, uuid: 'C' }, 201)
+    }
+    return jsonResponse(empty)
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+function patchBody(fn: ReturnType<typeof setupFetch>) {
+  const call = fn.mock.calls.find(([, init]) => init?.method === 'PATCH')
+  return call ? JSON.parse(String(call[1]!.body)) : undefined
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  localStorage.setItem('gs_access_token', 'access')
+  setActivePinia(createPinia())
+  i18n.global.locale.value = 'es'
+  useToursStore().tours = [storeTour('A', 1), storeTour('B', 2)]
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+function mountEdit(tour: TourFull, layout: 'compact' | 'page' = 'compact') {
+  return mount(TourForm, {
+    props: { mode: 'edit', tour, layout },
+    global: { plugins: [i18n] },
+  })
+}
+
+async function save(w: ReturnType<typeof mountEdit>) {
+  await w.get('[data-testid="tour-form-submit"]').trigger('click')
+  await flushPromises()
+}
+
+describe('TourForm: alerta del día de show', () => {
+  it('una hora antigua fuera de tramo no bloquea el guardado y no se reenvía', async () => {
+    const detail = full('B', { show_day_alert_time: '09:10:00' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    expect(w.find<HTMLInputElement>('#show-day-alert-time').element.value).toBe('09:10')
+    expect(w.text()).toContain('Pendiente de aprobación de WhatsApp')
+    await w.find('button[role="switch"]').trigger('click')
+    expect(w.find('#show-day-alert-time').attributes('disabled')).toBeUndefined()
+    await save(w)
+    const body = patchBody(fn)
+    expect(body.show_day_alert_enabled).toBe(false)
+    expect('show_day_alert_time' in body).toBe(false)
+    expect(w.emitted('saved')).toHaveLength(1)
+  })
+
+  it('una hora nueva fuera de tramo se rechaza en cliente; "Usar hora por defecto" manda null', async () => {
+    const detail = full('B', { show_day_alert_time: '09:15:00' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.find('#show-day-alert-time').setValue('10:20')
+    await save(w)
+    expect(w.text()).toContain('La hora de la alerta debe ir en tramos de 15 minutos.')
+    expect(patchBody(fn)).toBeUndefined()
+
+    await w.find('[data-testid="show-day-alert-use-default"]').trigger('click')
+    expect(w.find<HTMLInputElement>('#show-day-alert-time').element.value).toBe('')
+    await save(w)
+    expect(patchBody(fn).show_day_alert_time).toBeNull()
+  })
+
+  it('cambiar de gira rellena con la nueva', async () => {
+    setupFetch(full('A'))
+    const w = mountEdit(full('A', { show_day_alert_time: '20:00:00' }))
+    await flushPromises()
+    await w.setProps({ tour: full('B', { show_day_alert_time: '09:15:00' }) })
+    await flushPromises()
+    expect(w.find<HTMLInputElement>('#show-day-alert-time').element.value).toBe('09:15')
+  })
+})
+
+describe('TourForm: zona horaria', () => {
+  it('editar: muestra la zona de la gira y la manda en el PATCH', async () => {
+    const detail = full('B', { timezone: 'Asia/Tokyo' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    const select = w.find<HTMLSelectElement>('[data-testid="tour-form-timezone"]')
+    expect(select.element.value).toBe('Asia/Tokyo')
+    await select.setValue('America/Lima')
+    await save(w)
+    expect(patchBody(fn).timezone).toBe('America/Lima')
+  })
+
+  it('crear: propone la zona por defecto', () => {
+    setupFetch(full('C'))
+    const w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    expect(w.get<HTMLSelectElement>('[data-testid="tour-form-timezone"]').element.value).toBe(
+      defaultTourZone()
+    )
+  })
+})
+
+describe('TourForm: orden de las fechas (F5a)', () => {
+  it('admin: select con el valor de la gira, ayuda y PATCH date_order; el store se actualiza', async () => {
+    const detail = full('B', { date_order: 'auto' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    const select = w.get<HTMLSelectElement>('[data-testid="tour-form-date-order"]')
+    expect(select.element.value).toBe('auto')
+    expect(w.text()).toContain('Fechas en tus documentos')
+    expect(w.text()).toContain('Solo se usa cuando una fecha como 03/04 se puede leer de dos formas')
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Automático',
+      'Día/mes (03/04 = 3 de abril)',
+      'Mes/día (03/04 = 4 de marzo)',
+    ])
+    await select.setValue('mdy')
+    await save(w)
+    expect(patchBody(fn).date_order).toBe('mdy')
+    expect(useToursStore().tours.find((tr) => tr.uuid === 'B')!.date_order).toBe('mdy')
+  })
+
+  it('400 con details.date_order: mensaje traducido, sin el texto del backend', async () => {
+    const detail = full('B', { date_order: 'dmy' })
+    setupFetch(detail, (_url, init) =>
+      init?.method === 'PATCH'
+        ? jsonResponse(
+            {
+              success: false,
+              error: {
+                message: 'Validation error',
+                status_code: 400,
+                details: { date_order: ['"xyz" is not a valid choice.'] },
+              },
+            },
+            400
+          )
+        : undefined
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    await save(w)
+    expect(w.text()).toContain('Ese formato de fechas no es válido. Elige otro.')
+    expect(w.text()).not.toContain('not a valid choice')
+  })
+
+  it('sin ser admin, o si el detalle no lo trae, no se muestra ni se manda', async () => {
+    let w = mountEdit(full('B', { date_order: 'dmy', current_user_is_admin: false }))
+    setupFetch(full('B'))
+    await flushPromises()
+    expect(w.find('[data-testid="tour-form-date-order"]').exists()).toBe(false)
+    w.unmount()
+
+    const fn = setupFetch(full('B'))
+    w = mountEdit(full('B'))
+    await flushPromises()
+    expect(w.find('[data-testid="tour-form-date-order"]').exists()).toBe(false)
+    await save(w)
+    expect('date_order' in patchBody(fn)).toBe(false)
+  })
+})
+
+describe('TourForm: datos nuevos y settings', () => {
+  it('manda ciudades y contactos, settings con las claves previas + color y sin spotify_synced_at', async () => {
+    const detail = full('B')
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="tour-form-start-city"]').setValue('Madrid')
+    await w.get('[data-testid="tour-form-end-city"]').setValue('Bilbao')
+    await w.get('[data-testid="tour-form-contacts"]').setValue('Juan (TM): +34 611 222 333')
+    await w.findAll('button[aria-label="#1a8fff"]')[0].trigger('click')
+    await save(w)
+    const body = patchBody(fn)
+    expect(body.start_city).toBe('Madrid')
+    expect(body.end_city).toBe('Bilbao')
+    expect(body.contacts_text).toBe('Juan (TM): +34 611 222 333')
+    expect(body.settings).toEqual({ color: '#1a8fff', start_city: 'Vigo' })
+    expect('spotify_synced_at' in body).toBe(false)
+  })
+
+  it('fechas al revés: error traducido y sin PATCH', async () => {
+    const detail = full('B')
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('#tour-form-end').setValue('2026-11-01')
+    await save(w)
+    expect(w.text()).toContain('La fecha de fin debe ser posterior a la de inicio')
+    expect(patchBody(fn)).toBeUndefined()
+  })
+
+  it('layout="page" no lleva sidebar-dark', async () => {
+    setupFetch(full('B'))
+    const w = mountEdit(full('B'), 'page')
+    await flushPromises()
+    expect(w.html()).not.toContain('sidebar-dark')
+    expect(w.get('[data-testid="tour-form"]').attributes('data-layout')).toBe('page')
+  })
+})
+
+describe('TourForm: seguidores del artista', () => {
+  const details = (total: number | null) =>
+    jsonResponse({
+      id: '308',
+      name: 'Shakira',
+      genres: [],
+      images: [],
+      external_urls: {},
+      followers: { total },
+      provider: 'chartmetric',
+    })
+
+  it('edición con artista vinculado y 0 seguidores: pide el detalle una vez y el PATCH lleva el total', async () => {
+    const detail = full('B', { spotify_artist_id: '308', spotify_followers: 0 })
+    const fn = setupFetch(detail, (url) =>
+      url.includes('/tours/artist_details/') ? details(47301720) : undefined
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    const calls = fn.mock.calls.filter(([u]) => String(u).includes('artist_details'))
+    expect(calls).toHaveLength(1)
+    expect(String(calls[0][0])).toContain('id=308')
+    const linked = w.get('[data-testid="tour-form-artist-linked"]').text()
+    expect(linked).toContain('47,3 M seguidores en Spotify')
+    expect(linked).not.toContain('· Spotify')
+    await save(w)
+    expect(patchBody(fn).spotify_followers).toBe(47301720)
+  })
+
+  it('edición con seguidores ya guardados: no pide el detalle', async () => {
+    const detail = full('B', { spotify_artist_id: '308', spotify_followers: 1200 })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    expect(fn.mock.calls.some(([u]) => String(u).includes('artist_details'))).toBe(false)
+    expect(w.get('[data-testid="tour-form-artist-linked"]').text()).toContain('1,2\u00a0mil')
+  })
+
+  it('detalle sin datos: «Sin datos de seguidores»; desvincular manda los campos a null', async () => {
+    const detail = full('B', { spotify_artist_id: '308', spotify_followers: null })
+    const fn = setupFetch(detail, (url) =>
+      url.includes('/tours/artist_details/') ? details(null) : undefined
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    expect(w.get('[data-testid="tour-form-artist-linked"]').text()).toContain(
+      'Sin datos de seguidores'
+    )
+    await w.get('[data-testid="tour-form-artist-unlink"]').trigger('click')
+    await save(w)
+    const body = patchBody(fn)
+    expect(body.spotify_artist_id).toBeNull()
+    expect(body.spotify_followers).toBeNull()
+  })
+
+  it('crear: elegir un artista de Chartmetric pide el detalle y el POST lleva los seguidores', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const posted: Record<string, unknown>[] = []
+    setupFetch(full('C'), async (url, init) => {
+      if (url.includes('/tours/spotify_search/')) {
+        return jsonResponse([
+          {
+            id: 308,
+            name: 'Shakira',
+            external_urls: { chartmetric: 'x' },
+            images: [],
+            followers: { total: 0 },
+            genres: ['pop'],
+          },
+        ])
+      }
+      if (url.includes('/tours/artist_details/')) return details(47301720)
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        posted.push(body)
+        return jsonResponse({ ...full('C'), ...body, uuid: 'C' }, 201)
+      }
+      return undefined
+    })
+    const w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    await w.get('#tour-form-name').setValue('Gira C')
+    const artist = w.get('#tour-form-artist')
+    await artist.setValue('Shak')
+    await artist.trigger('input')
+    vi.advanceTimersByTime(400)
+    await flushPromises()
+    const results = w.get('[data-testid="tour-form-artist-results"]')
+    expect(results.text()).toContain('Shakira')
+    expect(results.text()).not.toMatch(/\b0\b/)
+    await results.get('button').trigger('mousedown')
+    await flushPromises()
+    const linked = w.get('[data-testid="tour-form-artist-linked"]').text()
+    expect(linked).toContain('47,3 M seguidores en Spotify')
+    expect(linked).not.toContain('· Spotify')
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    expect(posted).toHaveLength(1)
+    expect(posted[0].spotify_artist_id).toBe('308')
+    expect(posted[0].spotify_followers).toBe(47301720)
+    expect('spotify_synced_at' in posted[0]).toBe(false)
+    expect(w.emitted('saved')).toHaveLength(1)
+  })
+})

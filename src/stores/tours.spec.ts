@@ -161,3 +161,58 @@ describe('tours store: pausar avisos (F0 A1)', () => {
     })
   })
 })
+
+describe('tours store: settings y ciudades (spec artista y editar gira)', () => {
+  function page(results: unknown[]) {
+    return jsonResponse({ count: results.length, next: null, previous: null, results })
+  }
+
+  it('updateTour fusiona los settings existentes con el color', async () => {
+    const fn = mockFetch(
+      page([listItem('T1', { settings: { color: '#a8d800', start_city: 'Madrid', extra: 1 } })]),
+      jsonResponse(listItem('T1', { settings: { color: '#1a8fff', start_city: 'Madrid', extra: 1 } }))
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    const updated = await store.updateTour('T1', { name: 'X' }, '#1a8fff')
+    const body = JSON.parse(String(fn.mock.calls[1][1]!.body))
+    expect(body.settings).toEqual({ color: '#1a8fff', start_city: 'Madrid', extra: 1 })
+    expect(updated.color).toBe('#1a8fff')
+    expect(store.tours[0].color).toBe('#1a8fff')
+  })
+
+  it('sin color ni settings en el payload no manda settings', async () => {
+    const fn = mockFetch(page([listItem('T1', { settings: { color: '#a8d800' } })]), jsonResponse(listItem('T1')))
+    const store = useToursStore()
+    await store.loadTours()
+    await store.updateTour('T1', { status: 'draft' })
+    expect('settings' in JSON.parse(String(fn.mock.calls[1][1]!.body))).toBe(false)
+  })
+
+  it('mapTour conserva start_city si el listado no lo trae', async () => {
+    mockFetch(
+      jsonResponse(listItem('T1', { start_city: 'Madrid', end_city: 'Bilbao' })),
+      page([listItem('T1')])
+    )
+    const store = useToursStore()
+    store.tours = []
+    const created = await store.createTour({
+      name: 'T1',
+      artist_name: 'A',
+      start_date: '2026-11-01',
+      end_date: '2026-12-01',
+    })
+    expect(created.start_city).toBe('Madrid')
+    await store.loadTours()
+    expect(store.tours[0].start_city).toBe('Madrid')
+    expect(store.tours[0].end_city).toBe('Bilbao')
+  })
+
+  it('applyTourResponse sustituye la gira del store', async () => {
+    mockFetch(page([listItem('T1')]))
+    const store = useToursStore()
+    await store.loadTours()
+    store.applyTourResponse(listItem('T1', { name: 'Con cartel' }) as never)
+    expect(store.tours[0].name).toBe('Con cartel')
+  })
+})

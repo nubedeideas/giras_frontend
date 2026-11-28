@@ -283,6 +283,7 @@ describe('ImportResultSummary', () => {
       tours.tours = [tour()]
       const updateTour = vi.spyOn(tours, 'updateTour').mockImplementation(async () => {
         tours.tours = [tour({ status: 'draft' })]
+        return tours.tours[0]
       })
       const pause = vi.spyOn(tours, 'pauseNotifications').mockImplementation(async () => {
         tours.tours = [tour({ status: 'draft', enable_notifications: false })]
@@ -311,7 +312,7 @@ describe('ImportResultSummary', () => {
     it('"Volver a borrador" sin la casilla no pausa; si la pausa falla, se dice aparte', async () => {
       const tours = useToursStore()
       tours.tours = [tour()]
-      vi.spyOn(tours, 'updateTour').mockResolvedValue()
+      vi.spyOn(tours, 'updateTour').mockResolvedValue(tour({ status: 'draft' }))
       const pause = vi.spyOn(tours, 'pauseNotifications').mockRejectedValue(new Error('boom'))
       let w = mountWith(f2Result())
       await w.get('[data-test="import-result-back-to-draft"]').trigger('click')
@@ -337,7 +338,7 @@ describe('ImportResultSummary', () => {
     it('con los avisos ya en pausa no hay casilla y no se vuelve a pausar', async () => {
       const tours = useToursStore()
       tours.tours = [tour({ enable_notifications: false })]
-      vi.spyOn(tours, 'updateTour').mockResolvedValue()
+      vi.spyOn(tours, 'updateTour').mockResolvedValue(tour({ status: 'draft' }))
       const pause = vi.spyOn(tours, 'pauseNotifications')
       const w = mountWith(f2Result())
       await w.get('[data-test="import-result-back-to-draft"]').trigger('click')
@@ -405,7 +406,7 @@ describe('ImportResultSummary', () => {
       tours.tours = [tour()]
       let resolve!: () => void
       const updateTour = vi.spyOn(tours, 'updateTour').mockImplementation(
-        () => new Promise<void>((r) => (resolve = r))
+        () => new Promise<Tour>((r) => (resolve = () => r(tour({ status: 'draft' }))))
       )
       vi.spyOn(tours, 'pauseNotifications').mockResolvedValue({
         enable_notifications: false,

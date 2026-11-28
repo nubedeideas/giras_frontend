@@ -169,21 +169,34 @@ export const useToursStore = defineStore('tours', () => {
 
   // ── Update ────────────────────────────────────────────────────────────────
 
+  /**
+   * PATCH de la gira. El backend sustituye `settings` entero: se fusionan las claves que ya
+   * tenía la gira con las del payload y el color, para no borrar `start_city`, etc.
+   */
   async function updateTour(
     uuid: string,
     payload: UpdateTourPayload,
     color?: string,
-  ): Promise<void> {
+  ): Promise<Tour> {
     const patchPayload: UpdateTourPayload = { ...payload }
-    if (color !== undefined) {
+    if (color !== undefined || payload.settings) {
       const existing = tours.value.find((t) => t.uuid === uuid)
-      patchPayload.settings = { color }
-      if (existing?.color) patchPayload.settings = { color }
+      patchPayload.settings = {
+        ...(existing?.settings ?? {}),
+        ...(payload.settings ?? {}),
+        ...(color !== undefined ? { color } : {}),
+      }
     }
     const full = await api.updateTour(uuid, patchPayload)
-    const updated = toTour(full)
-    const idx = tours.value.findIndex((t) => t.uuid === uuid)
+    return applyTourResponse(full)
+  }
+
+  /** Sustituye la gira del store por la respuesta de un PATCH (p. ej. tras subir el cartel). */
+  function applyTourResponse(res: TourUpdateResponse): Tour {
+    const updated = toTour(res)
+    const idx = tours.value.findIndex((t) => t.uuid === res.uuid)
     if (idx >= 0) tours.value[idx] = updated
+    return updated
   }
 
   // ── Delete ────────────────────────────────────────────────────────────────
@@ -248,6 +261,7 @@ export const useToursStore = defineStore('tours', () => {
     setActiveTourByUuid,
     createTour,
     updateTour,
+    applyTourResponse,
     deleteTour,
     assignCalendar,
     pauseNotifications,

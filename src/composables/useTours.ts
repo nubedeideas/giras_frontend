@@ -127,7 +127,6 @@ export interface CreateTourPayload {
   spotify_artist_id?: string
   spotify_image_url?: string
   spotify_followers?: number
-  spotify_synced_at?: string
   /** IANA; si falta, el backend usa la del owner (si no es UTC) o `Europe/Madrid`. */
   timezone?: string
 }
@@ -149,7 +148,11 @@ export interface UpdateTourPayload {
   spotify_artist_id?: string | null
   spotify_image_url?: string | null
   spotify_followers?: number | null
-  spotify_synced_at?: string | null
+  start_city?: string
+  end_city?: string
+  contacts_text?: string
+  /** Solo `null` (quitar el cartel); para subirlo, `updateTourPoster` (multipart). */
+  poster_image?: null
   default_calendar?: number | null
   default_notification_group?: string | null
   show_day_alert_enabled?: boolean
@@ -201,6 +204,23 @@ export function useTours() {
     })
   }
 
+  /** PATCH multipart con `poster_image`: 400 en el campo si pasa de 5 MB o no es imagen. */
+  function updateTourPoster(uuid: string, file: File): Promise<TourUpdateResponse> {
+    const body = new FormData()
+    body.append('poster_image', file)
+    return apiClient.patch<TourUpdateResponse>(`/tours/${uuid}/`, body, {
+      fallback: 'No se ha podido subir el cartel',
+    })
+  }
+
+  function removeTourPoster(uuid: string): Promise<TourUpdateResponse> {
+    return apiClient.patch<TourUpdateResponse>(
+      `/tours/${uuid}/`,
+      { poster_image: null },
+      { fallback: 'No se ha podido quitar el cartel' }
+    )
+  }
+
   function deleteTour(uuid: string): Promise<void> {
     return apiClient.delete(`/tours/${uuid}/`, { fallback: 'Error al eliminar gira' })
   }
@@ -222,6 +242,8 @@ export function useTours() {
     getTour,
     createTour,
     updateTour,
+    updateTourPoster,
+    removeTourPoster,
     deleteTour,
     pauseNotifications,
     resumeNotifications,
