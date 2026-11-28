@@ -5,7 +5,6 @@ import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
 import type { Tour } from '@/types'
 import { jsonResponse } from '@/test/http'
-import { defaultTourZone } from '@/utils/timezones'
 import TourMenuPanel from './TourMenuPanel.vue'
 
 const push = vi.hoisted(() => vi.fn())
@@ -120,53 +119,20 @@ describe('TourMenuPanel: zona horaria y avisos en pausa (F0)', () => {
     expect(w.find('[data-testid="tour-menu-paused-badge"]').text()).toBe('Avisos en pausa')
   })
 
-  it('crear: propone la zona por defecto y la manda en el POST', async () => {
-    const posted: Record<string, unknown>[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>(async (_input, init) => {
-        if (init?.method === 'POST') {
-          const body = JSON.parse(String(init.body))
-          posted.push(body)
-          return jsonResponse({ ...full('C', null), ...body, uuid: 'C' }, 201)
-        }
-        return jsonResponse(empty)
-      })
-    )
+  it('«Nueva gira» emite create y el panel no tiene formulario de alta', async () => {
+    setupFetch()
     const w = mountPanel()
     await w.findAll('button').find((b) => b.text().includes(i18n.global.t('tours.newTour')))!.trigger('click')
-    const select = w.find<HTMLSelectElement>('[data-testid="tour-form-timezone"]')
-    expect(select.element.value).toBe(defaultTourZone())
-    await select.setValue('Europe/Lisbon')
-    await w.find(`input[placeholder="${i18n.global.t('modal.tourNamePh')}"]`).setValue('Gira C')
-    await w.find(`input[placeholder="${i18n.global.t('modal.artistPh')}"]`).setValue('Abc')
-    await w.findAll('button').find((b) => b.text() === i18n.global.t('tours.create'))!.trigger('click')
-    await flushPromises()
-    expect(posted).toHaveLength(1)
-    expect(posted[0].timezone).toBe('Europe/Lisbon')
+    expect(w.emitted('create')).toHaveLength(1)
+    expect(w.find('[data-testid="tour-form"]').exists()).toBe(false)
   })
 })
 
 describe('TourMenuPanel: clic fuera', () => {
-  it('en modo lista, el clic en el fondo emite close', async () => {
+  it('el clic en el fondo emite close', async () => {
     setupFetch()
     const w = mountPanel()
     await w.get('[data-testid="tour-menu-backdrop"]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
-  })
-
-  it('en modo alta, el clic en el fondo no cierra y "Cancelar" vuelve a la lista', async () => {
-    setupFetch()
-    const w = mountPanel()
-    await w.findAll('button').find((b) => b.text().includes(i18n.global.t('tours.newTour')))!.trigger('click')
-    expect(w.find('[data-testid="tour-form-timezone"]').exists()).toBe(true)
-    await w.get('[data-testid="tour-menu-backdrop"]').trigger('click')
-    expect(w.emitted('close')).toBeUndefined()
-    expect(w.find('[data-testid="tour-form-timezone"]').exists()).toBe(true)
-
-    await w.findAll('button').find((b) => b.text() === i18n.global.t('common.cancel'))!.trigger('click')
-    expect(w.find('[data-testid="tour-form-timezone"]').exists()).toBe(false)
-    expect(w.find('[data-testid="tour-form"]').exists()).toBe(false)
-    expect(w.emitted('close')).toBeUndefined()
   })
 })

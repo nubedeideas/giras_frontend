@@ -34,6 +34,11 @@ const stubs = {
     props: ['show', 'anchor', 'mobile', 'align'],
     template: '<div data-test="tour-menu-stub" />',
   },
+  CreateTourModal: {
+    name: 'CreateTourModal',
+    props: ['show'],
+    template: '<div data-test="create-tour-stub" />',
+  },
 }
 
 async function mountHeader({ demo = false, path = '/home' } = {}) {
@@ -118,5 +123,22 @@ describe('DashboardHeader', () => {
     stubMatchMedia(true)
     const { w } = await mountHeader()
     expect(w.findComponent({ name: 'TourMenuPanel' }).props('mobile')).toBe(true)
+  })
+})
+
+describe('DashboardHeader: «+ Nueva gira» abre CreateTourModal', () => {
+  it('el create del panel cierra el panel y abre el modal; close lo cierra', async () => {
+    const { w } = await mountHeader()
+    const modal = () => w.findComponent({ name: 'CreateTourModal' })
+    expect(modal().props('show')).toBe(false)
+    await w.get('[data-test="tour-select"]').trigger('click')
+    expect(w.findComponent({ name: 'TourMenuPanel' }).props('show')).toBe(true)
+    w.findComponent({ name: 'TourMenuPanel' }).vm.$emit('create')
+    await w.vm.$nextTick()
+    expect(w.findComponent({ name: 'TourMenuPanel' }).props('show')).toBe(false)
+    expect(modal().props('show')).toBe(true)
+    modal().vm.$emit('close')
+    await w.vm.$nextTick()
+    expect(modal().props('show')).toBe(false)
   })
 })

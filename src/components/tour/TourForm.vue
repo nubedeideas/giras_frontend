@@ -32,7 +32,7 @@ const props = withDefaults(
   defineProps<{
     mode: 'create' | 'edit'
     tour?: TourFull | null
-    layout?: 'compact' | 'page'
+    layout?: 'compact' | 'page' | 'modal'
   }>(),
   { tour: null, layout: 'compact' }
 )
@@ -63,6 +63,26 @@ const DATE_ORDERS: DateOrderSetting[] = ['auto', 'dmy', 'mdy']
 
 const isEdit = computed(() => props.mode === 'edit' && !!props.tour)
 const page = computed(() => props.layout === 'page')
+
+// `modal`: dentro de `AppModal` (que ya pone padding y scroll), una columna.
+const LAYOUT_CLASSES = {
+  compact: {
+    root: 'flex-1 min-h-0 flex flex-col',
+    body: 'flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5',
+    footer: 'border-t border-line flex-shrink-0 px-3.5 py-3',
+  },
+  page: {
+    root: 'bg-bg-3 border border-line rounded p-4 sm:p-6',
+    body: 'grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3',
+    footer: 'justify-end mt-6 pt-4 border-t border-line',
+  },
+  modal: {
+    root: '',
+    body: 'space-y-2.5',
+    footer: 'justify-end mt-5 pt-4 border-t border-line',
+  },
+} as const
+const layoutClasses = computed(() => LAYOUT_CLASSES[props.layout])
 
 // ─── Estado ───────────────────────────────────────────────────────────────────
 
@@ -412,16 +432,12 @@ const TEXTAREA =
 
 <template>
   <div
-    :class="page ? 'bg-bg-3 border border-line rounded p-4 sm:p-6' : 'flex-1 min-h-0 flex flex-col'"
+    :class="layoutClasses.root"
     data-testid="tour-form"
     :data-layout="layout"
   >
     <div
-      :class="
-        page
-          ? 'grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3'
-          : 'flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5'
-      "
+      :class="layoutClasses.body"
     >
       <!-- ═════════════ Columna 1: datos generales ═════════════ -->
       <div class="space-y-2.5">
@@ -1025,15 +1041,11 @@ const TEXTAREA =
     <!-- Pie -->
     <div
       class="flex gap-2"
-      :class="
-        page
-          ? 'justify-end mt-6 pt-4 border-t border-line'
-          : 'border-t border-line flex-shrink-0 px-3.5 py-3'
-      "
+      :class="layoutClasses.footer"
     >
       <BtnSecondary
         type="button"
-        :class="page ? '' : 'order-2'"
+        :class="layout === 'compact' ? 'order-2' : ''"
         @click="emit('cancel')"
       >
         {{ t('common.cancel') }}
@@ -1041,7 +1053,7 @@ const TEXTAREA =
       <BtnPrimary
         type="button"
         class="disabled:opacity-40 disabled:cursor-not-allowed"
-        :class="page ? '' : 'flex-1 justify-center order-1'"
+        :class="layout === 'compact' ? 'flex-1 justify-center order-1' : ''"
         :disabled="!isFormValid || saving"
         data-testid="tour-form-submit"
         @click="submit"

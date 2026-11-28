@@ -9,6 +9,7 @@ import InboxBell from '@/components/inbox/InboxBell.vue'
 import InboxPanel from '@/components/inbox/InboxPanel.vue'
 import TourSelect from '@/components/TourSelect.vue'
 import TourMenuPanel from '@/components/TourMenuPanel.vue'
+import CreateTourModal from '@/components/modals/CreateTourModal.vue'
 import logoIcon from '@/assets/logo-icon.svg'
 import { userInitials } from '@/utils/userInitials'
 
@@ -41,6 +42,14 @@ function toggleTours(rect: DOMRect) {
     toursAnchor.value = { top: rect.top, left: rect.left, bottom: rect.bottom, width: rect.width }
   }
   showTours.value = !showTours.value
+}
+
+// «+ Nueva gira» del panel: se cierra el panel y se abre el modal de alta.
+const showCreateTour = ref(false)
+
+function openCreateTour() {
+  showTours.value = false
+  showCreateTour.value = true
 }
 
 const initials = computed(() => userInitials(auth.user))
@@ -104,6 +113,12 @@ const initials = computed(() => userInitials(auth.user))
       :mobile="isMobile"
       align="end"
       @close="showTours = false"
+      @create="openCreateTour"
+    />
+
+    <CreateTourModal
+      :show="showCreateTour"
+      @close="showCreateTour = false"
     />
   </header>
 </template>
