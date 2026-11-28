@@ -74,7 +74,7 @@ describe('datetime', () => {
 describe('formatFollowers', () => {
   it('abrevia miles y millones', () => {
     expect(formatFollowers(950)).toBe('950')
-    expect(formatFollowers(12_400)).toBe('12K')
-    expect(formatFollowers(2_350_000)).toBe('2.4M')
+    expect(formatFollowers(12_400, 'en')).toBe('12.4K')
+    expect(formatFollowers(2_350_000, 'en')).toBe('2.4M')
   })
 })

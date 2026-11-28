@@ -68,6 +68,10 @@ function mapTour(
     notes: full.notes || undefined,
     // color is stored in settings JSONField
     color: (full.settings?.color as string) || '#a8d800',
+    // El listado no trae las ciudades: se conserva lo último leído (igual con `settings`).
+    settings: full.settings ?? previous?.settings,
+    start_city: full.start_city ?? previous?.start_city,
+    end_city: full.end_city ?? previous?.end_city,
     owner_email: data.owner_email,
     current_user_is_admin: isAdmin,
     timezone: raw.timezone || previous?.timezone || 'Europe/Madrid',

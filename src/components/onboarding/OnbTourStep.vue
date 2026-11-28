@@ -2,16 +2,23 @@
 import { ref, reactive, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '@/utils/apiClient'
-import { searchSpotifyArtists, formatFollowers, type SpotifyArtist } from '@/composables/useSpotifySearch'
+import {
+  searchSpotifyArtists,
+  formatFollowers,
+  type SpotifyArtist,
+} from '@/composables/useSpotifySearch'
+import { useArtistSelection } from '@/composables/useArtistSelection'
 import { useToursStore } from '@/stores/tours'
 import type { CreateTourPayload } from '@/composables/useTours'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
 
 const emit = defineEmits<{ next: [tourId: number] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toursStore = useToursStore()
+const selection = useArtistSelection()
 
 // ─── Spotify search ───────────────────────────────────────────────────────────
 
@@ -56,6 +63,7 @@ async function doSearch() {
 
 function selectArtist(a: SpotifyArtist) {
   selectedArtist.value = a
+  selection.select(a)
   form.name = t('onboarding.tour.defaultName', { artist: a.name })
   form.artist_name = a.name
   artists.value = []
@@ -64,6 +72,7 @@ function selectArtist(a: SpotifyArtist) {
 
 function clearArtist() {
   selectedArtist.value = null
+  selection.reset()
   form.artist_name = ''
   if (spotifyUnavailable.value) manualArtistInput.value = form.artist_name
 }
@@ -74,11 +83,12 @@ function confirmManualArtist() {
   selectedArtist.value = {
     id: '',
     name,
-    external_urls: { spotify: '' },
+    external_urls: {},
     images: [],
-    followers: { total: 0 },
+    followers: { total: null },
     genres: [],
   }
+  selection.select(selectedArtist.value)
   form.artist_name = name
   if (!form.name) form.name = t('onboarding.tour.defaultName', { artist: name })
   manualArtistInput.value = ''
@@ -136,15 +146,18 @@ async function submit() {
       end_date: form.end_date,
       notes: form.notes.trim() || undefined,
       timezone: form.timezone,
-      settings: {
-        start_city: form.start_city.trim(),
-        end_city: form.end_city.trim(),
-      },
+      start_city: form.start_city.trim() || undefined,
+      end_city: form.end_city.trim() || undefined,
     }
-    if (selectedArtist.value?.id) {
-      payload.spotify_artist_id = selectedArtist.value.id
-      payload.spotify_artist_url = selectedArtist.value.external_urls.spotify
-      payload.spotify_followers = selectedArtist.value.followers.total
+    const artistId = selectedArtist.value ? String(selectedArtist.value.id) : ''
+    if (selectedArtist.value && artistId) {
+      payload.spotify_artist_id = artistId
+      if (selectedArtist.value.external_urls.spotify) {
+        payload.spotify_artist_url = selectedArtist.value.external_urls.spotify
+      }
+      // Si el detalle sigue cargando, la gira se crea sin seguidores (D5).
+      const followers = selection.followers.value
+      if (followers) payload.spotify_followers = followers
       if (selectedArtist.value.images[0]?.url) {
         payload.spotify_image_url = selectedArtist.value.images[0].url
       }
@@ -189,18 +202,38 @@ async function submit() {
           <p class="text-[15px] font-bold text-ink leading-tight">
             {{ selectedArtist.name }}
           </p>
-          <div class="flex items-center gap-2 mt-1 flex-wrap">
+          <div
+            class="flex items-center gap-2 mt-1 flex-wrap"
+            aria-live="polite"
+            data-testid="onb-artist-followers"
+          >
+            <StatusBadge
+              v-if="selection.state.value === 'loading'"
+              status="scheduled"
+              size="sm"
+              :label="t('artist.followersLoading')"
+            />
             <span
-              v-if="selectedArtist.followers.total > 0"
-              class="text-[12px] px-1.5 py-0.5 rounded bg-acid-dim text-acid-muted font-medium"
+              v-else-if="selection.state.value === 'ready' && selection.followers.value"
+              class="text-[12px] px-1.5 py-0.5 rounded bg-acid-dim text-acid-muted font-medium font-time tnum"
             >
-              {{ t('onboarding.tour.followers', { count: formatFollowers(selectedArtist.followers.total) }) }}
+              {{
+                t('artist.followersSpotify', {
+                  count: formatFollowers(selection.followers.value, locale),
+                })
+              }}
             </span>
+            <StatusBadge
+              v-else-if="selection.state.value === 'unknown'"
+              status="off"
+              size="sm"
+              :label="t('artist.followersUnavailable')"
+            />
             <span
-              v-else
+              v-else-if="selection.state.value === 'manual'"
               class="text-[12px] px-1.5 py-0.5 rounded bg-glass border border-line text-ink-4 font-medium"
             >
-              {{ t('onboarding.tour.manualArtist') }}
+              {{ t('artist.manual') }}
             </span>
             <span
               v-for="g in selectedArtist.genres.slice(0, 2)"
@@ -370,7 +403,14 @@ async function submit() {
             <p class="text-[13px] font-semibold text-ink leading-tight group-hover:text-olive transition-colors line-clamp-2">
               {{ a.name }}
             </p>
-            <span class="text-[12px] text-ink-4">{{ formatFollowers(a.followers.total) }}</span>
+            <span
+              v-if="(a.followers.total ?? 0) > 0"
+              class="text-[12px] text-ink-4 font-time tnum"
+            >{{ formatFollowers(a.followers.total ?? 0, locale) }}</span>
+            <span
+              v-else-if="a.genres.length"
+              class="text-[12px] text-ink-4 line-clamp-1"
+            >{{ a.genres.slice(0, 2).join(' · ') }}</span>
           </button>
         </div>
 

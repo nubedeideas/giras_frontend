@@ -137,6 +137,11 @@ export interface Tour {
   team_size?: number
   notes?: string
   color: string         // stored in backend settings JSONField
+  /** JSON `settings` de la gira (detalle, alta y PATCH; no en el listado). */
+  settings?: Record<string, unknown>
+  /** Ciudades de inicio y fin (detalle, alta y PATCH; no en el listado). */
+  start_city?: string
+  end_city?: string
   owner_email: string
   /**
    * Admin de la gira: owner, o miembro activo y no borrado con rol admin/tour_manager (staff no

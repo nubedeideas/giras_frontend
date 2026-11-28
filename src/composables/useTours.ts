@@ -38,6 +38,23 @@ export interface TourListItem {
 
 /** Shape from GET /api/tours/{uuid}/ (TourSerializer) — superset of TourListItem */
 export interface TourFull extends TourListItem {
+  /** Ciudades de inicio y fin (máx. 100). Las usan el WhatsApp de bienvenida y el portal del crew. */
+  start_city: string
+  end_city: string
+  /** Contactos clave en texto libre: WhatsApp de bienvenida y portal del crew. */
+  contacts_text: string
+  /** URL absoluta del cartel (cabecera del WhatsApp de bienvenida) o null. */
+  poster_image: string | null
+  /** Solo en GET /api/tours/{uuid}/ (TourMemberUserSerializer). */
+  owner?: {
+    uuid: string
+    email: string
+    first_name: string
+    last_name: string
+    full_name: string
+    avatar: string | null
+  } | null
+  google_sheet_url: string | null
   description: string
   genre: string
   budget: string | null
@@ -103,6 +120,9 @@ export interface CreateTourPayload {
   team_size?: number
   notes?: string
   settings?: Record<string, unknown>
+  /** Ciudades de primer nivel (máx. 100): las usa el WhatsApp de bienvenida y el portal del crew. */
+  start_city?: string
+  end_city?: string
   spotify_artist_url?: string
   spotify_artist_id?: string
   spotify_image_url?: string

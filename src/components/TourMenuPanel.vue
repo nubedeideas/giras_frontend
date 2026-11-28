@@ -179,10 +179,10 @@ function handleArtistInput() {
 
 function selectArtist(artist: SpotifyArtist) {
   form.artist_name = artist.name
-  form.spotify_artist_id = artist.id
-  form.spotify_artist_url = artist.external_urls.spotify
+  form.spotify_artist_id = String(artist.id)
+  form.spotify_artist_url = artist.external_urls.spotify ?? ''
   form.spotify_image_url = artist.images[0]?.url ?? ''
-  form.spotify_followers = artist.followers.total
+  form.spotify_followers = artist.followers.total ?? undefined
   form.spotify_synced_at = new Date().toISOString()
   showDropdown.value = false
   spotifyResults.value = []
@@ -1055,7 +1055,7 @@ async function confirmDelete(uuid: string) {
                           {{ artist.name }}
                         </p>
                         <p class="text-[12px] text-ink-3 leading-tight">
-                          {{ formatFollowers(artist.followers.total) }} seguidores
+                          {{ formatFollowers(artist.followers.total ?? 0) }} seguidores
                         </p>
                       </div>
                     </button>

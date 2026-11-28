@@ -74,3 +74,15 @@ describe('OnbDoneStep: Equipo de la gira (F0 A4)', () => {
     expect(w.emitted('finish')).toHaveLength(1)
   })
 })
+
+describe('OnbDoneStep: ciudades (F1)', () => {
+  it('lee start_city/end_city de primer nivel y, de respaldo, de settings', async () => {
+    setupFetch(() => jsonResponse(page(0)))
+    const store = useToursStore()
+    store.tours = [{ ...TOUR, start_city: 'Madrid', settings: { end_city: 'Bilbao' } }]
+    const w = mount(OnbDoneStep, { props: { tourId: 1 }, global: { plugins: [i18n] } })
+    await flushPromises()
+    expect(w.text()).toContain('Madrid')
+    expect(w.text()).toContain('Bilbao')
+  })
+})

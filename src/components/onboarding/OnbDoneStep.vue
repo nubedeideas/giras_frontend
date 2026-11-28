@@ -44,14 +44,16 @@ const stats = computed(() => {
   const start = DateTime.fromISO(current.start_date)
   const end = DateTime.fromISO(current.end_date)
   const days = Math.max(1, Math.round(end.diff(start, 'days').days))
-  const settings =
-    (current as unknown as { settings?: Record<string, string> }).settings ?? {}
+  // Campos de primer nivel; de respaldo, `settings` (giras creadas antes de la migración 0016).
+  const settings = current.settings ?? {}
+  const fromSettings = (key: string) =>
+    typeof settings[key] === 'string' ? (settings[key] as string) : ''
   return {
     shows: current.events_count ?? 0,
     cities: current.events_count ?? 0,
     days,
-    startCity: settings.start_city ?? '',
-    endCity: settings.end_city ?? '',
+    startCity: current.start_city || fromSettings('start_city'),
+    endCity: current.end_city || fromSettings('end_city'),
   }
 })
 
