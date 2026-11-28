@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useToursStore } from '@/stores/tours'
+import { ApiError, errorLines } from '@/utils/apiClient'
 import type { Tour, TourStatus } from '@/types'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -112,7 +113,9 @@ async function confirmDelete(uuid: string) {
     await toursStore.deleteTour(uuid)
     deletingUuid.value = null
   } catch (e) {
-    deleteError.value = e instanceof Error ? e.message : 'Error al eliminar'
+    // Mensaje del backend si lo trae; si no, el nuestro (i18n), nunca un texto fijo.
+    deleteError.value =
+      e instanceof ApiError && errorLines(e.data).length ? e.message : t('tours.deleteError')
   } finally {
     deleting.value = false
   }
@@ -414,11 +417,14 @@ async function confirmDelete(uuid: string) {
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </button>
-                <!-- Hover actions -->
-                <div class="hidden group-hover/row:flex items-center gap-0.5 px-3.5 pb-2 -mt-1">
+                <!-- Acciones: siempre visibles bajo 1024 px (táctil); al pasar el ratón en escritorio -->
+                <div
+                  class="flex lg:hidden lg:group-hover/row:flex items-center gap-0.5 px-3.5 pb-2 -mt-1"
+                  data-testid="tour-menu-row-actions"
+                >
                   <button
                     v-if="tour.current_user_is_admin"
-                    class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-2 transition-colors px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
+                    class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-2 transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     data-testid="tour-menu-edit"
                     @click.stop="editInTourHub(tour)"
                   >
@@ -438,7 +444,7 @@ async function confirmDelete(uuid: string) {
                     {{ t('tours.edit') }}
                   </button>
                   <button
-                    class="flex items-center gap-1 text-[12px] transition-colors px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
+                    class="flex items-center gap-1 text-[12px] transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     :class="tour.default_calendar_id ? 'text-acid hover:text-acid' : 'text-ink-3 hover:text-ink-2'"
                     @click.stop="assignCalTour = tour"
                   >
@@ -481,7 +487,7 @@ async function confirmDelete(uuid: string) {
                   </button>
                   <button
                     v-if="tour.current_user_is_admin"
-                    class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-failed-fg transition-colors px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
+                    class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-failed-fg transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     data-testid="tour-menu-delete"
                     @click.stop="deletingUuid = tour.uuid; deleteError = ''"
                   >

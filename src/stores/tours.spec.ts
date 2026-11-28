@@ -216,3 +216,31 @@ describe('tours store: settings y ciudades (spec artista y editar gira)', () => 
     expect(store.tours[0].name).toBe('Con cartel')
   })
 })
+
+describe('tours store: respuesta del PATCH sin campos calculados', () => {
+  it('conserva owner_email, members_count y default_notification_group_name', async () => {
+    mockFetch(
+      jsonResponse({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [listItem('T1', { members_count: 4, owner_email: 'owner@giras.pro' })],
+      })
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    store.tours[0].default_notification_group_name = 'Equipo de la gira'
+    // Forma de TourUpdateSerializer: sin owner_email, members_count ni el nombre del grupo.
+    const patch: Record<string, unknown> = listItem('T1', {
+      poster_image: 'http://api.test/media/p.png',
+    })
+    delete patch.owner_email
+    delete patch.members_count
+    store.applyTourResponse(patch as never)
+    expect(store.tours[0]).toMatchObject({
+      owner_email: 'owner@giras.pro',
+      members_count: 4,
+      default_notification_group_name: 'Equipo de la gira',
+    })
+  })
+})

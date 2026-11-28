@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTours } from '@/composables/useTours'
 import { useToursStore } from '@/stores/tours'
-import { ApiError } from '@/utils/apiClient'
+import { ApiError, errorLines } from '@/utils/apiClient'
 
 /**
  * Cartel de la gira (cabecera del WhatsApp de bienvenida). Se sube o se quita en el momento con
@@ -74,7 +74,10 @@ async function remove() {
     url.value = null
     emit('changed', null)
   } catch (err) {
-    error.value = err instanceof Error ? err.message : t('tourForm.posterError')
+    error.value =
+      err instanceof ApiError && errorLines(err.data).length
+        ? err.message
+        : t('tourForm.posterRemoveError')
   } finally {
     busy.value = false
   }

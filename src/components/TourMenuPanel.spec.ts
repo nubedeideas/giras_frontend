@@ -107,6 +107,42 @@ describe('TourMenuPanel: Editar lleva a Mi Gira (F4)', () => {
   })
 })
 
+describe('TourMenuPanel: acciones de fila en táctil', () => {
+  it('visibles bajo 1024 px (sin depender del hover) y con objetivos de 44 px', () => {
+    setupFetch()
+    const store = useToursStore()
+    store.tours.forEach((t) => (t.current_user_is_admin = true))
+    const w = mountPanel()
+    const actions = w.findAll('[data-testid="tour-menu-row-actions"]')
+    expect(actions).toHaveLength(2)
+    const cls = actions[0].classes()
+    expect(cls).toContain('flex')
+    expect(cls).toContain('lg:hidden')
+    expect(cls).toContain('lg:group-hover/row:flex')
+    expect(cls).not.toContain('hidden')
+    const buttons = actions[0].findAll('button')
+    expect(buttons).toHaveLength(3) // Editar, Cal, Eliminar
+    for (const b of buttons) expect(b.classes()).toContain('min-h-[44px]')
+  })
+
+  it('error al eliminar sin mensaje del backend: texto i18n', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (_i, init) =>
+        init?.method === 'DELETE' ? jsonResponse({}, 500) : jsonResponse(empty)
+      )
+    )
+    const store = useToursStore()
+    store.tours[0].current_user_is_admin = true
+    const w = mountPanel()
+    await w.get('[data-testid="tour-menu-delete"]').trigger('click')
+    await w.findAll('button').find((b) => b.text() === i18n.global.t('tours.deleteYes'))!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('No se ha podido eliminar la gira')
+    expect(w.text()).not.toContain('Error al eliminar')
+  })
+})
+
 describe('TourMenuPanel: zona horaria y avisos en pausa (F0)', () => {
   it('badge "Avisos en pausa" en la gira activa cuando está en pausa', async () => {
     setupFetch()

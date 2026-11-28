@@ -78,3 +78,26 @@ describe('TourPosterField', () => {
     expect(w.text()).toContain('Sin cartel')
   })
 })
+
+describe('TourPosterField: errores de «Quitar»', () => {
+  it('sin mensaje del backend usa la clave i18n (ES y EN)', async () => {
+    mockFetch(jsonResponse({}, 500), jsonResponse({}, 500))
+    const w = mountField('http://api.test/media/p.png')
+    await w.get('[data-testid="tour-poster-remove"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toBe('No se ha podido quitar el cartel')
+
+    i18n.global.locale.value = 'en'
+    await w.get('[data-testid="tour-poster-remove"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toBe("Couldn't remove the poster")
+  })
+
+  it('con mensaje del backend lo muestra', async () => {
+    mockFetch(jsonResponse({ error: 'La gira está archivada' }, 400))
+    const w = mountField('http://api.test/media/p.png')
+    await w.get('[data-testid="tour-poster-remove"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toBe('La gira está archivada')
+  })
+})

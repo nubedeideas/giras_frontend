@@ -72,7 +72,8 @@ function mapTour(
     settings: full.settings ?? previous?.settings,
     start_city: full.start_city ?? previous?.start_city,
     end_city: full.end_city ?? previous?.end_city,
-    owner_email: data.owner_email,
+    // El PATCH (TourUpdateSerializer) no trae owner_email, members_count ni el nombre del grupo.
+    owner_email: data.owner_email ?? previous?.owner_email ?? '',
     current_user_is_admin: isAdmin,
     timezone: raw.timezone || previous?.timezone || 'Europe/Madrid',
     // F5a: el listado no lo trae; se conserva lo último leído del detalle o del PATCH.
@@ -81,14 +82,17 @@ function mapTour(
     notifications_paused_at: enableNotifications ? null : pausedAt,
     default_calendar_id: full.default_calendar ?? null,
     default_notification_group_id: full.default_notification_group ?? null,
-    default_notification_group_name: full.default_notification_group_name ?? null,
+    default_notification_group_name:
+      full.default_notification_group_name !== undefined
+        ? full.default_notification_group_name
+        : (previous?.default_notification_group_name ?? null),
     spotify_artist_id: full.spotify_artist_id || undefined,
     spotify_artist_url: full.spotify_artist_url || undefined,
     spotify_image_url: data.spotify_image_url || undefined,
     spotify_followers: full.spotify_followers || undefined,
     spotify_synced_at: full.spotify_synced_at || undefined,
-    members_count: data.members_count,
-    events_count: data.events_count,
+    members_count: data.members_count ?? previous?.members_count,
+    events_count: data.events_count ?? previous?.events_count,
   }
 }
 
