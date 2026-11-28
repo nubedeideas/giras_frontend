@@ -108,7 +108,7 @@ function dotColor(a: CrewActivity): string {
        dashboard, y el portal vive fuera de AppLayout (sin él no hay scroll). -->
   <div
     data-testid="crew-scroll"
-    class="h-dvh overflow-y-auto overscroll-contain bg-bg text-ink"
+    class="h-screen h-dvh overflow-y-auto overscroll-contain bg-bg text-ink"
   >
     <main class="max-w-md mx-auto px-4 pt-5 pb-10">
       <!-- Carga inicial: esqueleto -->
