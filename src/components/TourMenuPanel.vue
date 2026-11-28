@@ -3,7 +3,6 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useToursStore } from '@/stores/tours'
-import { useTours as useToursApi, type TourFull } from '@/composables/useTours'
 import type { Tour, TourStatus } from '@/types'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -47,7 +46,6 @@ const desktopPanelStyle = computed(() => {
 const { t } = useI18n()
 const router = useRouter()
 const toursStore = useToursStore()
-const toursApi = useToursApi()
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -60,13 +58,9 @@ const STATUS_OPTIONS: { value: TourStatus; labelKey: string }[] = [
 
 // ─── Panel mode ───────────────────────────────────────────────────────────────
 
-type Mode = 'list' | 'create' | 'edit'
+// La edición vive en Mi Gira (pestaña «Datos», `/tour?edit=1`); aquí solo se crea (D8).
+type Mode = 'list' | 'create'
 const mode = ref<Mode>('list')
-const editTarget = ref<Tour | null>(null)
-/** Detalle de la gira en edición (lo necesita `TourForm`); null mientras carga o si falla. */
-const editDetail = ref<TourFull | null>(null)
-const editLoadFailed = ref(false)
-const loadingEdit = ref(false)
 const deletingUuid = ref<string | null>(null)
 const assignCalTour = ref<Tour | null>(null)
 /** F3 (A10): gira con el modal de suscripción iCal abierto (desde "Asignar calendario"). */
@@ -77,10 +71,8 @@ function openIcal(tour: Tour) {
   icalTour.value = tour
 }
 
-/** Color del punto de la cabecera del formulario. */
-const formColor = computed(() =>
-  mode.value === 'edit' ? (editTarget.value?.color ?? '#a8d800') : '#a8d800'
-)
+/** Color del punto de la cabecera del alta (el de por defecto de `TourForm`). */
+const formColor = '#a8d800'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -102,34 +94,18 @@ function goToTourHub() {
 
 function openCreate() {
   mode.value = 'create'
-  editTarget.value = null
-  editDetail.value = null
   deletingUuid.value = null
 }
 
-async function openEdit(tour: Tour) {
-  deletingUuid.value = null
-  mode.value = 'edit'
-  editTarget.value = tour
-  editDetail.value = null
-  editLoadFailed.value = false
-  loadingEdit.value = true
-  // Si mientras llega la respuesta se abre otra gira (o se vuelve a la lista), se descarta.
-  const isCurrent = () => mode.value === 'edit' && editTarget.value?.uuid === tour.uuid
-  try {
-    const full = await toursApi.getTour(tour.uuid)
-    if (isCurrent()) editDetail.value = full
-  } catch {
-    if (isCurrent()) editLoadFailed.value = true
-  } finally {
-    if (isCurrent() || mode.value !== 'edit') loadingEdit.value = false
-  }
+/** «Editar»: activa la gira de la fila (Mi Gira trabaja sobre la activa, D13) y abre «Datos». */
+function editInTourHub(tour: Tour) {
+  toursStore.setActiveTour(tour.id)
+  void router.push({ name: 'tour', query: { edit: '1' } })
+  emit('close')
 }
 
 function backToList() {
   mode.value = 'list'
-  editTarget.value = null
-  editDetail.value = null
 }
 
 function onCreated(tour: Tour) {
@@ -390,9 +366,7 @@ async function confirmDelete(uuid: string) {
                   </p>
                   <div class="flex gap-1.5">
                     <button
-                      class="flex-1 py-1.5 rounded text-[13px] font-medium transition-colors cursor-pointer border-none"
-                      style="background: rgba(239,68,68,0.2); color: #f87171"
-                      :class="deleting ? 'opacity-50' : ''"
+                      class="flex-1 py-1.5 rounded text-[13px] font-medium transition-colors cursor-pointer border-none bg-failed-bg text-failed-fg disabled:opacity-50"
                       :disabled="deleting"
                       @click="confirmDelete(tour.uuid)"
                     >
@@ -458,8 +432,10 @@ async function confirmDelete(uuid: string) {
                   <!-- Hover actions -->
                   <div class="hidden group-hover/row:flex items-center gap-0.5 px-3.5 pb-2 -mt-1">
                     <button
+                      v-if="tour.current_user_is_admin"
                       class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-2 transition-colors px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
-                      @click.stop="openEdit(tour)"
+                      data-testid="tour-menu-edit"
+                      @click.stop="editInTourHub(tour)"
                     >
                       <svg
                         width="9"
@@ -519,7 +495,9 @@ async function confirmDelete(uuid: string) {
                       {{ tour.default_calendar_id ? 'Cal ●' : 'Cal' }}
                     </button>
                     <button
-                      class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-[#FCA5A5] transition-colors px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
+                      v-if="tour.current_user_is_admin"
+                      class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-failed-fg transition-colors px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
+                      data-testid="tour-menu-delete"
                       @click.stop="deletingUuid = tour.uuid; deleteError = ''"
                     >
                       <svg
@@ -595,7 +573,7 @@ async function confirmDelete(uuid: string) {
               </svg>
             </button>
             <span class="text-[14px] font-bold text-ink flex-1 truncate">
-              {{ mode === 'create' ? t('tours.newTour') : t('tours.editTitle') }}
+              {{ t('tours.newTour') }}
             </span>
             <div
               class="w-[10px] h-[10px] rounded-full flex-shrink-0"
@@ -603,54 +581,7 @@ async function confirmDelete(uuid: string) {
             />
           </div>
 
-          <!-- Loading full detail -->
-          <div
-            v-if="mode === 'edit' && loadingEdit"
-            class="flex-1 flex items-center justify-center py-8"
-          >
-            <svg
-              class="animate-spin text-ink-4"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <circle
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-dasharray="40 22"
-                stroke-linecap="round"
-              />
-            </svg>
-          </div>
-          <div
-            v-else-if="mode === 'edit' && editLoadFailed"
-            class="flex-1 px-3.5 py-6 text-center"
-          >
-            <p class="text-[13px] text-ink-2">
-              {{ t('tourHub.details.loadError') }}
-            </p>
-            <button
-              type="button"
-              class="mt-2 min-h-[44px] lg:min-h-0 text-[13px] text-ink underline bg-transparent border-none cursor-pointer"
-              @click="editTarget && openEdit(editTarget)"
-            >
-              {{ t('tourHub.details.retry') }}
-            </button>
-          </div>
           <TourForm
-            v-else-if="mode === 'edit' && editDetail"
-            mode="edit"
-            layout="compact"
-            :tour="editDetail"
-            @saved="backToList"
-            @cancel="backToList"
-          />
-          <TourForm
-            v-else-if="mode === 'create'"
             mode="create"
             layout="compact"
             @saved="onCreated"

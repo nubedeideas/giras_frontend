@@ -8,7 +8,8 @@ import { jsonResponse } from '@/test/http'
 import { defaultTourZone } from '@/utils/timezones'
 import TourMenuPanel from './TourMenuPanel.vue'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 
 function tour(uuid: string, id: number): Tour {
   return {
@@ -81,27 +82,30 @@ function mountPanel() {
   })
 }
 
-function editButtons(w: ReturnType<typeof mountPanel>) {
-  return w.findAll('button').filter((b) => b.text() === i18n.global.t('tours.edit'))
-}
-
-describe('TourMenuPanel: edición con TourForm', () => {
-  it('descarta el detalle de una gira que ya no se está editando', async () => {
-    const { resolveA } = setupFetch()
+describe('TourMenuPanel: Editar lleva a Mi Gira (F4)', () => {
+  it('«Editar» y «Eliminar» solo en las giras que administras', () => {
+    setupFetch()
+    const store = useToursStore()
+    store.tours[0].current_user_is_admin = true
+    store.tours[1].current_user_is_admin = false
     const w = mountPanel()
-    await editButtons(w)[0].trigger('click') // A (queda pendiente)
-    await w.get('[data-testid="tour-menu-back"]').trigger('click')
-    await editButtons(w)[1].trigger('click') // B
-    await flushPromises()
-    const input = w.find<HTMLInputElement>('#show-day-alert-time')
-    expect(input.element.value).toBe('09:10')
-
-    resolveA(jsonResponse(full('A', '20:00:00')))
-    await flushPromises()
-    expect(w.find<HTMLInputElement>('#show-day-alert-time').element.value).toBe('09:10')
-    expect(w.text()).toContain('Pendiente de aprobación de WhatsApp')
+    expect(w.findAll('[data-testid="tour-menu-edit"]')).toHaveLength(1)
+    expect(w.findAll('[data-testid="tour-menu-delete"]')).toHaveLength(1)
   })
 
+  it('«Editar» activa la gira, navega a /tour?edit=1 y cierra el panel, sin modo edición', async () => {
+    push.mockClear()
+    const { fn } = setupFetch()
+    const store = useToursStore()
+    store.tours[1].current_user_is_admin = true
+    const w = mountPanel()
+    await w.get('[data-testid="tour-menu-edit"]').trigger('click')
+    expect(store.activeTourId).toBe(2)
+    expect(push).toHaveBeenCalledWith({ name: 'tour', query: { edit: '1' } })
+    expect(w.emitted('close')).toHaveLength(1)
+    expect(w.find('[data-testid="tour-form"]').exists()).toBe(false)
+    expect(fn.mock.calls.some(([u]) => String(u).endsWith('/tours/B/'))).toBe(false)
+  })
 })
 
 describe('TourMenuPanel: zona horaria y avisos en pausa (F0)', () => {
@@ -162,7 +166,7 @@ describe('TourMenuPanel: clic fuera', () => {
 
     await w.findAll('button').find((b) => b.text() === i18n.global.t('common.cancel'))!.trigger('click')
     expect(w.find('[data-testid="tour-form-timezone"]').exists()).toBe(false)
-    expect(editButtons(w)).toHaveLength(2)
+    expect(w.find('[data-testid="tour-form"]').exists()).toBe(false)
     expect(w.emitted('close')).toBeUndefined()
   })
 })
