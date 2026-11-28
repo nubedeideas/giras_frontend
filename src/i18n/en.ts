@@ -161,8 +161,9 @@ export default {
   },
 
   tourHub: {
-    noActiveTour: 'Select a tour to see its documents, conflicts and insights',
+    noActiveTour: 'Select a tour to see its details, documents, conflicts and insights',
     tabs: {
+      details: 'Details',
       insights: 'Insights',
       documents: 'Documents',
       conflicts: 'Conflicts',
@@ -173,6 +174,31 @@ export default {
     details: {
       loadError: "Couldn't load the tour details",
       retry: 'Retry',
+      edit: 'Edit tour',
+      readOnly: 'Only tour admins can edit it',
+      saved: 'Changes saved',
+      empty: '—',
+      sections: {
+        artist: 'Artist',
+        tour: 'Tour',
+        team: 'Team',
+        budget: 'Budget',
+        notifications: 'Notifications',
+        welcome: 'Welcome',
+        integrations: 'Integrations',
+        notes: 'Notes',
+      },
+      duration: '{n} day | {n} days',
+      members: '{n} member | {n} members',
+      owner: 'Owner',
+      showDayAlertOn: 'On at {time}',
+      showDayAlertOff: 'Off',
+      showDayAlertDefault: 'Default ({time})',
+      calendarAssigned: 'Assigned',
+      calendarNone: 'No calendar',
+      calendarAssign: 'Assign calendar',
+      sheet: 'Google Sheet',
+      welcomeHelp: 'Used in the welcome WhatsApp and the crew portal.',
     },
     insights: {
       members: 'Members',

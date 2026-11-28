@@ -10,6 +10,12 @@ import { jsonResponse } from '@/test/http'
 import TourView from './TourView.vue'
 
 const stubs = {
+  TourDetailsPanel: {
+    props: ['tour', 'loading', 'isAdmin', 'editing'],
+    emits: ['update:editing', 'saved', 'retry', 'posterChanged'],
+    template:
+      '<div data-testid="details" :data-editing="String(editing)" :data-admin="String(isAdmin)" :data-loading="String(loading)" :data-tour="tour ? tour.uuid : \'\'"><button data-testid="details-saved" @click="$emit(\'saved\', {})" /></div>',
+  },
   TourInsightsPanel: { template: '<div data-testid="insights" />' },
   TourDocumentsPanel: { props: ['isAdmin'], template: '<div data-testid="docs" :data-admin="String(isAdmin)" />' },
   ScheduleConflictsPanel: { template: '<div data-testid="conflicts" />' },
@@ -116,7 +122,7 @@ describe('TourView: pestaña desde la query', () => {
     const w = await mountView({ tab: 'crew' })
     await flushPromises()
     expect(w.find('[data-testid="crew-panel"]').exists()).toBe(false)
-    expect(w.find('[data-testid="insights"]').exists()).toBe(true)
+    expect(w.find('[data-testid="details"]').exists()).toBe(true)
     expect(w.router.currentRoute.value.query.tab).toBeUndefined()
   })
 
@@ -148,7 +154,7 @@ describe('TourView: pestaña desde la query', () => {
     )
     const w2 = await mountView({ tab: 'nope' })
     await flushPromises()
-    expect(w2.find('[data-testid="insights"]').exists()).toBe(true)
+    expect(w2.find('[data-testid="details"]').exists()).toBe(true)
     expect(w2.router.currentRoute.value.query.tab).toBeUndefined()
   })
 
@@ -157,7 +163,7 @@ describe('TourView: pestaña desde la query', () => {
     const w = await mountView({ tab: 'crew' })
     await flushPromises()
     expect(w.find('[data-testid="crew-panel"]').exists()).toBe(false)
-    expect(w.find('[data-testid="insights"]').exists()).toBe(true)
+    expect(w.find('[data-testid="details"]').exists()).toBe(true)
     expect(w.router.currentRoute.value.query.tab).toBeUndefined()
   })
 
@@ -187,7 +193,7 @@ describe('TourView: pestaña Recordatorios', () => {
     const w2 = await mountView({ tab: 'reminders' })
     await flushPromises()
     expect(w2.find('[data-testid="reminders-panel"]').exists()).toBe(false)
-    expect(w2.find('[data-testid="insights"]').exists()).toBe(true)
+    expect(w2.find('[data-testid="details"]').exists()).toBe(true)
   })
 })
 
@@ -533,7 +539,7 @@ describe('TourView: importar (F1)', () => {
       const w = await mountEntry({ tab: 'reminders', import: 'team' })
       await flushPromises()
       expect(modal(w).exists()).toBe(false)
-      expect(w.find('[data-testid="insights"]').exists()).toBe(true)
+      expect(w.find('[data-testid="details"]').exists()).toBe(true)
       expect(w.replace).toHaveBeenCalledTimes(1)
       expect(w.router.currentRoute.value.query).toEqual({})
     })
@@ -581,5 +587,79 @@ describe('TourView: importar (F1)', () => {
       expect(modal(w).attributes('data-show')).toBe('false')
       expect(w.router.currentRoute.value.query).toEqual({})
     })
+  })
+})
+
+describe('TourView: pestaña Datos', () => {
+  it('es la pestaña por defecto y la primera', async () => {
+    setup({ current_user_is_admin: false })
+    const w = await mountView()
+    await flushPromises()
+    expect(tabLabels(w)[0]).toBe('Datos')
+    const details = w.get('[data-testid="details"]')
+    expect(details.attributes('data-tour')).toBe('T1')
+    expect(details.attributes('data-loading')).toBe('false')
+    expect(details.attributes('data-editing')).toBe('false')
+    expect(w.find('[data-testid="insights"]').exists()).toBe(false)
+  })
+
+  it('?edit=1 con admin abre la edición tras el detalle y limpia la query en un solo replace', async () => {
+    let resolveDetail: (r: Response) => void = () => {}
+    setup({})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => new Promise<Response>((r) => (resolveDetail = r)))
+    )
+    const router = makeRouter()
+    await router.push({ path: '/tour', query: { edit: '1', tab: 'conflicts' } })
+    await router.isReady()
+    const replace = vi.spyOn(router, 'replace')
+    const w = mount(TourView, { global: { plugins: [i18n, router], stubs } })
+    await flushPromises()
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('false')
+    expect(replace).not.toHaveBeenCalled()
+
+    resolveDetail(jsonResponse({ uuid: 'T1', current_user_is_admin: true }))
+    await flushPromises()
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('true')
+    expect(w.find('[data-testid="conflicts"]').exists()).toBe(false)
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('?edit=1 sin ser admin queda en lectura y limpia la query', async () => {
+    setup({ current_user_is_admin: false })
+    const w = await mountView({ edit: '1' })
+    await flushPromises()
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('false')
+    expect(w.router.currentRoute.value.query).toEqual({})
+  })
+
+  it('saved vuelve a pedir el detalle y sale de la edición', async () => {
+    setup({ current_user_is_admin: true })
+    const w = await mountView({ edit: '1' })
+    await flushPromises()
+    const fetchMock = vi.mocked(fetch)
+    const before = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/tours/T1/')).length
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('true')
+    await w.get('[data-testid="details-saved"]').trigger('click')
+    await flushPromises()
+    const after = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/tours/T1/')).length
+    expect(after).toBe(before + 1)
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('false')
+    // Sin esqueleto mientras se refresca.
+    expect(w.get('[data-testid="details"]').attributes('data-loading')).toBe('false')
+  })
+
+  it('cambiar de gira durante la edición la cierra', async () => {
+    setup({ current_user_is_admin: true })
+    const tours = useToursStore()
+    tours.tours.push({ ...tours.tours[0], id: 2, uuid: 'T2', name: 'Otra' })
+    const w = await mountView({ edit: '1' })
+    await flushPromises()
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('true')
+    tours.setActiveTour(2)
+    await flushPromises()
+    expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('false')
   })
 })

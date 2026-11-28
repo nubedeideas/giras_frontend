@@ -163,8 +163,9 @@ export default {
   },
 
   tourHub: {
-    noActiveTour: 'Selecciona una gira para ver sus documentos, conflictos e insights',
+    noActiveTour: 'Selecciona una gira para ver sus datos, documentos, conflictos e insights',
     tabs: {
+      details: 'Datos',
       insights: 'Insights',
       documents: 'Documentos',
       conflicts: 'Conflictos',
@@ -175,6 +176,31 @@ export default {
     details: {
       loadError: 'No se han podido cargar los datos de la gira',
       retry: 'Reintentar',
+      edit: 'Editar gira',
+      readOnly: 'Solo los administradores de la gira pueden editarla',
+      saved: 'Cambios guardados',
+      empty: '—',
+      sections: {
+        artist: 'Artista',
+        tour: 'Gira',
+        team: 'Equipo',
+        budget: 'Presupuesto',
+        notifications: 'Avisos',
+        welcome: 'Bienvenida',
+        integrations: 'Integraciones',
+        notes: 'Notas',
+      },
+      duration: '{n} día | {n} días',
+      members: '{n} miembro | {n} miembros',
+      owner: 'Responsable',
+      showDayAlertOn: 'Activada a las {time}',
+      showDayAlertOff: 'Desactivada',
+      showDayAlertDefault: 'Por defecto ({time})',
+      calendarAssigned: 'Asignado',
+      calendarNone: 'Sin calendario',
+      calendarAssign: 'Asignar calendario',
+      sheet: 'Google Sheet',
+      welcomeHelp: 'Se usan en el WhatsApp de bienvenida y en el portal del crew.',
     },
     insights: {
       members: 'Miembros',

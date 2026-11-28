@@ -7,6 +7,7 @@ import { useToursStore } from '@/stores/tours'
 import { useImportsStore } from '@/stores/imports'
 import { useTours, type TourFull } from '@/composables/useTours'
 import TourInsightsPanel from '@/components/tour/TourInsightsPanel.vue'
+import TourDetailsPanel from '@/components/tour/TourDetailsPanel.vue'
 import TourDocumentsPanel from '@/components/tour/TourDocumentsPanel.vue'
 import ScheduleConflictsPanel from '@/components/tour/ScheduleConflictsPanel.vue'
 import TourSelectPrompt from '@/components/tour/TourSelectPrompt.vue'
@@ -33,10 +34,12 @@ const toursStore = useToursStore()
 const importsStore = useImportsStore()
 const toursApi = useTours()
 
-type Tab = 'insights' | 'documents' | 'conflicts' | 'crew' | 'reminders' | 'notices'
-const activeTab = ref<Tab>('insights')
+type Tab = 'details' | 'insights' | 'documents' | 'conflicts' | 'crew' | 'reminders' | 'notices'
+// «Datos» es la primera pestaña y la de por defecto (D9).
+const activeTab = ref<Tab>('details')
 
 const BASE_TABS: { key: Tab; labelKey: string }[] = [
+  { key: 'details', labelKey: 'tourHub.tabs.details' },
   { key: 'insights', labelKey: 'tourHub.tabs.insights' },
   { key: 'documents', labelKey: 'tourHub.tabs.documents' },
   { key: 'conflicts', labelKey: 'tourHub.tabs.conflicts' },
@@ -71,6 +74,46 @@ async function loadDetail(uuid: string | undefined) {
 }
 
 watch(() => toursStore.activeTour?.uuid, loadDetail, { immediate: true })
+
+/**
+ * Tras guardar en «Datos»: vuelve a pedir el detalle sin vaciarlo (sin esqueleto ni parpadeo de
+ * permisos) y con la misma guardia de respuesta atrasada.
+ */
+async function refreshDetail(uuid: string | undefined) {
+  if (!uuid) return
+  const req = ++detailRequest
+  try {
+    const full = await toursApi.getTour(uuid)
+    if (req === detailRequest) tourDetail.value = full
+  } catch {
+    // Se queda el detalle anterior.
+  } finally {
+    if (req === detailRequest) detailSettledFor.value = uuid
+  }
+}
+
+// Edición de «Datos» (solo admins). Se cierra al cambiar de gira activa.
+const editingDetails = ref(false)
+watch(
+  () => toursStore.activeTour?.uuid,
+  () => {
+    editingDetails.value = false
+  }
+)
+
+const detailsLoading = computed(
+  () => !!toursStore.activeTour?.uuid && detailSettledFor.value !== toursStore.activeTour.uuid
+)
+
+function onDetailsSaved() {
+  editingDetails.value = false
+  void refreshDetail(toursStore.activeTour?.uuid)
+}
+
+/** El cartel se sube fuera del «Guardar»: se refleja en el detalle sin recargarlo. */
+function onPosterChanged(url: string | null) {
+  if (tourDetail.value) tourDetail.value = { ...tourDetail.value, poster_image: url }
+}
 
 const fallbackIsAdmin = computed(
   () =>
@@ -108,12 +151,13 @@ const TABS = computed(() => {
   return tabs
 })
 watch(canManageCrew, (can) => {
-  if (!can && activeTab.value === 'crew') activeTab.value = 'insights'
+  if (!can && activeTab.value === 'crew') activeTab.value = 'details'
 })
 watch(isAdmin, (admin) => {
   if (!admin && (activeTab.value === 'reminders' || activeTab.value === 'notices')) {
-    activeTab.value = 'insights'
+    activeTab.value = 'details'
   }
+  if (!admin) editingDetails.value = false
 })
 
 // Contador de avisos pendientes en la pestaña (R2): una petición al entrar en la gira siendo
@@ -226,6 +270,8 @@ function closeImport() {
   void loadPendingImports()
 }
 
+// `?edit=1` (Editar del selector de gira) abre «Datos» en edición si el detalle confirma que es
+// admin; si no, «Datos» en lectura. Gana a `?tab=` y se limpia en el mismo `replace`.
 // Deep links `/tour?tab=<pestaña>` (inbox → Conflictos), `?tab=notices&notice=<uuid>` (inbox →
 // aviso) y `?tab=reminders&import=team` (Hoy → "Añadir equipo"): solo pestañas visibles; luego se
 // limpian `tab`, `notice` e `import` en un único `replace`. `crew`, `reminders`, `notices` y el
@@ -235,24 +281,42 @@ const requestedTab = ref<string | null>(null)
 const pendingNotice = ref<string | null>(null)
 const requestedNotice = ref<string | null>(null)
 const pendingImport = ref(false)
+const pendingEdit = ref(false)
 
 function applyRequestedTab() {
   const tab = requestedTab.value
   if (tab === null) return
   const needsDetail =
-    tab === 'crew' || tab === 'reminders' || tab === 'notices' || pendingImport.value
+    tab === 'crew' ||
+    tab === 'reminders' ||
+    tab === 'notices' ||
+    pendingImport.value ||
+    pendingEdit.value
   const detailReady =
     !!toursStore.activeTour?.uuid && detailSettledFor.value === toursStore.activeTour.uuid
   if (needsDetail && !detailReady) return
-  const match = TABS.value.find((x) => x.key === tab)
-  if (match) activeTab.value = match.key
-  requestedNotice.value = match?.key === 'notices' ? pendingNotice.value : null
+  if (pendingEdit.value) {
+    activeTab.value = 'details'
+    editingDetails.value = isAdmin.value
+    requestedNotice.value = null
+  } else {
+    const match = TABS.value.find((x) => x.key === tab)
+    if (match) activeTab.value = match.key
+    requestedNotice.value = match?.key === 'notices' ? pendingNotice.value : null
+  }
   if (pendingImport.value && canImport.value) openImport('team')
   requestedTab.value = null
   pendingNotice.value = null
   pendingImport.value = false
+  pendingEdit.value = false
   void router.replace({
-    query: { ...route.query, tab: undefined, notice: undefined, import: undefined },
+    query: {
+      ...route.query,
+      tab: undefined,
+      notice: undefined,
+      import: undefined,
+      edit: undefined,
+    },
   })
 }
 
@@ -261,11 +325,24 @@ function onInitialNoticeConsumed() {
 }
 
 watch(
-  () => [route.query.tab, route.query.notice, route.query.import] as const,
-  ([tab, notice, importParam]) => {
-    if (tab === undefined && notice === undefined && importParam === undefined) return
+  () => [route.query.tab, route.query.notice, route.query.import, route.query.edit] as const,
+  ([tab, notice, importParam, edit]) => {
+    if (
+      tab === undefined &&
+      notice === undefined &&
+      importParam === undefined &&
+      edit === undefined
+    ) {
+      return
+    }
     pendingNotice.value = typeof notice === 'string' && notice ? notice : null
     pendingImport.value = importParam === 'team'
+    pendingEdit.value = edit === '1'
+    if (edit !== undefined) {
+      requestedTab.value = 'details'
+      applyRequestedTab()
+      return
+    }
     // `import=sheets` (vuelta del OAuth de Google Sheets) lo gestiona `useImportReturn`.
     if (importParam === 'sheets' && tab === undefined && notice === undefined) return
     // Un `notice` sin `tab` también lleva a la pestaña de avisos; un `import` solo, a ninguna.
@@ -441,8 +518,18 @@ useImportReturn({
         </button>
       </div>
 
+      <TourDetailsPanel
+        v-if="activeTab === 'details'"
+        v-model:editing="editingDetails"
+        :tour="tourDetail && tourDetail.uuid === toursStore.activeTour!.uuid ? tourDetail : null"
+        :loading="detailsLoading"
+        :is-admin="isAdmin"
+        @retry="loadDetail(toursStore.activeTour!.uuid)"
+        @saved="onDetailsSaved"
+        @poster-changed="onPosterChanged"
+      />
       <TourInsightsPanel
-        v-if="activeTab === 'insights'"
+        v-else-if="activeTab === 'insights'"
         :tour-uuid="toursStore.activeTour!.uuid"
       />
       <TourDocumentsPanel

@@ -42,6 +42,7 @@ async function mountView(query: Record<string, string>) {
       plugins: [i18n, router],
       stubs: {
         NoticesPanel: true,
+        TourDetailsPanel: true,
         TourInsightsPanel: true,
         TourDocumentsPanel: true,
         ScheduleConflictsPanel: true,
