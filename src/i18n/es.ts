@@ -1447,7 +1447,8 @@ export default {
     posterUpload: 'Subir cartel',
     posterRemove: 'Quitar',
     posterUploading: 'Subiendo…',
-    posterHelp: 'JPEG o PNG, máx. 5 MB. Es la imagen del WhatsApp de bienvenida.',
+    posterRecommended:
+      'Recomendado: JPEG o PNG, 1200 × 628 px como mínimo (proporción 1,91:1), menos de 5 MB. Es la imagen que recibe el equipo en el WhatsApp de bienvenida.',
     posterTooLarge: 'El cartel no puede pasar de 5 MB',
     posterError: 'No se ha podido subir el cartel',
     datesInvalid: 'La fecha de fin debe ser posterior a la de inicio',

@@ -1442,7 +1442,8 @@ export default {
     posterUpload: 'Upload poster',
     posterRemove: 'Remove',
     posterUploading: 'Uploading…',
-    posterHelp: "JPEG or PNG, max 5 MB. It's the image in the welcome WhatsApp.",
+    posterRecommended:
+      'Recommended: JPEG or PNG, at least 1200 × 628 px (1.91:1 ratio), under 5 MB. It is the image the team receives in the welcome WhatsApp.',
     posterTooLarge: "The poster can't be larger than 5 MB",
     posterError: "Couldn't upload the poster",
     datesInvalid: 'The end date must be after the start date',

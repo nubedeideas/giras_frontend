@@ -35,6 +35,9 @@ describe('TourPosterField', () => {
     const fn = mockFetch(jsonResponse({ uuid: 'T1', poster_image: 'http://api.test/media/p.png' }))
     const w = mountField()
     expect(w.text()).toContain('Sin cartel')
+    expect(w.get('[data-testid="tour-poster-recommended"]').text()).toBe(
+      'Recomendado: JPEG o PNG, 1200 × 628 px como mínimo (proporción 1,91:1), menos de 5 MB. Es la imagen que recibe el equipo en el WhatsApp de bienvenida.'
+    )
     await choose(w, new File(['x'], 'p.png', { type: 'image/png' }))
     const [url, init] = fn.mock.calls[0]
     expect(String(url)).toBe('http://api.test/api/tours/T1/')

@@ -13,6 +13,7 @@ import { ApiError } from '@/utils/apiClient'
 const props = defineProps<{ tourUuid: string; posterUrl: string | null }>()
 const emit = defineEmits<{ changed: [url: string | null] }>()
 
+// Mismo límite que `validate_image_file` del backend y que Meta para la cabecera de media.
 const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPT = ['image/jpeg', 'image/png']
 
@@ -131,8 +132,11 @@ async function remove() {
           data-testid="tour-poster-input"
           @change="onFile"
         >
-        <p class="text-[12px] text-ink-2 leading-snug">
-          {{ t('tourForm.posterHelp') }}
+        <p
+          class="text-[12px] text-ink-2 leading-snug"
+          data-testid="tour-poster-recommended"
+        >
+          {{ t('tourForm.posterRecommended') }}
         </p>
         <p
           v-if="error"
