@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import i18n from '@/i18n'
-import { activityRow } from '@/test/importJobs'
+import { activityRow, proposalRow } from '@/test/importJobs'
 import {
   activityJob,
   calendarCancelledRow,
@@ -350,5 +350,42 @@ describe('ImportActivityResolver · hoja de Google (F4)', () => {
     expect(w.find('[data-test="resolver-sheet-unlink"]').exists()).toBe(false)
     await w.get('[data-test="resolver-sheet-link-btn"]').trigger('click')
     expect(w.emitted('patch')).toEqual([[{ client_id: 's3', action: 'skip' }]])
+  })
+})
+
+describe('ImportActivityResolver · check-in propuesto sin hotel', () => {
+  it('Guardar desactivado si está vacío y emite fields.hotel_name; sin "Dar por buena"', async () => {
+    const w = mountResolver(proposalRow({}, { checkin: true }))
+    const block = w.get('[data-test="import-resolver-hotel-name"]')
+    const input = block.get('[data-test="resolver-hotel-name"]')
+    expect(input.attributes('maxlength')).toBe('200')
+    expect(input.attributes('placeholder')).toBe('Nombre del hotel')
+    expect(block.text()).toContain('Hotel')
+    const save = block.get('[data-test="resolver-hotel-name-save"]')
+    expect(save.text()).toBe('Guardar')
+    expect(save.attributes('disabled')).toBeDefined()
+    await input.setValue('   ')
+    expect(save.attributes('disabled')).toBeDefined()
+    await input.setValue(' Hotel Arts ')
+    expect(save.attributes('disabled')).toBeUndefined()
+    await block.trigger('submit')
+    expect(w.emitted('patch')).toEqual([
+      [{ client_id: 'p:flight_arrival_checkin:a1', fields: { hotel_name: 'Hotel Arts' } }],
+    ])
+    expect(w.find('[data-test="resolver-reviewed"]').exists()).toBe(false)
+    expect(w.find('[data-test="resolver-reviewed-blocked"]').exists()).toBe(false)
+  })
+
+  it('Omitir emite skip; omitido o sin el issue no hay bloque', async () => {
+    const w = mountResolver(proposalRow({}, { checkin: true }))
+    await w.get('[data-test="resolver-hotel-name-skip"]').trigger('click')
+    expect(w.emitted('patch')).toEqual([
+      [{ client_id: 'p:flight_arrival_checkin:a1', action: 'skip' }],
+    ])
+    const skipped = mountResolver(proposalRow({ action: 'skip' }, { checkin: true }))
+    expect(skipped.find('[data-test="import-resolver-hotel-name"]').exists()).toBe(false)
+    expect(mountResolver(proposalRow()).find('[data-test="import-resolver-hotel-name"]').exists()).toBe(
+      false
+    )
   })
 })

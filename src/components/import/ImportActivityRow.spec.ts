@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import i18n from '@/i18n'
-import { activityRow } from '@/test/importJobs'
+import { activityRow, proposalRow } from '@/test/importJobs'
 import {
   calendarActivityRow,
   calendarCancelledRow,
@@ -393,5 +393,76 @@ describe('ImportActivityRow · deslizar para omitir (F5a)', () => {
       expect(w.emitted('patch')).toBeUndefined()
       expect(w.emitted('omit')).toBeUndefined()
     }
+  })
+})
+
+describe('ImportActivityRow · propuesta de Giras', () => {
+  it('insignia y motivo; sin confianza ni "Ver origen"; Omitir emite skip', async () => {
+    const w = mountRow({ row: proposalRow() })
+    const badge = w.get('[data-test="import-activity-proposal-badge"]')
+    expect(badge.text()).toBe('Propuesta')
+    expect(badge.attributes('data-status')).toBe('scheduled')
+    const reason = w.get('[data-test="import-activity-proposal-reason"]')
+    expect(reason.text()).toBe('Llegas a BCN a las 11:45')
+    expect(reason.classes()).toEqual(expect.arrayContaining(['text-[13px]', 'text-ink-2']))
+    expect(reason.get('.font-time').classes()).toContain('tnum')
+    expect(reason.get('.font-time').text()).toBe('11:45')
+    expect(w.find('[data-test="import-activity-confidence"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-activity-peek"]').exists()).toBe(false)
+    // `proposed_by_rules` no tiene texto de issue: lo dice la insignia.
+    expect(w.find('[data-issue="proposed_by_rules"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-activity-edit"]').exists()).toBe(true)
+    await w.get('[data-test="import-activity-skip"]').trigger('click')
+    expect(w.emitted('patch')?.[0]).toEqual([
+      { client_id: 'p:flight_arrival_transfer:a1', action: 'skip' },
+    ])
+  })
+
+  it('motivo sin aeropuerto y de un evento; omitida se recupera con create', async () => {
+    let w = mountRow({
+      row: proposalRow({
+        proposal: {
+          rule_key: 'flight_departure_transfer',
+          version: 1,
+          anchor: 'a1',
+          reason_code: 'flight_departure',
+          reason_params: { time: '10:30', airport: '' },
+        },
+      }),
+    })
+    expect(w.get('[data-test="import-activity-proposal-reason"]').text()).toBe(
+      'Tu vuelo sale a las 10:30'
+    )
+    w = mountRow({
+      row: proposalRow({
+        action: 'skip',
+        proposal: {
+          rule_key: 'venue_return_transfer',
+          version: 1,
+          anchor: 'a4',
+          reason_code: 'after_event',
+          reason_params: { time: '23:00', title: 'Show Razzmatazz' },
+        },
+      }),
+    })
+    expect(w.get('[data-test="import-activity-proposal-reason"]').text()).toBe(
+      'Show Razzmatazz termina a las 23:00'
+    )
+    expect(w.get('[data-test="import-activity-title"]').classes()).toContain('line-through')
+    await w.get('[data-test="import-activity-restore"]').trigger('click')
+    expect(w.emitted('patch')?.[0]).toEqual([
+      { client_id: 'p:flight_arrival_transfer:a1', action: 'create' },
+    ])
+  })
+
+  it('el check-in por definir pide acción y dice que falta el hotel', () => {
+    const w = mountRow({ row: proposalRow({}, { checkin: true }) })
+    expect(w.get('li').attributes('data-needs-action')).toBe('true')
+    expect(w.get('[data-issue="hotel_name_missing"]').text()).toBe(
+      'Falta el hotel: escríbelo u omite la fila'
+    )
+    expect(w.get('[data-test="import-activity-proposal-reason"]').text()).toBe(
+      'Llegas a BCN a las 11:45 y no hay hotel para esa noche'
+    )
   })
 })

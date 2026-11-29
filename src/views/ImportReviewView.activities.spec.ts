@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
-import { activityRow, importJob, notificationsPreview, teamRow } from '@/test/importJobs'
+import { activityRow, importJob, notificationsPreview, proposalRow, teamRow } from '@/test/importJobs'
 import { activityJob, calendarCancelledRow, calendarChangedRow } from '@/test/importActivities'
 import { stubMatchMedia } from '@/test/reminders'
 import { useActivitiesStore } from '@/stores/activities'
@@ -549,5 +549,93 @@ describe('ImportReviewView · móvil (F5a)', () => {
     ])
     expect(w2.find('[data-test="import-undo"]').exists()).toBe(false)
     w2.unmount()
+  })
+})
+
+describe('ImportReviewView · propuestas de Giras (fase 1)', () => {
+  const transfer = proposalRow()
+  const departure = proposalRow({ client_id: 'p:flight_departure_transfer:a1' })
+  const skipAll = (rows: ReturnType<typeof proposalRow>[]) =>
+    rows.map((r) => (r.client_id.startsWith('p:') ? { ...r, action: 'skip' as const } : r))
+
+  it('"Descartar todas" manda un solo PATCH con las propuestas y pinta la respuesta', async () => {
+    const rows = [activityRow(), transfer, departure]
+    const log = setupFetch(activityJob(rows), (c) =>
+      c.method === 'PATCH' ? jsonResponse(activityJob(skipAll(rows))) : undefined
+    )
+    const w = await mountView()
+    await w.get('[data-test="import-proposals-discard-all"]').trigger('click')
+    await flushPromises()
+    const patches = log.filter((c) => c.method === 'PATCH')
+    expect(patches).toHaveLength(1)
+    expect(patches[0].path).toBe('/integrations/import-jobs/J1/draft/')
+    expect(patches[0].body).toEqual({
+      rows: [
+        { client_id: 'p:flight_arrival_transfer:a1', action: 'skip' },
+        { client_id: 'p:flight_departure_transfer:a1', action: 'skip' },
+      ],
+    })
+    expect(w.get('[data-test="import-proposals-restore-all"]').text()).toBe('Recuperar todas (2)')
+    expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
+  })
+
+  it('con 301 propuestas, dos PATCH en secuencia (300 + 1) y las filas en guardado hasta el final', async () => {
+    const many = Array.from({ length: 301 }, (_, i) =>
+      proposalRow({ client_id: `p:flight_arrival_transfer:a${i + 1}` })
+    )
+    let release: (() => void) | null = null
+    let inFlight = 0
+    let maxInFlight = 0
+    const log = setupFetch(activityJob(many), async (c) => {
+      if (c.method !== 'PATCH') return undefined
+      inFlight++
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      if (!release) await new Promise<void>((r) => (release = r))
+      inFlight--
+      return jsonResponse(activityJob(many))
+    })
+    const w = await mountView()
+    await w.get('[data-test="import-proposals-discard-all"]').trigger('click')
+    await flushPromises()
+    // Primer trozo en vuelo: el segundo aún no ha salido y las acciones están desactivadas.
+    expect(log.filter((c) => c.method === 'PATCH')).toHaveLength(1)
+    expect(w.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeDefined()
+    release!()
+    await flushPromises()
+    const patches = log.filter((c) => c.method === 'PATCH')
+    expect(patches.map((c) => (c.body?.rows as unknown[]).length)).toEqual([300, 1])
+    expect(maxInFlight).toBe(1)
+    expect((patches[1].body?.rows as { client_id: string }[])[0].client_id).toBe(
+      'p:flight_arrival_transfer:a301'
+    )
+    expect(w.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('un error pinta la alerta de propuestas y no rompe la cola; el siguiente intento la limpia', async () => {
+    const rows = [activityRow(), transfer, departure]
+    let fail = true
+    const log = setupFetch(activityJob(rows), (c) => {
+      if (c.method !== 'PATCH') return undefined
+      if (fail) {
+        fail = false
+        return jsonResponse({ detail: 'Fila desconocida', code: 'unknown_row' }, 400)
+      }
+      return jsonResponse(activityJob(skipAll(rows)))
+    })
+    const w = await mountView()
+    await w.get('[data-test="import-proposals-discard-all"]').trigger('click')
+    await flushPromises()
+    const alert = w.get('[data-test="import-proposals-error"]')
+    expect(alert.attributes('role')).toBe('alert')
+    expect(alert.text()).toBe(
+      'No hemos podido guardar el cambio en las propuestas. Inténtalo de nuevo.'
+    )
+    expect(alert.text()).not.toContain('unknown_row')
+    // La cola sigue: el reintento sale y, bien, quita la alerta.
+    await w.get('[data-test="import-proposals-discard-all"]').trigger('click')
+    await flushPromises()
+    expect(log.filter((c) => c.method === 'PATCH')).toHaveLength(2)
+    expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-proposals-restore-all"]').exists()).toBe(true)
   })
 })

@@ -331,3 +331,38 @@ describe('ImportConfirmBar (F5a, móvil)', () => {
     expect(w.get('[data-test="import-confirm-bar"]').find('[data-test="slot-notice"]').exists()).toBe(true)
   })
 })
+
+describe('ImportConfirmBar · propuestas de Giras', () => {
+  const activities = {
+    total: 30,
+    to_create: 25,
+    to_replace: 0,
+    to_skip: 5,
+    needs_action: 0,
+    duplicates: 0,
+    possible_duplicates: 0,
+    outside_tour: 0,
+    in_past: 0,
+    by_type: {},
+    days: 6,
+  }
+  const text = (a: Record<string, unknown>) =>
+    mount(ImportConfirmBar, {
+      props: { summary: summary({ activities: { ...activities, ...a } }), canConfirm: true },
+      global: { plugins: [i18n] },
+    })
+      .get('[data-test="import-confirm-summary-all"]')
+      .text()
+
+  it('"· de ellas, N propuestas por Giras" con proposals_to_create > 0', () => {
+    expect(text({ proposals: 20, proposals_to_create: 18 })).toBe(
+      'Contactos nuevos: 3 · Actividades nuevas: 25 · Sustituidas: 0 · Omitidas: 5 · de ellas, 18 propuestas por Giras'
+    )
+    expect(text({ proposals_to_create: 1 })).toContain('· de ellas, 1 propuesta por Giras')
+  })
+
+  it('nada con 0 o sin la clave (job antiguo)', () => {
+    expect(text({ proposals_to_create: 0 })).not.toContain('Giras')
+    expect(text({})).not.toContain('Giras')
+  })
+})

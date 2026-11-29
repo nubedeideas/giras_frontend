@@ -59,3 +59,19 @@ describe('ImportWhatsappEstimate', () => {
     )
   })
 })
+
+describe('ImportWhatsappEstimate · propuestas de Giras', () => {
+  const proposalsLine = (estimate: Estimate) => {
+    const w = mount(ImportWhatsappEstimate, { props: { estimate }, global: { plugins: [i18n] } })
+    const p = w.find('[data-test="import-wa-estimate-proposals"]')
+    return p.exists() ? p.text() : null
+  }
+
+  it('la línea de propuestas solo con proposals.total > 0', () => {
+    expect(proposalsLine(est({ proposals: { activities: 9, total: 36 } }))).toBe(
+      'De ellos, unos 36 por las propuestas de Giras (9)'
+    )
+    expect(proposalsLine(est({ proposals: { activities: 3, total: 0 } }))).toBeNull()
+    expect(proposalsLine(est())).toBeNull()
+  })
+})

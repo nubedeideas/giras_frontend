@@ -462,3 +462,29 @@ describe('ImportResultSummary · hoja de Google (F4)', () => {
     expect(w.find('[data-test="import-result-linked"]').exists()).toBe(false)
   })
 })
+
+describe('ImportResultSummary · propuestas de Giras', () => {
+  const mountWith = (o: Partial<ImportResult>) =>
+    mount(ImportResultSummary, {
+      props: {
+        job: {
+          result: { ...result, activities_created: 12, activities_replaced: 0, activities_skipped: 1, ...o },
+          team_group: null,
+        },
+      },
+      global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } },
+    })
+
+  it('la línea con proposals_created; nada con 0 o sin la clave', () => {
+    expect(mountWith({ proposals_created: 7 }).get('[data-test="import-result-proposals"]').text()).toBe(
+      'De ellas, 7 propuestas por Giras'
+    )
+    expect(mountWith({ proposals_created: 1 }).get('[data-test="import-result-proposals"]').text()).toBe(
+      'De ellas, 1 propuesta por Giras'
+    )
+    expect(mountWith({ proposals_created: 0 }).find('[data-test="import-result-proposals"]').exists()).toBe(
+      false
+    )
+    expect(mountWith({}).find('[data-test="import-result-proposals"]').exists()).toBe(false)
+  })
+})
