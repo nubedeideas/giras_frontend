@@ -35,6 +35,7 @@ import ImportDropModal from '@/components/import/ImportDropModal.vue'
 import ImportMatchResolver from '@/components/import/ImportMatchResolver.vue'
 import ImportNotificationsPreview from '@/components/import/ImportNotificationsPreview.vue'
 import ImportProgress from '@/components/import/ImportProgress.vue'
+import ImportReextractCost from '@/components/import/ImportReextractCost.vue'
 import ImportReextractModal from '@/components/import/ImportReextractModal.vue'
 import ImportResultSummary from '@/components/import/ImportResultSummary.vue'
 import ImportTeamRowEditor from '@/components/import/ImportTeamRowEditor.vue'
@@ -70,6 +71,9 @@ import {
   apiErrorRows,
   canConfirm,
   canReextractJob,
+  reextractLimitReached,
+  reextractOffered,
+  reextractRemaining,
   isLiveSourceJob,
   isSheetJob,
   detectedActivities,
@@ -876,6 +880,15 @@ function onProcessed(j: ImportJob) {
 const isAdmin = computed(() => jobTour.value?.current_user_is_admin !== false)
 /** "Volver a leer": `file`/`text`/`sheet_sync`, admin, sin relectura en curso y bajo el máximo. */
 const reextractEnabled = computed(() => canReextractJob(job.value, isAdmin.value))
+/** El botón de la cabecera sale aunque se hayan agotado las relecturas (deshabilitado, con aviso). */
+const reextractShown = computed(() => reextractOffered(job.value, isAdmin.value))
+const reextractExhausted = computed(() => reextractLimitReached(job.value?.reextract))
+/** "Te quedan N relecturas" (sin importes: el coste solo lo ve el Super Admin). */
+const reextractLeftText = computed(() => {
+  if (reextractExhausted.value) return t('importer.reextract.limitReached')
+  const n = reextractRemaining(job.value?.reextract)
+  return t('importer.reextract.remaining', { n }, n)
+})
 /** El job en proceso es una relectura (no la primera lectura). */
 const reextractRunning = computed(
   () => job.value?.status === 'extracting' && !!job.value?.reextract?.running
@@ -964,9 +977,16 @@ async function sendReextract(
     return true
   } catch (e) {
     if (uuid !== jobUuid.value) return false
-    const { key, params } = reextractErrorText(e, job.value?.reextract?.max ?? null)
+    const r = job.value?.reextract
+    const { key, params } = reextractErrorText(e, r?.max ?? null, r?.max_attempts ?? null)
     onError(t(key, params))
-    const reload = ['job_not_ready', 'reextract_limit', 'second_pass_unavailable']
+    const reload = [
+      'job_not_ready',
+      'reextract_limit',
+      'reextract_attempts_limit',
+      'reextract_budget_exhausted',
+      'second_pass_unavailable',
+    ]
     if (reload.some((c) => apiErrorCodes(e).includes(c))) await refresh()
     return false
   } finally {
@@ -1151,30 +1171,38 @@ watch(state, (s) => {
               <h1 class="text-[20px] font-bold text-ink">
                 {{ t('importer.title') }}
               </h1>
-              <button
-                v-if="reextractEnabled"
-                type="button"
-                class="inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-0 px-1 text-[14px] font-medium text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                :disabled="busy || reextractSending"
-                data-test="import-reextract-open"
-                @click="openReextract({ scope: 'all', clientIds: [] })"
+              <div
+                v-if="reextractShown"
+                class="flex flex-wrap items-center gap-x-2"
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
+                <span
+                  class="text-[13px] text-ink-2"
+                  data-test="import-reextract-left"
+                >{{ reextractLeftText }}</span>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-0 px-1 text-[14px] font-medium text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  :disabled="busy || reextractSending || reextractExhausted"
+                  data-test="import-reextract-open"
+                  @click="openReextract({ scope: 'all', clientIds: [] })"
                 >
-                  <polyline points="23 4 23 10 17 10" />
-                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                </svg>
-                {{ t('importer.reextract.open') }}
-              </button>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  {{ t('importer.reextract.open') }}
+                </button>
+              </div>
             </div>
             <p
               v-if="calendar"
@@ -1277,6 +1305,11 @@ watch(state, (s) => {
               {{ t('importer.secondPass.action') }}
             </BtnSecondary>
           </div>
+
+          <ImportReextractCost
+            :reextract="job.reextract"
+            :timezone="tourTimezone"
+          />
 
           <ImportDeferredNotice :job="job" />
 

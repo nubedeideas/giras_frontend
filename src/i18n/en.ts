@@ -3250,6 +3250,7 @@ export default {
       ics_classification_unavailable: "We couldn't classify the events: check each one's type.",
       reextract_failed: "We couldn't read it again. Your review is as you left it",
       second_pass_truncated: 'We only read part of it more carefully',
+      reextract_truncated: 'We read part of it again; the rest stayed as it was',
     },
     drop: {
       title: 'Drop your Excel, CSV, PDF or photos here, or several at once',
@@ -3602,6 +3603,24 @@ export default {
       throttled: 'Wait a moment before trying again',
       unknownRow: "That row can't be read again. Reload the page.",
       unsaved: "Some changes weren't saved. Check them before reading again",
+      remaining: 'You have {n} re-read left for this document | You have {n} re-reads left for this document',
+      limitReached: "You've reached the re-read limit for this document",
+    },
+    // Re-read costs: only the Super Admin sees them.
+    reextractCost: {
+      title: 'Re-read costs · Super Admin',
+      last: 'Last re-read',
+      total: 'Document total',
+      left: 'Budget left',
+      usd: '{amount} USD',
+      history: 'History ({n})',
+      rows: '{n} row | {n} rows',
+      calls: '{n} call | {n} calls',
+      outcome: {
+        ok: 'Complete',
+        truncated: 'Cut at the cap',
+        failed: 'Failed',
+      },
     },
     secondPass: {
       title: "{n} row wasn't read well | {n} rows weren't read well",
@@ -3684,6 +3703,8 @@ export default {
       // F5b-2: read again and second pass.
       reextract_not_supported: "Calendar dates aren't re-read: fix them in the row",
       reextract_limit: "You've already re-read this import {max} times",
+      reextract_budget_exhausted: "You've reached the re-read limit for this document",
+      reextract_attempts_limit: "You've already tried to re-read this document {max} times",
       sources_gone: 'The file is no longer available',
       second_pass_unavailable: 'Reading more carefully is no longer available',
       hints_required: 'Give at least one hint',

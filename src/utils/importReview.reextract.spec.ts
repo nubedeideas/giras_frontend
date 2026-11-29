@@ -5,6 +5,9 @@ import { calendarActivityRow, calendarCancelledRow } from '@/test/importActiviti
 import type { ImportJobReextract } from '@/composables/useImportJobs'
 import {
   canReextractJob,
+  reextractLimitReached,
+  reextractOffered,
+  reextractRemaining,
   isReextractableRow,
   reextractableIds,
   reextractErrorText,
@@ -121,5 +124,35 @@ describe('reextractErrorText', () => {
     )
     expect(reextractErrorText(new ApiError(429, { detail: 'Throttled' })).key).toBe('importer.reextract.throttled')
     expect(reextractErrorText(new Error('x')).key).toBe('importer.errors.generic')
+  })
+})
+
+describe('topes de gasto', () => {
+  it('límite por máximo, presupuesto o intentos; restantes = max - count', () => {
+    expect(reextractLimitReached(reextract())).toBe(false)
+    expect(reextractLimitReached(reextract({ count: 3 }))).toBe(true)
+    expect(reextractLimitReached(reextract({ budget_exhausted: true }))).toBe(true)
+    expect(reextractLimitReached(reextract({ attempts: 4, max_attempts: 4 }))).toBe(true)
+    expect(reextractLimitReached(reextract({ attempts: 3, max_attempts: 4 }))).toBe(false)
+    expect(reextractRemaining(reextract({ count: 1 }))).toBe(2)
+    expect(reextractRemaining(reextract({ count: 5 }))).toBe(0)
+    // Se ofrece (deshabilitado) aunque esté agotado; no se puede lanzar.
+    const job = importJob({ reextract: reextract({ budget_exhausted: true }) })
+    expect(reextractOffered(job, true)).toBe(true)
+    expect(canReextractJob(job, true)).toBe(false)
+  })
+
+  it('errores nuevos: presupuesto agotado e intentos con details.max o el del job', () => {
+    expect(reextractErrorText(wrapped(400, { code: ['reextract_budget_exhausted'] })).key).toBe(
+      'importer.errors.reextract_budget_exhausted'
+    )
+    expect(reextractErrorText(wrapped(400, { code: ['reextract_attempts_limit'], max: 6 }))).toEqual({
+      key: 'importer.errors.reextract_attempts_limit',
+      params: { max: 6 },
+    })
+    expect(reextractErrorText(wrapped(400, { code: ['reextract_attempts_limit'] }), 3, 8).params).toEqual({
+      max: 8,
+    })
+    expect(warningKey('reextract_truncated')).toBe('importer.warnings.reextract_truncated')
   })
 })

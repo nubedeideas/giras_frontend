@@ -638,6 +638,7 @@ const WARNING_CODES = new Set([
   // F5b-2
   'reextract_failed',
   'second_pass_truncated',
+  'reextract_truncated',
 ])
 
 /** Clave i18n de un aviso del borrador (`importer.warnings.*`) o `null` si no tiene texto propio. */
@@ -788,6 +789,8 @@ const ERROR_CODES = new Set([
   // POST reextract/ (F5b-2 §3.6.1)
   'reextract_not_supported',
   'reextract_limit',
+  'reextract_budget_exhausted',
+  'reextract_attempts_limit',
   'hints_required',
   'second_pass_unavailable',
   'sources_gone',
@@ -922,19 +925,38 @@ export function hasIcs(files: Pick<File, 'name' | 'type'>[]): boolean {
 // ─── Relectura (F5b-2 §4.5) ───────────────────────────────────────────────────
 
 /**
- * El job admite "Volver a leer": `file`, `text` o `sheet_sync` (no calendarios, D-F5b-14), `ready`,
- * con `reextract` en el detalle (sin él, el backend aún no lo ofrece), sin relectura en curso y por
- * debajo del máximo. Solo para admins de la gira (`isAdmin`).
+ * "Volver a leer" se ofrece (aunque esté agotado): `file`, `text` o `sheet_sync` (no calendarios,
+ * D-F5b-14), `ready`, con `reextract` en el detalle (sin él, el backend aún no lo ofrece) y sin
+ * relectura en curso. Solo para admins de la gira (`isAdmin`).
  */
-export function canReextractJob(
+export function reextractOffered(
   job: Pick<ImportJob, 'status' | 'source_kind' | 'reextract'> | null | undefined,
   isAdmin: boolean
 ): boolean {
   const r = job?.reextract
   if (!job || !r || !isAdmin) return false
   if (job.status !== 'ready' || r.running) return false
-  if (!IMPORT_REEXTRACT_SOURCE_KINDS.includes(job.source_kind)) return false
-  return r.count < r.max
+  return IMPORT_REEXTRACT_SOURCE_KINDS.includes(job.source_kind)
+}
+
+/** Sin relecturas: máximo alcanzado, presupuesto agotado o intentos agotados. */
+export function reextractLimitReached(r: ImportJob['reextract'] | null | undefined): boolean {
+  if (!r) return false
+  if (r.count >= r.max || r.budget_exhausted) return true
+  return typeof r.max_attempts === 'number' && (r.attempts ?? 0) >= r.max_attempts
+}
+
+/** "Te quedan N relecturas": `max - count`, nunca negativo. */
+export function reextractRemaining(r: ImportJob['reextract'] | null | undefined): number {
+  return r ? Math.max(0, r.max - r.count) : 0
+}
+
+/** Se puede lanzar ya: se ofrece y no ha llegado a ningún límite. */
+export function canReextractJob(
+  job: Pick<ImportJob, 'status' | 'source_kind' | 'reextract'> | null | undefined,
+  isAdmin: boolean
+): boolean {
+  return reextractOffered(job, isAdmin) && !reextractLimitReached(job?.reextract)
 }
 
 /**
@@ -979,10 +1001,12 @@ export function reextractFailed(job: Pick<ImportJob, 'reextract' | 'draft'> | nu
 /** Error de `reextract` como clave i18n con parámetros (nunca el código crudo). */
 export function reextractErrorText(
   e: unknown,
-  fallbackMax: number | null = null
+  fallbackMax: number | null = null,
+  fallbackMaxAttempts: number | null = null
 ): { key: string; params: Record<string, string | number> } {
   const codes = apiErrorCodes(e)
-  if (codes.includes('reextract_limit')) {
+  const limit = ['reextract_limit', 'reextract_attempts_limit'].find((c) => codes.includes(c))
+  if (limit) {
     let max: unknown = null
     if (e instanceof ApiError && e.fieldErrors) {
       const details = (e.fieldErrors as Record<string, unknown>).details
@@ -992,8 +1016,8 @@ export function reextractErrorText(
       max ??= (e.fieldErrors as Record<string, unknown>).max
     }
     if (Array.isArray(max)) max = max[0]
-    const n = Number(max ?? fallbackMax)
-    return { key: 'importer.errors.reextract_limit', params: { max: Number.isFinite(n) ? n : '' } }
+    const n = Number(max ?? (limit === 'reextract_limit' ? fallbackMax : fallbackMaxAttempts))
+    return { key: `importer.errors.${limit}`, params: { max: Number.isFinite(n) ? n : '' } }
   }
   if (codes.includes('unknown_row')) return { key: 'importer.reextract.unknownRow', params: {} }
   const key = importErrorKey(e)

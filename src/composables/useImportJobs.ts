@@ -338,6 +338,8 @@ export type ImportWarningCode =
   // por el tope de coste.
   | 'reextract_failed'
   | 'second_pass_truncated'
+  // Topes de gasto: la relectura se cortó por el tope de coste; aplicó lo leído y dejó el resto.
+  | 'reextract_truncated'
 
 /** Aviso de `draft.warnings[]` (§3.5.2): código con parámetros opcionales. */
 export interface ImportWarning {
@@ -906,13 +908,43 @@ export interface ImportReextractPayload {
   second_pass?: boolean
 }
 
-/** `reextract` del detalle (§3.8). `running` = `extracting` con la relectura sin terminar. */
+/** Entrada de `reextract.history` (solo superuser): una relectura con su coste. */
+export interface ImportReextractHistoryEntry {
+  id: string
+  /** ISO UTC. */
+  at: string
+  scope: ImportReextractScope
+  rows_requested: number
+  calls: number
+  cost_usd: number
+  model: string
+  outcome: 'ok' | 'truncated' | 'failed'
+  /** Código interno del motivo; no se pinta en crudo. */
+  reason?: string
+}
+
+/**
+ * `reextract` del detalle (§3.8). `running` = `extracting` con la relectura sin terminar.
+ * Topes de gasto (pedido de Oscar, 2026-11-29): `attempts`/`max_attempts` (intentos, también los
+ * fallidos) y `budget_exhausted` para todos; los importes y el historial solo llegan a superusers
+ * (el backend omite las claves). Opcionales hasta el deploy.
+ */
 export interface ImportJobReextract {
   count: number
   max: number
   running: boolean
   last_at: string | null
   failed: boolean
+  attempts?: number
+  max_attempts?: number
+  budget_exhausted?: boolean
+  // Solo superuser.
+  last_cost_usd?: number | null
+  total_cost_usd?: number
+  budget_usd?: number
+  budget_left_usd?: number
+  /** Máx. 10 entradas. */
+  history?: ImportReextractHistoryEntry[]
 }
 
 /** Por qué se ofrece la segunda pasada (§3.7). */
@@ -1208,7 +1240,8 @@ export function previewImportNotifications(
  * Vuelve a leer filas, un día o todo el documento con pistas, o lanza la segunda pasada (F5b-2).
  * Responde 202 con el detalle en `extracting` (`reextract.running`); el front sondea hasta `ready`.
  * 400 `invalid_value`, `reextract_not_supported`, `unknown_row`, `hints_required`, `reextract_limit`,
- * `second_pass_unavailable`; 409 `job_not_ready`, `sources_gone`; 429 (throttle).
+ * `second_pass_unavailable`, `reextract_budget_exhausted`, `reextract_attempts_limit` (`details.max`);
+ * 409 `job_not_ready`, `sources_gone`; 429 (throttle).
  */
 export function reextractImportJob(uuid: string, body: ImportReextractPayload): Promise<ImportJob> {
   return apiClient.post<ImportJob>(`${BASE}${uuid}/reextract/`, body)

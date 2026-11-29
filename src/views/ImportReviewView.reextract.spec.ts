@@ -8,6 +8,7 @@ import { activityRow, teamRow } from '@/test/importJobs'
 import { activityJob } from '@/test/importActivities'
 import { stubMatchMedia } from '@/test/reminders'
 import type { ImportJob, ImportJobReextract, ImportSecondPass } from '@/composables/useImportJobs'
+import { useAuthStore } from '@/stores/auth'
 import ImportReviewView from './ImportReviewView.vue'
 
 // F5b-2 §4.5, §6.4: "Volver a leer" (cabecera, fila, día), progreso "Volviendo a leer…" con sondeo
@@ -118,9 +119,14 @@ describe('ImportReviewView · volver a leer', () => {
     expect(w.find('[data-test="import-reextract-open"]').exists()).toBe(false)
     expect(w.find('[data-test="import-activity-reextract"]').exists()).toBe(false)
 
+    // En el tope: el botón sigue, deshabilitado y con el aviso; sin acciones por fila.
     setupFetch([readyJob({ reextract: reextract({ count: 3 }) })])
     w = await mountView()
-    expect(w.find('[data-test="import-reextract-open"]').exists()).toBe(false)
+    expect(w.get('[data-test="import-reextract-open"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="import-reextract-left"]').text()).toBe(
+      'Has llegado al límite de relecturas de este documento'
+    )
+    expect(w.find('[data-test="import-activity-reextract"]').exists()).toBe(false)
 
     // Backend sin F5b-2: el detalle no trae `reextract`.
     setupFetch([readyJob({ reextract: undefined })])
@@ -374,5 +380,115 @@ describe('ImportReviewView · segunda pasada', () => {
     await w.get('[data-test="import-second-pass-action"]').trigger('click')
     await flushPromises()
     expect(w.get('[data-test="import-second-pass-error"]').text()).toBe('Ya no se puede leer con más precisión')
+  })
+})
+
+describe('ImportReviewView · topes de gasto de las relecturas', () => {
+  const costly = (o: Partial<ImportJobReextract> = {}) =>
+    reextract({
+      count: 1,
+      attempts: 1,
+      max_attempts: 5,
+      budget_exhausted: false,
+      last_cost_usd: 0.0542,
+      total_cost_usd: 0.0542,
+      budget_usd: 0.5,
+      budget_left_usd: 0.4458,
+      history: [
+        {
+          id: 'r1',
+          at: '2026-11-29T09:00:00Z',
+          scope: 'rows',
+          rows_requested: 3,
+          calls: 2,
+          cost_usd: 0.0542,
+          model: 'gemini-3.5-flash-lite',
+          outcome: 'truncated',
+          reason: 'cost_cap',
+        },
+      ],
+      ...o,
+    })
+
+  it('el TM ve cuántas relecturas le quedan y ningún importe, aunque lleguen las claves', async () => {
+    setupFetch([readyJob({ reextract: costly() })])
+    const w = await mountView()
+    expect(w.get('[data-test="import-reextract-left"]').text()).toBe(
+      'Te quedan 2 relecturas en este documento'
+    )
+    expect(w.find('[data-test="import-reextract-cost"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('USD')
+    expect(w.text()).not.toContain('0.054')
+  })
+
+  it('el Super Admin ve el coste (3 decimales) y el historial plegable', async () => {
+    useAuthStore().user = { is_superuser: true } as never
+    setupFetch([readyJob({ reextract: costly() })])
+    const w = await mountView()
+    const block = w.get('[data-test="import-reextract-cost"]')
+    expect(block.get('[data-test="reextract-cost-last"]').text()).toBe('0.054 USD')
+    expect(block.get('[data-test="reextract-cost-last"]').classes()).toEqual(
+      expect.arrayContaining(['font-time', 'tnum'])
+    )
+    expect(block.get('[data-test="reextract-cost-total"]').text()).toBe('0.054 USD')
+    expect(block.get('[data-test="reextract-cost-left"]').text()).toBe('0.446 USD / 0.500 USD')
+    expect(block.find('[data-test="reextract-cost-history"]').exists()).toBe(false)
+    await block.get('[data-test="reextract-cost-toggle"]').trigger('click')
+    const entry = block.get('[data-history="r1"]').text()
+    expect(entry).toContain('3 filas')
+    expect(entry).toContain('2 llamadas')
+    expect(entry).toContain('gemini-3.5-flash-lite')
+    expect(entry).toContain('Cortada por el tope')
+    expect(entry).not.toContain('cost_cap')
+  })
+
+  it('Super Admin sin las claves de coste: no se pinta nada', async () => {
+    useAuthStore().user = { is_superuser: true } as never
+    setupFetch([readyJob()])
+    expect((await mountView()).find('[data-test="import-reextract-cost"]').exists()).toBe(false)
+  })
+
+  it('budget_exhausted o intentos agotados: botón deshabilitado con el aviso', async () => {
+    for (const r of [reextract({ budget_exhausted: true }), reextract({ attempts: 5, max_attempts: 5 })]) {
+      setupFetch([readyJob({ reextract: r })])
+      const w = await mountView()
+      expect(w.get('[data-test="import-reextract-open"]').attributes('disabled')).toBeDefined()
+      expect(w.get('[data-test="import-reextract-left"]').text()).toBe(
+        'Has llegado al límite de relecturas de este documento'
+      )
+      expect(w.find('[data-test="import-day-reextract"]').exists()).toBe(false)
+    }
+  })
+
+  it('errores nuevos traducidos y aviso reextract_truncated', async () => {
+    const err = (code: string, extra: Record<string, unknown> = {}) =>
+      jsonResponse(
+        { success: false, error: { message: 'x', status_code: 400, details: { code: [code], ...extra } } },
+        400
+      )
+    let res = err('reextract_budget_exhausted')
+    setupFetch([readyJob({ reextract: costly({ max_attempts: 5 }) })], () => res)
+    const w = await mountView()
+    await w.get('[data-test="import-reextract-open"]').trigger('click')
+    await w.get('[data-test="reextract-place"]').setValue('Madrid')
+    await w.get('form[data-test="reextract-modal"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="reextract-error"]').text()).toBe(
+      'Has llegado al límite de relecturas de este documento'
+    )
+    res = err('reextract_attempts_limit', { max: 5 })
+    await w.get('form[data-test="reextract-modal"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="reextract-error"]').text()).toBe(
+      'Ya has intentado volver a leer este documento 5 veces'
+    )
+    expect(w.text()).not.toContain('reextract_')
+
+    const truncated = readyJob()
+    truncated.draft.warnings = [{ code: 'reextract_truncated' }]
+    setupFetch([truncated])
+    expect((await mountView()).get('[data-test="import-warnings"]').text()).toContain(
+      'Hemos vuelto a leer una parte; el resto se ha quedado como estaba'
+    )
   })
 })

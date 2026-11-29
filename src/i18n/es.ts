@@ -3273,6 +3273,7 @@ export default {
       ics_classification_unavailable: 'No hemos podido clasificar los eventos: revisa el tipo de cada uno.',
       reextract_failed: 'No hemos podido volver a leerlo. Tu revisión está como la dejaste',
       second_pass_truncated: 'Hemos leído con más precisión solo una parte',
+      reextract_truncated: 'Hemos vuelto a leer una parte; el resto se ha quedado como estaba',
     },
     drop: {
       title: 'Arrastra aquí tu Excel, CSV, PDF o fotos, o varios a la vez',
@@ -3625,6 +3626,25 @@ export default {
       throttled: 'Espera un momento antes de volver a intentarlo',
       unknownRow: 'Esa fila ya no se puede volver a leer. Recarga la página.',
       unsaved: 'Hay cambios que no se han guardado. Revísalos antes de volver a leer',
+      remaining:
+        'Te queda {n} relectura en este documento | Te quedan {n} relecturas en este documento',
+      limitReached: 'Has llegado al límite de relecturas de este documento',
+    },
+    // Coste de las relecturas: solo lo ve el Super Admin.
+    reextractCost: {
+      title: 'Coste de las relecturas · Super Admin',
+      last: 'Última relectura',
+      total: 'Total del documento',
+      left: 'Presupuesto que queda',
+      usd: '{amount} USD',
+      history: 'Historial ({n})',
+      rows: '{n} fila | {n} filas',
+      calls: '{n} llamada | {n} llamadas',
+      outcome: {
+        ok: 'Completa',
+        truncated: 'Cortada por el tope',
+        failed: 'Fallida',
+      },
     },
     secondPass: {
       title: 'Hay {n} fila que no hemos leído bien | Hay {n} filas que no hemos leído bien',
@@ -3707,6 +3727,8 @@ export default {
       // F5b-2: volver a leer y segunda pasada.
       reextract_not_supported: 'Las fechas de un calendario no se vuelven a leer: corrígelas en la fila',
       reextract_limit: 'Ya has vuelto a leer esta importación {max} veces',
+      reextract_budget_exhausted: 'Has llegado al límite de relecturas de este documento',
+      reextract_attempts_limit: 'Ya has intentado volver a leer este documento {max} veces',
       sources_gone: 'El archivo ya no está disponible',
       second_pass_unavailable: 'Ya no se puede leer con más precisión',
       hints_required: 'Indica al menos una pista',
