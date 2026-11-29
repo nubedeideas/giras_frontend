@@ -2,7 +2,6 @@ import { DateTime } from 'luxon'
 import type { NotificationListItem } from '@/composables/useNotifications'
 
 export const SHOW_DAY_ALERT_TYPE = 'show_day_alert'
-export const SHOW_DAY_AGENDA_TYPE = 'show_day_agenda'
 
 /** Código de `ActivityType` que identifica un show (el backend filtra por `code`). */
 export const SHOW_ACTIVITY_CODE = 'show'

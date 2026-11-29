@@ -174,36 +174,6 @@ export interface Tour {
   spotify_synced_at?: string
 }
 
-export interface CalendarEvent {
-  id: number
-  name: string
-  date: string
-  isoDate: string
-  loc: string
-  color: string
-  sel: boolean
-  tourId?: number
-}
-
-export interface NewTourForm {
-  name: string
-  artist_name: string
-  description?: string
-  genre?: string
-  start_date: string
-  end_date: string
-  budget?: string
-  currency: string
-  team_size?: number
-  notes?: string
-  color?: string        // frontend-only
-  spotify_artist_id?: string
-  spotify_artist_url?: string
-  spotify_image_url?: string
-  spotify_followers?: number
-  spotify_synced_at?: string
-}
-
 export interface DayCell {
   isoDate: string
   dayNum: number

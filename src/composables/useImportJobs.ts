@@ -969,8 +969,6 @@ export interface ImportRowFields {
   in_group: boolean
 }
 
-export type ImportTeamRowFields = ImportRowFields
-
 /** `PATCH draft/` de una fila de equipo (`client_id` `t…`). */
 export interface ImportTeamRowPatch {
   client_id: string

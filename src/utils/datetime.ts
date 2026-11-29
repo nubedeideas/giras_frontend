@@ -115,12 +115,3 @@ export function formatInZoneShort(iso: string | null | undefined, zone: string):
   const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
   return `${dt.day} ${months[dt.month - 1]} ${dt.year} · ${dt.toFormat('HH:mm')}`
 }
-
-/**
- * Devuelve el offset legible de una zona en un momento dado.
- * Ej: "America/Mexico_City" → "GMT-6"
- */
-export function zoneOffset(zone: string): string {
-  const dt = DateTime.now().setZone(zone)
-  return 'GMT' + dt.toFormat('ZZ').replace(':00', '')
-}

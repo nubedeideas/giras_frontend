@@ -270,11 +270,6 @@ export function shownRemaining(remaining: number | null | undefined): number | n
   return typeof remaining === 'number' && remaining >= 0 ? remaining : null
 }
 
-/** Texto demasiado largo para su `max_length`. */
-export function textTooLong(editable: NoticeEditableKey[], drafts: Record<string, string>) {
-  return editable.some((k) => (drafts[k.key] ?? k.value).length > k.max_length)
-}
-
 function sameList(a: string[] = [], b: string[] = []): boolean {
   if (a.length !== b.length) return false
   const sb = new Set(b)

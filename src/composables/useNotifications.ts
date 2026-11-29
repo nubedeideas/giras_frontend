@@ -1,8 +1,6 @@
 import { apiClient } from '@/utils/apiClient'
 import { toArray } from '@/utils/pagination'
 import type { Paginated } from '@/types'
-import type { Activity } from './useActivities'
-import { formatInZoneShort, browserZone } from '@/utils/datetime'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -172,14 +170,6 @@ export const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   in_app: 'En la app',
 }
 
-export const CHANNEL_ICONS: Record<NotificationChannel, string> = {
-  email: '✉',
-  sms: '📱',
-  whatsapp: '💬',
-  push: '🔔',
-  in_app: '📥',
-}
-
 export const NOTIF_STATUS_LABELS: Record<NotificationStatus, string> = {
   draft: 'Borrador',
   pending: 'Pendiente',
@@ -235,59 +225,6 @@ export const AUTO_CANCEL_REASON_LABELS: Record<string, string> = {
   flight_cancelled: 'Cancelada automáticamente: la aerolínea canceló el vuelo.',
   // Recordatorio que habría salido después del inicio (fix de gnotif, 2026-11-22)
   activity_already_started: 'Cancelada automáticamente: la actividad ya había empezado.',
-}
-
-// ─── WhatsApp variable resolver ───────────────────────────────────────────────
-
-/**
- * Resolves twilio_variables mapping from ActivityType metadata_schema against an Activity.
- *
- * Variable path formats:
- *   field:<field_name>        → activity[field_name]
- *   field:scheduled_at_local  → activity.local_start_time (formatted)
- *   metadata:<key>            → activity.metadata[key]
- *   literal:<text>            → text verbatim
- *
- * Returns resolved variables dict: { "1": "value1", "2": "value2" }
- */
-export function resolveWhatsAppVariables(
-  activity: Activity,
-  twilioVariables: Record<string, string>,
-): Record<string, string> {
-  const resolved: Record<string, string> = {}
-
-  for (const [key, path] of Object.entries(twilioVariables)) {
-    const [type, ...rest] = path.split(':')
-    const arg = rest.join(':')
-
-    if (type === 'field') {
-      if (arg === 'scheduled_at_local') {
-        resolved[key] = activity.local_start_time
-          ? formatLocalDateTime(activity.local_start_time, activity.timezone)
-          : formatUtcDateTime(activity.scheduled_at)
-      } else {
-        const val = (activity as unknown as Record<string, unknown>)[arg]
-        resolved[key] = val != null ? String(val) : ''
-      }
-    } else if (type === 'metadata') {
-      const val = activity.metadata?.[arg]
-      resolved[key] = val != null ? String(val) : ''
-    } else if (type === 'literal') {
-      resolved[key] = arg
-    } else {
-      resolved[key] = ''
-    }
-  }
-
-  return resolved
-}
-
-function formatLocalDateTime(iso: string, zone?: string): string {
-  return formatInZoneShort(iso, zone || browserZone())
-}
-
-function formatUtcDateTime(iso: string): string {
-  return formatInZoneShort(iso, 'UTC')
 }
 
 // ─── Composable ───────────────────────────────────────────────────────────────
