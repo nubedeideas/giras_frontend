@@ -7,21 +7,24 @@
  * el calendario), avisos `ics_*` y origen de la zona `ics`/`ics_calendar`.
  * F4 (2026-11-23-importacion-f4-google-sheets.md §4.2 y §4.4): filas de una hoja de Google (origen
  * pestaña y fila, textos de cambio y retirada de hoja, "se vinculará") y jobs de fuente en vivo.
+ * F5b-2 (2026-11-23-importacion-f5b-reextraer-unificar.md §4.5): qué jobs y filas se pueden volver
+ * a leer, recuento de filas releídas y errores de `reextract`.
  */
 import { DateTime } from 'luxon'
 import { ApiError } from '@/utils/apiClient'
 import { apiErrorCodes } from '@/utils/notificationErrors'
 import type { ActivityType } from '@/composables/useActivityTypes'
-import type {
-  ImportActivityRow,
-  ImportDeferredReason,
-  ImportJob,
-  ImportJobStatus,
-  ImportMatchCandidate,
-  ImportSourceRef,
-  ImportRowAction,
-  ImportTeamRow,
-  ImportTimezoneSource,
+import {
+  IMPORT_REEXTRACT_SOURCE_KINDS,
+  type ImportActivityRow,
+  type ImportDeferredReason,
+  type ImportJob,
+  type ImportJobStatus,
+  type ImportMatchCandidate,
+  type ImportSourceRef,
+  type ImportRowAction,
+  type ImportTeamRow,
+  type ImportTimezoneSource,
 } from '@/composables/useImportJobs'
 
 // ─── Confianza ────────────────────────────────────────────────────────────────
@@ -459,6 +462,8 @@ const ACTIVITY_ISSUES = new Set([
   'checkout_inferred',
   // F5a: fecha de la celda de la hoja (no del texto que leyó la IA), informativo.
   'date_from_cell',
+  // F5b-2: fila editada que la relectura no ha vuelto a encontrar (se conserva), informativo.
+  'reextract_kept',
 ])
 
 /**
@@ -630,6 +635,9 @@ const WARNING_CODES = new Set([
   'ics_series_truncated',
   'ics_cancelled_ignored',
   'ics_classification_unavailable',
+  // F5b-2
+  'reextract_failed',
+  'second_pass_truncated',
 ])
 
 /** Clave i18n de un aviso del borrador (`importer.warnings.*`) o `null` si no tiene texto propio. */
@@ -777,6 +785,13 @@ const ERROR_CODES = new Set([
   // PATCH draft/ del orden de las fechas (F5a §3.3.5)
   'unknown_source',
   'date_order_mixed',
+  // POST reextract/ (F5b-2 §3.6.1)
+  'reextract_not_supported',
+  'reextract_limit',
+  'hints_required',
+  'second_pass_unavailable',
+  'sources_gone',
+  'not_ready',
 ])
 
 /** Errores de validación del archivo (`apps/core/validators.py`, `validate_tour_document_file`). */
@@ -903,4 +918,88 @@ export function validateImportFiles(files: Pick<File, 'name' | 'type' | 'size'>[
 /** Hay algún `.ics` entre los archivos (F3: pista neutra en la subida, ya no "llegará pronto"). */
 export function hasIcs(files: Pick<File, 'name' | 'type'>[]): boolean {
   return files.some((f) => importFileKind(f) === 'ics')
+}
+
+// ─── Relectura (F5b-2 §4.5) ───────────────────────────────────────────────────
+
+/**
+ * El job admite "Volver a leer": `file`, `text` o `sheet_sync` (no calendarios, D-F5b-14), `ready`,
+ * con `reextract` en el detalle (sin él, el backend aún no lo ofrece), sin relectura en curso y por
+ * debajo del máximo. Solo para admins de la gira (`isAdmin`).
+ */
+export function canReextractJob(
+  job: Pick<ImportJob, 'status' | 'source_kind' | 'reextract'> | null | undefined,
+  isAdmin: boolean
+): boolean {
+  const r = job?.reextract
+  if (!job || !r || !isAdmin) return false
+  if (job.status !== 'ready' || r.running) return false
+  if (!IMPORT_REEXTRACT_SOURCE_KINDS.includes(job.source_kind)) return false
+  return r.count < r.max
+}
+
+/**
+ * Fila que se puede volver a leer (C7): `a{n}` o `t{n}` con su propia fila en el documento. Quedan
+ * fuera las derivadas (check-out emparejado `a7o`, propuestas `p:…`), las de calendario y las que
+ * proponen cancelar algo que ya no está en la hoja o el feed.
+ */
+export function isReextractableRow(row: ImportTeamRow | ImportActivityRow): boolean {
+  if ('activity_type_code' in row) {
+    if (!/^a\d+$/.test(row.client_id)) return false
+    if (isCalendarRow(row) || isCalendarCancelRow(row)) return false
+    return !!row.source_ref?.row
+  }
+  return /^t\d+$/.test(row.client_id)
+}
+
+/** `client_id` de las filas de `rows` que se pueden volver a leer, en orden. */
+export function reextractableIds(rows: (ImportTeamRow | ImportActivityRow)[]): string[] {
+  return rows.filter(isReextractableRow).map((r) => r.client_id)
+}
+
+/**
+ * Filas releídas por la última relectura (`detected.reextract.rows`, lista o número) o, si aún no
+ * lo trae, las pedidas (`client_ids`). `null` si no se sabe (relectura de todo sin recuento).
+ */
+export function reextractedRowsCount(job: Pick<ImportJob, 'detected'> | null | undefined): number | null {
+  const d = job?.detected
+  const r = d && 'reextract' in d ? d.reextract : undefined
+  if (!r) return null
+  if (typeof r.rows === 'number') return r.rows
+  if (Array.isArray(r.rows)) return r.rows.length
+  if (r.scope === 'rows' && r.client_ids?.length) return r.client_ids.length
+  return null
+}
+
+/** La última relectura ha fallado (`reextract.failed`, o el aviso `reextract_failed`). */
+export function reextractFailed(job: Pick<ImportJob, 'reextract' | 'draft'> | null | undefined): boolean {
+  if (!job) return false
+  if (job.reextract?.failed) return true
+  return (job.draft?.warnings ?? []).some((w) => w.code === 'reextract_failed')
+}
+
+/** Error de `reextract` como clave i18n con parámetros (nunca el código crudo). */
+export function reextractErrorText(
+  e: unknown,
+  fallbackMax: number | null = null
+): { key: string; params: Record<string, string | number> } {
+  const codes = apiErrorCodes(e)
+  if (codes.includes('reextract_limit')) {
+    let max: unknown = null
+    if (e instanceof ApiError && e.fieldErrors) {
+      const details = (e.fieldErrors as Record<string, unknown>).details
+      if (details && typeof details === 'object' && !Array.isArray(details)) {
+        max = (details as Record<string, unknown>).max
+      }
+      max ??= (e.fieldErrors as Record<string, unknown>).max
+    }
+    if (Array.isArray(max)) max = max[0]
+    const n = Number(max ?? fallbackMax)
+    return { key: 'importer.errors.reextract_limit', params: { max: Number.isFinite(n) ? n : '' } }
+  }
+  if (codes.includes('unknown_row')) return { key: 'importer.reextract.unknownRow', params: {} }
+  if (codes.includes('job_not_ready')) return { key: 'importer.errors.not_ready', params: {} }
+  const key = importErrorKey(e)
+  if (key === 'importer.errors.throttled') return { key: 'importer.reextract.throttled', params: {} }
+  return { key, params: {} }
 }

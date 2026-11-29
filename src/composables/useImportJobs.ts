@@ -5,7 +5,8 @@ import { apiClient, buildQuery } from '@/utils/apiClient'
 // Contrato de /api/integrations/import-jobs/ (spec 2026-11-22-importacion-f1-equipo.md, §3.4.6,
 // §3.5, §3.7 y §5; ampliado con F2 en 2026-11-22-importacion-f2-actividades.md, §3.5.1, §3.5.8,
 // §3.6, §3.7.1, §3.11 y §5; con F3 en 2026-11-23-importacion-f3-ics-ical.md, §4.1 y §5; y con F4
-// en 2026-11-23-importacion-f4-google-sheets.md, §3.6.4, §4.1 y §5).
+// en 2026-11-23-importacion-f4-google-sheets.md, §3.6.4, §4.1 y §5; F5b-2 (relectura y segunda pasada)
+// en 2026-11-23-importacion-f5b-reextraer-unificar.md, §3.6, §3.7, §3.8 y §5).
 // Errores envueltos con `details.code` (`apiErrorCodes`).
 
 export type ImportJobStatus =
@@ -126,6 +127,8 @@ export type ImportRowIssue =
   | 'duplicate_in_draft'
   | 'multiple_people'
   | 'email_invalid'
+  // F5b-2 (§3.6.3): fila editada que la relectura no ha vuelto a encontrar; se conserva.
+  | 'reextract_kept'
 
 export type ImportMatchStatus =
   | 'new'
@@ -286,12 +289,30 @@ export interface ImportDetectedIcal {
   cancelled?: number
 }
 
+/**
+ * F5b-2 (§3.6.1, §3.6.3): última relectura pedida (`detected.reextract`). `done_at` nulo mientras
+ * dura; `rows` (filas releídas) llega al terminar. Las pistas no se leen en el front.
+ */
+export interface ImportDetectedReextract {
+  id: string
+  scope: ImportReextractScope
+  client_ids?: string[]
+  second_pass: boolean
+  at: string
+  done_at: string | null
+  /** Filas releídas: `client_id` o su número (el contrato no cierra el tipo). */
+  rows?: string[] | number
+  failed?: boolean
+}
+
 export interface ImportDetected {
   sources: ImportDetectedSource[]
   /** F2: lo que pidió la entrada al crear el job (`any` por defecto). Ausente en jobs de F1. */
   expected?: ImportExpected
   /** F3: solo en jobs de una suscripción iCal. */
   ical?: ImportDetectedIcal
+  /** F5b-2: solo en jobs que se han vuelto a leer. */
+  reextract?: ImportDetectedReextract
 }
 
 export type ImportWarningCode =
@@ -313,6 +334,10 @@ export type ImportWarningCode =
   | 'ics_series_truncated'
   | 'ics_cancelled_ignored'
   | 'ics_classification_unavailable'
+  // F5b-2 (§3.6.3, §3.7): la relectura falló (borrador sin cambios) o la segunda pasada se cortó
+  // por el tope de coste.
+  | 'reextract_failed'
+  | 'second_pass_truncated'
 
 /** Aviso de `draft.warnings[]` (§3.5.2): código con parámetros opcionales. */
 export interface ImportWarning {
@@ -461,6 +486,8 @@ export type ImportActivityIssue =
   | 'venue_from_show'
   // F5b-1 (§3.5): fila sin fecha que toma la de la fila anterior del grupo (−0,1, a revisar).
   | 'date_from_previous_row'
+  // F5b-2 (§3.6.3): fila editada que la relectura no ha vuelto a encontrar; se conserva (informativo).
+  | 'reextract_kept'
 
 export type ImportActivityMatchStatus =
   | 'new'
@@ -836,6 +863,66 @@ export interface ImportJob extends ImportJobListItem {
    * deploy.
    */
   date_order_live?: ImportDateOrderLive | null
+  /** F5b-2 (§3.7): segunda pasada con un modelo mayor. Opcional hasta el deploy. */
+  second_pass?: ImportSecondPass
+  /** F5b-2 (§3.8): relecturas del job. Opcional hasta el deploy. */
+  reextract?: ImportJobReextract
+}
+
+// ─── Relectura y segunda pasada (F5b-2 §3.6-§3.8) ────────────────────────────
+
+/** `source_kind` en los que se puede volver a leer (D-F5b-14): en calendarios, no. */
+export const IMPORT_REEXTRACT_SOURCE_KINDS: readonly ImportSourceKind[] = ['file', 'text', 'sheet_sync']
+
+export type ImportReextractScope = 'rows' | 'all'
+
+/** Pista "Es un…" (`hints.doc_kind`). */
+export type ImportReextractDocKind = 'itinerary' | 'team' | 'flights_hotels' | 'day_sheet'
+
+export const IMPORT_REEXTRACT_DOC_KINDS: readonly ImportReextractDocKind[] = [
+  'itinerary',
+  'team',
+  'flights_hotels',
+  'day_sheet',
+]
+
+/** Pistas de la relectura (§3.6.2). Todas opcionales; al menos una o `second_pass`. */
+export interface ImportReextractHints {
+  /** En [año de inicio − 1, año de fin + 1] de la gira. */
+  year?: number
+  date_order?: 'dmy' | 'mdy'
+  doc_kind?: ImportReextractDocKind
+  /** Máx. 80 caracteres. */
+  place?: string
+  /** Máx. `IMPORT_HINT_MAX_CHARS` (200 en el front). */
+  text?: string
+}
+
+/** Cuerpo de POST `{uuid}/reextract/` (§3.6.1). `client_ids` solo con `scope=rows`. */
+export interface ImportReextractPayload {
+  scope: ImportReextractScope
+  client_ids?: string[]
+  hints?: ImportReextractHints
+  second_pass?: boolean
+}
+
+/** `reextract` del detalle (§3.8). `running` = `extracting` con la relectura sin terminar. */
+export interface ImportJobReextract {
+  count: number
+  max: number
+  running: boolean
+  last_at: string | null
+  failed: boolean
+}
+
+/** Por qué se ofrece la segunda pasada (§3.7). */
+export type ImportSecondPassReason = 'many_unresolved' | 'truncated' | 'scanned'
+
+/** `second_pass` del detalle (§3.7): se ofrece, nunca se lanza sola, una por job. */
+export interface ImportSecondPass {
+  available: boolean
+  reason: ImportSecondPassReason | null
+  used: boolean
 }
 
 /** Campos editables de una fila de equipo (`PATCH draft/`, §3.4.6). */
@@ -1117,6 +1204,16 @@ export function previewImportNotifications(
   return apiClient.post<ImportNotificationsPreview>(`${BASE}${uuid}/preview-notifications/`, body)
 }
 
+/**
+ * Vuelve a leer filas, un día o todo el documento con pistas, o lanza la segunda pasada (F5b-2).
+ * Responde 202 con el detalle en `extracting` (`reextract.running`); el front sondea hasta `ready`.
+ * 400 `invalid_value`, `reextract_not_supported`, `unknown_row`, `hints_required`, `reextract_limit`,
+ * `second_pass_unavailable`; 409 `job_not_ready`/`not_ready`, `sources_gone`; 429 (throttle).
+ */
+export function reextractImportJob(uuid: string, body: ImportReextractPayload): Promise<ImportJob> {
+  return apiClient.post<ImportJob>(`${BASE}${uuid}/reextract/`, body)
+}
+
 export function discardImportJob(
   uuid: string,
   opts: { deleteDocuments?: boolean } = {}
@@ -1164,5 +1261,7 @@ export function useImportJobs() {
       track(() => previewImportNotifications(uuid, body)),
     discardImportJob: (uuid: string, opts?: { deleteDocuments?: boolean }) =>
       track(() => discardImportJob(uuid, opts)),
+    reextractImportJob: (uuid: string, body: ImportReextractPayload) =>
+      track(() => reextractImportJob(uuid, body)),
   }
 }
