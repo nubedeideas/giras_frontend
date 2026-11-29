@@ -6,6 +6,8 @@
 // F5a (§4.1): el orden de las fechas va por documento (`date_orders`), con su origen en texto
 // secundario, un select por documento si no coinciden, la casilla "Recordar para esta gira/hoja",
 // el aviso de fechas que contradicen lo elegido y "Aplicar a esta revisión" si la gira cambia.
+// F5b-1 (§4.4): el valor vivo llega en el job (`date_order_live`), de la gira o de la hoja
+// vinculada, así que "Aplicar a esta revisión" vale también en hojas.
 import { computed, ref, watch } from 'vue'
 import { DateTime } from 'luxon'
 import { useI18n } from 'vue-i18n'
@@ -15,6 +17,7 @@ import type {
   ImportAssumptions,
   ImportAssumptionsPatch,
   ImportDateOrder,
+  ImportDateOrderLive,
   ImportDateOrderSource,
   ImportWarning,
 } from '@/composables/useImportJobs'
@@ -36,9 +39,12 @@ const props = withDefaults(
     /** F5a: avisos del borrador (`date_order_contradicted`). */
     warnings?: ImportWarning[]
     /**
-     * F5a: orden guardado ahora mismo en la gira (si el front lo conoce). Si ha cambiado desde que
-     * se leyó el job, la barra ofrece "Aplicar a esta revisión".
+     * F5b-1: orden guardado ahora mismo en la gira o en la hoja (`job.date_order_live`). Si ha
+     * cambiado desde que se leyó el job, la barra ofrece "Aplicar a esta revisión". `undefined` =
+     * el backend aún no lo manda: se usa `liveOrder`.
      */
+    dateOrderLive?: ImportDateOrderLive | null
+    /** F5a: orden de la gira del store; respaldo de `dateOrderLive` (solo ámbito gira). */
     liveOrder?: DateOrderSetting | null
   }>(),
   {
@@ -49,6 +55,7 @@ const props = withDefaults(
     error: '',
     sheetJob: false,
     warnings: () => [],
+    dateOrderLive: undefined,
     liveOrder: null,
   }
 )
@@ -163,17 +170,35 @@ const contradictions = computed(() => {
   return list
 })
 
-/** La gira se ha cambiado (p. ej. desde el menú de giras) después de leer este job. */
-const tourChangedTo = computed<ImportDateOrder | null>(() => {
-  const live = props.liveOrder
-  if (rememberScope.value !== 'tour' || !saved.value) return null
-  if (live !== 'dmy' && live !== 'mdy') return null
-  if (live === saved.value.value || (live === dateOrder.value && !mixed.value)) return null
-  return live
+/** Orden vivo y su ámbito: el del job o, si el backend no lo manda, el de la gira del store. */
+const live = computed<ImportDateOrderLive | null>(() => {
+  if (props.dateOrderLive !== undefined) return props.dateOrderLive
+  return props.liveOrder ? { scope: 'tour', value: props.liveOrder } : null
 })
 
-function applyTourOrder() {
-  if (tourChangedTo.value) emit('patch', { date_order: tourChangedTo.value })
+/**
+ * La gira o la hoja se han cambiado (p. ej. desde el menú de giras o desde Ajustes) después de leer
+ * este job. Solo si el ámbito vivo es el de "Recordar" de este job.
+ */
+const liveChangedTo = computed<ImportDateOrder | null>(() => {
+  const l = live.value
+  if (!l || !saved.value || l.scope !== rememberScope.value) return null
+  const v = l.value
+  if (v !== 'dmy' && v !== 'mdy') return null
+  if (v === saved.value.value || (v === dateOrder.value && !mixed.value)) return null
+  return v
+})
+
+const liveChangedText = computed(() => {
+  if (!liveChangedTo.value) return ''
+  const order = orderName(liveChangedTo.value)
+  return live.value?.scope === 'subscription'
+    ? t('importer.dateOrder.sheetChanged', { order })
+    : t('importer.dateOrder.tourChanged', { order })
+})
+
+function applyLiveOrder() {
+  if (liveChangedTo.value) emit('patch', { date_order: liveChangedTo.value })
 }
 
 const defaultZone = computed(() => props.assumptions.default_timezone ?? '')
@@ -455,7 +480,7 @@ const INPUT =
     </div>
 
     <div
-      v-if="saved || contradictions.length || tourChangedTo"
+      v-if="saved || contradictions.length || liveChangedTo"
       :key="`o-${version}`"
       class="flex flex-col gap-1.5"
       data-test="assumption-date-order-extra"
@@ -506,20 +531,20 @@ const INPUT =
       </ul>
 
       <div
-        v-if="tourChangedTo"
+        v-if="liveChangedTo"
         class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm bg-bg-2 border border-line px-3 py-2"
         role="status"
         data-test="assumption-tour-changed"
       >
         <span class="text-[14px] lg:text-[13px] text-ink">
-          {{ t('importer.dateOrder.tourChanged', { order: orderName(tourChangedTo) }) }}
+          {{ liveChangedText }}
         </span>
         <button
           type="button"
           class="min-h-[44px] lg:min-h-0 px-1 text-[14px] lg:text-[13px] font-semibold text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="saving"
           data-test="assumption-apply-tour-order"
-          @click="applyTourOrder"
+          @click="applyLiveOrder"
         >
           {{ t('importer.dateOrder.applyHere') }}
         </button>

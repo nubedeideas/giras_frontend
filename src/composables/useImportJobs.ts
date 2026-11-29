@@ -362,6 +362,16 @@ export interface ImportDateOrderSaved {
   value: DateOrderSetting
 }
 
+/**
+ * F5b-1 (§3.5, D-F5b-10): orden guardado **ahora** en la gira (`Tour.date_order`) o, en jobs
+ * `sheet_sync`, en la hoja vinculada (`SheetSubscription.date_order`), leído en cada respuesta del
+ * detalle. No cambia `date_order_saved` ni el borrador.
+ */
+export interface ImportDateOrderLive {
+  scope: 'tour' | 'subscription'
+  value: DateOrderSetting
+}
+
 export type ImportTimezoneSource =
   | 'iata'
   | 'city'
@@ -444,10 +454,13 @@ export type ImportActivityIssue =
   | 'possible_duplicate'
   // F3: salida de hotel deducida del fin del evento del calendario.
   | 'checkout_inferred'
-  // F5b-1 (§3.5): fecha tomada de la fila anterior (penaliza; `date_source="previous_row"`).
-  | 'date_from_previous_row'
-  // F5b-1 (§3.4): prueba de sonido o montaje que hereda el recinto del show (informativo).
+  // F5a: fecha tomada de la celda de fecha de la hoja (informativo).
+  | 'date_from_cell'
+  // F5b-1 (§3.4): prueba, montaje o desmontaje sin lugar que hereda el recinto del show del mismo
+  // día y ciudad (`metadata.venue_name`); informativo.
   | 'venue_from_show'
+  // F5b-1 (§3.5): fila sin fecha que toma la de la fila anterior del grupo (−0,1, a revisar).
+  | 'date_from_previous_row'
 
 export type ImportActivityMatchStatus =
   | 'new'
@@ -542,6 +555,12 @@ export interface ImportActivityMetadata {
   confirmation_number?: string
   check_in_time?: string
   check_out_time?: string
+  /**
+   * F5b-1 (§3.4): recinto del show (sigue a `location_name`) y su ciudad; también en prueba,
+   * montaje y desmontaje que lo heredan (issue `venue_from_show`).
+   */
+  venue_name?: string
+  venue_city?: string
   [key: string]: unknown
 }
 
@@ -817,12 +836,6 @@ export interface ImportJob extends ImportJobListItem {
    * deploy.
    */
   date_order_live?: ImportDateOrderLive | null
-}
-
-/** F5b-1: `date_order_live` del detalle del job. */
-export interface ImportDateOrderLive {
-  scope: 'tour' | 'subscription'
-  value: DateOrderSetting
 }
 
 /** Campos editables de una fila de equipo (`PATCH draft/`, §3.4.6). */

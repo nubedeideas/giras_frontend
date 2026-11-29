@@ -109,6 +109,32 @@ describe('ImportActivityRow', () => {
     expect(w.text()).not.toContain('possible_duplicate')
   })
 
+  it('F5b-1: recinto heredado del show como texto secundario y fecha de la fila anterior como chip', () => {
+    const w = mountRow({
+      row: activityRow({
+        activity_type_code: 'soundcheck',
+        type_name: 'Prueba de sonido',
+        metadata: { venue_name: 'WiZink Center', venue_city: 'Madrid' },
+        issues: ['venue_from_show', 'date_from_previous_row'],
+      }),
+    })
+    const venue = w.get('[data-issue="venue_from_show"]')
+    expect(venue.text()).toBe('Recinto del show: WiZink Center')
+    expect(venue.classes()).toContain('text-ink-2')
+    const chip = w.get('[data-test="import-activity-date-previous"]')
+    expect(chip.text()).toBe('Fecha de la fila anterior')
+    expect(chip.attributes('data-status')).toBe('pending')
+    expect(w.text()).not.toContain('venue_from_show')
+    expect(w.text()).not.toContain('date_from_previous_row')
+  })
+
+  it('F5b-1: sin venue_name no pinta el recinto; omitida, sin chip', () => {
+    let w = mountRow({ row: activityRow({ issues: ['venue_from_show'] }) })
+    expect(w.find('[data-issue="venue_from_show"]').exists()).toBe(false)
+    w = mountRow({ row: activityRow({ issues: ['date_from_previous_row'], action: 'skip' }) })
+    expect(w.find('[data-test="import-activity-date-previous"]').exists()).toBe(false)
+  })
+
   it('check-out emparejado: "Salida de {hotel}"', () => {
     const w = mountRow({
       row: activityRow({

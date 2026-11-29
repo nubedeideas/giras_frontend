@@ -97,6 +97,26 @@ describe('ImportReviewView · hoja de Google', () => {
     expect(w.get('[data-row="s1"]').text()).toContain('Hoja de Google · Itinerario · fila 14')
   })
 
+  it('F5b-1: la hoja cambia de orden (date_order_live) → "Aplicar a esta revisión" con PATCH', async () => {
+    const job = sheetJob()
+    job.draft.assumptions = {
+      ...job.draft.assumptions!,
+      date_order_saved: { scope: 'subscription', value: 'auto' },
+    }
+    job.date_order_live = { scope: 'subscription', value: 'mdy' }
+    const log = setupFetch(job, (c) =>
+      c.method === 'PATCH' && c.path === `${JOB_PATH}draft/` ? jsonResponse(job) : undefined
+    )
+    const w = await mountView()
+    expect(w.get('[data-test="assumption-tour-changed"]').text()).toContain(
+      'La hoja ahora lee las fechas como mes/día'
+    )
+    await w.get('[data-test="assumption-apply-tour-order"]').trigger('click')
+    await flushPromises()
+    const patch = log.find((c) => c.method === 'PATCH')
+    expect(patch?.body).toEqual({ assumptions: { date_order: 'mdy' } })
+  })
+
   it('"Ver origen" enlaza a la celda solo si el job trae open_url', async () => {
     setupFetch(sheetJob([sheetActivityRow()]))
     let w = await mountView()

@@ -1414,6 +1414,7 @@ export default {
         'Google te pedirá permiso para que Giras lea tus contactos. Solo los importamos cuando tú lo decides y eliges cuáles añadir al crew.',
       sheets:
         'Google te pedirá permiso para que Giras acceda solo a los archivos de Drive que elijas con Giras. Después eliges la hoja en el selector de Google: solo la leemos, nunca la modificamos, y no vemos el resto de tus archivos.',
+      timeLimit: 'Tienes 10 minutos para terminar en Google.',
     },
     missing: {
       calendar: 'Para usar esta función, conecta Google Calendar.',
@@ -1444,7 +1445,8 @@ export default {
     errors: {
       google_account_mismatch: 'Conecta la misma cuenta de Google con la que entras en Giras.',
       google_account_in_use: 'Esa cuenta de Google ya está vinculada a otro usuario de Giras.',
-      state_expired: 'La autorización ha caducado. Vuelve a intentarlo.',
+      state_expired:
+        'La autorización ha caducado (tienes 10 minutos para completarla). Vuelve a intentarlo.',
       invalid_state: 'La autorización no es válida. Vuelve a intentarlo.',
       state_used: 'Esta autorización ya se ha usado. Vuelve a intentarlo.',
       state_user_mismatch: 'La autorización pertenece a otra sesión. Vuelve a intentarlo.',
@@ -1471,6 +1473,8 @@ export default {
       wait: 'Un momento…',
       errorTitle: 'No se ha podido completar',
       stateMismatch: 'La sesión de autorización no coincide. Vuelve a intentarlo.',
+      expired:
+        'Han pasado más de 10 minutos desde que empezaste la autorización. Vuelve a intentarlo.',
       denied: 'Acceso denegado. Puedes cerrar esta ventana e intentarlo de nuevo.',
       noCode: 'No se recibió un código de autorización de Google.',
       loginError: 'Error al autenticar con Google',
@@ -3050,6 +3054,7 @@ export default {
     },
     editor: {
       title: 'Editar persona',
+      venue: 'Recinto',
       empty: 'Elige una fila para revisarla o editarla.',
       firstName: 'Nombre',
       lastName: 'Apellidos',
@@ -3412,6 +3417,7 @@ export default {
       rememberDisabledYmd: 'Las fechas aaaa-mm-dd no son ambiguas: no hace falta recordarlo',
       contradicted: 'Algunas fechas de {document} no encajan con {order}',
       tourChanged: 'La gira ahora lee las fechas como {order}',
+      sheetChanged: 'La hoja ahora lee las fechas como {order}',
       applyHere: 'Aplicar a esta revisión',
     },
     activities: {
@@ -3578,6 +3584,8 @@ export default {
       in_past: 'Ya ha pasado: no tendrá recordatorios',
       checkout_inferred: 'Salida deducida del fin del evento',
       date_from_cell: 'Fecha tomada de la celda',
+      venue_from_show: 'Recinto del show: {venue}',
+      date_from_previous_row: 'Fecha de la fila anterior',
     },
     tzSource: {
       iata: 'Por el aeropuerto',
@@ -3681,7 +3689,7 @@ export default {
     source: {
       label: 'Fuente',
       google_calendar: 'Google Calendar',
-      ics: 'Calendario (.ics / iCal)',
+      ics: 'Calendario (iCal o Google)',
       import_job: 'Importación',
       gsheet: 'Hoja de Google',
     },

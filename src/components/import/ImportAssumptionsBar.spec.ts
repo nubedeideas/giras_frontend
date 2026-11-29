@@ -204,4 +204,52 @@ describe('ImportAssumptionsBar: orden de fechas (F5a)', () => {
     })
     expect(sheet.find('[data-test="assumption-tour-changed"]').exists()).toBe(false)
   })
+
+  it('F5b-1: date_order_live de la gira manda sobre el orden del store', async () => {
+    const a = { ...base(), date_order_saved: { scope: 'tour' as const, value: 'auto' as const } }
+    const w = mountBar({
+      assumptions: a,
+      dateOrderLive: { scope: 'tour', value: 'mdy' },
+      liveOrder: 'auto',
+    })
+    expect(w.get('[data-test="assumption-tour-changed"]').text()).toContain(
+      'La gira ahora lee las fechas como mes/día'
+    )
+    // Con el valor vivo del job (aunque sea `null`), el store ya no se usa.
+    const none = mountBar({ assumptions: a, dateOrderLive: null, liveOrder: 'mdy' })
+    expect(none.find('[data-test="assumption-tour-changed"]').exists()).toBe(false)
+  })
+
+  it('F5b-1: la hoja vinculada cambia de orden con la revisión abierta', async () => {
+    const a = {
+      ...base(),
+      date_order_saved: { scope: 'subscription' as const, value: 'auto' as const },
+    }
+    // El mismo valor que lo guardado al leer, o que el orden ya aplicado: sin aviso.
+    for (const value of ['auto', 'dmy'] as const) {
+      const w = mountBar({
+        assumptions: a,
+        sheetJob: true,
+        dateOrderLive: { scope: 'subscription', value },
+      })
+      expect(w.find('[data-test="assumption-tour-changed"]').exists()).toBe(false)
+    }
+    const w = mountBar({
+      assumptions: a,
+      sheetJob: true,
+      dateOrderLive: { scope: 'subscription', value: 'mdy' },
+    })
+    expect(w.get('[data-test="assumption-tour-changed"]').text()).toContain(
+      'La hoja ahora lee las fechas como mes/día'
+    )
+    await w.get('[data-test="assumption-apply-tour-order"]').trigger('click')
+    expect(w.emitted('patch')).toEqual([[{ date_order: 'mdy' }]])
+    // Un valor vivo de otro ámbito (la gira en un job de hoja) no cuenta.
+    const tour = mountBar({
+      assumptions: a,
+      sheetJob: true,
+      dateOrderLive: { scope: 'tour', value: 'mdy' },
+    })
+    expect(tour.find('[data-test="assumption-tour-changed"]').exists()).toBe(false)
+  })
 })

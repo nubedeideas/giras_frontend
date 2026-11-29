@@ -66,22 +66,46 @@ export function savePending(pending: GoogleOAuthPending): void {
   storage()?.setItem(PENDING_KEY, JSON.stringify(pending))
 }
 
-/** Lee y borra el `pending`. `null` si no hay, no tiene la forma esperada o ha caducado. */
-export function takePending(now = Date.now()): GoogleOAuthPending | null {
+/**
+ * Resultado de leer el `pending`. `expired` = había uno con la forma esperada pero con más de
+ * `PENDING_MAX_AGE_MS` (F5b-1, D-F5b-11): el callback dice que la autorización ha caducado en vez
+ * de "no coincide". `expiredKind` es el `kind` de ese `pending` caducado, para saber adónde volver.
+ */
+export interface GoogleOAuthPendingResult {
+  pending: GoogleOAuthPending | null
+  expired: boolean
+  expiredKind: GoogleOAuthPending['kind'] | null
+}
+
+/** Lee y borra el `pending`, distinguiendo el caducado del que no existe o no tiene la forma. */
+export function takePendingResult(now = Date.now()): GoogleOAuthPendingResult {
   const data = readJson(PENDING_KEY) as Partial<GoogleOAuthPending> | null
   storage()?.removeItem(PENDING_KEY)
-  if (!data || typeof data !== 'object') return null
-  if (data.kind !== 'login' && data.kind !== 'connect') return null
-  if (typeof data.state !== 'string' || !data.state) return null
-  if (typeof data.createdAt !== 'number' || now - data.createdAt > PENDING_MAX_AGE_MS) return null
+  const none: GoogleOAuthPendingResult = { pending: null, expired: false, expiredKind: null }
+  if (!data || typeof data !== 'object') return none
+  if (data.kind !== 'login' && data.kind !== 'connect') return none
+  if (typeof data.state !== 'string' || !data.state) return none
+  if (typeof data.createdAt !== 'number') return none
+  if (now - data.createdAt > PENDING_MAX_AGE_MS) {
+    return { pending: null, expired: true, expiredKind: data.kind }
+  }
   const purpose = isGooglePurpose(data.purpose) ? data.purpose : undefined
   return {
-    kind: data.kind,
-    state: data.state,
-    purpose,
-    returnTo: typeof data.returnTo === 'string' ? data.returnTo : undefined,
-    createdAt: data.createdAt,
+    pending: {
+      kind: data.kind,
+      state: data.state,
+      purpose,
+      returnTo: typeof data.returnTo === 'string' ? data.returnTo : undefined,
+      createdAt: data.createdAt,
+    },
+    expired: false,
+    expiredKind: null,
   }
+}
+
+/** Lee y borra el `pending`. `null` si no hay, no tiene la forma esperada o ha caducado. */
+export function takePending(now = Date.now()): GoogleOAuthPending | null {
+  return takePendingResult(now).pending
 }
 
 export function saveOnboardingResume(

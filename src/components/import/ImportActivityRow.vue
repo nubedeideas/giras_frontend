@@ -12,6 +12,8 @@
 // se edita: se decide en su resolutor (Vincular · No vincular).
 // F5a §4.2: en móvil la tarjeta se desliza para omitir o recuperar (`ImportSwipeItem`), por el mismo
 // camino que el botón; omitir emite además `omit` para que la vista ofrezca "Deshacer".
+// F5b-1 §4.3: `venue_from_show` se lee como "Recinto del show: {recinto}" entre los issues y
+// `date_from_previous_row` (penaliza) como chip `pending` "Fecha de la fila anterior".
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -144,9 +146,21 @@ const issueTexts = computed(() => {
     const key = activityIssueKey(code)
     if (key) out.push({ key: code, text: t(key) })
   }
+  const venue = props.row.metadata?.venue_name
+  if (props.row.issues.includes('venue_from_show') && typeof venue === 'string' && venue) {
+    out.push({
+      key: 'venue_from_show',
+      text: t('importer.activityIssues.venue_from_show', { venue }),
+    })
+  }
   if (props.row.in_past) out.push({ key: 'in_past', text: t('importer.activityIssues.in_past') })
   return out
 })
+
+/** F5b-1: la fecha sale de la fila anterior del grupo; se marca para revisarla. */
+const dateFromPrevious = computed(
+  () => !skipped.value && !goneRow.value && props.row.issues.includes('date_from_previous_row')
+)
 
 // El posible duplicado se pregunta entero en el resolutor; aquí, la etiqueta corta.
 const statusText = computed(() => {
@@ -265,6 +279,18 @@ const LINK_BTN =
       {{ t('importer.calendarCancel.gone') }}
     </p>
 
+    <p
+      v-if="dateFromPrevious"
+      class="mt-1 pl-[64px]"
+    >
+      <StatusBadge
+        size="sm"
+        status="pending"
+        :label="t('importer.activityIssues.date_from_previous_row')"
+        data-test="import-activity-date-previous"
+      />
+    </p>
+
     <ul
       v-if="issueTexts.length"
       class="mt-1 flex flex-col gap-0.5 pl-[64px]"
@@ -273,6 +299,7 @@ const LINK_BTN =
         v-for="i in issueTexts"
         :key="i.key"
         class="text-[13px] text-ink-2"
+        :data-issue="i.key"
       >
         {{ i.text }}
       </li>
