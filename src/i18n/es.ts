@@ -1430,6 +1430,9 @@ export default {
       'La ciudad desde la que sale y a la que vuelve el equipo. Al volver aquí, Giras no te propone hotel ni traslados.',
     baseCityUnknown:
       'No encontramos aeropuertos en esa ciudad. Escribe la ciudad (p. ej. Bilbao) o el código del aeropuerto (BIO).',
+    baseCityAmbiguous:
+      'Hay varias ciudades con ese nombre. Escribe el código del aeropuerto, por ejemplo BCN.',
+    baseCityOptionsLabel: 'Aeropuertos posibles',
     defaultGroup: 'Grupo de notificación por defecto',
     noDefaultGroup: 'Sin grupo por defecto',
     global: '(Global)',

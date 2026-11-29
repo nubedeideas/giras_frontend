@@ -23,6 +23,7 @@ import { alertTimePatch, alertTimeToInput } from '@/utils/showDayAlert'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
 import { ApiError } from '@/utils/apiClient'
 import { hasApiErrorCode } from '@/utils/notificationErrors'
+import { baseCityAmbiguousOptions, type BaseCityOption } from '@/utils/baseCity'
 
 /**
  * Formulario de alta y edición de la gira. `compact` va en el panel del header (dentro de
@@ -145,8 +146,10 @@ const notificationGroups = ref<NotificationGroupListItem[]>([])
 let groupsRequest = 0
 
 const formError = ref('')
-/** Error del campo «Ciudad base» (400 `base_city_unknown`), pintado bajo el campo. */
+/** Error del campo «Ciudad base» (400 `base_city_unknown`/`_ambiguous`), pintado bajo el campo. */
 const baseCityError = ref('')
+/** Aeropuertos a elegir cuando la ciudad existe en varios países (400 `base_city_ambiguous`). */
+const baseCityOptions = ref<BaseCityOption[]>([])
 const saving = ref(false)
 
 function fillFromTour(tour: TourFull) {
@@ -221,7 +224,7 @@ watch(
   () => (props.mode === 'edit' ? props.tour?.uuid : null),
   () => {
     formError.value = ''
-    baseCityError.value = ''
+    clearBaseCityError()
     if (props.mode === 'edit' && props.tour) fillFromTour(props.tour)
   },
   { immediate: true }
@@ -328,6 +331,33 @@ function isBaseCityError(e: unknown): boolean {
   )
 }
 
+/**
+ * Pinta bajo el campo el error de «Ciudad base», si lo es. Ambigua (varios países): texto i18n y
+ * los aeropuertos como botones que rellenan el IATA. Devuelve `false` si el error es de otro campo.
+ */
+function showBaseCityError(e: unknown): boolean {
+  const options = baseCityAmbiguousOptions(e)
+  if (options) {
+    baseCityError.value = t('tourForm.baseCityAmbiguous')
+    baseCityOptions.value = options
+    return true
+  }
+  if (!isBaseCityError(e)) return false
+  baseCityError.value = t('tourForm.baseCityUnknown')
+  baseCityOptions.value = []
+  return true
+}
+
+function clearBaseCityError() {
+  baseCityError.value = ''
+  baseCityOptions.value = []
+}
+
+function pickBaseCity(option: BaseCityOption) {
+  form.base_city = option.iata
+  clearBaseCityError()
+}
+
 function errorMessage(e: unknown, fallbackKey: string): string {
   if (e instanceof ApiError) return e.message || t(fallbackKey)
   return t(fallbackKey)
@@ -342,7 +372,7 @@ async function submit() {
 async function submitCreate() {
   saving.value = true
   formError.value = ''
-  baseCityError.value = ''
+  clearBaseCityError()
   try {
     const tour = await toursStore.createTour(
       {
@@ -380,8 +410,7 @@ async function submitCreate() {
     }
     emit('saved', saved, { posterFailed })
   } catch (e) {
-    if (isBaseCityError(e)) baseCityError.value = t('tourForm.baseCityUnknown')
-    else formError.value = errorMessage(e, 'tourForm.createError')
+    if (!showBaseCityError(e)) formError.value = errorMessage(e, 'tourForm.createError')
   } finally {
     saving.value = false
   }
@@ -399,7 +428,7 @@ async function submitEdit() {
   }
   saving.value = true
   formError.value = ''
-  baseCityError.value = ''
+  clearBaseCityError()
   const payload: UpdateTourPayload = {
     name: form.name.trim(),
     artist_name: form.artist_name.trim(),
@@ -409,7 +438,11 @@ async function submitEdit() {
     end_date: form.end_date,
     start_city: form.start_city.trim(),
     end_city: form.end_city.trim(),
-    base_city: form.base_city.trim() || null,
+    // Solo si cambió: una ciudad guardada que hoy no valide (catálogo de aeropuertos distinto,
+    // ahora ambigua) no debe bloquear la edición de otros campos.
+    ...(form.base_city.trim() !== (tour.base_city ?? '').trim()
+      ? { base_city: form.base_city.trim() || null }
+      : {}),
     status: form.status,
     budget: form.budget || null,
     currency: form.currency,
@@ -443,8 +476,8 @@ async function submitEdit() {
     emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {
     // F5a: un `date_order` rechazado llega como error del campo (`details.date_order`).
-    if (isBaseCityError(e)) {
-      baseCityError.value = t('tourForm.baseCityUnknown')
+    if (showBaseCityError(e)) {
+      // Pintado bajo el campo.
     } else if (
       e instanceof ApiError &&
       e.status === 400 &&
@@ -794,7 +827,7 @@ const TEXTAREA =
             :aria-invalid="baseCityError ? 'true' : undefined"
             aria-describedby="tour-form-base-city-hint"
             data-testid="tour-form-base-city"
-            @input="baseCityError = ''"
+            @input="clearBaseCityError"
           >
           <p
             id="tour-form-base-city-hint"
@@ -810,6 +843,30 @@ const TEXTAREA =
           >
             {{ baseCityError }}
           </p>
+          <ul
+            v-if="baseCityOptions.length"
+            class="flex flex-wrap gap-2 mt-2"
+            :aria-label="t('tourForm.baseCityOptionsLabel')"
+            data-testid="tour-form-base-city-options"
+          >
+            <li
+              v-for="option in baseCityOptions"
+              :key="option.iata"
+            >
+              <button
+                type="button"
+                class="min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-sm border border-line bg-bg-3 text-[13px] text-ink hover:border-olive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors"
+                :data-testid="`tour-form-base-city-option-${option.iata}`"
+                @click="pickBaseCity(option)"
+              >
+                <span class="font-time tnum font-semibold">{{ option.iata }}</span>
+                <span
+                  v-if="option.city || option.country"
+                  class="text-ink-2"
+                > · {{ [option.city, option.country].filter(Boolean).join(', ') }}</span>
+              </button>
+            </li>
+          </ul>
         </div>
 
         <div>

@@ -128,7 +128,10 @@ export interface CreateTourPayload {
   /** Ciudades de primer nivel (máx. 100): las usa el WhatsApp de bienvenida y el portal del crew. */
   start_city?: string
   end_city?: string
-  /** Opcional (máx. 100). Ciudad sin aeropuertos → 400 `base_city_unknown` en `base_city`. */
+  /**
+   * Opcional (máx. 100). Ciudad sin aeropuertos → 400 `base_city_unknown` en `base_city`; en
+   * varios países → 400 `base_city_ambiguous` con `details.options`.
+   */
   base_city?: string | null
   spotify_artist_url?: string
   spotify_artist_id?: string
@@ -157,7 +160,10 @@ export interface UpdateTourPayload {
   spotify_followers?: number | null
   start_city?: string
   end_city?: string
-  /** `null` (o `""`) la borra. Ciudad sin aeropuertos → 400 `base_city_unknown`. */
+  /**
+   * `null` (o `""`) la borra. Ciudad sin aeropuertos → 400 `base_city_unknown`; con aeropuertos
+   * en varios países → 400 `base_city_ambiguous` con `details.options` (`BaseCityOption[]`).
+   */
   base_city?: string | null
   contacts_text?: string
   /** Solo `null` (quitar el cartel); para subirlo, `updateTourPoster` (multipart). */

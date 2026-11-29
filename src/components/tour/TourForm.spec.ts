@@ -505,4 +505,89 @@ describe('TourForm: ciudad base (propuestas, fase 2a)', () => {
     expect(w.text()).not.toContain('base_city_unknown')
     expect(w.emitted('saved')).toBeUndefined()
   })
+  /** 400 `base_city_ambiguous`: `details.options` con los aeropuertos de cada país. */
+  function baseCityAmbiguous() {
+    return jsonResponse(
+      {
+        success: false,
+        error: {
+          message: 'Error en la solicitud',
+          status_code: 400,
+          details: {
+            base_city: ['Hay ciudades con ese nombre en varios países.'],
+            code: ['base_city_ambiguous'],
+            options: [
+              { iata: 'BCN', city: 'Barcelona', country: 'ES' },
+              { iata: 'BLA', city: 'Barcelona', country: 'VE' },
+            ],
+          },
+        },
+      },
+      400
+    )
+  }
+
+  it('edición sin tocar la ciudad: el PATCH no manda `base_city`', async () => {
+    // Guardada antes de que dejara de validar: editar otros campos no debe tropezar con ella.
+    const detail = full('B', { base_city: 'Barcelona' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('#tour-form-name').setValue('Gira B renombrada')
+    await save(w)
+    const body = patchBody(fn)
+    expect(body.name).toBe('Gira B renombrada')
+    expect('base_city' in body).toBe(false)
+    expect(w.emitted('saved')).toHaveLength(1)
+  })
+
+  it('alta con ciudad ambigua: texto i18n, aeropuertos clicables que rellenan el IATA', async () => {
+    let attempt = 0
+    const fn = setupFetch(full('C'), (_url, init) =>
+      init?.method === 'POST' && attempt++ === 0 ? baseCityAmbiguous() : undefined
+    )
+    const w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    await fillCreate(w)
+    await w.get('[data-testid="tour-form-base-city"]').setValue('Barcelona')
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tour-form-base-city-error"]').text()).toBe(
+      'Hay varias ciudades con ese nombre. Escribe el código del aeropuerto, por ejemplo BCN.'
+    )
+    expect(w.text()).not.toContain('base_city_ambiguous')
+    expect(w.find('[data-testid="tour-form-error"]').exists()).toBe(false)
+    const options = w.get('[data-testid="tour-form-base-city-options"]')
+    expect(options.findAll('button').map((b) => b.text())).toEqual([
+      'BCN · Barcelona, ES',
+      'BLA · Barcelona, VE',
+    ])
+
+    await w.get('[data-testid="tour-form-base-city-option-BCN"]').trigger('click')
+    expect(w.get<HTMLInputElement>('[data-testid="tour-form-base-city"]').element.value).toBe('BCN')
+    expect(w.find('[data-testid="tour-form-base-city-error"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tour-form-base-city-options"]').exists()).toBe(false)
+
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    expect(postBodies(fn)[1].base_city).toBe('BCN')
+    expect(w.emitted('saved')).toHaveLength(1)
+  })
+
+  it('edición con ciudad ambigua: texto en inglés y opciones; escribir las quita', async () => {
+    i18n.global.locale.value = 'en'
+    const detail = full('B')
+    setupFetch(detail, (_url, init) => (init?.method === 'PATCH' ? baseCityAmbiguous() : undefined))
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="tour-form-base-city"]').setValue('Barcelona')
+    await save(w)
+    expect(w.get('[data-testid="tour-form-base-city-error"]').text()).toBe(
+      'There are several cities with that name. Type the airport code, for example BCN.'
+    )
+    expect(w.findAll('[data-testid="tour-form-base-city-options"] button')).toHaveLength(2)
+    expect(w.emitted('saved')).toBeUndefined()
+
+    await w.get('[data-testid="tour-form-base-city"]').setValue('BCN')
+    expect(w.find('[data-testid="tour-form-base-city-options"]').exists()).toBe(false)
+  })
 })
