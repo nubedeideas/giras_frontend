@@ -7,7 +7,7 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import type {
   ActivityProposal,
-  ActivityProposalAcceptBody,
+  ActivityProposalEdits,
   ActivityProposalAcceptResult,
 } from '@/composables/useActivityProposals'
 import { useActivityProposalsStore } from '@/stores/activityProposals'
@@ -20,9 +20,9 @@ import {
 /**
  * «Revisar propuesta» (fase 2b §4.2.4): fecha, inicio y (traslados) fin en la zona de la
  * propuesta, título, y origen y destino (traslados) u hotel (check-in, obligatorio). «Crear
- * actividad» acepta la propuesta mandando solo lo que cambió. Los 400 se pintan bajo su campo y el
- * resto de errores solo aquí; un 409 (ya revisada, obsoleta o con horas cambiadas) cierra el modal
- * y el bloque enseña el aviso y recarga.
+ * actividad» acepta la propuesta mandando solo lo que cambió, más las horas originales como
+ * `expected_*`. Los 400 se pintan bajo su campo y el resto de errores solo aquí; un 409 (ya
+ * revisada, obsoleta o con horas cambiadas) cierra el modal y el bloque enseña el aviso y recarga.
  */
 const props = defineProps<{
   show: boolean
@@ -106,9 +106,9 @@ function sameInstant(a: DateTime | null, iso: string | null | undefined): boolea
 }
 
 /** Cuerpo con solo lo que cambió, o `null` si la validación en cliente falla. */
-function buildBody(p: ActivityProposal): ActivityProposalAcceptBody | null {
+function buildBody(p: ActivityProposal): ActivityProposalEdits | null {
   const next: Partial<Record<FieldKey, string>> = {}
-  const body: ActivityProposalAcceptBody = {}
+  const body: ActivityProposalEdits = {}
 
   const start = toInstant(form.value.date, form.value.start)
   if (!start) next.scheduled_at = t('activityForm.invalidTime')
@@ -150,11 +150,8 @@ async function submit() {
   if (!body) return
   saving.value = true
   try {
-    const result = await store.accept(
-      p.uuid,
-      Object.keys(body).length ? body : undefined,
-      { inlineErrors: true }
-    )
+    // `p` conserva las horas que mostró la lista: el store las manda como `expected_*`.
+    const result = await store.accept(p, body, { inlineErrors: true })
     emit('created', result)
     emit('close')
   } catch (e) {

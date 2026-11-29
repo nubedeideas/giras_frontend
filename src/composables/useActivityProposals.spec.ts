@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { callAt, jsonResponse, mockFetch } from '@/test/http'
-import { createdActivity, proposal } from '@/test/activityProposals'
+import { createdActivity, FUTURE, proposal } from '@/test/activityProposals'
 import { useActivityProposals } from './useActivityProposals'
 
 beforeEach(() => {
@@ -30,24 +30,21 @@ describe('useActivityProposals', () => {
     expect(callAt(fn, 1).url).toBe('http://x/api/events/activity-proposals/?tour=T1&page=2')
   })
 
-  it('accept sin cuerpo manda un POST sin body', async () => {
+  it('accept hace POST a …/accept/ con el cuerpo tal cual', async () => {
     const fn = mockFetch(
       jsonResponse({ proposal: proposal({ status: 'accepted' }), activity: createdActivity() }, 201)
     )
-    const res = await useActivityProposals().accept('P1')
+    const body = {
+      hotel_name: 'Hotel Arts',
+      expected_scheduled_at: FUTURE,
+      expected_end_at: null,
+    }
+    const res = await useActivityProposals().accept('P2', body)
     expect(res.activity.uuid).toBe('NEW1')
     const call = callAt(fn, 0)
-    expect(new URL(call.url).pathname).toBe('/api/events/activity-proposals/P1/accept/')
+    expect(new URL(call.url).pathname).toBe('/api/events/activity-proposals/P2/accept/')
     expect(call.init.method).toBe('POST')
-    expect(call.init.body).toBeUndefined()
-  })
-
-  it('accept con cambios manda solo esos campos', async () => {
-    const fn = mockFetch(
-      jsonResponse({ proposal: proposal({ status: 'accepted' }), activity: createdActivity() }, 201)
-    )
-    await useActivityProposals().accept('P2', { hotel_name: 'Hotel Arts' })
-    expect(JSON.parse(String(callAt(fn, 0).init.body))).toEqual({ hotel_name: 'Hotel Arts' })
+    expect(JSON.parse(String(call.init.body))).toEqual(body)
   })
 
   it('reject hace POST a …/reject/', async () => {

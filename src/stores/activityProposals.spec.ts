@@ -7,6 +7,7 @@ import {
   checkinProposal,
   createdActivity,
   FUTURE,
+  FUTURE_END,
   page,
   proposal,
 } from '@/test/activityProposals'
@@ -107,7 +108,7 @@ describe('useActivityProposalsStore', () => {
     const store = useActivityProposalsStore()
     await store.load('T1')
 
-    const res = await store.accept('P1')
+    const res = await store.accept(proposal())
     expect(res.activity.uuid).toBe('NEW1')
     expect(store.items.map((p) => p.uuid)).toEqual(['P2'])
     expect(store.lastCreated).toBe('Traslado BCN → Hotel Arts')
@@ -116,6 +117,29 @@ describe('useActivityProposalsStore', () => {
     // `addActivity` recarga las propuestas de la gira cargada.
     await vi.waitFor(() => expect(listCalls(fn)).toHaveLength(2))
     expect(store.busy.size).toBe(0)
+  })
+
+  it('accept manda las horas de la propuesta como expected_* junto a las ediciones', async () => {
+    const bodies: unknown[] = []
+    stubFetch((url, init) => {
+      if (url.pathname.endsWith('/accept/')) {
+        bodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse({ proposal: proposal(), activity: createdActivity() }, 201)
+      }
+      return jsonResponse(page([proposal(), checkinProposal()]))
+    })
+    const store = useActivityProposalsStore()
+    await store.load('T1')
+    await store.accept(store.items[0], { scheduled_at: '2030-12-03T14:00:00.000Z' })
+    await store.accept(checkinProposal(), { hotel_name: 'Hotel Arts' })
+    expect(bodies).toEqual([
+      {
+        scheduled_at: '2030-12-03T14:00:00.000Z',
+        expected_scheduled_at: FUTURE,
+        expected_end_at: FUTURE_END,
+      },
+      { hotel_name: 'Hotel Arts', expected_scheduled_at: FUTURE, expected_end_at: null },
+    ])
   })
 
   it('accept no toca las actividades si el store tiene otra gira', async () => {
@@ -129,7 +153,7 @@ describe('useActivityProposalsStore', () => {
     activities.loadedTourUuid = 'T9'
     const store = useActivityProposalsStore()
     await store.load('T1')
-    await store.accept('P1')
+    await store.accept(proposal())
     expect(activities.activities).toEqual([])
   })
 
@@ -142,7 +166,7 @@ describe('useActivityProposalsStore', () => {
     })
     const store = useActivityProposalsStore()
     await store.load('T1')
-    await expect(store.accept('P1')).rejects.toThrow()
+    await expect(store.accept(proposal())).rejects.toThrow()
     expect(store.actionError).toBe('Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.')
     await vi.waitFor(() => expect(store.items).toEqual([]))
     expect(listCalls(fn)).toHaveLength(2)
@@ -178,9 +202,9 @@ describe('useActivityProposalsStore', () => {
     )
     const store = useActivityProposalsStore()
     await store.load('T1')
-    await expect(store.accept('P1')).rejects.toThrow()
+    await expect(store.accept(proposal())).rejects.toThrow()
     expect(store.actionError).toBe('Esa hora ya ha pasado: elige otra.')
-    await expect(store.accept('P1', { title: 'x' }, { inlineErrors: true })).rejects.toThrow()
+    await expect(store.accept(proposal(), { title: 'x' }, { inlineErrors: true })).rejects.toThrow()
     expect(store.actionError).toBe('')
   })
 

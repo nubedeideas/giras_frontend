@@ -43,14 +43,25 @@ export interface ActivityProposal {
   updated_at: string
 }
 
-/** Cuerpo opcional de POST …/{uuid}/accept/: solo lo que el TM cambió. */
-export interface ActivityProposalAcceptBody {
+/** Lo que el TM cambió en «Revisar propuesta» (solo esos campos). */
+export interface ActivityProposalEdits {
   title?: string
   scheduled_at?: string
   end_at?: string | null
   location_name?: string
   destination_name?: string
   hotel_name?: string
+}
+
+/**
+ * Cuerpo de POST …/{uuid}/accept/: las ediciones del TM más las horas que mostró el listado
+ * (`scheduled_at`/`end_at` de la propuesta, sin editar). Si al revalidar las horas ya no
+ * coinciden (p. ej. Cirium movió el vuelo), el backend responde 409 `proposal_stale`. El backend
+ * los admite opcionales; el frontend los manda siempre.
+ */
+export interface ActivityProposalAcceptBody extends ActivityProposalEdits {
+  expected_scheduled_at: string | null
+  expected_end_at: string | null
 }
 
 /** 201 de POST …/{uuid}/accept/. `activity` es un `ActivitySerializer` (URLs absolutas). */
@@ -69,10 +80,10 @@ export function useActivityProposals() {
     })
   }
 
-  /** Crea la actividad. Sin `body`, tal cual; con `body`, mezclado con la propuesta. */
+  /** Crea la actividad: la propuesta mezclada con las ediciones del `body`. */
   function accept(
     uuid: string,
-    body?: ActivityProposalAcceptBody
+    body: ActivityProposalAcceptBody
   ): Promise<ActivityProposalAcceptResult> {
     return apiClient.post<ActivityProposalAcceptResult>(`${BASE}${uuid}/accept/`, body)
   }

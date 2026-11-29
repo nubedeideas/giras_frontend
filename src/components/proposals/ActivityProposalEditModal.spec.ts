@@ -4,7 +4,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { stubFetch, wrappedError } from '@/test/reminders'
-import { checkinProposal, createdActivity, page, proposal } from '@/test/activityProposals'
+import {
+  checkinProposal,
+  createdActivity,
+  FUTURE,
+  FUTURE_END,
+  page,
+  proposal,
+} from '@/test/activityProposals'
 import type { ActivityProposal } from '@/composables/useActivityProposals'
 import { useActivityProposalsStore } from '@/stores/activityProposals'
 import ActivityProposalEditModal from './ActivityProposalEditModal.vue'
@@ -61,16 +68,16 @@ describe('ActivityProposalEditModal', () => {
     expect(w.find('[data-test="proposal-edit-hotel"]').exists()).toBe(false)
   })
 
-  it('sin cambios acepta sin cuerpo', async () => {
+  it('sin cambios manda solo las horas que mostró la lista', async () => {
     const { w, bodies } = setup(proposal())
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(bodies).toEqual([undefined])
+    expect(bodies).toEqual([{ expected_scheduled_at: FUTURE, expected_end_at: FUTURE_END }])
     expect(w.emitted('created')).toHaveLength(1)
     expect(w.emitted('close')).toHaveLength(1)
   })
 
-  it('manda solo lo que cambió', async () => {
+  it('manda solo lo que cambió y las horas originales como expected_*', async () => {
     const { w, bodies } = setup(proposal())
     await w.get('[data-test="proposal-edit-start"]').setValue('15:00')
     await w.get('[data-test="proposal-edit-title"]').setValue('Traslado al hotel')
@@ -82,6 +89,8 @@ describe('ActivityProposalEditModal', () => {
         scheduled_at: '2030-12-03T14:00:00.000Z',
         title: 'Traslado al hotel',
         destination_name: 'Hotel W',
+        expected_scheduled_at: FUTURE,
+        expected_end_at: FUTURE_END,
       },
     ])
   })
@@ -108,7 +117,10 @@ describe('ActivityProposalEditModal', () => {
     await w.get('[data-test="proposal-edit-hotel"]').setValue(' Hotel Arts ')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(bodies).toEqual([{ hotel_name: 'Hotel Arts' }])
+    // Check-in sin fin: `expected_end_at: null`.
+    expect(bodies).toEqual([
+      { hotel_name: 'Hotel Arts', expected_scheduled_at: FUTURE, expected_end_at: null },
+    ])
   })
 
   it.each([

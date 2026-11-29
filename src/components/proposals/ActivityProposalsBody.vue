@@ -23,7 +23,7 @@ const editing = ref<ActivityProposal | null>(null)
 async function onAccept(p: ActivityProposal) {
   if (store.busy.has(p.uuid)) return
   // El store deja el error traducido en `actionError`.
-  await store.accept(p.uuid).catch(() => undefined)
+  await store.accept(p).catch(() => undefined)
 }
 
 function onEdit(p: ActivityProposal) {

@@ -5,6 +5,7 @@ import {
   useActivityProposals,
   type ActivityProposal,
   type ActivityProposalAcceptBody,
+  type ActivityProposalEdits,
   type ActivityProposalAcceptResult,
 } from '@/composables/useActivityProposals'
 import { toActivityListItem } from '@/composables/useActivities'
@@ -124,12 +125,21 @@ export const useActivityProposalsStore = defineStore('activityProposals', () => 
    * gira, o todas) y devuelve el resultado. Lanza el error para que quien llama decida; con
    * `inlineErrors` (modal de edición), solo el 409 llega a `actionError`: el resto lo pinta el
    * modal, que sigue abierto, y no se repite en el bloque de detrás.
+   *
+   * `proposal` es la propuesta tal como la mostró la lista: sus `scheduled_at`/`end_at` van como
+   * `expected_*` para que el backend responda 409 `proposal_stale` si las horas se movieron.
    */
   async function accept(
-    uuid: string,
-    body?: ActivityProposalAcceptBody,
+    proposal: ActivityProposal,
+    edits: ActivityProposalEdits = {},
     { inlineErrors = false }: { inlineErrors?: boolean } = {}
   ): Promise<ActivityProposalAcceptResult> {
+    const uuid = proposal.uuid
+    const body: ActivityProposalAcceptBody = {
+      ...edits,
+      expected_scheduled_at: proposal.scheduled_at,
+      expected_end_at: proposal.end_at ?? null,
+    }
     const tour = tourUuid.value
     setBusy(uuid, true)
     actionError.value = ''

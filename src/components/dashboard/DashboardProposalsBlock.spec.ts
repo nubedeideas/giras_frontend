@@ -4,7 +4,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { stubFetch, wrappedError } from '@/test/reminders'
-import { checkinProposal, createdActivity, page, proposal } from '@/test/activityProposals'
+import {
+  checkinProposal,
+  createdActivity,
+  FUTURE,
+  FUTURE_END,
+  page,
+  proposal,
+} from '@/test/activityProposals'
 import { useAuthStore } from '@/stores/auth'
 import { useToursStore } from '@/stores/tours'
 import { useActivitiesStore } from '@/stores/activities'
@@ -111,8 +118,10 @@ describe('DashboardProposalsBlock', () => {
 
   it('Aceptar crea la actividad, la mete en la agenda y avisa', async () => {
     let list = [proposal(), checkinProposal()]
-    stubFetch((url) => {
+    const bodies: unknown[] = []
+    stubFetch((url, init) => {
       if (url.pathname.endsWith('/P1/accept/')) {
+        bodies.push(JSON.parse(String(init?.body)))
         list = [checkinProposal()]
         return jsonResponse({ proposal: proposal(), activity: createdActivity() }, 201)
       }
@@ -125,6 +134,8 @@ describe('DashboardProposalsBlock', () => {
     await w.get('[data-test="activity-proposal-accept"]').trigger('click')
     await flushPromises()
     expect(activities.activities.map((a) => a.uuid)).toEqual(['NEW1'])
+    // El aceptar rápido manda las horas de la fila.
+    expect(bodies).toEqual([{ expected_scheduled_at: FUTURE, expected_end_at: FUTURE_END }])
     expect(w.get('[data-test="activity-proposals-created"]').text()).toBe(
       'Hemos creado «Traslado BCN → Hotel Arts».'
     )
@@ -170,10 +181,13 @@ describe('DashboardProposalsBlock', () => {
 
   it('409 proposal_stale con horas cambiadas: cierra el modal, avisa y recarga', async () => {
     const later = '2030-12-03T15:10:00Z'
+    const laterEnd = '2030-12-03T15:55:00Z'
     let list = [proposal()]
-    const fn = stubFetch((url) => {
+    const bodies: unknown[] = []
+    const fn = stubFetch((url, init) => {
       if (url.pathname.endsWith('/accept/')) {
-        list = [proposal({ scheduled_at: later })]
+        bodies.push(JSON.parse(String(init?.body)))
+        list = [proposal({ scheduled_at: later, end_at: laterEnd })]
         return wrappedError(409, 'proposal_stale', 'status')
       }
       return jsonResponse(page(list))
@@ -181,8 +195,17 @@ describe('DashboardProposalsBlock', () => {
     setupStores()
     const w = await mountBlock()
     await w.get('[data-test="activity-proposal-edit"]').trigger('click')
+    await w.get('[data-test="proposal-edit-start"]').setValue('15:00')
     await w.get('[data-test="activity-proposal-edit-modal"]').trigger('submit')
     await flushPromises()
+    // Hora editada en `scheduled_at`; la que mostró la lista en `expected_scheduled_at`.
+    expect(bodies).toEqual([
+      {
+        scheduled_at: '2030-12-03T14:00:00.000Z',
+        expected_scheduled_at: FUTURE,
+        expected_end_at: FUTURE_END,
+      },
+    ])
     expect(w.find('[data-test="activity-proposal-edit-modal"]').exists()).toBe(false)
     expect(w.get('[data-test="activity-proposals-action-error"]').text()).toBe(
       'Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.'
@@ -191,6 +214,34 @@ describe('DashboardProposalsBlock', () => {
     const listCalls = fn.mock.calls.filter(([u]) => !String(u).includes('/accept/'))
     expect(listCalls).toHaveLength(2)
     expect(useActivityProposalsStore().items[0].scheduled_at).toBe(later)
+    // La fila ya enseña las horas nuevas (Madrid, UTC+1).
+    expect(w.get('[data-test="activity-proposal-when"]').text()).toContain('16:10–16:55')
+  })
+
+  it('409 al aceptar rápido tras moverse las horas: avisa y pinta las horas nuevas', async () => {
+    let list = [proposal()]
+    const bodies: unknown[] = []
+    stubFetch((url, init) => {
+      if (url.pathname.endsWith('/accept/')) {
+        bodies.push(JSON.parse(String(init?.body)))
+        // Cirium corrigió el vuelo: el backend ha recalculado la propuesta.
+        list = [proposal({ scheduled_at: '2030-12-03T15:10:00Z', end_at: '2030-12-03T15:55:00Z' })]
+        return wrappedError(409, 'proposal_stale', 'detail')
+      }
+      return jsonResponse(page(list))
+    })
+    setupStores()
+    const w = await mountBlock()
+    expect(w.get('[data-test="activity-proposal-when"]').text()).toContain('14:40–15:25')
+    await w.get('[data-test="activity-proposal-accept"]').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ expected_scheduled_at: FUTURE, expected_end_at: FUTURE_END }])
+    expect(w.get('[data-test="activity-proposals-action-error"]').text()).toContain(
+      'había cambiado'
+    )
+    expect(w.findAll('[data-test="activity-proposal-row"]')).toHaveLength(1)
+    expect(w.get('[data-test="activity-proposal-when"]').text()).toContain('16:10–16:55')
+    expect(useActivitiesStore().activities).toEqual([])
   })
 
   it('Editar abre el modal de revisión', async () => {
