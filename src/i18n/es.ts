@@ -3731,7 +3731,7 @@ export default {
     loadError: 'No hemos podido cargar las propuestas.',
     retry: 'Reintentar',
     actionError: 'No hemos podido guardar el cambio. Inténtalo de nuevo.',
-    stale: 'Esta propuesta ya no estaba al día y la hemos actualizado.',
+    stale: 'Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.',
     created: 'Hemos creado «{title}».',
     saving: 'Guardando…',
     errors: {
@@ -3739,6 +3739,7 @@ export default {
       scheduled_in_past: 'Esa hora ya ha pasado: elige otra.',
       invalid_end: 'El fin tiene que ser posterior al inicio.',
       activity_type_unavailable: 'Este tipo de actividad ya no está activo en la gira.',
+      invalid_metadata: 'Faltan datos o no son válidos para este tipo de actividad. Revisa la propuesta.',
     },
   },
   activities: {

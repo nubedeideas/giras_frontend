@@ -133,7 +133,7 @@ describe('useActivityProposalsStore', () => {
     expect(activities.activities).toEqual([])
   })
 
-  it('un 409 al aceptar pone «ya no estaba al día» y recarga', async () => {
+  it('un 409 al aceptar pone el aviso de propuesta cambiada y recarga', async () => {
     let calls = 0
     const fn = stubFetch((url) => {
       if (url.pathname.endsWith('/accept/')) return wrappedError(409, 'proposal_stale', 'detail')
@@ -143,7 +143,7 @@ describe('useActivityProposalsStore', () => {
     const store = useActivityProposalsStore()
     await store.load('T1')
     await expect(store.accept('P1')).rejects.toThrow()
-    expect(store.actionError).toBe('Esta propuesta ya no estaba al día y la hemos actualizado.')
+    expect(store.actionError).toBe('Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.')
     await vi.waitFor(() => expect(store.items).toEqual([]))
     expect(listCalls(fn)).toHaveLength(2)
   })
@@ -161,7 +161,7 @@ describe('useActivityProposalsStore', () => {
     const store = useActivityProposalsStore()
     await store.load('T1')
     expect(await store.reject('P1')).toBe(false)
-    expect(store.actionError).toContain('ya no estaba al día')
+    expect(store.actionError).toContain('había cambiado')
     await vi.waitFor(() => expect(listCalls(fn)).toHaveLength(2))
 
     mode = 'error'

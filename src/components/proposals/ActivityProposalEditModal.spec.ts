@@ -130,6 +130,12 @@ describe('ActivityProposalEditModal', () => {
       'proposal-error-general',
       'Este tipo de actividad ya no está activo en la gira.',
     ],
+    [
+      'invalid_metadata',
+      'metadata',
+      'proposal-error-general',
+      'Faltan datos o no son válidos para este tipo de actividad. Revisa la propuesta.',
+    ],
   ])('400 %s se pinta bajo su campo', async (code, field, testId, text) => {
     const { w } = setup(proposal(), () => wrappedError(400, code, field))
     await w.get('form').trigger('submit')
@@ -156,6 +162,17 @@ describe('ActivityProposalEditModal', () => {
     await w.get('form').trigger('submit')
     await flushPromises()
     expect(w.emitted('close')).toHaveLength(1)
-    expect(store.actionError).toContain('ya no estaba al día')
+    expect(store.actionError).toContain('había cambiado')
+  })
+
+  it('un 500 se pinta solo en el modal, no en el aviso del store', async () => {
+    const { w } = setup(proposal(), () => jsonResponse({}, 500))
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="proposal-error-general"]').text()).toBe(
+      'No hemos podido guardar el cambio. Inténtalo de nuevo.'
+    )
+    expect(w.emitted('close')).toBeUndefined()
+    expect(useActivityProposalsStore().actionError).toBe('')
   })
 })

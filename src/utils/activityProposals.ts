@@ -14,6 +14,7 @@ export const PROPOSAL_ERROR_CODES = [
   'scheduled_in_past',
   'invalid_end',
   'activity_type_unavailable',
+  'invalid_metadata',
 ] as const
 export type ProposalErrorCode = (typeof PROPOSAL_ERROR_CODES)[number]
 
@@ -23,9 +24,13 @@ export const PROPOSAL_ERROR_FIELD: Record<ProposalErrorCode, string | null> = {
   scheduled_in_past: 'scheduled_at',
   invalid_end: 'end_at',
   activity_type_unavailable: null,
+  invalid_metadata: null,
 }
 
-/** 409 `not_suggested`/`proposal_stale`: la propuesta ya no está pendiente. */
+/**
+ * 409 `not_suggested`/`proposal_stale`: la propuesta ya no está pendiente, o al revalidarla en
+ * `accept` ha cambiado (p. ej. sus horas) respecto a lo que se veía.
+ */
 export function isProposalConflict(e: unknown): boolean {
   return e instanceof ApiError && e.status === 409
 }

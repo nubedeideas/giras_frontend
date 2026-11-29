@@ -3707,7 +3707,7 @@ export default {
     loadError: "We couldn't load the suggestions.",
     retry: 'Try again',
     actionError: "We couldn't save the change. Please try again.",
-    stale: "This suggestion was out of date, so we've refreshed it.",
+    stale: "This suggestion had changed or was already reviewed. We've refreshed the list, so check it again.",
     created: 'We\'ve created "{title}".',
     saving: 'Saving…',
     errors: {
@@ -3715,6 +3715,7 @@ export default {
       scheduled_in_past: 'That time has already passed: pick another.',
       invalid_end: 'The end must be after the start.',
       activity_type_unavailable: 'This activity type is no longer active in the tour.',
+      invalid_metadata: 'Some details are missing or not valid for this activity type. Check the suggestion.',
     },
   },
   activities: {

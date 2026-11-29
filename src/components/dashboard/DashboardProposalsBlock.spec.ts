@@ -8,6 +8,7 @@ import { checkinProposal, createdActivity, page, proposal } from '@/test/activit
 import { useAuthStore } from '@/stores/auth'
 import { useToursStore } from '@/stores/tours'
 import { useActivitiesStore } from '@/stores/activities'
+import { useActivityProposalsStore } from '@/stores/activityProposals'
 import DashboardProposalsBlock from './DashboardProposalsBlock.vue'
 
 beforeEach(() => {
@@ -145,10 +146,51 @@ describe('DashboardProposalsBlock', () => {
     await flushPromises()
     const alert = w.get('[data-test="activity-proposals-action-error"]')
     expect(alert.attributes('role')).toBe('alert')
-    expect(alert.text()).toBe('Esta propuesta ya no estaba al día y la hemos actualizado.')
+    expect(alert.text()).toBe('Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.')
     expect(w.text()).not.toContain('not_suggested')
     const rows = w.findAll('[data-test="activity-proposal-row"]')
     expect(rows.map((r) => r.attributes('data-uuid'))).toEqual(['P2'])
+  })
+
+  it('500 desde el modal de revisión: el error sale una sola vez', async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith('/accept/') ? jsonResponse({}, 500) : jsonResponse(page([proposal()]))
+    )
+    setupStores()
+    const w = await mountBlock()
+    await w.get('[data-test="activity-proposal-edit"]').trigger('click')
+    await w.get('[data-test="activity-proposal-edit-modal"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-test="proposal-error-general"]').text()).toBe(
+      'No hemos podido guardar el cambio. Inténtalo de nuevo.'
+    )
+    expect(w.find('[data-test="activity-proposals-action-error"]').exists()).toBe(false)
+    expect(w.findAll('[role="alert"]')).toHaveLength(1)
+  })
+
+  it('409 proposal_stale con horas cambiadas: cierra el modal, avisa y recarga', async () => {
+    const later = '2030-12-03T15:10:00Z'
+    let list = [proposal()]
+    const fn = stubFetch((url) => {
+      if (url.pathname.endsWith('/accept/')) {
+        list = [proposal({ scheduled_at: later })]
+        return wrappedError(409, 'proposal_stale', 'status')
+      }
+      return jsonResponse(page(list))
+    })
+    setupStores()
+    const w = await mountBlock()
+    await w.get('[data-test="activity-proposal-edit"]').trigger('click')
+    await w.get('[data-test="activity-proposal-edit-modal"]').trigger('submit')
+    await flushPromises()
+    expect(w.find('[data-test="activity-proposal-edit-modal"]').exists()).toBe(false)
+    expect(w.get('[data-test="activity-proposals-action-error"]').text()).toBe(
+      'Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.'
+    )
+    expect(w.text()).not.toContain('proposal_stale')
+    const listCalls = fn.mock.calls.filter(([u]) => !String(u).includes('/accept/'))
+    expect(listCalls).toHaveLength(2)
+    expect(useActivityProposalsStore().items[0].scheduled_at).toBe(later)
   })
 
   it('Editar abre el modal de revisión', async () => {
