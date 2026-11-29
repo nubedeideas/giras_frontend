@@ -10,7 +10,6 @@ import {
 import { toActivityListItem } from '@/composables/useActivities'
 import { useActivitiesStore } from '@/stores/activities'
 import { isForbidden } from '@/utils/reminders'
-import { ApiError } from '@/utils/apiClient'
 import {
   isProposalConflict,
   proposalErrorCode,
@@ -111,7 +110,10 @@ export const useActivityProposalsStore = defineStore('activityProposals', () => 
       : i18n.global.t('activityProposals.actionError')
   }
 
-  /** 409: la propuesta ya no estaba pendiente. Aviso y recarga de la gira en la que se pidió. */
+  /**
+   * 409: la propuesta ya no estaba pendiente o cambió al revalidarla (p. ej. sus horas). Aviso y
+   * recarga de la gira en la que se pidió.
+   */
   function onConflict(tour: string | null) {
     actionError.value = i18n.global.t('activityProposals.stale')
     if (tour && tourUuid.value === tour) void load(tour, { force: true })
@@ -120,7 +122,8 @@ export const useActivityProposalsStore = defineStore('activityProposals', () => 
   /**
    * Crea la actividad de la propuesta. La añade al store de actividades (si tiene cargada esta
    * gira, o todas) y devuelve el resultado. Lanza el error para que quien llama decida; con
-   * `inlineErrors`, los 400 no se copian a `actionError` (el modal los pinta bajo su campo).
+   * `inlineErrors` (modal de edición), solo el 409 llega a `actionError`: el resto lo pinta el
+   * modal, que sigue abierto, y no se repite en el bloque de detrás.
    */
   async function accept(
     uuid: string,
@@ -146,9 +149,7 @@ export const useActivityProposalsStore = defineStore('activityProposals', () => 
     } catch (e) {
       if (tourUuid.value === tour) {
         if (isProposalConflict(e)) onConflict(tour)
-        else if (!(inlineErrors && e instanceof ApiError && e.status === 400)) {
-          actionError.value = actionErrorText(e)
-        }
+        else if (!inlineErrors) actionError.value = actionErrorText(e)
       }
       throw e
     } finally {

@@ -11,7 +11,6 @@ import type {
   ActivityProposalAcceptResult,
 } from '@/composables/useActivityProposals'
 import { useActivityProposalsStore } from '@/stores/activityProposals'
-import { ApiError } from '@/utils/apiClient'
 import {
   isProposalConflict,
   PROPOSAL_ERROR_FIELD,
@@ -21,8 +20,9 @@ import {
 /**
  * «Revisar propuesta» (fase 2b §4.2.4): fecha, inicio y (traslados) fin en la zona de la
  * propuesta, título, y origen y destino (traslados) u hotel (check-in, obligatorio). «Crear
- * actividad» acepta la propuesta mandando solo lo que cambió. Los 400 se pintan bajo su campo; un
- * 409 cierra el modal (el bloque enseña «ya no estaba al día» y recarga).
+ * actividad» acepta la propuesta mandando solo lo que cambió. Los 400 se pintan bajo su campo y el
+ * resto de errores solo aquí; un 409 (ya revisada, obsoleta o con horas cambiadas) cierra el modal
+ * y el bloque enseña el aviso y recarga.
  */
 const props = defineProps<{
   show: boolean
@@ -166,11 +166,9 @@ async function submit() {
     if (code) {
       const field = (PROPOSAL_ERROR_FIELD[code] ?? 'general') as FieldKey
       errors.value = { [field]: t(`activityProposals.errors.${code}`) }
-    } else if (e instanceof ApiError && e.status === 400) {
-      errors.value = { general: t('activityProposals.actionError') }
     } else {
-      // El store ya ha dejado el texto (sin códigos crudos).
-      errors.value = { general: store.actionError || t('activityProposals.actionError') }
+      // 400 sin código conocido, 5xx o red: solo aquí (el store no lo copia al bloque de detrás).
+      errors.value = { general: t('activityProposals.actionError') }
     }
   } finally {
     saving.value = false
