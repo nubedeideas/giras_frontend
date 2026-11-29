@@ -343,7 +343,8 @@ function isBaseCityError(e: unknown): boolean {
 
 /**
  * Pinta bajo el campo el error de «Ciudad base», si lo es. Ambigua (varios países): texto i18n y
- * los aeropuertos como botones que rellenan el IATA. Devuelve `false` si el error es de otro campo.
+ * un botón por país que rellena «Ciudad, CC» (o por aeropuerto, con el IATA, si el backend no manda
+ * `countries`). Devuelve `false` si el error es de otro campo.
  */
 function showBaseCityError(e: unknown): boolean {
   const options = baseCityAmbiguousChoices(e)
