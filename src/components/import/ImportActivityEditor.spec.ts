@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import i18n from '@/i18n'
-import { activityRow } from '@/test/importJobs'
+import { activityRow, proposalRow } from '@/test/importJobs'
 import ImportActivityEditor from './ImportActivityEditor.vue'
 
 beforeEach(() => {
@@ -9,6 +9,20 @@ beforeEach(() => {
 })
 
 describe('ImportActivityEditor', () => {
+  it('una fila del documento dice su origen; una propuesta de Giras no', () => {
+    const doc = mount(ImportActivityEditor, {
+      props: { row: activityRow() },
+      global: { plugins: [i18n] },
+    })
+    expect(doc.get('[data-test="activity-editor-source"]').text()).toContain('Origen')
+    const proposal = mount(ImportActivityEditor, {
+      props: { row: proposalRow() },
+      global: { plugins: [i18n] },
+    })
+    expect(proposal.find('[data-test="activity-editor-source"]').exists()).toBe(false)
+    expect(proposal.text()).not.toContain('Origen')
+  })
+
   it('solo manda los campos cambiados (vuelo: número de vuelo)', async () => {
     const w = mount(ImportActivityEditor, {
       props: { row: activityRow(), types: [{ code: 'flight', name: 'Vuelo', color: null }] },

@@ -13,7 +13,7 @@ import type {
   ImportActivityRow,
   ImportActivityRowPatch,
 } from '@/composables/useImportJobs'
-import type { ActivityTypeOption } from '@/utils/importReview'
+import { isRuleProposal, type ActivityTypeOption } from '@/utils/importReview'
 import { zoneOptions } from '@/utils/timezones'
 
 const props = withDefaults(
@@ -147,9 +147,10 @@ const typeOptions = computed(() => {
 })
 const zones = computed(() => zoneOptions(form.timezone || props.row.timezone))
 
+/** Una propuesta de Giras no sale de un documento: sin "Origen" (su `source_ref` es el del vuelo). */
 const sourceText = computed(() => {
   const s = props.row.source_ref
-  if (!s) return ''
+  if (!s || isRuleProposal(props.row)) return ''
   return t('importer.editor.source', { file: s.filename || t('importer.pastedText'), row: s.row })
 })
 
@@ -171,6 +172,7 @@ const LABEL = 'flex flex-col gap-1 text-[13px] font-medium text-ink-2'
       <p
         v-if="sourceText"
         class="text-[12px] text-ink-2"
+        data-test="activity-editor-source"
       >
         {{ sourceText }}
       </p>
