@@ -36,8 +36,13 @@ const props = withDefaults(
   }>(),
   { tour: null, layout: 'compact' }
 )
+/** `posterFailed`: alta con cartel en la que la gira se creó pero el cartel no se pudo subir. */
+export interface TourSavedInfo {
+  posterFailed: boolean
+}
+
 const emit = defineEmits<{
-  saved: [tour: Tour]
+  saved: [tour: Tour, info: TourSavedInfo]
   cancel: []
   posterChanged: [url: string | null]
 }>()
@@ -132,6 +137,8 @@ const showDayAlert = reactive({
 })
 
 const posterUrl = ref<string | null>(null)
+/** Alta: cartel elegido, en local hasta que exista la gira (la subida necesita el uuid). */
+const posterFile = ref<File | null>(null)
 const notificationGroups = ref<NotificationGroupListItem[]>([])
 let groupsRequest = 0
 
@@ -339,7 +346,18 @@ async function submitCreate() {
       },
       form.color
     )
-    emit('saved', tour)
+    // La gira ya existe: un fallo del cartel no la deshace ni se reintenta el alta (sin
+    // duplicados). Se avisa y el cartel se puede subir luego desde Mi Gira.
+    let posterFailed = false
+    let saved = tour
+    if (posterFile.value) {
+      try {
+        saved = await toursStore.uploadPoster(tour.uuid, posterFile.value)
+      } catch {
+        posterFailed = true
+      }
+    }
+    emit('saved', saved, { posterFailed })
   } catch (e) {
     formError.value = errorMessage(e, 'tourForm.createError')
   } finally {
@@ -398,7 +416,7 @@ async function submitEdit() {
     const inStore = toursStore.tours.find((x) => x.uuid === tour.uuid)
     if (inStore) inStore.default_notification_group_name = groupName
     updated.default_notification_group_name = groupName
-    emit('saved', inStore ?? updated)
+    emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {
     // F5a: un `date_order` rechazado llega como error del campo (`details.date_order`).
     if (
@@ -1026,6 +1044,10 @@ const TEXTAREA =
             @changed="onPosterChanged"
           />
         </template>
+        <TourPosterField
+          v-else
+          @file-selected="(file) => (posterFile = file)"
+        />
 
         <p
           v-if="formError"

@@ -12,6 +12,7 @@ import { useToursStore } from '@/stores/tours'
 import type { CreateTourPayload } from '@/composables/useTours'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import TourPosterField from '@/components/tour/TourPosterField.vue'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
 
 const emit = defineEmits<{ next: [tourId: number] }>()
@@ -130,11 +131,21 @@ const timezoneOptions = computed(() => zoneOptions(form.timezone))
 const submitting = ref(false)
 const submitError = ref('')
 
+// Cartel opcional: en local hasta que exista la gira. Si la gira se crea y el cartel falla, se
+// queda en el paso con el aviso; «Continuar» ya no vuelve a crear la gira (sin duplicados).
+const posterFile = ref<File | null>(null)
+const posterWarning = ref(false)
+const createdTourId = ref<number | null>(null)
+
 const formValid = computed(
   () => form.name.trim() && form.artist_name.trim() && form.start_date && form.end_date,
 )
 
 async function submit() {
+  if (createdTourId.value !== null) {
+    emit('next', createdTourId.value)
+    return
+  }
   if (!formValid.value) return
   submitting.value = true
   submitError.value = ''
@@ -163,6 +174,15 @@ async function submit() {
       }
     }
     const tour = await toursStore.createTour(payload)
+    createdTourId.value = tour.id
+    if (posterFile.value) {
+      try {
+        await toursStore.uploadPoster(tour.uuid, posterFile.value)
+      } catch {
+        posterWarning.value = true
+        return
+      }
+    }
     emit('next', tour.id)
   } catch (e) {
     submitError.value = e instanceof Error ? e.message : t('onboarding.tour.createError')
@@ -531,7 +551,21 @@ async function submit() {
           class="w-full bg-glass border border-line rounded px-2.5 py-2 text-ink text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors placeholder:text-ink-4 resize-none"
         />
       </div>
+
+      <TourPosterField
+        v-if="createdTourId === null"
+        @file-selected="(file) => (posterFile = file)"
+      />
     </div>
+
+    <p
+      v-if="posterWarning"
+      role="alert"
+      class="text-[13px] text-pending-fg bg-pending-bg rounded-sm px-3 py-2 mt-3"
+      data-testid="onb-poster-warning"
+    >
+      {{ t('tourForm.posterUploadAfterCreateError') }}
+    </p>
 
     <p
       v-if="submitError"
@@ -543,7 +577,7 @@ async function submit() {
     <div class="mt-5">
       <BtnPrimary
         full
-        :disabled="!formValid || submitting"
+        :disabled="(!formValid && createdTourId === null) || submitting"
         @click="submit"
       >
         <svg

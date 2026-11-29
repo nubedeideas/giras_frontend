@@ -142,3 +142,20 @@ describe('DashboardHeader: «+ Nueva gira» abre CreateTourModal', () => {
     expect(modal().props('show')).toBe(false)
   })
 })
+
+describe('DashboardHeader: aviso del cartel tras crear', () => {
+  it('created con posterFailed muestra el aviso i18n y se puede cerrar', async () => {
+    const { w } = await mountHeader()
+    const modal = w.findComponent({ name: 'CreateTourModal' })
+    modal.vm.$emit('created', {}, false)
+    await w.vm.$nextTick()
+    expect(w.find('[data-test="tour-poster-warning"]').exists()).toBe(false)
+    modal.vm.$emit('created', {}, true)
+    await w.vm.$nextTick()
+    expect(w.get('[data-test="tour-poster-warning"]').text()).toContain(
+      'La gira se ha creado, pero no se ha podido subir el cartel. Puedes subirlo desde Mi Gira.'
+    )
+    await w.get('[data-test="tour-poster-warning-close"]').trigger('click')
+    expect(w.find('[data-test="tour-poster-warning"]').exists()).toBe(false)
+  })
+})

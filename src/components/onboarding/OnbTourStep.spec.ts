@@ -178,3 +178,52 @@ describe('OnbTourStep: seguidores del artista (F1)', () => {
     expect(card.text()).toContain('pop · latin pop')
   })
 })
+
+describe('OnbTourStep: cartel opcional', () => {
+  it('si la subida falla tras crear: aviso, sin salir y «Continuar» no duplica la gira', async () => {
+    const methods: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input, init) => {
+        const method = init?.method ?? 'GET'
+        if (String(input).endsWith('/tours/') && method === 'POST') {
+          methods.push(method)
+          const body = JSON.parse(String(init!.body))
+          return jsonResponse({ uuid: 'T9', owner_email: 'x', ...body }, 201)
+        }
+        if (method === 'PATCH') {
+          methods.push(method)
+          return jsonResponse({}, 500)
+        }
+        return jsonResponse({}, 404)
+      })
+    )
+    const w = mount(OnbTourStep, { global: { plugins: [i18n] } })
+    Object.assign(setupOf(w).form, {
+      name: 'Gira',
+      artist_name: 'Artista',
+      start_date: '2026-12-01',
+      end_date: '2026-12-20',
+    })
+    const input = w.get<HTMLInputElement>('[data-testid="tour-poster-input"]')
+    Object.defineProperty(input.element, 'files', {
+      value: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })],
+      configurable: true,
+    })
+    await input.trigger('change')
+    const submit = () => {
+      const buttons = w.findAll('button')
+      return buttons[buttons.length - 1].trigger('click')
+    }
+    await submit()
+    await flushPromises()
+    expect(methods).toEqual(['POST', 'PATCH'])
+    expect(w.get('[data-testid="onb-poster-warning"]').text()).toContain('Puedes subirlo desde Mi Gira')
+    expect(w.emitted('next')).toBeUndefined()
+
+    await submit()
+    await flushPromises()
+    expect(methods).toEqual(['POST', 'PATCH'])
+    expect(w.emitted('next')).toHaveLength(1)
+  })
+})

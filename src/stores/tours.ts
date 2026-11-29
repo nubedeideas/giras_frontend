@@ -243,6 +243,15 @@ export const useToursStore = defineStore('tours', () => {
     return res
   }
 
+  /**
+   * Sube el cartel de una gira ya creada (PATCH multipart) y actualiza la gira en el store. Lo
+   * usa el alta, que guarda el archivo en local hasta tener el uuid.
+   */
+  async function uploadPoster(uuid: string, file: File): Promise<Tour> {
+    const res = await api.updateTourPoster(uuid, file)
+    return applyTourResponse(res)
+  }
+
   // ── Calendar assignment ────────────────────────────────────────────────────
 
   async function assignCalendar(uuid: string, subscriptionId: number | null): Promise<void> {
@@ -266,6 +275,7 @@ export const useToursStore = defineStore('tours', () => {
     createTour,
     updateTour,
     applyTourResponse,
+    uploadPoster,
     deleteTour,
     assignCalendar,
     pauseNotifications,

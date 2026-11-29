@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import AppModal from '@/components/ui/AppModal.vue'
-import TourForm from '@/components/tour/TourForm.vue'
+import TourForm, { type TourSavedInfo } from '@/components/tour/TourForm.vue'
 import { useToursStore } from '@/stores/tours'
 import type { Tour } from '@/types'
 
@@ -11,14 +11,15 @@ import type { Tour } from '@/types'
  * (`createTour` del store ya la añade a la lista).
  */
 defineProps<{ show: boolean }>()
-const emit = defineEmits<{ close: []; created: [tour: Tour] }>()
+// `posterFailed`: la gira se creó pero el cartel no se subió; quien abre el modal avisa.
+const emit = defineEmits<{ close: []; created: [tour: Tour, posterFailed: boolean] }>()
 
 const { t } = useI18n()
 const toursStore = useToursStore()
 
-function onSaved(tour: Tour) {
+function onSaved(tour: Tour, info: TourSavedInfo) {
   toursStore.setActiveTour(tour.id)
-  emit('created', tour)
+  emit('created', tour, info.posterFailed)
   emit('close')
 }
 </script>

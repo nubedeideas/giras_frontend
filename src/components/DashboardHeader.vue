@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -51,6 +51,28 @@ function openCreateTour() {
   showTours.value = false
   showCreateTour.value = true
 }
+
+// Alta con cartel en la que el cartel no se pudo subir: la gira ya está creada y activa.
+const posterWarning = ref(false)
+let posterWarningTimer: ReturnType<typeof setTimeout> | null = null
+
+function onTourCreated(_tour: unknown, posterFailed: boolean) {
+  if (!posterFailed) return
+  posterWarning.value = true
+  if (posterWarningTimer) clearTimeout(posterWarningTimer)
+  posterWarningTimer = setTimeout(() => {
+    posterWarning.value = false
+  }, 10000)
+}
+
+function dismissPosterWarning() {
+  posterWarning.value = false
+  if (posterWarningTimer) clearTimeout(posterWarningTimer)
+}
+
+onBeforeUnmount(() => {
+  if (posterWarningTimer) clearTimeout(posterWarningTimer)
+})
 
 const initials = computed(() => userInitials(auth.user))
 </script>
@@ -119,6 +141,49 @@ const initials = computed(() => userInitials(auth.user))
     <CreateTourModal
       :show="showCreateTour"
       @close="showCreateTour = false"
+      @created="onTourCreated"
     />
+
+    <div
+      v-if="posterWarning"
+      role="alert"
+      class="fixed z-[60] top-[64px] right-4 left-4 sm:left-auto sm:max-w-sm flex items-start gap-2 rounded bg-pending-bg text-pending-fg border border-line px-3.5 py-3 shadow-[0_12px_32px_var(--shadow-md)]"
+      data-test="tour-poster-warning"
+    >
+      <p class="flex-1 text-[14px] leading-snug">
+        {{ t('tourForm.posterUploadAfterCreateError') }}
+      </p>
+      <button
+        type="button"
+        class="flex-shrink-0 w-11 h-11 lg:w-7 lg:h-7 -m-1.5 flex items-center justify-center rounded-sm bg-transparent border-none text-pending-fg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+        :aria-label="t('common.close')"
+        data-test="tour-poster-warning-close"
+        @click="dismissPosterWarning"
+      >
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line
+            x1="18"
+            y1="6"
+            x2="6"
+            y2="18"
+          /><line
+            x1="6"
+            y1="6"
+            x2="18"
+            y2="18"
+          />
+        </svg>
+      </button>
+    </div>
   </header>
 </template>

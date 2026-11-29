@@ -1453,6 +1453,10 @@ export default {
     posterTooLarge: 'El cartel no puede pasar de 5 MB',
     posterError: 'No se ha podido subir el cartel',
     posterRemoveError: 'No se ha podido quitar el cartel',
+    posterInvalidType: 'El cartel tiene que ser JPEG o PNG',
+    posterUploadAfterCreateError:
+      'La gira se ha creado, pero no se ha podido subir el cartel. Puedes subirlo desde Mi Gira.',
+    optional: 'opcional',
     datesInvalid: 'La fecha de fin debe ser posterior a la de inicio',
     creating: 'Creando…',
     saving: 'Guardando…',

@@ -101,3 +101,23 @@ describe('TourPosterField: errores de «Quitar»', () => {
     expect(w.get('[role="alert"]').text()).toBe('La gira está archivada')
   })
 })
+
+describe('TourPosterField sin gira (alta)', () => {
+  it('guarda el archivo en local: emite fileSelected y no hace peticiones', async () => {
+    const fn = mockFetch()
+    const w = mount(TourPosterField, { global: { plugins: [i18n] } })
+    expect(w.text()).toContain('(opcional)')
+    const file = new File(['x'], 'p.png', { type: 'image/png' })
+    await choose(w as never, file)
+    expect(fn).not.toHaveBeenCalled()
+    expect(w.emitted('fileSelected')).toEqual([[file]])
+  })
+
+  it('tipo no válido: error y sin emitir', async () => {
+    mockFetch()
+    const w = mount(TourPosterField, { global: { plugins: [i18n] } })
+    await choose(w as never, new File(['x'], 'p.gif', { type: 'image/gif' }))
+    expect(w.text()).toContain('El cartel tiene que ser JPEG o PNG')
+    expect(w.emitted('fileSelected')).toBeUndefined()
+  })
+})

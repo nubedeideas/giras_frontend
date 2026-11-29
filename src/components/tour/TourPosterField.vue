@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTours } from '@/composables/useTours'
 import { useToursStore } from '@/stores/tours'
 import { ApiError, errorLines } from '@/utils/apiClient'
+import { POSTER_ACCEPT, posterProblem } from '@/utils/poster'
 
 /**
- * Cartel de la gira (cabecera del WhatsApp de bienvenida). Se sube o se quita en el momento con
- * un PATCH aparte, fuera del «Guardar» del formulario (D7). Solo JPEG/PNG: WhatsApp no admite
- * otros formatos como cabecera.
+ * Cartel de la gira (cabecera del WhatsApp de bienvenida). Solo JPEG/PNG y 5 MB (`utils/poster`).
+ *
+ * - Con `tourUuid` (edición): se sube o se quita en el momento con un PATCH aparte, fuera del
+ *   «Guardar» del formulario (D7); emite `changed` con la URL.
+ * - Sin `tourUuid` (alta): la gira aún no existe, así que el archivo se queda en local con una
+ *   vista previa y se emite `fileSelected`; quien crea la gira lo sube después.
  */
-const props = defineProps<{ tourUuid: string; posterUrl: string | null }>()
-const emit = defineEmits<{ changed: [url: string | null] }>()
-
-// Mismo límite que `validate_image_file` del backend y que Meta para la cabecera de media.
-const MAX_BYTES = 5 * 1024 * 1024
-const ACCEPT = ['image/jpeg', 'image/png']
+const props = withDefaults(defineProps<{ tourUuid?: string | null; posterUrl?: string | null }>(), {
+  tourUuid: null,
+  posterUrl: null,
+})
+const emit = defineEmits<{ changed: [url: string | null]; fileSelected: [file: File | null] }>()
 
 const { t } = useI18n()
 const toursApi = useTours()
@@ -33,6 +36,16 @@ const busy = ref(false)
 const error = ref('')
 const input = ref<HTMLInputElement | null>(null)
 
+// Vista previa local (alta): URL de objeto que hay que liberar.
+let objectUrl: string | null = null
+function setLocalPreview(file: File | null) {
+  if (objectUrl && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl)
+  objectUrl =
+    file && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null
+  url.value = objectUrl
+}
+onBeforeUnmount(() => setLocalPreview(null))
+
 function pick() {
   input.value?.click()
 }
@@ -43,12 +56,14 @@ async function onFile(e: Event) {
   target.value = ''
   if (!file) return
   error.value = ''
-  if (file.size > MAX_BYTES) {
-    error.value = t('tourForm.posterTooLarge')
+  const problem = posterProblem(file)
+  if (problem) {
+    error.value = t(problem === 'tooLarge' ? 'tourForm.posterTooLarge' : 'tourForm.posterInvalidType')
     return
   }
-  if (file.type && !ACCEPT.includes(file.type)) {
-    error.value = t('tourForm.posterError')
+  if (!props.tourUuid) {
+    setLocalPreview(file)
+    emit('fileSelected', file)
     return
   }
   busy.value = true
@@ -67,6 +82,11 @@ async function onFile(e: Event) {
 
 async function remove() {
   error.value = ''
+  if (!props.tourUuid) {
+    setLocalPreview(null)
+    emit('fileSelected', null)
+    return
+  }
   busy.value = true
   try {
     const res = await toursApi.removeTourPoster(props.tourUuid)
@@ -87,7 +107,9 @@ async function remove() {
 <template>
   <div data-testid="tour-poster-field">
     <p class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase mb-1.5">
-      {{ t('tourForm.poster') }}
+      {{ t('tourForm.poster') }}<template v-if="!tourUuid">
+        ({{ t('tourForm.optional') }})
+      </template>
     </p>
     <div class="flex items-start gap-3">
       <div
@@ -130,7 +152,7 @@ async function remove() {
         <input
           ref="input"
           type="file"
-          accept="image/jpeg,image/png"
+          :accept="POSTER_ACCEPT"
           class="hidden"
           data-testid="tour-poster-input"
           @change="onFile"

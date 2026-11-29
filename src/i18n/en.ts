@@ -1448,6 +1448,10 @@ export default {
     posterTooLarge: "The poster can't be larger than 5 MB",
     posterError: "Couldn't upload the poster",
     posterRemoveError: "Couldn't remove the poster",
+    posterInvalidType: 'The poster must be a JPEG or PNG',
+    posterUploadAfterCreateError:
+      "The tour has been created, but the poster couldn't be uploaded. You can upload it from My Tour.",
+    optional: 'optional',
     datesInvalid: 'The end date must be after the start date',
     creating: 'Creating…',
     saving: 'Saving…',
