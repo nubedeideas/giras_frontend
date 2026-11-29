@@ -41,7 +41,9 @@ const page = (results: unknown[]) => ({ count: results.length, next: null, previ
 
 type Call = { method: string; path: string; body: Record<string, unknown> | null }
 
-function setupFetch(opts: { googleContacts?: string[]; failLink?: string[] } = {}) {
+function setupFetch(
+  opts: { googleContacts?: string[]; failLink?: string[]; confirmed?: string[]; inTour?: string[] } = {}
+) {
   const log: Call[] = []
   const fn = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input))
@@ -57,7 +59,12 @@ function setupFetch(opts: { googleContacts?: string[]; failLink?: string[] } = {
       return jsonResponse({ created: 2, updated: 0, deleted: 0, skipped: 0, errors: [] })
     }
     if (path === '/contacts/google-contacts/') {
-      return jsonResponse((opts.googleContacts ?? []).map(gContact))
+      return jsonResponse(
+        (opts.googleContacts ?? []).map((u) => ({
+          ...gContact(u),
+          is_confirmed: opts.confirmed?.includes(u) ?? false,
+        }))
+      )
     }
     const link = path.match(/^\/contacts\/([^/]+)\/add_to_tour\/$/)
     if (link) {
@@ -68,7 +75,9 @@ function setupFetch(opts: { googleContacts?: string[]; failLink?: string[] } = {
       return jsonResponse({ ...gContact('NEW'), full_name: 'Ana López', is_confirmed: true }, 201)
     }
     if (/^\/contacts\/[^/]+\/$/.test(path) && method === 'PATCH') return jsonResponse({})
-    if (path === '/contacts/') return jsonResponse(page([]))
+    if (path === '/contacts/') {
+      return jsonResponse(page((opts.inTour ?? []).map((u) => ({ ...gContact(u), is_confirmed: true }))))
+    }
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', fn)
@@ -138,6 +147,21 @@ describe('OnbCrewStep: vincular contactos a la gira (F0 A4)', () => {
     expect(w.get('[data-testid="crew-link-error"]').text()).toBe(
       '1 contacto no se ha podido añadir a la gira.'
     )
+  })
+
+  it('Google: un contacto importado sin esta gira se puede seleccionar y se vincula', async () => {
+    const log = setupFetch({ googleContacts: ['IN', 'OUT'], confirmed: ['IN', 'OUT'], inTour: ['IN'] })
+    const w = await mountStep()
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    expect(log.some((c) => c.method === 'GET' && c.path === '/contacts/')).toBe(true)
+    expect(w.get('[data-test="import-row-IN"]').text()).toContain('Ya en esta gira')
+    expect(w.get('[data-test="import-row-OUT"]').text()).toContain('Importado, aún no está en esta gira')
+    await w.get('[data-testid="crew-select-all"]').trigger('click')
+    await w.get('[data-testid="crew-import"]').trigger('click')
+    await flushPromises()
+    const links = log.filter((c) => c.path.endsWith('/add_to_tour/')).map((c) => c.path)
+    expect(links).toEqual(['/contacts/OUT/add_to_tour/'])
   })
 
   it('Google: por contacto, el PATCH que lo confirma va antes que add_to_tour; un fallo no para al resto', async () => {

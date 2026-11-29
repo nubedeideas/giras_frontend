@@ -211,3 +211,124 @@ describe('ImportContactsModal (pestaña Hoja o foto)', () => {
     expect(w.find('[data-test="manual-import-hint"]').exists()).toBe(false)
   })
 })
+
+describe('ImportContactsModal (Google: contactos ya importados sin gira)', () => {
+  function gContact(uuid: string, isConfirmed: boolean) {
+    return {
+      uuid,
+      full_name: `Persona ${uuid}`,
+      first_name: 'Persona',
+      last_name: uuid,
+      primary_email: `${uuid}@x.es`,
+      primary_phone: '',
+      source: 'google',
+      is_favorite: false,
+      is_emergency: false,
+      is_confirmed: isConfirmed,
+    }
+  }
+
+  type Call = { method: string; path: string; search: string; body: Record<string, unknown> | null }
+
+  /** A: importado y en la gira · B: importado sin gira (el caso del bug) · C: nuevo. */
+  function setupGoogle(opts: { failLink?: string[]; tourListStatus?: number } = {}) {
+    const linked = new Set(['A'])
+    const log: Call[] = []
+    const fn = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(String(input))
+      const path = url.pathname.replace(/^\/api/, '')
+      const method = init?.method ?? 'GET'
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      log.push({ method, path, search: url.search, body })
+      if (path === '/integrations/google/status/') return jsonResponse(status(true))
+      if (path === '/integrations/contacts/') return jsonResponse([SUB])
+      if (path === '/integrations/contacts/9/sync_now/') {
+        return jsonResponse({ created: 0, updated: 0, deleted: 0, skipped: 0, errors: [] })
+      }
+      if (path === '/contacts/google-contacts/') {
+        return jsonResponse([gContact('A', true), gContact('B', true), gContact('C', false)])
+      }
+      if (path === '/contacts/roles/') return jsonResponse([])
+      const link = path.match(/^\/contacts\/([^/]+)\/add_to_tour\/$/)
+      if (link) {
+        if (opts.failLink?.includes(link[1])) return jsonResponse({ error: 'x' }, 500)
+        linked.add(link[1])
+        return jsonResponse({ message: 'ok', created: true, added_to_team: true })
+      }
+      if (/^\/contacts\/[^/]+\/$/.test(path) && method === 'PATCH') return jsonResponse({})
+      if (path === '/contacts/' && method === 'GET') {
+        if (opts.tourListStatus) return jsonResponse({ detail: 'x' }, opts.tourListStatus)
+        const results = [...linked].map((u) => gContact(u, true))
+        return jsonResponse({ count: results.length, next: null, previous: null, results })
+      }
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', fn)
+    return log
+  }
+
+  async function openSelecting() {
+    const tours = useToursStore()
+    tours.tours = [{ id: 1, uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour]
+    tours.setActiveTour(1)
+    const w = await mountModal()
+    await w.get('[data-testid="contacts-start-sync"]').trigger('click')
+    await flushPromises()
+    return w
+  }
+
+  it('solo bloquea lo que ya está en la gira; lo importado sin gira es seleccionable', async () => {
+    setupGoogle()
+    const w = await openSelecting()
+    const rowA = w.get('[data-test="import-row-A"]')
+    const rowB = w.get('[data-test="import-row-B"]')
+    expect(rowA.text()).toContain('Ya en esta gira')
+    expect(rowA.find('[data-test="import-unlinked"]').exists()).toBe(false)
+    expect(rowB.text()).toContain('Importado, aún no está en esta gira')
+    expect(rowB.text()).not.toContain('Ya en esta gira')
+    expect(w.text()).toContain('Seleccionar todo (2)')
+  })
+
+  it('importar vincula a la gira activa los importados sin gira y los nuevos', async () => {
+    const log = setupGoogle()
+    const w = await openSelecting()
+    await w.get('[data-test="import-row-A"]').trigger('click')
+    await w.get('[data-test="import-row-B"]').trigger('click')
+    await w.get('[data-test="import-row-C"]').trigger('click')
+    await w.findAll('button').find((b) => b.text().startsWith('Importar'))!.trigger('click')
+    await flushPromises()
+
+    const links = log.filter((c) => c.path.endsWith('/add_to_tour/'))
+    expect(links.map((c) => c.path).sort()).toEqual([
+      '/contacts/B/add_to_tour/',
+      '/contacts/C/add_to_tour/',
+    ])
+    links.forEach((c) => expect(c.body).toMatchObject({ tour_uuid: 'T1' }))
+    // El panel se recarga filtrando por la gira y ya trae a los tres.
+    const { useContactsStore } = await import('@/stores/contacts')
+    expect(useContactsStore().contacts.map((c) => c.uuid).sort()).toEqual(['A', 'B', 'C'])
+    expect(w.find('[data-test="import-link-error"]').exists()).toBe(false)
+  })
+
+  it('si un vínculo falla, se avisa en vez de tragárselo', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setupGoogle({ failLink: ['B'] })
+    const w = await openSelecting()
+    await w.get('[data-test="import-row-B"]').trigger('click')
+    await w.get('[data-test="import-row-C"]').trigger('click')
+    await w.findAll('button').find((b) => b.text().startsWith('Importar'))!.trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="import-link-error"]').text()).toBe(
+      '1 contacto no se ha podido añadir a la gira.'
+    )
+    expect(w.text()).toContain('1 contacto añadido')
+  })
+
+  it('si no se puede leer la gira, ningún importado queda bloqueado', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setupGoogle({ tourListStatus: 403 })
+    const w = await openSelecting()
+    expect(w.text()).not.toContain('Ya en esta gira')
+    expect(w.text()).toContain('Seleccionar todo (3)')
+  })
+})

@@ -6,6 +6,7 @@ import { useContactsStore } from '@/stores/contacts'
 import { useAuthStore } from '@/stores/auth'
 import { useToursStore } from '@/stores/tours'
 import {
+  importContactStatus,
   useGoogleContactsImport,
   type ImportContact,
   type ImportRole,
@@ -129,7 +130,30 @@ const selectedUuids = computed(() =>
     .map(([uuid]) => uuid),
 )
 
-const selectableContacts = computed(() => filteredContacts.value.filter((c) => !c.is_confirmed))
+// Contactos ya vinculados a la gira activa: `is_confirmed` es global, así que un contacto
+// importado para otra gira (o cuyo vínculo falló) sigue siendo seleccionable aquí.
+const linkedUuids = ref<Set<string> | null>(null)
+let linkedRequest = 0
+
+async function loadLinked() {
+  const req = ++linkedRequest
+  const tourUuid = importTourUuid.value
+  const linked = tourUuid ? await api.fetchTourContactUuids(tourUuid) : new Set<string>()
+  if (req !== linkedRequest) return
+  linkedUuids.value = linked
+  // Al cambiar de gira, lo que ya está en la nueva no puede quedar seleccionado.
+  Object.entries(contactState.value).forEach(([uuid, s]) => {
+    if (s.selected && linked?.has(uuid)) s.selected = false
+  })
+}
+
+function statusOf(c: ImportContact) {
+  return importContactStatus(c, linkedUuids.value)
+}
+
+const selectableContacts = computed(() =>
+  filteredContacts.value.filter((c) => statusOf(c) !== 'inTour')
+)
 
 const allFilteredSelected = computed(
   () =>
@@ -163,6 +187,7 @@ async function startSync() {
     const stats = await api.syncNow(sub.id)
     syncStats.value = stats
     const list = await api.fetchGoogleContacts()
+    await loadLinked()
     contacts.value = list
     initContactState(list)
     step.value = 'selecting'
@@ -188,25 +213,36 @@ watch(
   { immediate: true }
 )
 
+watch(importTourUuid, () => {
+  if (step.value === 'selecting') void loadLinked()
+})
+
+/** Contactos que no se han podido confirmar o vincular a la gira en la última importación. */
+const linkFailed = ref(0)
+const importedOk = computed(() => Math.max(0, selectedUuids.value.length - linkFailed.value))
+
 async function doImport() {
   if (selectedUuids.value.length === 0) return
   step.value = 'importing'
   error.value = ''
+  linkFailed.value = 0
   const tourUuid = toursStore.activeTour?.uuid
-  const patchPromises = selectedUuids.value.map(async (uuid) => {
-    const roleUuid = contactState.value[uuid]?.roleUuid || null
-    try {
+  const uuids = [...selectedUuids.value]
+  // Sin el vínculo, el contacto no sale en el panel (filtra por gira): un fallo se cuenta y se
+  // muestra, nunca se traga en silencio.
+  const results = await Promise.allSettled(
+    uuids.map(async (uuid) => {
+      const roleUuid = contactState.value[uuid]?.roleUuid || null
       await api.patchContactRole(uuid, roleUuid)
-      // Without this, an imported contact won't show up in the active
-      // tour's filtered list until someone links it by hand.
       if (tourUuid) await contactsApi.addToTour(uuid, tourUuid)
-    } catch {
-      // best-effort — matches the previous per-contact swallow-and-continue
-    }
+    })
+  )
+  results.forEach((r, i) => {
+    if (r.status === 'rejected') console.error('[ImportContactsModal] importar', uuids[i], r.reason)
   })
-  await Promise.allSettled(patchPromises)
+  linkFailed.value = results.filter((r) => r.status === 'rejected').length
 
-  contactsStore.fetchContacts()
+  await contactsStore.fetchContacts()
   step.value = 'done'
 }
 
@@ -331,6 +367,8 @@ watch(
         searchFilter.value = ''
         error.value = ''
         contactState.value = {}
+        linkedUuids.value = null
+        linkFailed.value = 0
         resetManualForm()
         source.value = 'google'
         scopeMissing.value = false
@@ -710,16 +748,17 @@ watch(
               v-for="c in filteredContacts"
               :key="c.uuid"
               class="flex items-center gap-2 px-2.5 py-2 transition-colors border-b border-line last:border-b-0"
-              :class="c.is_confirmed ? 'cursor-default' : contactState[c.uuid]?.selected ? 'bg-glass-active' : 'hover:bg-glass cursor-pointer'"
-              @click="!c.is_confirmed && contactState[c.uuid] && (contactState[c.uuid].selected = !contactState[c.uuid].selected)"
+              :class="statusOf(c) === 'inTour' ? 'cursor-default' : contactState[c.uuid]?.selected ? 'bg-glass-active' : 'hover:bg-glass cursor-pointer'"
+              :data-test="`import-row-${c.uuid}`"
+              @click="statusOf(c) !== 'inTour' && contactState[c.uuid] && (contactState[c.uuid].selected = !contactState[c.uuid].selected)"
             >
               <!-- Checkbox / already-imported indicator -->
               <div
                 class="w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0"
-                :class="c.is_confirmed ? 'bg-wa-bg border-wa-fg' : contactState[c.uuid]?.selected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
+                :class="statusOf(c) === 'inTour' ? 'bg-wa-bg border-wa-fg' : contactState[c.uuid]?.selected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
               >
                 <svg
-                  v-if="c.is_confirmed"
+                  v-if="statusOf(c) === 'inTour'"
                   width="8"
                   height="8"
                   viewBox="0 0 24 24"
@@ -750,12 +789,19 @@ watch(
               <div class="flex-1 min-w-0">
                 <p
                   class="text-[14px] font-medium truncate leading-snug"
-                  :class="c.is_confirmed ? 'text-ink-2' : 'text-ink'"
+                  :class="statusOf(c) === 'inTour' ? 'text-ink-2' : 'text-ink'"
                 >
                   {{ c.full_name }}
                 </p>
                 <p class="text-[12px] text-ink-3 truncate">
                   {{ c.primary_email || c.job_title || '—' }}
+                </p>
+                <p
+                  v-if="statusOf(c) === 'unlinked'"
+                  class="text-[12px] text-ink-2 truncate"
+                  data-test="import-unlinked"
+                >
+                  {{ t('contacts.googleImport.unlinked') }}
                 </p>
               </div>
               <div
@@ -763,9 +809,9 @@ watch(
                 @click.stop
               >
                 <StatusBadge
-                  v-if="c.is_confirmed"
+                  v-if="statusOf(c) === 'inTour'"
                   status="off"
-                  :label="t('onboarding.crew.alreadyImported')"
+                  :label="t('contacts.googleImport.inTour')"
                   size="sm"
                   data-test="already-imported"
                 />
@@ -870,7 +916,15 @@ watch(
             ¡Contactos importados!
           </p>
           <p class="text-[13px] text-ink-3 mb-4">
-            {{ selectedUuids.length }} contacto{{ selectedUuids.length !== 1 ? 's' : '' }} añadido{{ selectedUuids.length !== 1 ? 's' : '' }}
+            {{ t('onboarding.crew.importedCount', importedOk) }}
+          </p>
+          <p
+            v-if="linkFailed > 0"
+            role="alert"
+            class="text-[13px] text-failed-fg mb-4"
+            data-test="import-link-error"
+          >
+            {{ t('onboarding.crew.linkError', { n: linkFailed }, linkFailed) }}
           </p>
           <BtnPrimary
             full

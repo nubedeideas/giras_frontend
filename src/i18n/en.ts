@@ -488,6 +488,10 @@ export default {
 
   contacts: {
     title: 'Contacts',
+    googleImport: {
+      inTour: 'Already in this tour',
+      unlinked: 'Imported, not in this tour yet',
+    },
     search: 'Search contacts...',
     addContact: 'Add',
     noContacts: 'No contacts',
@@ -1525,7 +1529,6 @@ export default {
       deselectAll: 'Deselect all',
       selectedCount: '{count} selected',
       noMatches: 'No matching contacts',
-      alreadyImported: 'Already imported',
       noRole: 'No role',
       importN: 'Import {n} contact | Import {n} contacts',
       importSelected: 'Import selected',
