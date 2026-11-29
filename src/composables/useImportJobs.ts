@@ -300,8 +300,8 @@ export interface ImportDetectedReextract {
   second_pass: boolean
   at: string
   done_at: string | null
-  /** Filas releídas: `client_id` o su número (el contrato no cierra el tipo). */
-  rows?: string[] | number
+  /** `client_id` de las filas releídas (puede ir vacía con `scope=all`). */
+  rows?: string[]
   failed?: boolean
 }
 
@@ -1208,7 +1208,7 @@ export function previewImportNotifications(
  * Vuelve a leer filas, un día o todo el documento con pistas, o lanza la segunda pasada (F5b-2).
  * Responde 202 con el detalle en `extracting` (`reextract.running`); el front sondea hasta `ready`.
  * 400 `invalid_value`, `reextract_not_supported`, `unknown_row`, `hints_required`, `reextract_limit`,
- * `second_pass_unavailable`; 409 `job_not_ready`/`not_ready`, `sources_gone`; 429 (throttle).
+ * `second_pass_unavailable`; 409 `job_not_ready`, `sources_gone`; 429 (throttle).
  */
 export function reextractImportJob(uuid: string, body: ImportReextractPayload): Promise<ImportJob> {
   return apiClient.post<ImportJob>(`${BASE}${uuid}/reextract/`, body)

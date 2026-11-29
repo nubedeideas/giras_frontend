@@ -791,7 +791,6 @@ const ERROR_CODES = new Set([
   'hints_required',
   'second_pass_unavailable',
   'sources_gone',
-  'not_ready',
 ])
 
 /** Errores de validación del archivo (`apps/core/validators.py`, `validate_tour_document_file`). */
@@ -958,14 +957,13 @@ export function reextractableIds(rows: (ImportTeamRow | ImportActivityRow)[]): s
 }
 
 /**
- * Filas releídas por la última relectura (`detected.reextract.rows`, lista o número) o, si aún no
+ * Filas releídas por la última relectura (`detected.reextract.rows`, lista de `client_id`) o, si no
  * lo trae, las pedidas (`client_ids`). `null` si no se sabe (relectura de todo sin recuento).
  */
 export function reextractedRowsCount(job: Pick<ImportJob, 'detected'> | null | undefined): number | null {
   const d = job?.detected
   const r = d && 'reextract' in d ? d.reextract : undefined
   if (!r) return null
-  if (typeof r.rows === 'number') return r.rows
   if (Array.isArray(r.rows)) return r.rows.length
   if (r.scope === 'rows' && r.client_ids?.length) return r.client_ids.length
   return null
@@ -998,7 +996,6 @@ export function reextractErrorText(
     return { key: 'importer.errors.reextract_limit', params: { max: Number.isFinite(n) ? n : '' } }
   }
   if (codes.includes('unknown_row')) return { key: 'importer.reextract.unknownRow', params: {} }
-  if (codes.includes('job_not_ready')) return { key: 'importer.errors.not_ready', params: {} }
   const key = importErrorKey(e)
   if (key === 'importer.errors.throttled') return { key: 'importer.reextract.throttled', params: {} }
   return { key, params: {} }

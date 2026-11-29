@@ -61,6 +61,10 @@ function setupFetch(jobs: ImportJob[], post?: (body: Record<string, unknown> | n
     if (path === '/events/activity-types/') return jsonResponse(page([]))
     if (path === JOB_PATH && method === 'GET') return jsonResponse(jobs[Math.min(n++, jobs.length - 1)])
     if (path === REEXTRACT_PATH && method === 'POST' && post) return post(body)
+    // PATCH del borrador: falla (la edición no se guarda).
+    if (path === `${JOB_PATH}draft/` && method === 'PATCH') {
+      return jsonResponse({ success: false, error: { message: 'x', status_code: 500, details: {} } }, 500)
+    }
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', fn)
@@ -156,6 +160,41 @@ describe('ImportReviewView · volver a leer', () => {
     expect(log.filter((c) => c.method === 'GET' && c.path === JOB_PATH).length).toBeGreaterThanOrEqual(2)
     expect(w.find('[data-test="reextract-modal"]').exists()).toBe(false)
     expect(w.get('[data-test="import-reextract-outcome"]').text()).toBe('Hemos vuelto a leer 2 filas')
+  })
+
+  it('todo el documento sin filas releídas: no dice "0 filas"', async () => {
+    const base = readyJob()
+    const done = readyJob({
+      reextract: reextract({ count: 1 }),
+      detected: {
+        sources: [],
+        expected: 'itinerary',
+        reextract: { id: 'r1', scope: 'all', second_pass: false, at: '', done_at: '2026-11-29T10:00:00Z', rows: [] },
+      },
+    })
+    setupFetch([runningJob(base), done])
+    const w = await mountView()
+    await flushPromises()
+    expect(w.get('[data-test="import-reextract-outcome"]').text()).toBe('Hemos vuelto a leer el documento')
+  })
+
+  it('con un cambio sin guardar no relee ni borra el error de la fila', async () => {
+    const base = readyJob()
+    const log = setupFetch([base], () => jsonResponse(runningJob(base), 202))
+    const w = await mountView()
+    await w.get('[data-row="a1"] [data-test="import-activity-skip"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-row="a1"] [data-test="import-activity-error"]').exists()).toBe(true)
+
+    await w.get('[data-test="import-reextract-open"]').trigger('click')
+    await w.get('[data-test="reextract-place"]').setValue('Madrid')
+    await w.get('form[data-test="reextract-modal"]').trigger('submit')
+    await flushPromises()
+    expect(posts(log)).toHaveLength(0)
+    expect(w.get('[data-test="reextract-error"]').text()).toBe(
+      'Hay cambios que no se han guardado. Revísalos antes de volver a leer'
+    )
+    expect(w.find('[data-row="a1"] [data-test="import-activity-error"]').exists()).toBe(true)
   })
 
   it('mientras relee se ve "Volviendo a leer…" en lugar de las fases', async () => {

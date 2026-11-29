@@ -3624,6 +3624,7 @@ export default {
       dayAction: 'Volver a leer las de este día',
       throttled: 'Espera un momento antes de volver a intentarlo',
       unknownRow: 'Esa fila ya no se puede volver a leer. Recarga la página.',
+      unsaved: 'Hay cambios que no se han guardado. Revísalos antes de volver a leer',
     },
     secondPass: {
       title: 'Hay {n} fila que no hemos leído bien | Hay {n} filas que no hemos leído bien',
@@ -3709,7 +3710,6 @@ export default {
       sources_gone: 'El archivo ya no está disponible',
       second_pass_unavailable: 'Ya no se puede leer con más precisión',
       hints_required: 'Indica al menos una pista',
-      not_ready: 'La importación aún no está lista para este paso.',
       generic: 'No se ha podido completar. Inténtalo de nuevo.',
     },
   },

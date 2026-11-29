@@ -74,9 +74,9 @@ describe('reextractedRowsCount y reextractFailed', () => {
       },
     })
 
-  it('rows como lista o número; si no, las pedidas; todo sin recuento → null', () => {
+  it('rows (lista de client_id); si falta, las pedidas; todo sin recuento → null', () => {
     expect(reextractedRowsCount(det({ rows: ['a1', 'a2'] }))).toBe(2)
-    expect(reextractedRowsCount(det({ rows: 5 }))).toBe(5)
+    expect(reextractedRowsCount(det({ scope: 'all', rows: [] }))).toBe(0)
     expect(reextractedRowsCount(det({ client_ids: ['a1'] }))).toBe(1)
     expect(reextractedRowsCount(det({ scope: 'all' }))).toBeNull()
     expect(reextractedRowsCount(importJob())).toBeNull()
@@ -112,11 +112,10 @@ describe('reextractErrorText', () => {
       'sources_gone',
       'second_pass_unavailable',
       'hints_required',
-      'not_ready',
     ]) {
       expect(reextractErrorText(wrapped(400, { code: [code] })).key).toBe(`importer.errors.${code}`)
     }
-    expect(reextractErrorText(wrapped(409, { code: ['job_not_ready'] })).key).toBe('importer.errors.not_ready')
+    expect(reextractErrorText(wrapped(409, { code: ['job_not_ready'] })).key).toBe('importer.errors.job_not_ready')
     expect(reextractErrorText(wrapped(400, { code: ['unknown_row'], rows: ['a9'] })).key).toBe(
       'importer.reextract.unknownRow'
     )

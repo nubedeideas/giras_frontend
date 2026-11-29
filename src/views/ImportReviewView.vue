@@ -899,7 +899,8 @@ const reextractNotice = computed(() => {
   const o = reextractOutcome.value
   if (!o) return ''
   if (o.kind === 'failed') return t('importer.reextract.failed')
-  return o.n === null
+  // Sin recuento o con 0 filas (relectura de todo sin filas nuevas): sin "0 filas".
+  return !o.n
     ? t('importer.reextract.doneAll')
     : t('importer.reextract.done', { n: o.n }, o.n)
 })
@@ -919,6 +920,7 @@ function onRowsReextract(payload: { scope: 'row' | 'day'; clientIds: string[] })
 /**
  * POST `reextract/` tras la cola de PATCH. La respuesta (`extracting`) pasa la vista a "Volviendo a
  * leer…". Con `job_not_ready`, el tope o la segunda pasada ya no disponible se recarga el job.
+ * Con algún PATCH fallido (`rowErrors`) no se lanza: el TM tiene que ver qué no se ha guardado.
  */
 async function sendReextract(
   body: ImportReextractPayload,
@@ -926,14 +928,24 @@ async function sendReextract(
 ): Promise<boolean> {
   const uuid = jobUuid.value
   if (reextractSending.value) return false
+  const unsaved = () => Object.keys(rowErrors.value).length > 0
+  if (unsaved()) {
+    onError(t('importer.reextract.unsaved'))
+    return false
+  }
   reextractSending.value = true
   try {
     await queue
+    // Un PATCH de la cola puede fallar mientras se espera.
+    if (uuid !== jobUuid.value) return false
+    if (unsaved()) {
+      onError(t('importer.reextract.unsaved'))
+      return false
+    }
     const j = await reextractImportJob(uuid, body)
     if (uuid !== jobUuid.value) return false
     reextractWatchFor = uuid
     reextractOutcome.value = null
-    rowErrors.value = {}
     selectedId.value = null
     clearUndo()
     job.value = j
@@ -942,7 +954,7 @@ async function sendReextract(
     if (uuid !== jobUuid.value) return false
     const { key, params } = reextractErrorText(e, job.value?.reextract?.max ?? null)
     onError(t(key, params))
-    const reload = ['job_not_ready', 'not_ready', 'reextract_limit', 'second_pass_unavailable']
+    const reload = ['job_not_ready', 'reextract_limit', 'second_pass_unavailable']
     if (reload.some((c) => apiErrorCodes(e).includes(c))) await refresh()
     return false
   } finally {

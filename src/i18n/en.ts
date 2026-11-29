@@ -3601,6 +3601,7 @@ export default {
       dayAction: 'Read this day again',
       throttled: 'Wait a moment before trying again',
       unknownRow: "That row can't be read again. Reload the page.",
+      unsaved: "Some changes weren't saved. Check them before reading again",
     },
     secondPass: {
       title: "{n} row wasn't read well | {n} rows weren't read well",
@@ -3686,7 +3687,6 @@ export default {
       sources_gone: 'The file is no longer available',
       second_pass_unavailable: 'Reading more carefully is no longer available',
       hints_required: 'Give at least one hint',
-      not_ready: "The import isn't ready for this step yet.",
       generic: "Couldn't complete it. Try again.",
     },
   },
