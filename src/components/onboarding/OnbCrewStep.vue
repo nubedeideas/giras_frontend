@@ -7,6 +7,7 @@ import { DateTime } from 'luxon'
 import { useContactsStore } from '@/stores/contacts'
 import { useAuthStore } from '@/stores/auth'
 import {
+  importContactStatus,
   useGoogleContactsImport,
   type ImportContact,
   type ImportRole,
@@ -117,7 +118,32 @@ const selectedUuids = computed(() =>
     .map(([uuid]) => uuid),
 )
 
-const selectableContacts = computed(() => filteredContacts.value.filter((c) => !c.is_confirmed))
+// `is_confirmed` es global: un contacto importado para otra gira sigue siendo seleccionable aquí.
+const linkedUuids = ref<Set<string> | null>(null)
+let linkedRequest = 0
+
+async function loadLinked() {
+  const req = ++linkedRequest
+  const tour = tourUuid.value
+  const linked = tour ? await api.fetchTourContactUuids(tour) : new Set<string>()
+  if (req !== linkedRequest) return
+  linkedUuids.value = linked
+  Object.entries(contactState.value).forEach(([uuid, s]) => {
+    if (s.selected && linked?.has(uuid)) s.selected = false
+  })
+}
+
+watch(tourUuid, () => {
+  if (gStep.value === 'selecting') void loadLinked()
+})
+
+function statusOf(c: ImportContact) {
+  return importContactStatus(c, linkedUuids.value)
+}
+
+const selectableContacts = computed(() =>
+  filteredContacts.value.filter((c) => statusOf(c) !== 'inTour')
+)
 
 const allFilteredSelected = computed(
   () =>
@@ -151,6 +177,7 @@ async function startSync() {
     const stats = await api.syncNow(sub.id)
     syncStats.value = stats
     const list = await api.fetchGoogleContacts()
+    await loadLinked()
     contacts.value = list
     initContactState(list)
     gStep.value = 'selecting'
@@ -717,15 +744,16 @@ async function confirmFileImport() {
               v-for="c in filteredContacts"
               :key="c.uuid"
               class="flex items-center gap-2 px-2.5 py-2 transition-colors border-b border-line last:border-b-0"
-              :class="c.is_confirmed ? 'cursor-default' : contactState[c.uuid]?.selected ? 'bg-glass-active' : 'hover:bg-glass cursor-pointer'"
-              @click="!c.is_confirmed && contactState[c.uuid] && (contactState[c.uuid].selected = !contactState[c.uuid].selected)"
+              :class="statusOf(c) === 'inTour' ? 'cursor-default' : contactState[c.uuid]?.selected ? 'bg-glass-active' : 'hover:bg-glass cursor-pointer'"
+              :data-test="`import-row-${c.uuid}`"
+              @click="statusOf(c) !== 'inTour' && contactState[c.uuid] && (contactState[c.uuid].selected = !contactState[c.uuid].selected)"
             >
               <div
                 class="w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0"
-                :class="c.is_confirmed ? 'bg-wa-bg border-wa-fg' : contactState[c.uuid]?.selected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
+                :class="statusOf(c) === 'inTour' ? 'bg-wa-bg border-wa-fg' : contactState[c.uuid]?.selected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
               >
                 <svg
-                  v-if="c.is_confirmed"
+                  v-if="statusOf(c) === 'inTour'"
                   width="8"
                   height="8"
                   viewBox="0 0 24 24"
@@ -756,12 +784,19 @@ async function confirmFileImport() {
               <div class="flex-1 min-w-0">
                 <p
                   class="text-[14px] font-medium truncate leading-snug"
-                  :class="c.is_confirmed ? 'text-ink-2' : 'text-ink'"
+                  :class="statusOf(c) === 'inTour' ? 'text-ink-2' : 'text-ink'"
                 >
                   {{ c.full_name }}
                 </p>
                 <p class="text-[12px] text-ink-3 truncate">
                   {{ c.primary_email || c.job_title || '—' }}
+                </p>
+                <p
+                  v-if="statusOf(c) === 'unlinked'"
+                  class="text-[12px] text-ink-2 truncate"
+                  data-test="import-unlinked"
+                >
+                  {{ t('contacts.googleImport.unlinked') }}
                 </p>
               </div>
               <div
@@ -769,9 +804,9 @@ async function confirmFileImport() {
                 @click.stop
               >
                 <StatusBadge
-                  v-if="c.is_confirmed"
+                  v-if="statusOf(c) === 'inTour'"
                   status="off"
-                  :label="t('onboarding.crew.alreadyImported')"
+                  :label="t('contacts.googleImport.inTour')"
                   size="sm"
                   data-test="already-imported"
                 />
