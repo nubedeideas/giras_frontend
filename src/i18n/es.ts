@@ -1427,12 +1427,13 @@ export default {
     baseCity: 'Ciudad base',
     baseCityPlaceholder: 'Bilbao o BIO',
     baseCityHint:
-      'La ciudad desde la que sale y a la que vuelve el equipo. Al volver aquí, Giras no te propone hotel ni traslados.',
+      'La ciudad desde la que sale y a la que vuelve el equipo. Escribe la ciudad, «Ciudad, País» (p. ej. Barcelona, ES) o el código del aeropuerto (BCN). Al volver aquí, Giras no te propone hotel ni traslados.',
     baseCityUnknown:
       'No encontramos aeropuertos en esa ciudad. Escribe la ciudad (p. ej. Bilbao) o el código del aeropuerto (BIO).',
     baseCityAmbiguous:
-      'Hay varias ciudades con ese nombre. Escribe el código del aeropuerto, por ejemplo BCN.',
-    baseCityOptionsLabel: 'Aeropuertos posibles',
+      'Hay ciudades con ese nombre en varios países. Elige una opción o escribe la ciudad con su país (p. ej. Barcelona, ES) o el código del aeropuerto (BCN).',
+    baseCityOptionsLabel: 'Ciudades posibles',
+    baseCityMoreAirports: '+{n}',
     defaultGroup: 'Grupo de notificación por defecto',
     noDefaultGroup: 'Sin grupo por defecto',
     global: '(Global)',

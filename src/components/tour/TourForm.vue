@@ -23,7 +23,11 @@ import { alertTimePatch, alertTimeToInput } from '@/utils/showDayAlert'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
 import { ApiError } from '@/utils/apiClient'
 import { hasApiErrorCode } from '@/utils/notificationErrors'
-import { baseCityAmbiguousOptions, type BaseCityOption } from '@/utils/baseCity'
+import {
+  BASE_CITY_MAX_IATAS,
+  baseCityAmbiguousChoices,
+  type BaseCityChoice,
+} from '@/utils/baseCity'
 
 /**
  * Formulario de alta y edición de la gira. `compact` va en el panel del header (dentro de
@@ -148,8 +152,13 @@ let groupsRequest = 0
 const formError = ref('')
 /** Error del campo «Ciudad base» (400 `base_city_unknown`/`_ambiguous`), pintado bajo el campo. */
 const baseCityError = ref('')
-/** Aeropuertos a elegir cuando la ciudad existe en varios países (400 `base_city_ambiguous`). */
-const baseCityOptions = ref<BaseCityOption[]>([])
+/** Países a elegir cuando la ciudad existe en varios (400 `base_city_ambiguous`). */
+const baseCityOptions = ref<BaseCityChoice[]>([])
+/**
+ * Última «Ciudad base» guardada según el servidor: el PATCH solo la manda si cambia respecto a
+ * esta. Tras guardar, el backend puede devolverla distinta («Barcelona» → «Barcelona, ES»).
+ */
+const savedBaseCity = ref('')
 const saving = ref(false)
 
 function fillFromTour(tour: TourFull) {
@@ -177,6 +186,7 @@ function fillFromTour(tour: TourFull) {
     spotify_followers: tour.spotify_followers ?? null,
     timezone: tour.timezone || defaultTourZone(),
   })
+  savedBaseCity.value = tour.base_city ?? ''
   const time = alertTimeToInput(tour.show_day_alert_time)
   Object.assign(showDayAlert, {
     loaded: true,
@@ -336,7 +346,7 @@ function isBaseCityError(e: unknown): boolean {
  * los aeropuertos como botones que rellenan el IATA. Devuelve `false` si el error es de otro campo.
  */
 function showBaseCityError(e: unknown): boolean {
-  const options = baseCityAmbiguousOptions(e)
+  const options = baseCityAmbiguousChoices(e)
   if (options) {
     baseCityError.value = t('tourForm.baseCityAmbiguous')
     baseCityOptions.value = options
@@ -348,13 +358,20 @@ function showBaseCityError(e: unknown): boolean {
   return true
 }
 
+/** «LHR, LGW, STN +3»: los IATA de un país, recortados si son muchos. */
+function iatasText(iatas: string[]): string {
+  const shown = iatas.slice(0, BASE_CITY_MAX_IATAS).join(', ')
+  const rest = iatas.length - BASE_CITY_MAX_IATAS
+  return rest > 0 ? `${shown} ${t('tourForm.baseCityMoreAirports', { n: rest })}` : shown
+}
+
 function clearBaseCityError() {
   baseCityError.value = ''
   baseCityOptions.value = []
 }
 
-function pickBaseCity(option: BaseCityOption) {
-  form.base_city = option.iata
+function pickBaseCity(option: BaseCityChoice) {
+  form.base_city = option.value
   clearBaseCityError()
 }
 
@@ -440,7 +457,7 @@ async function submitEdit() {
     end_city: form.end_city.trim(),
     // Solo si cambió: una ciudad guardada que hoy no valide (catálogo de aeropuertos distinto,
     // ahora ambigua) no debe bloquear la edición de otros campos.
-    ...(form.base_city.trim() !== (tour.base_city ?? '').trim()
+    ...(form.base_city.trim() !== savedBaseCity.value.trim()
       ? { base_city: form.base_city.trim() || null }
       : {}),
     status: form.status,
@@ -473,6 +490,12 @@ async function submitEdit() {
     const inStore = toursStore.tours.find((x) => x.uuid === tour.uuid)
     if (inStore) inStore.default_notification_group_name = groupName
     updated.default_notification_group_name = groupName
+    // La ciudad base vuelve normalizada (p. ej. «Barcelona, ES»): el formulario enseña esa.
+    if ('base_city' in payload) {
+      const serverCity = (inStore ?? updated).base_city ?? ''
+      form.base_city = serverCity
+      savedBaseCity.value = serverCity
+    }
     emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {
     // F5a: un `date_order` rechazado llega como error del campo (`details.date_order`).
@@ -851,19 +874,20 @@ const TEXTAREA =
           >
             <li
               v-for="option in baseCityOptions"
-              :key="option.iata"
+              :key="option.key"
             >
               <button
                 type="button"
                 class="min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-sm border border-line bg-bg-3 text-[13px] text-ink hover:border-olive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors"
-                :data-testid="`tour-form-base-city-option-${option.iata}`"
+                :data-testid="`tour-form-base-city-option-${option.key}`"
                 @click="pickBaseCity(option)"
               >
-                <span class="font-time tnum font-semibold">{{ option.iata }}</span>
+                <span class="font-semibold">{{ option.label }}</span>
                 <span
-                  v-if="option.city || option.country"
-                  class="text-ink-2"
-                > · {{ [option.city, option.country].filter(Boolean).join(', ') }}</span>
+                  v-if="option.iatas.length"
+                  class="font-time tnum text-ink-2"
+                  data-testid="tour-form-base-city-option-iatas"
+                > · {{ iatasText(option.iatas) }}</span>
               </button>
             </li>
           </ul>

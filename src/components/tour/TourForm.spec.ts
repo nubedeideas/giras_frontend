@@ -505,8 +505,13 @@ describe('TourForm: ciudad base (propuestas, fase 2a)', () => {
     expect(w.text()).not.toContain('base_city_unknown')
     expect(w.emitted('saved')).toBeUndefined()
   })
-  /** 400 `base_city_ambiguous`: `details.options` con los aeropuertos de cada país. */
-  function baseCityAmbiguous() {
+  const AMBIGUOUS_ES =
+    'Hay ciudades con ese nombre en varios países. Elige una opción o escribe la ciudad con su país (p. ej. Barcelona, ES) o el código del aeropuerto (BCN).'
+
+  /** 400 `base_city_ambiguous`: `details.options` por aeropuerto y, si se pasa, `countries`. */
+  function baseCityAmbiguous(
+    countries?: { country: string; city: string; label: string; iatas: string[] }[]
+  ) {
     return jsonResponse(
       {
         success: false,
@@ -517,15 +522,27 @@ describe('TourForm: ciudad base (propuestas, fase 2a)', () => {
             base_city: ['Hay ciudades con ese nombre en varios países.'],
             code: ['base_city_ambiguous'],
             options: [
-              { iata: 'BCN', city: 'Barcelona', country: 'ES' },
-              { iata: 'BLA', city: 'Barcelona', country: 'VE' },
+              { iata: 'LHR', city: 'London', country: 'GB' },
+              { iata: 'LGW', city: 'London', country: 'GB' },
+              { iata: 'YXU', city: 'London', country: 'CA' },
             ],
+            ...(countries ? { countries } : {}),
           },
         },
       },
       400
     )
   }
+
+  const LONDON = [
+    {
+      country: 'GB',
+      city: 'London',
+      label: 'London, GB',
+      iatas: ['LHR', 'LGW', 'STN', 'LTN', 'LCY', 'SEN'],
+    },
+    { country: 'CA', city: 'London', label: 'London, CA', iatas: ['YXU'] },
+  ]
 
   it('edición sin tocar la ciudad: el PATCH no manda `base_city`', async () => {
     // Guardada antes de que dejara de validar: editar otros campos no debe tropezar con ella.
@@ -541,53 +558,99 @@ describe('TourForm: ciudad base (propuestas, fase 2a)', () => {
     expect(w.emitted('saved')).toHaveLength(1)
   })
 
-  it('alta con ciudad ambigua: texto i18n, aeropuertos clicables que rellenan el IATA', async () => {
+  it('alta con ciudad ambigua: un botón por país con label e IATA; el clic rellena «London, GB»', async () => {
     let attempt = 0
     const fn = setupFetch(full('C'), (_url, init) =>
-      init?.method === 'POST' && attempt++ === 0 ? baseCityAmbiguous() : undefined
+      init?.method === 'POST' && attempt++ === 0 ? baseCityAmbiguous(LONDON) : undefined
     )
     const w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
     await fillCreate(w)
-    await w.get('[data-testid="tour-form-base-city"]').setValue('Barcelona')
+    await w.get('[data-testid="tour-form-base-city"]').setValue('London')
     await w.get('[data-testid="tour-form-submit"]').trigger('click')
     await flushPromises()
-    expect(w.get('[data-testid="tour-form-base-city-error"]').text()).toBe(
-      'Hay varias ciudades con ese nombre. Escribe el código del aeropuerto, por ejemplo BCN.'
-    )
+    expect(w.get('[data-testid="tour-form-base-city-error"]').text()).toBe(AMBIGUOUS_ES)
     expect(w.text()).not.toContain('base_city_ambiguous')
     expect(w.find('[data-testid="tour-form-error"]').exists()).toBe(false)
     const options = w.get('[data-testid="tour-form-base-city-options"]')
+    expect(options.attributes('aria-label')).toBe('Ciudades posibles')
     expect(options.findAll('button').map((b) => b.text())).toEqual([
-      'BCN · Barcelona, ES',
-      'BLA · Barcelona, VE',
+      'London, GB · LHR, LGW, STN +3',
+      'London, CA · YXU',
     ])
+    const iatas = options.findAll('[data-testid="tour-form-base-city-option-iatas"]')
+    expect(iatas[0].classes()).toEqual(expect.arrayContaining(['font-time', 'tnum']))
 
-    await w.get('[data-testid="tour-form-base-city-option-BCN"]').trigger('click')
-    expect(w.get<HTMLInputElement>('[data-testid="tour-form-base-city"]').element.value).toBe('BCN')
+    await w.get('[data-testid="tour-form-base-city-option-GB"]').trigger('click')
+    expect(w.get<HTMLInputElement>('[data-testid="tour-form-base-city"]').element.value).toBe(
+      'London, GB'
+    )
     expect(w.find('[data-testid="tour-form-base-city-error"]').exists()).toBe(false)
     expect(w.find('[data-testid="tour-form-base-city-options"]').exists()).toBe(false)
 
     await w.get('[data-testid="tour-form-submit"]').trigger('click')
     await flushPromises()
-    expect(postBodies(fn)[1].base_city).toBe('BCN')
+    expect(postBodies(fn)[1].base_city).toBe('London, GB')
     expect(w.emitted('saved')).toHaveLength(1)
+  })
+
+  it('backend sin `countries`: recurre a `options`, un botón por aeropuerto que rellena el IATA', async () => {
+    setupFetch(full('C'), (_url, init) =>
+      init?.method === 'POST' ? baseCityAmbiguous() : undefined
+    )
+    const w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    await fillCreate(w)
+    await w.get('[data-testid="tour-form-base-city"]').setValue('London')
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    expect(
+      w.findAll('[data-testid="tour-form-base-city-options"] button').map((b) => b.text())
+    ).toEqual(['London, GB · LHR', 'London, GB · LGW', 'London, CA · YXU'])
+    await w.get('[data-testid="tour-form-base-city-option-YXU"]').trigger('click')
+    expect(w.get<HTMLInputElement>('[data-testid="tour-form-base-city"]').element.value).toBe('YXU')
   })
 
   it('edición con ciudad ambigua: texto en inglés y opciones; escribir las quita', async () => {
     i18n.global.locale.value = 'en'
     const detail = full('B')
-    setupFetch(detail, (_url, init) => (init?.method === 'PATCH' ? baseCityAmbiguous() : undefined))
+    setupFetch(detail, (_url, init) =>
+      init?.method === 'PATCH' ? baseCityAmbiguous(LONDON) : undefined
+    )
     const w = mountEdit(detail)
     await flushPromises()
-    await w.get('[data-testid="tour-form-base-city"]').setValue('Barcelona')
+    await w.get('[data-testid="tour-form-base-city"]').setValue('London')
     await save(w)
     expect(w.get('[data-testid="tour-form-base-city-error"]').text()).toBe(
-      'There are several cities with that name. Type the airport code, for example BCN.'
+      'There are cities with that name in several countries. Pick an option or type the city with its country (e.g. Barcelona, ES) or the airport code (BCN).'
     )
     expect(w.findAll('[data-testid="tour-form-base-city-options"] button')).toHaveLength(2)
     expect(w.emitted('saved')).toBeUndefined()
 
-    await w.get('[data-testid="tour-form-base-city"]').setValue('BCN')
+    await w.get('[data-testid="tour-form-base-city"]').setValue('LHR')
     expect(w.find('[data-testid="tour-form-base-city-options"]').exists()).toBe(false)
+  })
+
+  it('edición: tras guardar enseña la ciudad que devuelve el servidor y no la reenvía', async () => {
+    const detail = full('B', { base_city: null })
+    const fn = setupFetch(detail, (_url, init) => {
+      if (init?.method !== 'PATCH') return undefined
+      const body = JSON.parse(String(init.body))
+      const city = body.base_city === 'Barcelona' ? 'Barcelona, ES' : body.base_city
+      return jsonResponse({ ...detail, ...body, base_city: city })
+    })
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="tour-form-base-city"]').setValue('Barcelona')
+    await save(w)
+    expect(patchBody(fn).base_city).toBe('Barcelona')
+    expect(w.get<HTMLInputElement>('[data-testid="tour-form-base-city"]').element.value).toBe(
+      'Barcelona, ES'
+    )
+    expect(useToursStore().tours.find((x) => x.uuid === 'B')?.base_city).toBe('Barcelona, ES')
+
+    // Segundo guardado sin tocarla: ya no va en el PATCH.
+    await w.get('#tour-form-name').setValue('Otra')
+    await save(w)
+    const patches = fn.mock.calls.filter(([, init]) => init?.method === 'PATCH')
+    expect('base_city' in JSON.parse(String(patches[1][1]!.body))).toBe(false)
   })
 })

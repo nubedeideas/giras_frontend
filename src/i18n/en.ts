@@ -1422,12 +1422,13 @@ export default {
     baseCity: 'Home base',
     baseCityPlaceholder: 'Bilbao or BIO',
     baseCityHint:
-      "The city your crew leaves from and comes back to. Giras won't suggest a hotel or transfers when you return there.",
+      "The city your crew leaves from and comes back to. Type the city, “City, Country” (e.g. Barcelona, ES) or the airport code (BCN). Giras won't suggest a hotel or transfers when you return there.",
     baseCityUnknown:
       "We couldn't find any airport in that city. Type the city (e.g. Bilbao) or the airport code (BIO).",
     baseCityAmbiguous:
-      'There are several cities with that name. Type the airport code, for example BCN.',
-    baseCityOptionsLabel: 'Possible airports',
+      'There are cities with that name in several countries. Pick an option or type the city with its country (e.g. Barcelona, ES) or the airport code (BCN).',
+    baseCityOptionsLabel: 'Possible cities',
+    baseCityMoreAirports: '+{n}',
     defaultGroup: 'Default notification group',
     noDefaultGroup: 'No default group',
     global: '(Global)',

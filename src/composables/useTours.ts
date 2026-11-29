@@ -130,7 +130,9 @@ export interface CreateTourPayload {
   end_city?: string
   /**
    * Opcional (máx. 100). Ciudad sin aeropuertos → 400 `base_city_unknown` en `base_city`; en
-   * varios países → 400 `base_city_ambiguous` con `details.options`.
+   * varios países, si el backend no la resuelve (zona de la gira, homónimas grandes) → 400
+   * `base_city_ambiguous` con `details.countries` y `details.options`. Si la resuelve, se guarda
+   * como «Ciudad, CC» y la respuesta la trae así.
    */
   base_city?: string | null
   spotify_artist_url?: string
@@ -162,7 +164,9 @@ export interface UpdateTourPayload {
   end_city?: string
   /**
    * `null` (o `""`) la borra. Ciudad sin aeropuertos → 400 `base_city_unknown`; con aeropuertos
-   * en varios países → 400 `base_city_ambiguous` con `details.options` (`BaseCityOption[]`).
+   * en varios países sin resolver → 400 `base_city_ambiguous` con `details.countries`
+   * (`BaseCityCountry[]`) y `details.options` (`BaseCityOption[]`). Puede volver normalizada
+   * («Barcelona» → «Barcelona, ES»).
    */
   base_city?: string | null
   contacts_text?: string

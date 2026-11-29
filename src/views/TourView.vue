@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToursStore } from '@/stores/tours'
 import { useImportsStore } from '@/stores/imports'
 import { useTours, type TourFull } from '@/composables/useTours'
+import type { Tour } from '@/types'
 import TourInsightsPanel from '@/components/tour/TourInsightsPanel.vue'
 import TourDetailsPanel from '@/components/tour/TourDetailsPanel.vue'
 import TourDocumentsPanel from '@/components/tour/TourDocumentsPanel.vue'
@@ -105,8 +106,13 @@ const detailsLoading = computed(
   () => !!toursStore.activeTour?.uuid && detailSettledFor.value !== toursStore.activeTour.uuid
 )
 
-function onDetailsSaved() {
+function onDetailsSaved(tour?: Tour) {
   editingDetails.value = false
+  // La ciudad base puede volver normalizada («Barcelona» → «Barcelona, ES»): se enseña la del
+  // servidor ya, sin esperar al refresco.
+  if (tourDetail.value && tour?.uuid === tourDetail.value.uuid && tour.base_city !== undefined) {
+    tourDetail.value = { ...tourDetail.value, base_city: tour.base_city }
+  }
   void refreshDetail(toursStore.activeTour?.uuid)
 }
 

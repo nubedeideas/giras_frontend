@@ -14,7 +14,7 @@ const stubs = {
     props: ['tour', 'loading', 'isAdmin', 'editing'],
     emits: ['update:editing', 'saved', 'retry', 'posterChanged'],
     template:
-      '<div data-testid="details" :data-editing="String(editing)" :data-admin="String(isAdmin)" :data-loading="String(loading)" :data-tour="tour ? tour.uuid : \'\'"><button data-testid="details-saved" @click="$emit(\'saved\', {})" /></div>',
+      '<div data-testid="details" :data-editing="String(editing)" :data-admin="String(isAdmin)" :data-loading="String(loading)" :data-tour="tour ? tour.uuid : \'\'"><button data-testid="details-saved" @click="$emit(\'saved\', {})" /><button data-testid="details-saved-city" @click="$emit(\'saved\', { uuid: \'T1\', base_city: \'Barcelona, ES\' })" /><span data-testid="details-base-city">{{ tour ? tour.base_city : \'\' }}</span></div>',
   },
   TourInsightsPanel: { template: '<div data-testid="insights" />' },
   TourDocumentsPanel: { props: ['isAdmin'], template: '<div data-testid="docs" :data-admin="String(isAdmin)" />' },
@@ -649,6 +649,17 @@ describe('TourView: pestaña Datos', () => {
     expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('false')
     // Sin esqueleto mientras se refresca.
     expect(w.get('[data-testid="details"]').attributes('data-loading')).toBe('false')
+  })
+
+  it('saved con la ciudad base normalizada la enseña sin esperar al refresco', async () => {
+    setup({ current_user_is_admin: true, base_city: 'Barcelona' })
+    const w = await mountView({ edit: '1' })
+    await flushPromises()
+    expect(w.get('[data-testid="details-base-city"]').text()).toBe('Barcelona')
+    vi.mocked(fetch).mockImplementation(() => new Promise<Response>(() => {}))
+    await w.get('[data-testid="details-saved-city"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="details-base-city"]').text()).toBe('Barcelona, ES')
   })
 
   it('cambiar de gira durante la edición la cierra', async () => {
