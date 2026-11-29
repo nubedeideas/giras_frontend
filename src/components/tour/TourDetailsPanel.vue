@@ -342,6 +342,17 @@ function ddClass(filled: unknown, extra = ''): string {
                 {{ tour.end_city || empty }}
               </dd>
             </div>
+            <div
+              class="col-span-2"
+              data-testid="tour-details-base-city"
+            >
+              <dt :class="DT">
+                {{ t('tourForm.baseCity') }}
+              </dt>
+              <dd :class="ddClass(tour.base_city)">
+                {{ tour.base_city || empty }}
+              </dd>
+            </div>
             <div class="col-span-2">
               <dt :class="DT">
                 {{ t('modal.description') }}

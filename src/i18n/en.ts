@@ -1415,6 +1415,12 @@ export default {
     startCity: 'Start city',
     endCity: 'End city',
     cityPh: 'E.g. Madrid',
+    baseCity: 'Home base',
+    baseCityPlaceholder: 'Bilbao or BIO',
+    baseCityHint:
+      "The city your crew leaves from and comes back to. Giras won't suggest a hotel or transfers when you return there.",
+    baseCityUnknown:
+      "We couldn't find any airport in that city. Type the city (e.g. Bilbao) or the airport code (BIO).",
     defaultGroup: 'Default notification group',
     noDefaultGroup: 'No default group',
     global: '(Global)',

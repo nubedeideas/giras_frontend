@@ -22,6 +22,7 @@ import TourPosterField from '@/components/tour/TourPosterField.vue'
 import { alertTimePatch, alertTimeToInput } from '@/utils/showDayAlert'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
 import { ApiError } from '@/utils/apiClient'
+import { hasApiErrorCode } from '@/utils/notificationErrors'
 
 /**
  * Formulario de alta y edición de la gira. `compact` va en el panel del header (dentro de
@@ -101,6 +102,7 @@ function emptyForm() {
     end_date: '',
     start_city: '',
     end_city: '',
+    base_city: '',
     status: 'draft' as TourStatus,
     budget: '',
     currency: 'EUR',
@@ -143,6 +145,8 @@ const notificationGroups = ref<NotificationGroupListItem[]>([])
 let groupsRequest = 0
 
 const formError = ref('')
+/** Error del campo «Ciudad base» (400 `base_city_unknown`), pintado bajo el campo. */
+const baseCityError = ref('')
 const saving = ref(false)
 
 function fillFromTour(tour: TourFull) {
@@ -155,6 +159,7 @@ function fillFromTour(tour: TourFull) {
     end_date: tour.end_date ?? '',
     start_city: tour.start_city ?? '',
     end_city: tour.end_city ?? '',
+    base_city: tour.base_city ?? '',
     status: tour.status,
     budget: tour.budget ?? '',
     currency: tour.currency || 'EUR',
@@ -216,6 +221,7 @@ watch(
   () => (props.mode === 'edit' ? props.tour?.uuid : null),
   () => {
     formError.value = ''
+    baseCityError.value = ''
     if (props.mode === 'edit' && props.tour) fillFromTour(props.tour)
   },
   { immediate: true }
@@ -309,6 +315,19 @@ function validateDates(): boolean {
   return true
 }
 
+const BASE_CITY_UNKNOWN = 'base_city_unknown'
+
+/**
+ * Fase 2a: una ciudad base sin aeropuertos da 400 con `details.base_city` y
+ * `code=base_city_unknown`. Se pinta bajo el campo con el texto i18n, nunca el código.
+ */
+function isBaseCityError(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 400) return false
+  return (
+    hasApiErrorCode(e, BASE_CITY_UNKNOWN) || (!!e.fieldErrors && 'base_city' in e.fieldErrors)
+  )
+}
+
 function errorMessage(e: unknown, fallbackKey: string): string {
   if (e instanceof ApiError) return e.message || t(fallbackKey)
   return t(fallbackKey)
@@ -323,6 +342,7 @@ async function submit() {
 async function submitCreate() {
   saving.value = true
   formError.value = ''
+  baseCityError.value = ''
   try {
     const tour = await toursStore.createTour(
       {
@@ -334,6 +354,7 @@ async function submitCreate() {
         end_date: form.end_date,
         start_city: form.start_city.trim() || undefined,
         end_city: form.end_city.trim() || undefined,
+        base_city: form.base_city.trim() || undefined,
         budget: form.budget || undefined,
         currency: form.currency,
         team_size: form.team_size !== '' ? Number(form.team_size) : undefined,
@@ -359,7 +380,8 @@ async function submitCreate() {
     }
     emit('saved', saved, { posterFailed })
   } catch (e) {
-    formError.value = errorMessage(e, 'tourForm.createError')
+    if (isBaseCityError(e)) baseCityError.value = t('tourForm.baseCityUnknown')
+    else formError.value = errorMessage(e, 'tourForm.createError')
   } finally {
     saving.value = false
   }
@@ -377,6 +399,7 @@ async function submitEdit() {
   }
   saving.value = true
   formError.value = ''
+  baseCityError.value = ''
   const payload: UpdateTourPayload = {
     name: form.name.trim(),
     artist_name: form.artist_name.trim(),
@@ -386,6 +409,7 @@ async function submitEdit() {
     end_date: form.end_date,
     start_city: form.start_city.trim(),
     end_city: form.end_city.trim(),
+    base_city: form.base_city.trim() || null,
     status: form.status,
     budget: form.budget || null,
     currency: form.currency,
@@ -419,7 +443,9 @@ async function submitEdit() {
     emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {
     // F5a: un `date_order` rechazado llega como error del campo (`details.date_order`).
-    if (
+    if (isBaseCityError(e)) {
+      baseCityError.value = t('tourForm.baseCityUnknown')
+    } else if (
       e instanceof ApiError &&
       e.status === 400 &&
       e.fieldErrors &&
@@ -752,6 +778,38 @@ const TEXTAREA =
               data-testid="tour-form-end-city"
             >
           </div>
+        </div>
+
+        <div>
+          <label
+            for="tour-form-base-city"
+            :class="LABEL"
+          >{{ t('tourForm.baseCity') }}</label>
+          <input
+            id="tour-form-base-city"
+            v-model="form.base_city"
+            maxlength="100"
+            :placeholder="t('tourForm.baseCityPlaceholder')"
+            :class="FIELD"
+            :aria-invalid="baseCityError ? 'true' : undefined"
+            aria-describedby="tour-form-base-city-hint"
+            data-testid="tour-form-base-city"
+            @input="baseCityError = ''"
+          >
+          <p
+            id="tour-form-base-city-hint"
+            class="text-[13px] text-ink-2 mt-1"
+          >
+            {{ t('tourForm.baseCityHint') }}
+          </p>
+          <p
+            v-if="baseCityError"
+            class="text-[13px] text-failed-fg mt-1"
+            role="alert"
+            data-testid="tour-form-base-city-error"
+          >
+            {{ baseCityError }}
+          </p>
         </div>
 
         <div>

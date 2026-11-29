@@ -142,6 +142,8 @@ export interface Tour {
   /** Ciudades de inicio y fin (detalle, alta y PATCH; no en el listado). */
   start_city?: string
   end_city?: string
+  /** Ciudad base (detalle, alta y PATCH; no en el listado). `null` = sin definir. */
+  base_city?: string | null
   owner_email: string
   /**
    * Admin de la gira: owner, o miembro activo y no borrado con rol admin/tour_manager (staff no

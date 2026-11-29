@@ -125,6 +125,21 @@ describe('TourDetailsPanel', () => {
     expect(w.find('[data-testid="tour-details-date-order"]').exists()).toBe(true)
   })
 
+  it('ciudad base: con valor y, vacía, «—» en text-ink-2', () => {
+    let w = mountPanel({ tour: detail({ base_city: 'BIO' }) })
+    let row = w.get('[data-testid="tour-details-base-city"]')
+    expect(row.get('dt').text()).toBe('Ciudad base')
+    expect(row.get('dd').text()).toBe('BIO')
+    expect(row.get('dd').classes()).toContain('text-ink')
+    w.unmount()
+
+    w = mountPanel({ tour: detail({ base_city: null }) })
+    row = w.get('[data-testid="tour-details-base-city"]')
+    expect(row.get('dd').text()).toBe('—')
+    expect(row.get('dd').classes()).toContain('text-ink-2')
+    expect(row.get('dd').classes()).not.toContain('text-ink')
+  })
+
   it('no admin: sin presupuesto, sin orden de fechas ni «Editar gira», con texto de solo lectura', () => {
     const w = mountPanel({ isAdmin: false })
     expect(w.find('[data-testid="tour-details-budget"]').exists()).toBe(false)

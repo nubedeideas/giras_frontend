@@ -208,6 +208,28 @@ describe('tours store: settings y ciudades (spec artista y editar gira)', () => 
     expect(store.tours[0].end_city).toBe('Bilbao')
   })
 
+  it('mapTour: base_city se conserva si el listado no la trae y `null` la borra', async () => {
+    mockFetch(
+      jsonResponse(listItem('T1', { base_city: 'Bilbao' })),
+      page([listItem('T1')]),
+      jsonResponse(listItem('T1', { base_city: null }))
+    )
+    const store = useToursStore()
+    store.tours = []
+    const created = await store.createTour({
+      name: 'T1',
+      artist_name: 'A',
+      start_date: '2026-11-01',
+      end_date: '2026-12-01',
+      base_city: 'Bilbao',
+    })
+    expect(created.base_city).toBe('Bilbao')
+    await store.loadTours()
+    expect(store.tours[0].base_city).toBe('Bilbao')
+    await store.updateTour('T1', { base_city: null })
+    expect(store.tours[0].base_city).toBeNull()
+  })
+
   it('applyTourResponse sustituye la gira del store', async () => {
     mockFetch(page([listItem('T1')]))
     const store = useToursStore()

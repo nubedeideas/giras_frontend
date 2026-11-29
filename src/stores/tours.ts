@@ -72,6 +72,8 @@ function mapTour(
     settings: full.settings ?? previous?.settings,
     start_city: full.start_city ?? previous?.start_city,
     end_city: full.end_city ?? previous?.end_city,
+    // `null` es un valor (sin ciudad base): solo se conserva el anterior si no viene.
+    base_city: full.base_city !== undefined ? full.base_city : previous?.base_city,
     // El PATCH (TourUpdateSerializer) no trae owner_email, members_count ni el nombre del grupo.
     owner_email: data.owner_email ?? previous?.owner_email ?? '',
     current_user_is_admin: isAdmin,

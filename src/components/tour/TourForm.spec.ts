@@ -385,3 +385,124 @@ describe('TourForm: seguidores del artista', () => {
     expect(w.emitted('saved')).toHaveLength(1)
   })
 })
+
+describe('TourForm: ciudad base (propuestas, fase 2a)', () => {
+  const BASE_CITY_UNKNOWN_ES =
+    'No encontramos aeropuertos en esa ciudad. Escribe la ciudad (p. ej. Bilbao) o el código del aeropuerto (BIO).'
+
+  /** 400 envuelto del backend: `details.base_city` + `details.code`. */
+  function baseCityUnknown() {
+    return jsonResponse(
+      {
+        success: false,
+        error: {
+          message: 'Error en la solicitud',
+          status_code: 400,
+          details: {
+            base_city: ['No encontramos aeropuertos en esa ciudad.'],
+            code: ['base_city_unknown'],
+          },
+        },
+      },
+      400
+    )
+  }
+
+  function postBodies(fn: ReturnType<typeof setupFetch>) {
+    return fn.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => JSON.parse(String(init!.body)))
+  }
+
+  async function fillCreate(w: ReturnType<typeof mount>) {
+    await w.get('#tour-form-name').setValue('Gira C')
+    await w.get('#tour-form-artist').setValue('Artista')
+  }
+
+  it('edición: rellena el campo con la del detalle, con label, placeholder y ayuda', async () => {
+    setupFetch(full('B', { base_city: 'Bilbao' }))
+    const w = mountEdit(full('B', { base_city: 'Bilbao' }))
+    await flushPromises()
+    const input = w.get<HTMLInputElement>('[data-testid="tour-form-base-city"]')
+    expect(input.element.value).toBe('Bilbao')
+    expect(input.attributes('maxlength')).toBe('100')
+    expect(input.attributes('placeholder')).toBe('Bilbao o BIO')
+    expect(w.get('label[for="tour-form-base-city"]').text()).toBe('Ciudad base')
+    expect(w.text()).toContain('Al volver aquí, Giras no te propone hotel ni traslados.')
+  })
+
+  it('edición: manda la ciudad recortada y `null` si se vacía', async () => {
+    const detail = full('B', { base_city: 'Bilbao' })
+    let fn = setupFetch(detail)
+    let w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="tour-form-base-city"]').setValue('  BIO  ')
+    await save(w)
+    expect(patchBody(fn).base_city).toBe('BIO')
+    w.unmount()
+
+    fn = setupFetch(detail)
+    w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="tour-form-base-city"]').setValue('   ')
+    await save(w)
+    const body = patchBody(fn)
+    expect('base_city' in body).toBe(true)
+    expect(body.base_city).toBeNull()
+    expect(useToursStore().tours.find((x) => x.uuid === 'B')?.base_city).toBeNull()
+  })
+
+  it('alta: la manda recortada, y vacía no la manda (`undefined`)', async () => {
+    let fn = setupFetch(full('C'))
+    let w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    await fillCreate(w)
+    await w.get('[data-testid="tour-form-base-city"]').setValue(' Bilbao ')
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    expect(postBodies(fn)[0].base_city).toBe('Bilbao')
+    expect(w.emitted('saved')).toHaveLength(1)
+    w.unmount()
+
+    fn = setupFetch(full('C'))
+    w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    await fillCreate(w)
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    expect('base_city' in postBodies(fn)[0]).toBe(false)
+  })
+
+  it('alta con ciudad desconocida: texto i18n bajo el campo, sin el código y sin cerrar', async () => {
+    setupFetch(full('C'), (_url, init) => (init?.method === 'POST' ? baseCityUnknown() : undefined))
+    const w = mount(TourForm, { props: { mode: 'create' }, global: { plugins: [i18n] } })
+    await fillCreate(w)
+    await w.get('[data-testid="tour-form-base-city"]').setValue('Tenerife')
+    await w.get('[data-testid="tour-form-submit"]').trigger('click')
+    await flushPromises()
+    const error = w.get('[data-testid="tour-form-base-city-error"]')
+    expect(error.text()).toBe(BASE_CITY_UNKNOWN_ES)
+    expect(error.attributes('role')).toBe('alert')
+    expect(w.text()).not.toContain('base_city_unknown')
+    expect(w.find('[data-testid="tour-form-error"]').exists()).toBe(false)
+    expect(w.emitted('saved')).toBeUndefined()
+    expect(w.get('[data-testid="tour-form-base-city"]').attributes('aria-invalid')).toBe('true')
+
+    // Al volver a escribir, el error se va.
+    await w.get('[data-testid="tour-form-base-city"]').setValue('Tenerife Norte')
+    expect(w.find('[data-testid="tour-form-base-city-error"]').exists()).toBe(false)
+  })
+
+  it('edición con ciudad desconocida: mismo texto bajo el campo y en inglés', async () => {
+    i18n.global.locale.value = 'en'
+    const detail = full('B')
+    setupFetch(detail, (_url, init) => (init?.method === 'PATCH' ? baseCityUnknown() : undefined))
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="tour-form-base-city"]').setValue('Atlantis')
+    await save(w)
+    expect(w.get('[data-testid="tour-form-base-city-error"]').text()).toBe(
+      "We couldn't find any airport in that city. Type the city (e.g. Bilbao) or the airport code (BIO)."
+    )
+    expect(w.text()).not.toContain('base_city_unknown')
+    expect(w.emitted('saved')).toBeUndefined()
+  })
+})

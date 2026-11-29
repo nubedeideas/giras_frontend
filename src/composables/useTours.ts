@@ -41,6 +41,11 @@ export interface TourFull extends TourListItem {
   /** Ciudades de inicio y fin (máx. 100). Las usan el WhatsApp de bienvenida y el portal del crew. */
   start_city: string
   end_city: string
+  /**
+   * Fase 2a de propuestas: ciudad (o código IATA) desde la que sale y a la que vuelve el equipo.
+   * Con ella el motor no propone hotel ni traslados al volver a casa. `null` = sin definir.
+   */
+  base_city: string | null
   /** Contactos clave en texto libre: WhatsApp de bienvenida y portal del crew. */
   contacts_text: string
   /** URL absoluta del cartel (cabecera del WhatsApp de bienvenida) o null. */
@@ -123,6 +128,8 @@ export interface CreateTourPayload {
   /** Ciudades de primer nivel (máx. 100): las usa el WhatsApp de bienvenida y el portal del crew. */
   start_city?: string
   end_city?: string
+  /** Opcional (máx. 100). Ciudad sin aeropuertos → 400 `base_city_unknown` en `base_city`. */
+  base_city?: string | null
   spotify_artist_url?: string
   spotify_artist_id?: string
   spotify_image_url?: string
@@ -150,6 +157,8 @@ export interface UpdateTourPayload {
   spotify_followers?: number | null
   start_city?: string
   end_city?: string
+  /** `null` (o `""`) la borra. Ciudad sin aeropuertos → 400 `base_city_unknown`. */
+  base_city?: string | null
   contacts_text?: string
   /** Solo `null` (quitar el cartel); para subirlo, `updateTourPoster` (multipart). */
   poster_image?: null

@@ -1420,6 +1420,12 @@ export default {
     startCity: 'Ciudad de inicio',
     endCity: 'Ciudad de fin',
     cityPh: 'Ej.: Madrid',
+    baseCity: 'Ciudad base',
+    baseCityPlaceholder: 'Bilbao o BIO',
+    baseCityHint:
+      'La ciudad desde la que sale y a la que vuelve el equipo. Al volver aquí, Giras no te propone hotel ni traslados.',
+    baseCityUnknown:
+      'No encontramos aeropuertos en esa ciudad. Escribe la ciudad (p. ej. Bilbao) o el código del aeropuerto (BIO).',
     defaultGroup: 'Grupo de notificación por defecto',
     noDefaultGroup: 'Sin grupo por defecto',
     global: '(Global)',
