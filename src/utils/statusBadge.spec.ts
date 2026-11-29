@@ -5,6 +5,7 @@ import {
   importActivityBadge,
   importConfidenceBadge,
   importJobBadge,
+  importProposalBadge,
   importRowBadge,
   notificationBadge,
   tourBadge,
@@ -117,5 +118,11 @@ describe('crewLinkBadge', () => {
     for (const s of ['none', 'expired', 'disabled', 'unavailable', 'not_crew', 'otro']) {
       expect(crewLinkBadge(s)).toBe('off')
     }
+  })
+})
+
+describe('importProposalBadge', () => {
+  it('una propuesta de Giras se pinta como programada', () => {
+    expect(importProposalBadge()).toBe('scheduled')
   })
 })

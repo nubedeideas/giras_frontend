@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/utils/apiClient'
-import { importJob, teamRow } from '@/test/importJobs'
+import { activityRow, importJob, proposalRow, teamRow } from '@/test/importJobs'
 import {
+  activityIssueKey,
   apiErrorRows,
   canConfirm,
+  chunkPatches,
+  isRuleProposal,
+  isUndefinedCheckin,
+  MAX_PATCH_ROWS,
+  proposalReason,
+  proposalRestorePatches,
+  proposalSkipPatches,
+  timezoneSourceKey,
+  undefinedCheckinSkipPatches,
   detectedTeam,
   linkedContactUuid,
   matchCandidates,
@@ -335,5 +345,111 @@ describe('resolutor y filas', () => {
     expect(apiErrorRows(e)).toEqual(['t1', 't3'])
     expect(apiErrorRows(new Error('x'))).toEqual([])
     expect(errorKey('invalid_value')).toBe('importer.errors.invalid_value')
+  })
+})
+
+describe('propuestas de Giras (fase 1)', () => {
+  const transfer = proposalRow()
+  const checkin = proposalRow({}, { checkin: true })
+
+  it('isRuleProposal: por `proposal` o por el prefijo `p:`', () => {
+    expect(isRuleProposal(transfer)).toBe(true)
+    expect(isRuleProposal({ client_id: 'p:flight_departure_transfer:a3', proposal: null })).toBe(true)
+    expect(isRuleProposal(activityRow())).toBe(false)
+    // Jobs anteriores: sin la clave `proposal`.
+    expect(isRuleProposal({ client_id: 'a7o', proposal: undefined })).toBe(false)
+  })
+
+  it('isUndefinedCheckin: propuesta con `hotel_name_missing` y sin omitir', () => {
+    expect(isUndefinedCheckin(checkin)).toBe(true)
+    expect(isUndefinedCheckin({ ...checkin, action: 'skip' })).toBe(false)
+    expect(isUndefinedCheckin(transfer)).toBe(false)
+    expect(isUndefinedCheckin(activityRow({ issues: ['hotel_name_missing'] }))).toBe(false)
+  })
+
+  it.each([
+    ['flight_arrival', 'BCN', 'importer.proposals.reason.flight_arrival'],
+    ['flight_arrival', '', 'importer.proposals.reason.flight_arrivalNoAirport'],
+    ['no_hotel_after_arrival', 'BCN', 'importer.proposals.reason.no_hotel_after_arrival'],
+    ['no_hotel_after_arrival', '', 'importer.proposals.reason.no_hotel_after_arrivalNoAirport'],
+    ['flight_departure', 'MAD', 'importer.proposals.reason.flight_departure'],
+    ['flight_departure', undefined, 'importer.proposals.reason.flight_departureNoAirport'],
+    ['before_event', undefined, 'importer.proposals.reason.before_event'],
+    ['after_event', '', 'importer.proposals.reason.after_event'],
+  ] as const)('proposalReason %s (aeropuerto %s) → %s', (code, airport, key) => {
+    const row = proposalRow({
+      proposal: {
+        rule_key: 'flight_arrival_transfer',
+        version: 1,
+        anchor: 'a1',
+        reason_code: code,
+        reason_params: { time: '14:10', airport, title: 'Show Razzmatazz' },
+      },
+    })
+    expect(proposalReason(row)).toEqual({
+      key,
+      params: { time: '14:10', airport: airport ?? '', title: 'Show Razzmatazz' },
+    })
+  })
+
+  it('proposalReason: null sin `proposal`', () => {
+    expect(proposalReason(activityRow())).toBeNull()
+    expect(proposalReason({ proposal: undefined })).toBeNull()
+  })
+
+  it('chunkPatches: 650 → 300/300/50', () => {
+    const patches = Array.from({ length: 650 }, (_, i) => ({ client_id: `p:x:a${i}` }))
+    const chunks = chunkPatches(patches)
+    expect(MAX_PATCH_ROWS).toBe(300)
+    expect(chunks.map((c) => c.length)).toEqual([300, 300, 50])
+    expect(chunks.flat()).toEqual(patches)
+    expect(chunkPatches([])).toEqual([])
+  })
+
+  it('generadores de parches en bloque', () => {
+    const skippedProposal = proposalRow({
+      client_id: 'p:flight_departure_transfer:a2',
+      action: 'skip',
+    })
+    const rows = [
+      activityRow(),
+      transfer,
+      checkin,
+      skippedProposal,
+      activityRow({ client_id: 'a9', action: 'skip' }),
+    ]
+    expect(proposalSkipPatches(rows)).toEqual([
+      { client_id: transfer.client_id, action: 'skip' },
+      { client_id: checkin.client_id, action: 'skip' },
+    ])
+    expect(proposalRestorePatches(rows)).toEqual([
+      { client_id: 'p:flight_departure_transfer:a2', action: 'create' },
+    ])
+    expect(undefinedCheckinSkipPatches(rows)).toEqual([
+      { client_id: checkin.client_id, action: 'skip' },
+    ])
+  })
+
+  it('textos de issue y zona', () => {
+    expect(activityIssueKey('hotel_name_missing')).toBe('importer.activityIssues.hotel_name_missing')
+    // Lo cuenta la insignia "Propuesta": sin texto de issue.
+    expect(activityIssueKey('proposed_by_rules')).toBeNull()
+    expect(timezoneSourceKey('proposal')).toBe('importer.tzSource.proposal')
+  })
+
+  it('canConfirm: el check-in por definir bloquea; omitido, no', () => {
+    const job = (acts: ReturnType<typeof activityRow>[]) =>
+      importJob({
+        status: 'ready',
+        draft: {
+          team: [],
+          activities: acts,
+          warnings: [],
+          assumptions: { default_region: 'ES', default_region_source: 'tour_timezone' },
+        },
+      })
+    expect(canConfirm(job([activityRow(), checkin]))).toBe(false)
+    const skipped = { ...checkin, action: 'skip' as const, needs_action: false }
+    expect(canConfirm(job([activityRow(), skipped]))).toBe(true)
   })
 })

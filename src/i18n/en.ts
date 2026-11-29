@@ -3370,6 +3370,9 @@ export default {
         date: 'Date',
         time: 'Start time',
         zone: 'Time zone',
+        hotelName: 'Hotel',
+        hotelNamePlaceholder: 'Hotel name',
+        hotelNameSave: 'Save',
       },
       editor: {
         title: 'Edit activity',
@@ -3494,6 +3497,32 @@ export default {
       venue_from_show: 'Show venue: {venue}',
       date_from_previous_row: 'Date from the row above',
       reextract_kept: 'Kept with your changes',
+      hotel_name_missing: 'Hotel missing: type it or skip the row',
+    },
+    // ─── Activity suggestions (phase 1) ───
+    proposals: {
+      title: 'Suggested by Giras ({n})',
+      help: "We worked these out from your flights, soundchecks and shows. They're created when you confirm unless you skip them.",
+      badge: 'Suggested',
+      discardAll: 'Discard all ({n})',
+      restoreAll: 'Restore all ({n})',
+      skipUndefinedCheckins: 'Skip check-ins with no hotel ({n})',
+      undefinedCheckinsHint:
+        'You have {n} check-in with no hotel under "To resolve": type the hotel or skip it. | You have {n} check-ins with no hotel under "To resolve": type the hotel or skip them.',
+      bulkError: "We couldn't save the change to the suggestions. Please try again.",
+      reason: {
+        flight_arrival: 'You land at {airport} at {time}',
+        flight_arrivalNoAirport: 'Your flight lands at {time}',
+        no_hotel_after_arrival: "You land at {airport} at {time} and there's no hotel that night",
+        no_hotel_after_arrivalNoAirport: "You land at {time} and there's no hotel that night",
+        flight_departure: 'Your flight leaves {airport} at {time}',
+        flight_departureNoAirport: 'Your flight leaves at {time}',
+        before_event: '{title} starts at {time}',
+        after_event: '{title} ends at {time}',
+      },
+      summary: '· {n} suggested by Giras | · {n} suggested by Giras',
+      estimate: "About {total} of them come from Giras's suggestions ({n})",
+      result: '{n} suggested by Giras | {n} suggested by Giras',
     },
     // ─── F5b-2: read again and second pass ───
     reextract: {
@@ -3566,6 +3595,7 @@ export default {
       ics: 'From the calendar',
       ics_calendar: 'Calendar time zone',
       gsheet: 'From the sheet',
+      proposal: 'From the activity behind the suggestion',
     },
     contactsTab: {
       label: 'Sheet or photo',

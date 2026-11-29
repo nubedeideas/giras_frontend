@@ -3393,6 +3393,9 @@ export default {
         date: 'Fecha',
         time: 'Hora de inicio',
         zone: 'Zona horaria',
+        hotelName: 'Hotel',
+        hotelNamePlaceholder: 'Nombre del hotel',
+        hotelNameSave: 'Guardar',
       },
       editor: {
         title: 'Editar actividad',
@@ -3517,6 +3520,32 @@ export default {
       venue_from_show: 'Recinto del show: {venue}',
       date_from_previous_row: 'Fecha de la fila anterior',
       reextract_kept: 'La conservamos con tus cambios',
+      hotel_name_missing: 'Falta el hotel: escríbelo u omite la fila',
+    },
+    // ─── Propuestas de actividades (fase 1) ───
+    proposals: {
+      title: 'Propuestas de Giras ({n})',
+      help: 'Las hemos deducido de tus vuelos, pruebas y shows. Se crean al confirmar salvo que las omitas.',
+      badge: 'Propuesta',
+      discardAll: 'Descartar todas ({n})',
+      restoreAll: 'Recuperar todas ({n})',
+      skipUndefinedCheckins: 'Omitir los check-ins por definir ({n})',
+      undefinedCheckinsHint:
+        'Tienes {n} check-in por definir en «Por resolver»: escribe el hotel u omítelo. | Tienes {n} check-ins por definir en «Por resolver»: escribe el hotel u omítelos.',
+      bulkError: 'No hemos podido guardar el cambio en las propuestas. Inténtalo de nuevo.',
+      reason: {
+        flight_arrival: 'Llegas a {airport} a las {time}',
+        flight_arrivalNoAirport: 'Tu vuelo llega a las {time}',
+        no_hotel_after_arrival: 'Llegas a {airport} a las {time} y no hay hotel para esa noche',
+        no_hotel_after_arrivalNoAirport: 'Llegas a las {time} y no hay hotel para esa noche',
+        flight_departure: 'Tu vuelo sale de {airport} a las {time}',
+        flight_departureNoAirport: 'Tu vuelo sale a las {time}',
+        before_event: '{title} empieza a las {time}',
+        after_event: '{title} termina a las {time}',
+      },
+      summary: '· de ellas, {n} propuesta por Giras | · de ellas, {n} propuestas por Giras',
+      estimate: 'De ellos, unos {total} por las propuestas de Giras ({n})',
+      result: 'De ellas, {n} propuesta por Giras | De ellas, {n} propuestas por Giras',
     },
     // ─── F5b-2: volver a leer y segunda pasada ───
     reextract: {
@@ -3590,6 +3619,7 @@ export default {
       ics: 'Del calendario',
       ics_calendar: 'Zona del calendario',
       gsheet: 'De la hoja',
+      proposal: 'La de la actividad de la que sale la propuesta',
     },
     contactsTab: {
       label: 'Hoja o foto',

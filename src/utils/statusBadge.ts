@@ -115,6 +115,14 @@ export function importActivityBadge(status: string): BadgeStatus {
 }
 
 /**
+ * Propuestas de actividades (fase 1, §4.2): insignia "Propuesta" de una fila deducida por las reglas
+ * de Giras. Se crea al confirmar salvo que se omita: `scheduled`.
+ */
+export function importProposalBadge(): BadgeStatus {
+  return 'scheduled'
+}
+
+/**
  * F5a §4.3: estado de un enlace del portal del crew (`CrewLinkRow.state`). Listo → `sent`; sin
  * enlace todavía → `off`; revocado → `failed`; el resto (caducado, portal apagado, no disponible,
  * fuera del crew) → `off`.

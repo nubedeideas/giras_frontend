@@ -122,6 +122,86 @@ export function activityRow(overrides: Partial<ImportActivityRow> = {}): ImportA
   }
 }
 
+/**
+ * Propuesta de Giras (fase 1 §5): traslado de llegada del vuelo `a1` a BCN, marcado para crear.
+ * Con `checkin: true`, el «Check-in hotel (por definir)» que bloquea la confirmación.
+ */
+export function proposalRow(
+  overrides: Partial<ImportActivityRow> = {},
+  opts: { checkin?: boolean } = {}
+): ImportActivityRow {
+  const base = activityRow({
+    client_id: 'p:flight_arrival_transfer:a1',
+    source_ref: {
+      source: 'd2',
+      document_uuid: 'D2',
+      filename: 'Itinerario_MAD.pdf',
+      sheet: null,
+      row: '',
+      page: null,
+      kind: 'pdf_text',
+      snippet: '',
+      context: '',
+    },
+    activity_type_code: 'transport',
+    type_name: 'Traslado',
+    title: 'Traslado BCN → Hotel Arts',
+    date: '2026-12-03',
+    date_text: null,
+    date_source: 'proposal',
+    start_time: '12:15',
+    end_time: '13:00',
+    end_date: '2026-12-03',
+    timezone: 'Europe/Madrid',
+    timezone_source: 'proposal',
+    destination_timezone: null,
+    scheduled_at: '2026-12-03T11:15:00Z',
+    end_at: '2026-12-03T12:00:00Z',
+    city: 'Barcelona',
+    city_key: null,
+    country: 'ES',
+    location_name: 'Barcelona International Airport (BCN)',
+    destination_name: 'Hotel Arts',
+    metadata: { origin_latitude: 41.29, origin_longitude: 2.07, origin_source: 'airport_data' },
+    priority: 'normal',
+    ai_confidence: 1,
+    confidence: 1,
+    issues: ['proposed_by_rules'],
+    proposal: {
+      rule_key: 'flight_arrival_transfer',
+      version: 1,
+      anchor: 'a1',
+      reason_code: 'flight_arrival',
+      reason_params: { time: '11:45', airport: 'BCN' },
+    },
+  })
+  const checkin: Partial<ImportActivityRow> = opts.checkin
+    ? {
+        client_id: 'p:flight_arrival_checkin:a1',
+        activity_type_code: 'hotel_checkin',
+        type_name: 'Check-in hotel',
+        title: 'Check-in hotel (por definir)',
+        start_time: '15:00',
+        end_time: null,
+        scheduled_at: '2026-12-03T14:00:00Z',
+        end_at: null,
+        location_name: '',
+        destination_name: '',
+        metadata: { hotel_name: '' },
+        issues: ['hotel_name_missing', 'proposed_by_rules'],
+        needs_action: true,
+        proposal: {
+          rule_key: 'flight_arrival_checkin',
+          version: 1,
+          anchor: 'a1',
+          reason_code: 'no_hotel_after_arrival',
+          reason_params: { time: '11:45', airport: 'BCN' },
+        },
+      }
+    : {}
+  return { ...base, ...checkin, ...overrides }
+}
+
 /** Respuesta de `preview-notifications/` (F2 §5). */
 export function notificationsPreview(
   overrides: Partial<ImportNotificationsPreview> = {}

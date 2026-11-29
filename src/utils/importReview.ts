@@ -9,6 +9,8 @@
  * pestaña y fila, textos de cambio y retirada de hoja, "se vinculará") y jobs de fuente en vivo.
  * F5b-2 (2026-11-23-importacion-f5b-reextraer-unificar.md §4.5): qué jobs y filas se pueden volver
  * a leer, recuento de filas releídas y errores de `reextract`.
+ * Propuestas de actividades, fase 1 (2026-11-29-propuestas-actividades-fase1.md §4.2): filas
+ * propuestas por las reglas de Giras, su motivo, los check-ins por definir y los parches en bloque.
  */
 import { DateTime } from 'luxon'
 import { ApiError } from '@/utils/apiClient'
@@ -17,6 +19,7 @@ import type { ActivityType } from '@/composables/useActivityTypes'
 import {
   IMPORT_REEXTRACT_SOURCE_KINDS,
   type ImportActivityRow,
+  type ImportActivityRowPatch,
   type ImportDeferredReason,
   type ImportJob,
   type ImportJobStatus,
@@ -464,6 +467,9 @@ const ACTIVITY_ISSUES = new Set([
   'date_from_cell',
   // F5b-2: fila editada que la relectura no ha vuelto a encontrar (se conserva), informativo.
   'reextract_kept',
+  // Propuestas (fase 1): check-in propuesto sin hotel (bloqueo duro). `proposed_by_rules` no tiene
+  // texto: lo cuenta la insignia "Propuesta".
+  'hotel_name_missing',
 ])
 
 /**
@@ -486,6 +492,7 @@ const TZ_SOURCES = new Set<ImportTimezoneSource>([
   'ics',
   'ics_calendar',
   'gsheet',
+  'proposal',
 ])
 
 /** Clave i18n de por qué la fila tiene esa zona (`importer.tzSource.*`). */
@@ -591,6 +598,70 @@ export function pendingCounts(job: ImportJob | null | undefined): {
   const team = (job?.draft?.team ?? []).filter((r) => r.needs_action).length
   const activities = (job?.draft?.activities ?? []).filter(activityNeedsAction).length
   return { team, activities, total: team + activities }
+}
+
+// ─── Propuestas de actividades (fase 1) ───────────────────────────────────────
+
+/** Fila deducida por las reglas de Giras (`proposal`, o `client_id` `p:…` si no la trae). */
+export function isRuleProposal(r: Pick<ImportActivityRow, 'client_id' | 'proposal'>): boolean {
+  return !!r.proposal || r.client_id.startsWith('p:')
+}
+
+/** Check-in propuesto sin hotel y no omitido: bloquea la confirmación hasta escribirlo u omitirlo. */
+export function isUndefinedCheckin(
+  r: Pick<ImportActivityRow, 'client_id' | 'proposal' | 'action' | 'issues'>
+): boolean {
+  return isRuleProposal(r) && r.action !== 'skip' && r.issues.includes('hotel_name_missing')
+}
+
+/**
+ * Motivo legible de una propuesta como clave i18n (`importer.proposals.reason.*`) con sus
+ * parámetros, o `null` si la fila no trae `proposal`. Sin aeropuerto, la variante `…NoAirport`.
+ */
+export function proposalReason(
+  r: Pick<ImportActivityRow, 'proposal'>
+): { key: string; params: Record<string, string> } | null {
+  const p = r.proposal
+  if (!p?.reason_code) return null
+  const params = {
+    time: p.reason_params?.time ?? '',
+    airport: p.reason_params?.airport ?? '',
+    title: p.reason_params?.title ?? '',
+  }
+  const withAirport = ['flight_arrival', 'no_hotel_after_arrival', 'flight_departure']
+  const suffix = withAirport.includes(p.reason_code) && !params.airport ? 'NoAirport' : ''
+  return { key: `importer.proposals.reason.${p.reason_code}${suffix}`, params }
+}
+
+/** Máximo de filas por `PATCH draft/` (`MAX_PATCH_ROWS` del backend). */
+export const MAX_PATCH_ROWS = 300
+
+/** Trozos de como mucho `MAX_PATCH_ROWS` parches, en orden. */
+export function chunkPatches<T>(patches: T[], size = MAX_PATCH_ROWS): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < patches.length; i += size) out.push(patches.slice(i, i + size))
+  return out
+}
+
+/** "Descartar todas": `skip` de las propuestas que no lo están. */
+export function proposalSkipPatches(rows: ImportActivityRow[]): ImportActivityRowPatch[] {
+  return rows
+    .filter((r) => isRuleProposal(r) && r.action !== 'skip')
+    .map((r) => ({ client_id: r.client_id, action: 'skip' }))
+}
+
+/** "Recuperar todas": `create` de las propuestas omitidas. */
+export function proposalRestorePatches(rows: ImportActivityRow[]): ImportActivityRowPatch[] {
+  return rows
+    .filter((r) => isRuleProposal(r) && r.action === 'skip')
+    .map((r) => ({ client_id: r.client_id, action: 'create' }))
+}
+
+/** "Omitir los check-ins por definir": `skip` de los check-ins propuestos sin hotel. */
+export function undefinedCheckinSkipPatches(rows: ImportActivityRow[]): ImportActivityRowPatch[] {
+  return rows
+    .filter(isUndefinedCheckin)
+    .map((r) => ({ client_id: r.client_id, action: 'skip' }))
 }
 
 // ─── Calendario (F3) ──────────────────────────────────────────────────────────

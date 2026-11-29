@@ -413,6 +413,8 @@ export type ImportTimezoneSource =
   | 'ics_calendar'
   // F4: filas de cancelación de una hoja de Google (zona de la actividad existente).
   | 'gsheet'
+  // Propuestas de actividades (fase 1): la zona de la actividad de la que sale la propuesta.
+  | 'proposal'
 
 /** Zona resuelta de una ciudad del job (`assumptions.cities[city_key]`, F2 §3.5.1). */
 export interface ImportCityTz {
@@ -490,6 +492,11 @@ export type ImportActivityIssue =
   | 'date_from_previous_row'
   // F5b-2 (§3.6.3): fila editada que la relectura no ha vuelto a encontrar; se conserva (informativo).
   | 'reextract_kept'
+  // Propuestas (fase 1): check-in propuesto sin hotel. Bloqueo duro: `reviewed` no lo resuelve;
+  // se resuelve con `fields.hotel_name` o con `action='skip'`.
+  | 'hotel_name_missing'
+  // Propuestas (fase 1): fila deducida por las reglas de Giras (informativo, sin texto propio).
+  | 'proposed_by_rules'
 
 export type ImportActivityMatchStatus =
   | 'new'
@@ -518,6 +525,8 @@ export type ImportActivityDateSource =
   | 'cell'
   // F5b-1: la fila no traía fecha y se toma la de la fila anterior del mismo grupo.
   | 'previous_row'
+  // Propuestas (fase 1): fecha y hora calculadas por la regla a partir de su ancla.
+  | 'proposal'
 
 /** Campos que cambiaron en el calendario respecto a la actividad importada (F3). */
 export type ImportActivityChangedField = 'scheduled_at' | 'end_at' | 'title' | 'location_name'
@@ -593,6 +602,33 @@ export interface ImportActivityMetadata {
   [key: string]: unknown
 }
 
+// ─── Propuestas de actividades (fase 1, spec 2026-11-29 §4.1) ────────────────
+
+export type ImportRuleProposalKey =
+  | 'flight_arrival_transfer'
+  | 'flight_arrival_checkin'
+  | 'flight_departure_transfer'
+  | 'venue_inbound_transfer'
+  | 'venue_return_transfer'
+
+export type ImportProposalReason =
+  | 'flight_arrival'
+  | 'no_hotel_after_arrival'
+  | 'flight_departure'
+  | 'before_event'
+  | 'after_event'
+
+/** `draft.activities[].proposal` de GET /api/integrations/import-jobs/{uuid}/. */
+export interface ImportRuleProposal {
+  rule_key: ImportRuleProposalKey
+  version: number
+  /** `client_id` de la fila que la origina. */
+  anchor: string
+  reason_code: ImportProposalReason
+  /** `time` HH:MM local del ancla; `airport` IATA o ''; `title` del ancla (≤ 80). */
+  reason_params: { time: string; airport?: string; title?: string }
+}
+
 /** Fila de `draft.activities[]` (§3.5.8). Orden del servidor: por `scheduled_at`, sin fecha al final. */
 export interface ImportActivityRow {
   /** `a…`; el check-out emparejado de un hotel lleva sufijo `o` (`a7o`). */
@@ -644,6 +680,11 @@ export interface ImportActivityRow {
   edited: boolean
   /** Fecha local anterior a hoy: no tendrá recordatorios (informativo). */
   in_past: boolean
+  /**
+   * Propuestas (fase 1): solo en filas deducidas por las reglas (`client_id` `p:…`); `null` en el
+   * resto. Ausente en jobs anteriores al despliegue: tratar `undefined` como `null`.
+   */
+  proposal?: ImportRuleProposal | null
 }
 
 export interface ImportDraft {
@@ -674,6 +715,14 @@ export interface ImportActivitySummary {
   updated_in_source?: number
   cancelled_in_source?: number
   conflicts?: number
+  // Propuestas (fase 1). Opcionales: ausentes en jobs anteriores al despliegue.
+  proposals?: number
+  /** Propuestas con `action='create'`. */
+  proposals_to_create?: number
+  /** Propuestas con `needs_action`. */
+  proposals_pending?: number
+  /** Propuestas sin `skip` con `hotel_name_missing`. */
+  proposals_undefined_checkins?: number
 }
 
 /** Resumen calculado por el serializer (§3.5.4). */
@@ -741,6 +790,8 @@ export interface ImportResult {
   // F4 (§3.6.4). Opcionales: solo en jobs de una hoja que vinculan actividades existentes.
   activities_linked?: number
   linked_uuids?: string[]
+  /** Propuestas (fase 1): actividades creadas en este `confirm` desde filas de propuesta. */
+  proposals_created?: number
 }
 
 /** Lo escribe `task_post_import` al terminar; el front sondea mientras sea `pending` (máx. 60 s). */
@@ -772,6 +823,11 @@ export interface ImportWhatsappEstimate {
   remaining: number | null
   plan_limit: number | null
   exceeds: boolean
+  /**
+   * Propuestas (fase 1): propuestas `create` con fecha futura y sus mensajes de WhatsApp (ya
+   * incluidos en `total`). Ausente en jobs anteriores al despliegue.
+   */
+  proposals?: { activities: number; total: number }
 }
 
 export interface ImportProgress {
@@ -998,7 +1054,10 @@ export interface ImportActivityFields {
   notes: string
 }
 
-/** `PATCH draft/` de una fila de actividad (`client_id` `a…`). `replace` exige `match.activity_uuid`. */
+/**
+ * `PATCH draft/` de una fila de actividad (`client_id` `a…`, o `p:…` en una propuesta de Giras).
+ * `replace` exige `match.activity_uuid`; una propuesta solo admite `create` y `skip`.
+ */
 export interface ImportActivityRowPatch {
   client_id: string
   action?: ImportActivityAction
