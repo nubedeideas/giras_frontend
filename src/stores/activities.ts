@@ -130,7 +130,11 @@ export const useActivitiesStore = defineStore('activities', () => {
     refreshProposals()
   }
 
-  function replaceActivity(updated: ActivityListItem) {
+  /**
+   * Sincroniza la fila (y el detalle seleccionado) con datos frescos del backend, sin recargar
+   * las propuestas: para lecturas, como el GET de `EditActivityModal` al abrirse.
+   */
+  function syncActivity(updated: ActivityListItem) {
     const idx = activities.value.findIndex((a) => a.uuid === updated.uuid)
     if (idx >= 0) activities.value[idx] = updated
     if (selectedDetail.value?.uuid === updated.uuid) {
@@ -143,6 +147,11 @@ export const useActivitiesStore = defineStore('activities', () => {
         end_at: updated.end_at,
       })
     }
+  }
+
+  /** Tras una mutación real (PATCH, cambio de estado): sincroniza y recarga las propuestas. */
+  function replaceActivity(updated: ActivityListItem) {
+    syncActivity(updated)
     refreshProposals()
   }
 
@@ -251,6 +260,7 @@ export const useActivitiesStore = defineStore('activities', () => {
     selectActivity,
     clearSelection,
     addActivity,
+    syncActivity,
     replaceActivity,
     removeActivity,
   }

@@ -215,6 +215,20 @@ describe('useActivityProposalsStore', () => {
     await vi.waitFor(() => expect(listCalls(fn)).toHaveLength(4))
   })
 
+  it('syncActivity actualiza la fila sin recargar las propuestas', async () => {
+    activeTour()
+    const fn = stubFetch(() => jsonResponse(page([proposal()])))
+    const store = useActivityProposalsStore()
+    const activities = useActivitiesStore()
+    await store.load('T1')
+    activities.activities = [{ uuid: 'X1', title: 'Viejo', scheduled_at: FUTURE } as never]
+    activities.syncActivity({ uuid: 'X1', title: 'Nuevo', scheduled_at: FUTURE } as never)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(activities.activities[0].title).toBe('Nuevo')
+    expect(listCalls(fn)).toHaveLength(1)
+  })
+
   it('no recarga si las propuestas cargadas son de otra gira', async () => {
     activeTour('T1')
     const fn = stubFetch(() => jsonResponse(page([proposal()])))
