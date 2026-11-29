@@ -47,6 +47,8 @@ const props = withDefaults(
     cancelLabel?: string
     /** Sustituye el texto del botón secundario del resultado. */
     closeLabel?: string
+    /** `calendar_id` de Google que sale preseleccionado (si está libre en la gira elegida). */
+    initialCalendarId?: string
   }>(),
   {
     tours: () => [],
@@ -55,6 +57,7 @@ const props = withDefaults(
     navigateOnReview: true,
     cancelLabel: undefined,
     closeLabel: undefined,
+    initialCalendarId: undefined,
   }
 )
 const emit = defineEmits<{
@@ -84,7 +87,7 @@ const tourId = computed(() => props.tourUuid ?? selectedTour.value)
 
 const state = ref<GoogleCalendarLinkState | null>(null)
 const loadFailed = ref(false)
-const selected = ref('')
+const selected = ref(props.initialCalendarId ?? '')
 /** Mensajes ya traducidos (nunca un código crudo). */
 const tourError = ref('')
 const formError = ref('')
@@ -105,9 +108,10 @@ function isLinked(calendarId: string): boolean {
   return !!state.value?.linkedCalendarIds.has(calendarId)
 }
 
-/** Preselección: el principal si no está vinculado; si no, el primero libre. */
+/** Preselección: la elegida si sigue libre; si no, el principal libre o el primero libre. */
 function preselect() {
-  if (selected.value && !isLinked(selected.value)) return
+  const current = selected.value
+  if (current && !isLinked(current) && calendars.value.some((c) => c.id === current)) return
   const free = calendars.value.filter((c) => !isLinked(c.id))
   selected.value = (free.find((c) => c.primary) ?? free[0])?.id ?? ''
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { jsonResponse } from '@/test/http'
+import { icalApiError } from '@/test/icalSubscriptions'
 import {
   calendarScopeMissing,
   calendarSub,
@@ -8,6 +9,7 @@ import {
   googleLink,
   page,
 } from '@/test/googleCalendarLink'
+import { ApiError } from '@/utils/apiClient'
 import { useGoogleCalendarLink } from './useGoogleCalendarLink'
 
 type Handler = (init: RequestInit | undefined) => Response | Promise<Response>
@@ -98,6 +100,49 @@ describe('useGoogleCalendarLink', () => {
     })
     const post = calls(fn, 'POST', '/ical-subscriptions/')
     expect(JSON.parse(String(post[0][1]?.body)).google_calendar).toBe('C9')
+  })
+
+  it('si crea la CalendarSubscription y el alta falla, la borra y relanza el error del alta', async () => {
+    const fn = routes({
+      'GET /integrations/calendars/': () => jsonResponse(page([])),
+      'POST /integrations/calendars/': () =>
+        jsonResponse(calendarSub({ id: 9, uuid: 'C9', calendar_id: 'gira@group' }), 201),
+      'POST /ical-subscriptions/': () =>
+        jsonResponse(icalApiError('too_many_subscriptions', 400), 400),
+      'DELETE /integrations/calendars/9/': () => new Response(null, { status: 204 }),
+    })
+    const { link, error } = useGoogleCalendarLink()
+    const err = await link('T1', 'gira@group', 'Gira').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).status).toBe(400)
+    expect(error.value).toBe(err)
+    expect(calls(fn, 'DELETE', '/integrations/calendars/9/')).toHaveLength(1)
+  })
+
+  it('si el borrado de la recién creada también falla, se relanza el error del alta', async () => {
+    const fn = routes({
+      'GET /integrations/calendars/': () => jsonResponse(page([])),
+      'POST /integrations/calendars/': () =>
+        jsonResponse(calendarSub({ id: 9, uuid: 'C9', calendar_id: 'gira@group' }), 201),
+      'POST /ical-subscriptions/': () =>
+        jsonResponse(icalApiError('tour_closed', 409), 409),
+      'DELETE /integrations/calendars/9/': () => jsonResponse({}, 500),
+    })
+    const { link } = useGoogleCalendarLink()
+    const err = await link('T1', 'gira@group', 'Gira').catch((e: unknown) => e)
+    expect((err as ApiError).status).toBe(409)
+    expect(calls(fn, 'DELETE', '/integrations/calendars/9/')).toHaveLength(1)
+  })
+
+  it('si la CalendarSubscription ya existía y el alta falla, no la borra', async () => {
+    const fn = routes({
+      'GET /integrations/calendars/': () => jsonResponse(page([calendarSub()])),
+      'POST /ical-subscriptions/': () =>
+        jsonResponse(icalApiError('already_subscribed', 409), 409),
+    })
+    const { link } = useGoogleCalendarLink()
+    await expect(link('T1', 'primary@gmail.com', 'Personal')).rejects.toBeInstanceOf(ApiError)
+    expect(fn.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(false)
   })
 
   it('403 google_scope_missing → disconnected (load devuelve null; link relanza)', async () => {

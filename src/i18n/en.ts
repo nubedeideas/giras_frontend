@@ -830,6 +830,7 @@ export default {
         empty: "You haven't linked any Google Calendar to a tour yet.",
         emptyHint: 'Tap “Link a calendar to a tour” to get started.',
         noTour: 'Not linked to any tour',
+        linkToTour: 'Link to a tour',
         tours: 'Tours',
         sync: 'Sync now',
         syncing: 'Syncing…',

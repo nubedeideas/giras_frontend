@@ -48,7 +48,8 @@ export function linkedSets(
 /**
  * `load(tourUuid)` lee en paralelo los calendarios de Google, las `CalendarSubscription` y las
  * vinculaciones de la gira; `link()` reutiliza la `CalendarSubscription` de ese calendario o la
- * crea, y luego da de alta la vinculación. Un 403 `google_scope_missing` (sin permiso `calendar`)
+ * crea, y luego da de alta la vinculación; si la creó y el alta falla, la borra (sin gira no se
+ * queda ninguna). Un 403 `google_scope_missing` (sin permiso `calendar`)
  * pone `disconnected` a `true`: `load` devuelve `null` y `link` relanza el error. El resto de
  * errores se relanzan (`ApiError`) y el llamador los traduce (`googleLinkErrorKey`).
  */
@@ -85,6 +86,17 @@ export function useGoogleCalendarLink() {
     }
   }
 
+  /** Borra una `CalendarSubscription` recién creada; si el borrado falla, se queda en la lista. */
+  async function discard(sub: CalendarSubscription) {
+    try {
+      await calImport.deleteCalendar(sub.id)
+      knownSubscriptions = (knownSubscriptions ?? []).filter((s) => s.uuid !== sub.uuid)
+    } catch {
+      // Sin enmascarar el error del alta: queda como calendario sin gira en Ajustes, que ofrece
+      // "Vincular a una gira" y "Desvincular".
+    }
+  }
+
   async function link(
     tourUuid: string,
     googleCalendarId: string,
@@ -95,15 +107,23 @@ export function useGoogleCalendarLink() {
     try {
       const subs = knownSubscriptions ?? (await calImport.listCalendars())
       let sub = subs.find((s) => s.calendar_id === googleCalendarId) ?? null
+      const created = !sub
       if (!sub) {
         sub = await calImport.createCalendar(googleCalendarId, name || googleCalendarId)
         knownSubscriptions = [...subs, sub]
       }
-      return await createIcalSubscription({
-        tour: tourUuid,
-        google_calendar: sub.uuid,
-        name: name || undefined,
-      })
+      try {
+        return await createIcalSubscription({
+          tour: tourUuid,
+          google_calendar: sub.uuid,
+          name: name || undefined,
+        })
+      } catch (e) {
+        // P-F5b-2 = B: no se deja una `CalendarSubscription` sin gira. Si la creó esta llamada y el
+        // alta de la vinculación falla, se borra; el error que se relanza es el del alta.
+        if (created) await discard(sub)
+        throw e
+      }
     } catch (e) {
       if (isGoogleScopeMissing(e)) disconnected.value = true
       error.value = e

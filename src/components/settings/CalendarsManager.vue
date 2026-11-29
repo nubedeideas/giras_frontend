@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Translation as I18nT, useI18n } from 'vue-i18n'
 import { useCalendarImport, type CalendarSubscription } from '@/composables/useCalendarImport'
@@ -36,7 +36,8 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
  * `CalendarSubscription` del usuario con sus vinculaciones (`GET ical-subscriptions/?provider=google`
  * agrupadas por `google_calendar.uuid`), y cada calendario ofrece "Sincronizar ahora" (encola la
  * lectura de sus vinculaciones) y "Desvincular" (quita sus vinculaciones y el calendario). Ya no se
- * crea ninguna suscripción sin gira.
+ * crea ninguna suscripción sin gira; las heredadas sin vinculación ofrecen "Vincular a una gira" (abre
+ * el alta con ese calendario preseleccionado) además de "Desvincular".
  */
 const calImport = useCalendarImport()
 const toursStore = useToursStore()
@@ -80,6 +81,8 @@ const links = ref<IcalSubscription[]>([])
 const loading = ref(false)
 const loadFailed = ref(false)
 const showForm = ref(false)
+/** `calendar_id` preseleccionado al abrir el alta desde un calendario sin gira. */
+const formCalendarId = ref<string | undefined>(undefined)
 
 /** Vinculaciones de cada `CalendarSubscription` (por uuid). */
 const linksByCalendar = computed(() => {
@@ -118,9 +121,18 @@ async function load() {
   }
 }
 
-function openForm() {
+function openForm(calendarId?: string) {
   if (!canLink.value) return
+  formCalendarId.value = calendarId
   showForm.value = true
+}
+
+/** Calendario heredado sin vinculación (P-F5b-2 = B): se abre el alta con él preseleccionado. */
+const formEl = ref<HTMLElement | null>(null)
+async function linkToTour(cal: CalendarSubscription) {
+  openForm(cal.calendar_id)
+  await nextTick()
+  formEl.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
 function closeForm() {
@@ -305,7 +317,7 @@ const linkClass =
       type="button"
       small
       data-testid="calendar-open-form"
-      @click="openForm"
+      @click="openForm()"
     >
       {{ t('settings.calendars.linked.add') }}
     </BtnSecondary>
@@ -324,11 +336,14 @@ const linkClass =
   <!-- Vincular calendario a una gira -->
   <div
     v-else-if="showForm"
+    ref="formEl"
     class="bg-bg-3 border border-line rounded px-4 py-4 mb-3"
     data-testid="calendar-connect-form"
   >
     <GoogleCalendarLinkForm
+      :key="formCalendarId ?? ''"
       :tour-uuid="null"
+      :initial-calendar-id="formCalendarId"
       :tours="adminTours"
       return-to="/settings?tab=calendars"
       compact
@@ -535,6 +550,15 @@ const linkClass =
               ? t('settings.calendars.linked.syncing')
               : t('settings.calendars.linked.sync')
           }}
+        </button>
+        <button
+          v-if="linksOf(cal).length === 0 && canLink"
+          type="button"
+          :class="[linkClass, 'text-olive hover:text-olive-strong']"
+          data-testid="calendar-link-tour-action"
+          @click="linkToTour(cal)"
+        >
+          {{ t('settings.calendars.linked.linkToTour') }}
         </button>
         <button
           type="button"

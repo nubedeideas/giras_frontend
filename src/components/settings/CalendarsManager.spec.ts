@@ -152,6 +152,46 @@ describe('CalendarsManager (F5b-1, P-F5b-2 = B)', () => {
     expect(items[1].get('[data-testid="calendar-no-tour"]').text()).toBe('Sin gira vinculada')
     expect(items[1].find('[data-testid="calendar-sync"]').exists()).toBe(false)
     expect(items[1].get('[data-testid="calendar-unlink"]').text()).toBe('Desvincular')
+    expect(items[1].get('[data-testid="calendar-link-tour-action"]').text()).toBe(
+      'Vincular a una gira'
+    )
+    expect(items[0].find('[data-testid="calendar-link-tour-action"]').exists()).toBe(false)
+  })
+
+  it('calendario heredado sin gira: "Vincular a una gira" abre el alta con él preseleccionado', async () => {
+    const fn = setupFetch({
+      calendar: true,
+      subs: [calendarSub({ id: 2, uuid: 'C2', calendar_id: 'gira@group', calendar_name: 'Gira' })],
+      extra: {
+        '/calendars/google_calendars/': () =>
+          jsonResponse([
+            { id: 'primary', summary: 'Mi calendario', description: '', primary: true, access_role: 'owner' },
+            { id: 'gira@group', summary: 'Gira', description: '', primary: false, access_role: 'owner' },
+          ]),
+      },
+    })
+    const w = await mountAt()
+    await w.get('[data-testid="calendar-link-tour-action"]').trigger('click')
+    await flushPromises()
+    const form = w.get('[data-testid="calendar-connect-form"]')
+    expect(form.find('[data-test="google-link-tour"]').exists()).toBe(true)
+    expect(form.get('[data-test="google-link-cal-gira@group"]').attributes('aria-checked')).toBe(
+      'true'
+    )
+    expect(form.get('[data-test="google-link-cal-primary"]').attributes('aria-checked')).toBe(
+      'false'
+    )
+    expect(fn.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false)
+  })
+
+  it('"Vincular a una gira" no sale sin permiso de Calendar', async () => {
+    setupFetch({
+      calendar: false,
+      subs: [calendarSub({ id: 2, uuid: 'C2', calendar_id: 'gira@group' })],
+    })
+    const w = await mountAt()
+    expect(w.find('[data-testid="calendar-no-tour"]').exists()).toBe(true)
+    expect(w.find('[data-testid="calendar-link-tour-action"]').exists()).toBe(false)
   })
 
   it('"Sincronizar ahora" encola la lectura de sus vinculaciones; sync_too_soon traducido', async () => {

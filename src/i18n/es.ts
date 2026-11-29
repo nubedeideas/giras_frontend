@@ -834,6 +834,7 @@ export default {
         empty: 'Aún no has vinculado ningún Google Calendar a una gira.',
         emptyHint: 'Pulsa «Vincular calendario a una gira» para empezar.',
         noTour: 'Sin gira vinculada',
+        linkToTour: 'Vincular a una gira',
         tours: 'Giras',
         sync: 'Sincronizar ahora',
         syncing: 'Sincronizando…',
