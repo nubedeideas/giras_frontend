@@ -23,11 +23,8 @@ export function calendarSub(overrides: Partial<CalendarSubscription> = {}): Cale
     calendar_name: 'Personal',
     is_active: true,
     sync_enabled: true,
-    last_synced_at: null,
     webhook_status: 'active',
     has_valid_webhook: true,
-    error_count: 0,
-    last_error: '',
     ...overrides,
   }
 }

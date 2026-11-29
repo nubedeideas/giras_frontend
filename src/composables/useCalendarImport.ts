@@ -13,22 +13,8 @@ export interface CalendarSubscription {
   calendar_name: string
   is_active: boolean
   sync_enabled: boolean
-  last_synced_at: string | null
   webhook_status: 'active' | 'expired' | 'not_registered'
   has_valid_webhook: boolean
-  error_count: number
-  last_error: string
-}
-
-/** Shape from SyncStatsSerializer */
-export interface SyncStats {
-  created: number
-  updated: number
-  deleted: number
-  routed: number
-  ambiguous: number
-  no_match: number
-  errors: string[]
 }
 
 // ─── Composable ───────────────────────────────────────────────────────────────
@@ -43,9 +29,8 @@ export interface GoogleCalendarItem {
 }
 
 /**
- * `CalendarSubscription` del usuario (una por calendario de Google). F5b-1: el flujo de
- * `ImportedEvent`/`bulk_smart_import` se retiró; los eventos de Google llegan como borradores de
- * la vinculación con la gira (`useGoogleCalendarLink`).
+ * La `CalendarSubscription` es la cuenta de Google de la que leen las vinculaciones de cada gira
+ * (`useGoogleCalendarLink`).
  */
 export function useCalendarImport() {
   /** GET /api/integrations/calendars/google_calendars/ — calendarios disponibles en la cuenta de Google */
@@ -62,18 +47,6 @@ export function useCalendarImport() {
       { fallback: 'Error al cargar calendarios' }
     )
     return toArray(data)
-  }
-
-  /**
-   * POST /api/integrations/calendars/{id}/sync_now/
-   * Sincronización síncrona: espera resultado con stats.
-   */
-  function syncCalendarNow(subscriptionId: number): Promise<SyncStats> {
-    return apiClient.post<SyncStats>(
-      `/integrations/calendars/${subscriptionId}/sync_now/`,
-      undefined,
-      { fallback: 'Error al sincronizar el calendario' }
-    )
   }
 
   /** POST /api/integrations/calendars/ — connect a new calendar subscription */
@@ -95,7 +68,6 @@ export function useCalendarImport() {
   return {
     listGoogleCalendars,
     listCalendars,
-    syncCalendarNow,
     createCalendar,
     deleteCalendar,
   }
