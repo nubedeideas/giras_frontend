@@ -106,6 +106,10 @@ export function icalErrorKey(code: string | null | undefined): string {
   if (c === 'url_unreadable') return 'ical.errors.urlUnreadable'
   // F5a: pausada porque quien la añadió ya no es administrador de la gira.
   if (c === 'owner_not_admin') return 'ical.ownerNotAdmin.card'
+  // F5b-1: vinculaciones de Google Calendar. `google_unavailable` es temporal (como no conectar).
+  if (c === 'google_access_lost') return 'ical.errors.google_access_lost'
+  if (c === 'google_calendar_gone') return 'ical.errors.google_calendar_gone'
+  if (c === 'google_unavailable') return 'ical.errors.connect'
   // Otros `http_4xx` que el backend no enumera: la dirección no sirve el calendario.
   if (/^http_4\d\d$/.test(c)) return 'ical.errors.gone'
   return 'ical.errors.generic'
@@ -177,6 +181,11 @@ export function icalApiErrorKey(
       // F5a: reanudar una pausada porque quien la añadió ya no administra la gira.
       case 'owner_not_admin':
         return { key: 'ical.ownerNotAdmin.resumeBlocked' }
+      // F5b-1: alta de una vinculación de Google y "Hacerme responsable" en Google.
+      case 'calendar_not_found':
+        return { key: 'googleLink.errors.calendar_not_found' }
+      case 'take_over_not_supported':
+        return { key: 'ical.errors.take_over_not_supported' }
     }
   }
   if (e instanceof ApiError) {
@@ -188,6 +197,43 @@ export function icalApiErrorKey(
     if (e.status === 429) return { key: 'common.tooManyRequests' }
   }
   return { key: 'ical.errors.generic' }
+}
+
+/**
+ * F5b-1 (§4.2): motivo de una suscripción con error o pausada por un problema, con los textos de
+ * Google cuando `provider="google"`: acceso perdido (de quien la vinculó, si no soy yo) y dueño
+ * que ya no es admin ("Elimínalo y vincula el tuyo", sin "Hacerme responsable"). `null` sin error.
+ */
+export function icalProblemText(
+  sub: Pick<IcalSubscription, 'provider' | 'last_status' | 'last_error_code' | 'owner'>
+): IcalApiErrorText | null {
+  const code = sub.last_error_code
+  if (!code) return null
+  const google = sub.provider === 'google'
+  if (code === 'owner_not_admin') {
+    return { key: google ? 'ical.card.ownerNotAdminGoogle' : 'ical.ownerNotAdmin.card' }
+  }
+  if (sub.last_status !== 'error' && sub.last_status !== 'paused') return null
+  if (google && code === 'google_access_lost' && sub.owner && !sub.owner.is_me) {
+    return {
+      key: 'ical.errors.google_access_lost_other',
+      named: { name: sub.owner.name || '—' },
+    }
+  }
+  return { key: icalErrorKey(code) }
+}
+
+/**
+ * F5b-1 (§4.2): texto de un error del alta de una vinculación de Google (o de la
+ * `CalendarSubscription` que la precede). `already_subscribed` dice "ya tiene ese calendario
+ * vinculado"; el resto, como el alta iCal. El 403 `google_scope_missing` no llega aquí: el
+ * formulario vuelve a "Conectar Google Calendar".
+ */
+export function googleLinkErrorKey(e: unknown): IcalApiErrorText {
+  if (apiErrorCodes(e).includes('already_subscribed')) {
+    return { key: 'googleLink.errors.already_subscribed' }
+  }
+  return icalApiErrorKey(e, 'create')
 }
 
 // ─── Dirección ────────────────────────────────────────────────────────────────

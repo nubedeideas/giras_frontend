@@ -444,6 +444,10 @@ export type ImportActivityIssue =
   | 'possible_duplicate'
   // F3: salida de hotel deducida del fin del evento del calendario.
   | 'checkout_inferred'
+  // F5b-1 (§3.5): fecha tomada de la fila anterior (penaliza; `date_source="previous_row"`).
+  | 'date_from_previous_row'
+  // F5b-1 (§3.4): prueba de sonido o montaje que hereda el recinto del show (informativo).
+  | 'venue_from_show'
 
 export type ImportActivityMatchStatus =
   | 'new'
@@ -470,6 +474,8 @@ export type ImportActivityDateSource =
   | 'gsheet'
   // F5a: fecha tomada de la celda de fecha de la hoja (issue `date_from_cell`).
   | 'cell'
+  // F5b-1: la fila no traía fecha y se toma la de la fila anterior del mismo grupo.
+  | 'previous_row'
 
 /** Campos que cambiaron en el calendario respecto a la actividad importada (F3). */
 export type ImportActivityChangedField = 'scheduled_at' | 'end_at' | 'title' | 'location_name'
@@ -735,6 +741,8 @@ export interface ImportJobDocument {
 /** Job creado por una suscripción iCal (F3 §4.1): calendario y recuentos de la sincronización. */
 export interface ImportJobCalendar {
   subscription_uuid: string
+  /** F5b-1: `google` en los jobs de un Google Calendar vinculado. Opcional hasta el deploy. */
+  provider?: 'ical' | 'google'
   name: string
   new: number
   changed: number
@@ -803,6 +811,18 @@ export interface ImportJob extends ImportJobListItem {
   error_message: string
   purged_at: string | null
   documents: ImportJobDocument[]
+  /**
+   * F5b-1 (D-F5b-10): orden de fechas guardado ahora mismo en la gira o en la hoja vinculada, leído
+   * al servir (no el copiado al crear el job). `null` si la hoja ya no existe. Opcional hasta el
+   * deploy.
+   */
+  date_order_live?: ImportDateOrderLive | null
+}
+
+/** F5b-1: `date_order_live` del detalle del job. */
+export interface ImportDateOrderLive {
+  scope: 'tour' | 'subscription'
+  value: DateOrderSetting
 }
 
 /** Campos editables de una fila de equipo (`PATCH draft/`, §3.4.6). */

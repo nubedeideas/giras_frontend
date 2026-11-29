@@ -153,7 +153,7 @@ export interface UpdateTourPayload {
   contacts_text?: string
   /** Solo `null` (quitar el cartel); para subirlo, `updateTourPoster` (multipart). */
   poster_image?: null
-  default_calendar?: number | null
+  // F5b-1 (D-F5b-5): `default_calendar` ya no se manda; lo fija la vinculación de Google.
   default_notification_group?: string | null
   show_day_alert_enabled?: boolean
   /** "HH:MM" en tramos de 15 min; null = hora por defecto. */

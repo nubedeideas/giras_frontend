@@ -106,7 +106,7 @@ describe('TourDetailsPanel', () => {
       'Activada a las 10:00',
       'Juan (TM): +34 611',
       'Notas internas',
-      'Sin calendario',
+      'Sin vincular',
       'Descripción de la gira',
     ]) {
       expect(text).toContain(s)
@@ -205,5 +205,24 @@ describe('TourDetailsPanel', () => {
     expect(w.emitted('saved')).toHaveLength(1)
     expect(w.get('[data-testid="tour-details-saved"]').attributes('role')).toBe('status')
     expect(w.text()).toContain('Cambios guardados')
+  })
+
+  it('F5b-1 (C5): Google Calendar vinculado/sin vincular, «Gestionar» solo admin y changed', async () => {
+    const tours = useToursStore()
+    tours.tours[0] = { ...tours.tours[0], default_calendar_id: 3 }
+    const w = mountPanel()
+    const row = w.get('[data-testid="tour-details-integrations"]')
+    expect(row.text()).toContain('Vinculado')
+    const btn = w.get('[data-testid="tour-details-assign-calendar"]')
+    expect(btn.text()).toBe('Gestionar')
+    await btn.trigger('click')
+    const modal = w.findComponent({ name: 'AssignCalendarModal' })
+    expect(modal.props('show')).toBe(true)
+    modal.vm.$emit('changed')
+    expect(w.emitted('changed')).toHaveLength(1)
+
+    tours.tours[0] = { ...tours.tours[0], default_calendar_id: null }
+    await flushPromises()
+    expect(w.get('[data-testid="tour-details-integrations"]').text()).toContain('Sin vincular')
   })
 })

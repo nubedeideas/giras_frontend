@@ -17,7 +17,6 @@ const stubs: Record<string, Component | boolean> = {
   SelectTourModal: true,
   AddActivityModal: true,
   CreateActivityModal: true,
-  ImportCalActivitiesModal: true,
   ImportDropModal: true,
 }
 
@@ -60,6 +59,21 @@ async function mountView() {
 }
 
 describe('CalendarView: Añadir desde el panel lateral', () => {
+  it('C3 (F5b-1): la opción Google de "Añadir" abre ImportDropModal con Google', async () => {
+    setTour()
+    const w = await mountView()
+    const add = w.findComponent({ name: 'AddActivityModal' })
+    add.vm.$emit('openImportCal')
+    await flushPromises()
+    const drop = w.findComponent({ name: 'ImportDropModal' })
+    expect(drop.props('show')).toBe(true)
+    expect(drop.props('startWithGoogle')).toBe(true)
+    expect(w.findComponent({ name: 'ImportCalActivitiesModal' }).exists()).toBe(false)
+    drop.vm.$emit('close')
+    await flushPromises()
+    expect(drop.props('startWithGoogle')).toBe(false)
+  })
+
   it('abre el alta y pasa el día seleccionado como fecha inicial', async () => {
     setTour()
     const w = await mountView()

@@ -244,3 +244,21 @@ describe('tours store: respuesta del PATCH sin campos calculados', () => {
     })
   })
 })
+
+describe('tours store: refreshTour (F5b-1, D-F5b-5)', () => {
+  it('relee el detalle y sustituye la gira con el default_calendar nuevo', async () => {
+    const fn = mockFetch(
+      jsonResponse({ count: 1, next: null, previous: null, results: [listItem('T1')] }),
+      jsonResponse(listItem('T1', { default_calendar: 7 }))
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    expect(store.tours[0].default_calendar_id).toBeNull()
+    const id = store.tours[0].id
+    const updated = await store.refreshTour('T1')
+    expect(String(fn.mock.calls[1][0])).toContain('/tours/T1/')
+    expect(updated.default_calendar_id).toBe(7)
+    expect(store.tours[0].default_calendar_id).toBe(7)
+    expect(store.tours[0].id).toBe(id)
+  })
+})

@@ -82,13 +82,14 @@ function mountPanel() {
 }
 
 describe('TourMenuPanel: Editar lleva a Mi Gira (F4)', () => {
-  it('«Editar» y «Eliminar» solo en las giras que administras', () => {
+  it('«Editar», «Cal» y «Eliminar» solo en las giras que administras (F5b-1, C6)', () => {
     setupFetch()
     const store = useToursStore()
     store.tours[0].current_user_is_admin = true
     store.tours[1].current_user_is_admin = false
     const w = mountPanel()
     expect(w.findAll('[data-testid="tour-menu-edit"]')).toHaveLength(1)
+    expect(w.findAll('[data-testid="tour-menu-calendar"]')).toHaveLength(1)
     expect(w.findAll('[data-testid="tour-menu-delete"]')).toHaveLength(1)
   })
 

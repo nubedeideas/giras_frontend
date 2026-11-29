@@ -48,6 +48,11 @@ export type IcalErrorCode =
   | 'ics_unreadable'
   // F5a (§3.5): quien añadió el calendario ya no es admin de la gira (o no existe): pausada.
   | 'owner_not_admin'
+  // F5b-1 (§3.3.3): vinculaciones de Google Calendar. Las dos primeras pausan; la tercera es
+  // temporal (backoff y pausa al llegar al máximo de errores seguidos).
+  | 'google_access_lost'
+  | 'google_calendar_gone'
+  | 'google_unavailable'
 
 /** `details.reason` del 400 `invalid_url` al crear (validación sin red de `normalize_ical_url`). */
 export type IcalUrlReason =
@@ -77,14 +82,31 @@ export interface IcalSubscriptionPendingJob {
   cancelled: number
 }
 
+/** F5b-1 (D-F5b-2): `google` = Google Calendar vinculado a la gira (lectura por la API de Google). */
+export type IcalProvider = 'ical' | 'google'
+
+/** F5b-1: `google_calendar` del serializer (la `CalendarSubscription` del usuario que vinculó). */
+export interface IcalGoogleCalendarRef {
+  /** uuid de la `CalendarSubscription`. */
+  uuid: string
+  /** `calendar_name` o, si está vacío, `calendar_id`. */
+  name: string
+}
+
 export interface IcalSubscription {
   uuid: string
-  provider: 'ical'
+  provider: IcalProvider
+  /**
+   * F5b-1: solo en `provider="google"`; `null` en iCal o si la vinculación ya no apunta a ninguna
+   * `CalendarSubscription`. Opcional hasta que lo despliegue el backend.
+   */
+  google_calendar?: IcalGoogleCalendarRef | null
   /** uuid de la gira. */
   tour: string
   tour_name: string
   /** `X-WR-CALNAME` tras la primera sincronización si el usuario no puso nombre; puede ser `""`. */
   name: string
+  /** `""` en `provider="google"` (no hay URL). */
   url_display: string
   sync_enabled: boolean
   last_status: IcalSyncStatus
@@ -112,13 +134,18 @@ export interface IcalSubscriptionOwner {
   is_admin: boolean
 }
 
-export interface CreateIcalSubscriptionPayload {
+/**
+ * Alta: `url` (iCal) o `google_calendar` (F5b-1, uuid de la `CalendarSubscription` del usuario),
+ * excluyentes. Errores del alta de Google: 404 `calendar_not_found`, 403 `google_scope_missing`,
+ * 409 `already_subscribed` (`details.subscription_uuid`), 400 `too_many_subscriptions` y
+ * `tour_closed`.
+ */
+export type CreateIcalSubscriptionPayload = {
   /** uuid de la gira. */
   tour: string
-  url: string
   /** ≤ 120 caracteres. */
   name?: string
-}
+} & ({ url: string; google_calendar?: never } | { google_calendar: string; url?: never })
 
 export interface UpdateIcalSubscriptionPayload {
   name?: string
@@ -133,9 +160,15 @@ export interface IcalSyncResponse {
 
 const BASE = '/integrations/ical-subscriptions/'
 
-/** Suscripciones de una gira o, sin gira, las de todas las giras donde el usuario es admin. */
-export function listIcalSubscriptions(tourUuid?: string): Promise<IcalSubscription[]> {
-  const q = buildQuery({ tour: tourUuid })
+/**
+ * Suscripciones de una gira o, sin gira, las de todas las giras donde el usuario es admin.
+ * F5b-1: `provider` filtra por `ical` o `google` (otro valor → 400 `invalid_value`).
+ */
+export function listIcalSubscriptions(
+  tourUuid?: string,
+  provider?: IcalProvider
+): Promise<IcalSubscription[]> {
+  const q = buildQuery({ tour: tourUuid, provider })
   return apiClient.getAll<IcalSubscription>(q ? `${BASE}?${q}` : BASE)
 }
 
@@ -145,7 +178,10 @@ export function getIcalSubscription(uuid: string): Promise<IcalSubscription> {
 
 /** 201 con `last_status="pending"`; la primera sincronización la encola el backend. */
 export function createIcalSubscription(p: CreateIcalSubscriptionPayload): Promise<IcalSubscription> {
-  const body: Record<string, string> = { tour: p.tour, url: p.url.trim() }
+  const body: Record<string, string> =
+    p.google_calendar !== undefined
+      ? { tour: p.tour, google_calendar: p.google_calendar }
+      : { tour: p.tour, url: p.url.trim() }
   const name = p.name?.trim()
   if (name) body.name = name
   return apiClient.post<IcalSubscription>(BASE, body)
@@ -283,7 +319,8 @@ export function useIcalSubscriptions() {
   return {
     loading,
     error,
-    listIcalSubscriptions: (tourUuid?: string) => track(() => listIcalSubscriptions(tourUuid)),
+    listIcalSubscriptions: (tourUuid?: string, provider?: IcalProvider) =>
+      track(() => listIcalSubscriptions(tourUuid, provider)),
     getIcalSubscription: (uuid: string) => track(() => getIcalSubscription(uuid)),
     createIcalSubscription: (p: CreateIcalSubscriptionPayload) =>
       track(() => createIcalSubscription(p)),

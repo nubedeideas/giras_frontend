@@ -238,6 +238,13 @@ export function formatInboxItem(
       const counts = { new: num(p.new), changed: num(p.changed), cancelled: num(p.cancelled) }
       if (Object.values(counts).some((n) => Number.isNaN(n))) return raw
       const n = counts.new + counts.changed + counts.cancelled
+      // F5b-1: `source="google"` → cambios de un Google Calendar vinculado (destino: la revisión).
+      if (str(p.source) === 'google') {
+        return {
+          title: t('inbox.kinds.import_pending.titleGoogle', { calendar, n }, n),
+          body: calendarCountsText(t, counts) || item.body,
+        }
+      }
       // Solo los recuentos mayores que 0, con plural (como el cuerpo del backend).
       return {
         title: t('inbox.kinds.import_pending.title', { calendar, n }),
@@ -256,6 +263,18 @@ export function formatInboxItem(
             ? t('inbox.kinds.ical_sync_failed.ownerNotAdmin', { tour })
             : t('inbox.kinds.ical_sync_failed.ownerNotAdminNoTour'),
           body: t('inbox.kinds.ical_sync_failed.ownerNotAdminBody'),
+        }
+      }
+      // F5b-1: un Google Calendar vinculado pausado (acceso perdido o calendario quitado).
+      const googleCode = str(p.error_code)
+      if (googleCode === 'google_access_lost' || googleCode === 'google_calendar_gone') {
+        const key =
+          googleCode === 'google_access_lost' ? 'googleAccessLost' : 'googleCalendarGone'
+        return {
+          title: tour
+            ? t(`inbox.kinds.ical_sync_failed.${key}`, { tour })
+            : t(`inbox.kinds.ical_sync_failed.${key}NoTour`),
+          body: t('inbox.kinds.ical_sync_failed.googleBody'),
         }
       }
       const calendar = str(p.calendar)

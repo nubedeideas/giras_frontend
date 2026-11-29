@@ -120,8 +120,7 @@ export default {
     },
     empty: {
       title: 'Esta gira todavía no tiene actividades',
-      // F5a: sin Google Calendar hasta F5b (P-F5-4).
-      body: 'Sube el itinerario o el day sheet, o añádelas a mano.',
+      body: 'Sube el itinerario o el day sheet, añádelas a mano o tráelas de Google Calendar.',
       bodyManual: 'Añade la primera a mano.',
       add: 'Añadir actividad',
       import: 'Importar agenda',
@@ -197,9 +196,9 @@ export default {
       showDayAlertOn: 'Activada a las {time}',
       showDayAlertOff: 'Desactivada',
       showDayAlertDefault: 'Por defecto ({time})',
-      calendarAssigned: 'Asignado',
-      calendarNone: 'Sin calendario',
-      calendarAssign: 'Asignar calendario',
+      calendarAssigned: 'Vinculado',
+      calendarNone: 'Sin vincular',
+      calendarAssign: 'Gestionar',
       sheet: 'Google Sheet',
       welcomeHelp: 'Se usan en el WhatsApp de bienvenida y en el portal del crew.',
     },
@@ -473,6 +472,9 @@ export default {
         fallbackCalendar: 'tu calendario',
         titleSheet: 'Cambios en la hoja {sheet}: {n} por revisar',
         titleSheetUnnamed: 'Cambios en tu hoja: {n} por revisar',
+        // F5b-1: `source="google"`.
+        titleGoogle:
+          'Hay {n} cambio de Google Calendar por revisar en {calendar} | Hay {n} cambios de Google Calendar por revisar en {calendar}',
       },
       sheet_sync_failed: {
         title: 'No podemos leer la hoja {sheet}',
@@ -487,6 +489,12 @@ export default {
         ownerNotAdmin: 'Un calendario de {tour} se ha pausado: quien lo añadió ya no es administrador',
         ownerNotAdminNoTour: 'Un calendario se ha pausado: quien lo añadió ya no es administrador',
         ownerNotAdminBody: 'Otro administrador de la gira puede hacerse responsable en Ajustes › Calendarios y hojas.',
+        // F5b-1: vinculaciones de Google Calendar.
+        googleAccessLost: 'Un Google Calendar de {tour} se ha pausado: hay que volver a conectar Google',
+        googleAccessLostNoTour: 'Un Google Calendar se ha pausado: hay que volver a conectar Google',
+        googleCalendarGone: 'Un Google Calendar de {tour} se ha pausado: el calendario ya no está disponible',
+        googleCalendarGoneNoTour: 'Un Google Calendar se ha pausado: el calendario ya no está disponible',
+        googleBody: 'Revisa la vinculación en Ajustes › Calendarios y hojas.',
       },
       billing_discrepancy: {
         title: 'Discrepancias en la facturación de Twilio',
@@ -802,17 +810,55 @@ export default {
     phoneError: 'No se ha podido guardar el teléfono.',
     calendars: {
       title: 'Calendarios y hojas',
-      sub: 'Conecta Google Calendar, suscríbete a un calendario iCal o vincula una hoja de Google.',
+      sub: 'Vincula Google Calendar a tus giras, suscríbete a un calendario iCal o vincula una hoja de Google.',
       howItWorks: {
         title: '¿Cómo funciona?',
         general:
-          'Puedes conectar un {calendar} para todas las giras — el sistema asignará automáticamente cada evento a la gira correcta según las fechas.',
-        generalName: 'calendario general',
+          'Puedes vincular el {calendar} a varias giras: cada una recibe para revisar solo los eventos de sus fechas.',
+        generalName: 'mismo calendario',
         perTour:
-          'También puedes conectar un {calendar} {recommended} — útil si tienes Google Calendars separados para cada proyecto.',
+          'O usar un {calendar} {recommended}: así no se mezclan eventos si dos giras coinciden en fechas.',
         perTourName: 'calendario exclusivo por gira',
         recommended: '(recomendado)',
+        // F5b-1 (C4): tercer párrafo.
+        linkHint:
+          'Vincula aquí cada calendario a una gira, o hazlo desde Mi Gira › Datos o desde Importar. Nada cambia en Giras sin que lo revises.',
       },
+      // F5b-1 (P-F5b-2 = B): cada Google Calendar se vincula a una gira; no hay calendarios sueltos.
+      linked: {
+        title: 'Google Calendar vinculados',
+        add: 'Vincular calendario a una gira',
+        loading: 'Cargando calendarios',
+        loadError: 'No hemos podido cargar los calendarios.',
+        retry: 'Reintentar',
+        empty: 'Aún no has vinculado ningún Google Calendar a una gira.',
+        emptyHint: 'Pulsa «Vincular calendario a una gira» para empezar.',
+        noTour: 'Sin gira vinculada',
+        tours: 'Giras',
+        sync: 'Sincronizar ahora',
+        syncing: 'Sincronizando…',
+        syncQueued: 'Sincronización en marcha. Te avisaremos si hay cambios para revisar.',
+        syncError: 'No se ha podido sincronizar. Inténtalo de nuevo.',
+        unlink: 'Desvincular',
+        unlinking: 'Desvinculando…',
+        unlinkTitle: '¿Desvincular {name}?',
+        unlinkConfirm: 'Dejaremos de leer este calendario. Lo ya importado se queda en las giras.',
+        unlinkError: 'No se ha podido desvincular. Inténtalo de nuevo.',
+      },
+      tourGoogle: {
+        title: 'Google Calendar de la gira',
+        add: 'Vincular otro calendario',
+        addFirst: 'Vincular un calendario',
+        remove: 'Quitar',
+        removeConfirm: 'Dejarás de recibir los cambios de este calendario. Lo ya importado se queda.',
+        removing: 'Quitando…',
+        removeError: 'No se ha podido quitar. Inténtalo de nuevo.',
+        empty: 'Esta gira no tiene ningún Google Calendar vinculado.',
+        loading: 'Cargando calendarios',
+        loadError: 'No hemos podido cargar los calendarios',
+        retry: 'Reintentar',
+      },
+      removeUsed: 'Las giras que lo usan dejarán de recibir sus cambios',
     },
     integrationNames: {
       googleCalendar: 'Google Calendar',
@@ -1589,27 +1635,9 @@ export default {
         'Conecta Google Calendar para que las fechas de la gira se conviertan en actividades. Puedes hacerlo más tarde desde Ajustes.',
       demoBody: 'Conéctate con Google para vincular tu calendario.',
       loading: 'Cargando calendarios de Google…',
-      loadError: 'Error al cargar los calendarios de Google',
-      connectError: 'Error al conectar el calendario',
-      existingTitle: 'Ya tienes calendarios conectados',
-      existingHint: 'Puedes conectar otro o continuar.',
-      active: '● Activo',
-      inactive: '○ Inactivo',
-      pickLabel: 'Selecciona un calendario de Google',
-      noCalendars: 'No hay calendarios en tu cuenta de Google.',
-      primary: 'Principal',
-      nameLabel: 'Nombre del calendario',
-      namePlaceholder: 'Ej.: Gira Europa 2026',
-      connect: 'Conectar Google Calendar',
-      useExisting: 'Usar un calendario existente →',
-      connecting: 'Conectando calendario…',
+      // Lo usa también el paso del crew.
       connectingHint: 'Esto puede tardar unos segundos',
-      connected: '● Conectado',
-      lastSync: 'Última sincronización: {date}',
-      never: 'Nunca',
-      assignedTo: 'Asignado a',
-      yourTour: 'tu gira',
-      googleSourceSub: 'Sincroniza tu calendario',
+      googleSourceSub: 'Vincula tu calendario a la gira',
       fileSource: 'Archivo o foto',
       fileSourceSub: 'Itinerario, PDF, Excel o foto',
       noTour: 'Crea la gira en el primer paso para importar su agenda.',
@@ -1621,6 +1649,8 @@ export default {
       reviewHintTeam: 'Revísalo antes de añadirlo: no se crea nada hasta que confirmes.',
       reviewNow: 'Revisar ahora',
       reviewLater: 'Revisar después',
+      // F5b-1: tras vincular el Google Calendar a la gira.
+      connectedReview: 'Listo. Los eventos de este calendario te llegarán para revisar.',
     },
     done: {
       team: '{n} persona en el Equipo de la gira | {n} personas en el Equipo de la gira',
@@ -2711,6 +2741,12 @@ export default {
       notIcs: 'La dirección no devuelve un calendario.',
       syncFailed: 'La sincronización ha fallado por un error interno. Lo reintentaremos.',
       urlUnreadable: 'No podemos leer la dirección guardada. Vuelve a crear la suscripción.',
+      // F5b-1: vinculaciones de Google Calendar.
+      google_access_lost: 'Hemos perdido el acceso a tu Google Calendar',
+      google_access_lost_other: 'Quien lo vinculó ({name}) tiene que volver a conectar Google',
+      google_calendar_gone: 'Este calendario ya no está disponible en Google o lo has quitado de Giras',
+      take_over_not_supported:
+        'Este calendario se lee con la cuenta de Google de quien lo vinculó. Elimínalo y vincula el tuyo.',
       generic: 'No se ha podido completar. Inténtalo de nuevo.',
     },
     status: {
@@ -2743,6 +2779,10 @@ export default {
         'La gira ha terminado o está cerrada: este calendario ya no se sincroniza y no se puede reanudar.',
       removalGuard:
         'El calendario ha perdido muchos eventos de golpe: no te proponemos cancelarlos. Revísalo en el calendario.',
+      // F5b-1: vinculación de Google Calendar.
+      google: 'Google Calendar · {name}',
+      ownerNotAdminGoogle:
+        'Quien vinculó este calendario ya no es administrador de la gira. Elimínalo y vincula el tuyo.',
     },
     manager: {
       title: 'Calendarios iCal',
@@ -2761,6 +2801,32 @@ export default {
       taking: 'Un momento…',
       done: 'Ahora eres responsable de este calendario. Lo sincronizamos enseguida.',
       resumeBlocked: 'Para reanudarlo, pulsa Hacerme responsable.',
+    },
+  },
+
+  // ─── F5b-1: vincular un Google Calendar a la gira ───
+  googleLink: {
+    title: 'Vincular Google Calendar',
+    help: 'Lo nuevo, lo que cambie y lo que se borre en este calendario te llegará para revisar. Nada cambia en Giras sin que lo confirmes.',
+    primary: 'Principal',
+    alreadyLinked: 'Ya vinculado',
+    link: 'Vincular',
+    linking: 'Vinculando…',
+    reading: 'Leyendo tu calendario…',
+    found:
+      'Hemos encontrado {n} evento en las fechas de la gira | Hemos encontrado {n} eventos en las fechas de la gira',
+    reviewNow: 'Revisar ahora',
+    empty: 'No hay eventos de este calendario en las fechas de la gira. Te avisaremos cuando haya cambios.',
+    slow: 'Seguimos leyendo. Te avisaremos cuando esté listo.',
+    loading: 'Cargando tus calendarios de Google',
+    loadError: 'No hemos podido cargar los calendarios',
+    retry: 'Reintentar',
+    noCalendars: 'No hay calendarios en tu cuenta de Google.',
+    tourRequired: 'Elige la gira a la que quieres vincular el calendario.',
+    noTours: 'No administras ninguna gira abierta a la que vincular un calendario.',
+    errors: {
+      calendar_not_found: 'No encontramos ese calendario. Vuelve a elegirlo.',
+      already_subscribed: 'Esta gira ya tiene ese calendario vinculado',
     },
   },
 
@@ -2908,6 +2974,10 @@ export default {
   },
 
   importer: {
+    // F5b-1: entrada de Google Calendar en el modal Importar.
+    google: {
+      open: 'Google Calendar',
+    },
     title: 'Revisar importación',
     open: 'Importar',
     review: 'Revisar',
@@ -3589,8 +3659,8 @@ export default {
       title: 'Añadir actividad',
       sub: 'Elige cómo quieres añadir la actividad',
       close: 'Cerrar',
-      google: 'Google Calendar',
-      googleSub: 'Importar eventos',
+      cal: 'Google Calendar',
+      calSub: 'Vincula tu calendario y revisa lo que traiga',
       manual: 'Manual',
       manualSub: 'Crear con el formulario',
       file: 'Archivo o foto',

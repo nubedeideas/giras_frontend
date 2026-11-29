@@ -46,13 +46,21 @@ describe('AddActivityModal (F2 A1-A4)', () => {
     expect(w.emitted('openCreate')).toHaveLength(1)
   })
 
-  it('F5a (P-F5-4): la opción Google Calendar no se pinta hasta F5b', () => {
-    for (const canImport of [false, true]) {
-      const w = mountModal({ canImport })
-      expect(w.find('[data-test="add-activity-cal"]').exists()).toBe(false)
-      expect(w.text()).not.toContain(i18n.global.t('activities.add.google'))
-      expect(w.findAll('[role="radio"]')).toHaveLength(canImport ? 2 : 1)
-    }
+  it('F5b-1: Google Calendar solo con canImport; emite openImportCal y van tres columnas', async () => {
+    const member = mountModal()
+    expect(member.find('[data-test="add-activity-cal"]').exists()).toBe(false)
+    expect(member.findAll('[role="radio"]')).toHaveLength(1)
+
+    const w = mountModal({ canImport: true })
+    expect(w.findAll('[role="radio"]')).toHaveLength(3)
+    expect(w.get('[role="radiogroup"]').classes()).toContain('sm:grid-cols-3')
+    const cal = w.get('[data-test="add-activity-cal"]')
+    expect(cal.text()).toContain('Google Calendar')
+    expect(cal.text()).toContain('Vincula tu calendario y revisa lo que traiga')
+    await cal.trigger('click')
+    await w.get('[data-test="add-activity-continue"]').trigger('click')
+    expect(w.emitted('openImportCal')).toHaveLength(1)
+    expect(w.emitted('openImport')).toBeUndefined()
   })
 
   it('en inglés y con el botón de cerrar a 44 px en móvil', () => {

@@ -6,7 +6,6 @@ import TourSelectPrompt from '@/components/tour/TourSelectPrompt.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import AddActivityModal from '@/components/modals/AddActivityModal.vue'
 import CreateActivityModal from '@/components/modals/CreateActivityModal.vue'
-import ImportCalActivitiesModal from '@/components/modals/ImportCalActivitiesModal.vue'
 import DashboardPendingBlock from '@/components/dashboard/DashboardPendingBlock.vue'
 import DashboardUpcomingBlock from '@/components/dashboard/DashboardUpcomingBlock.vue'
 import DashboardSendsBlock from '@/components/dashboard/DashboardSendsBlock.vue'
@@ -130,11 +129,17 @@ const todayLabel = computed(() => {
 // ── Modales ───────────────────────────────────────────────────────────────────
 const showAdd = ref(false)
 const showCreate = ref(false)
-const showImportCal = ref(false)
 
 // Importar agenda (F2 A3-A5, A7): solo admins de la gira fuera de la demo.
 const canImport = computed(() => tour.value?.current_user_is_admin === true && !auth.isDemoMode)
 const showImport = ref(false)
+
+/** F5b-1 (§4.2): "Google Calendar" abre el modal Importar en la vinculación de Google. */
+const importGoogle = ref(false)
+function openImportGoogle() {
+  importGoogle.value = true
+  showImport.value = true
+}
 
 // F4: vuelta de "Conectar Google Sheets" desde el modal Importar (`?import=sheets`).
 const importSheets = ref(false)
@@ -144,11 +149,13 @@ useImportReturn({
     importSheets.value = true
     showImport.value = true
   },
+  onGoogle: openImportGoogle,
 })
 
 function closeImport() {
   showImport.value = false
   importSheets.value = false
+  importGoogle.value = false
 }
 
 function openImportFromCreate() {
@@ -203,7 +210,7 @@ function openImportFromCreate() {
         :can-import="canImport"
         @import="showImport = true"
         @add="showCreate = true"
-        @connect-calendar="showImportCal = true"
+        @connect-calendar="openImportGoogle"
       />
 
       <div
@@ -281,7 +288,7 @@ function openImportFromCreate() {
       :can-import="canImport"
       @close="showAdd = false"
       @open-create="showCreate = true"
-      @open-import-cal="showImportCal = true"
+      @open-import-cal="openImportGoogle"
       @open-import="showImport = true"
     />
     <CreateActivityModal
@@ -297,11 +304,8 @@ function openImportFromCreate() {
       entry-point="dashboard"
       expected="itinerary"
       :start-with-sheets="importSheets"
+      :start-with-google="importGoogle"
       @close="closeImport"
-    />
-    <ImportCalActivitiesModal
-      :show="showImportCal"
-      @close="showImportCal = false"
     />
   </div>
 </template>

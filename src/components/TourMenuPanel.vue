@@ -443,9 +443,12 @@ async function confirmDelete(uuid: string) {
                     </svg>
                     {{ t('tours.edit') }}
                   </button>
+                  <!-- F5b-1 (C6): "Google Calendar de la gira" solo para admins. -->
                   <button
+                    v-if="tour.current_user_is_admin"
                     class="flex items-center gap-1 text-[12px] transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     :class="tour.default_calendar_id ? 'text-acid hover:text-acid' : 'text-ink-3 hover:text-ink-2'"
+                    data-testid="tour-menu-calendar"
                     @click.stop="assignCalTour = tour"
                   >
                     <svg

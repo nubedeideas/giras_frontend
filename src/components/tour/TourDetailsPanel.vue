@@ -31,6 +31,8 @@ const emit = defineEmits<{
   retry: []
   saved: [tour: Tour]
   posterChanged: [url: string | null]
+  /** F5b-1 (C5): se vinculó o quitó un Google Calendar; `TourView` recarga el detalle. */
+  changed: []
 }>()
 
 const { t, locale } = useI18n()
@@ -90,6 +92,7 @@ const showDayAlertLabel = computed(() => {
   })
 })
 
+/** D-F5b-5: `default_calendar` refleja las vinculaciones de Google (lo mantiene el backend). */
 const hasCalendar = computed(() =>
   storeTour.value ? !!storeTour.value.default_calendar_id : !!props.tour?.default_calendar
 )
@@ -564,6 +567,7 @@ function ddClass(filled: unknown, extra = ''): string {
       :tour="assignCalTour"
       @close="assignCalTour = null"
       @subscribe-ical="openIcal"
+      @changed="emit('changed')"
     />
     <IcalSubscribeModal
       :show="icalTour !== null"

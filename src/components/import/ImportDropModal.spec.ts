@@ -31,6 +31,13 @@ const stubs = {
     emits: ['cancel', 'review', 'created'],
     template: '<div data-test="ical-form-stub" :data-tour="tourUuid" :data-compact="String(compact)" />',
   },
+  GoogleCalendarLinkForm: {
+    name: 'GoogleCalendarLinkForm',
+    props: { tourUuid: String, compact: Boolean, returnTo: String },
+    emits: ['cancel', 'review', 'created'],
+    template:
+      '<div data-test="google-form-stub" :data-tour="tourUuid" :data-compact="String(compact)" :data-return="returnTo" />',
+  },
   SheetLinkForm: {
     name: 'SheetLinkForm',
     props: { tourUuid: String, compact: Boolean, returnTo: String },
@@ -214,5 +221,55 @@ describe('ImportDropModal', () => {
     w.findComponent({ name: 'SheetLinkForm' }).vm.$emit('review', 'J9')
     await flushPromises()
     expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('F5b-1: "Google Calendar" solo admin, fuera de la demo y si no es el importador de equipo', async () => {
+    const tours = useToursStore()
+    tours.tours = [adminTour()]
+    const w = await mountModal({ expected: 'itinerary' })
+    expect(w.get('[data-test="import-google-toggle"]').text()).toBe('Google Calendar')
+    w.unmount()
+
+    const team = await mountModal({ expected: 'team' })
+    expect(team.find('[data-test="import-google-toggle"]').exists()).toBe(false)
+    team.unmount()
+
+    tours.tours = [adminTour({ current_user_is_admin: false })]
+    const member = await mountModal()
+    expect(member.find('[data-test="import-google-toggle"]').exists()).toBe(false)
+    member.unmount()
+
+    tours.tours = [adminTour()]
+    useAuthStore().isDemoMode = true
+    const demo = await mountModal()
+    expect(demo.find('[data-test="import-google-toggle"]').exists()).toBe(false)
+  })
+
+  it('F5b-1: alterna con la zona; returnTo con ?import=google; "Revisar ahora" cierra', async () => {
+    useToursStore().tours = [adminTour()]
+    const w = await mountModal()
+    await w.get('[data-test="import-google-toggle"]').trigger('click')
+    expect(w.find('[data-test="zone-stub"]').exists()).toBe(false)
+    const form = w.get('[data-test="google-form-stub"]')
+    expect(form.attributes('data-tour')).toBe('T1')
+    expect(form.attributes('data-compact')).toBe('true')
+    expect(form.attributes('data-return')).toBe('/tour?import=google&tour=T1')
+    expect(w.text()).toContain('Vincular Google Calendar')
+
+    w.findComponent({ name: 'GoogleCalendarLinkForm' }).vm.$emit('cancel')
+    await flushPromises()
+    expect(w.find('[data-test="zone-stub"]').exists()).toBe(true)
+
+    await w.get('[data-test="import-google-toggle"]').trigger('click')
+    w.findComponent({ name: 'GoogleCalendarLinkForm' }).vm.$emit('review', 'J9')
+    await flushPromises()
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('F5b-1: startWithGoogle abre directamente la vinculación', async () => {
+    useToursStore().tours = [adminTour()]
+    const w = await mountModal({ startWithGoogle: true })
+    expect(w.find('[data-test="google-form-stub"]').exists()).toBe(true)
+    expect(w.find('[data-test="zone-stub"]').exists()).toBe(false)
   })
 })

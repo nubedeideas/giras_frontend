@@ -63,7 +63,7 @@ describe('SettingsView › Calendarios (A11, F3)', () => {
     const w = await mountTab('calendars')
     expect(w.text()).toContain('Calendarios y hojas')
     expect(w.text()).toContain(
-      'Conecta Google Calendar, suscríbete a un calendario iCal o vincula una hoja de Google.'
+      'Vincula Google Calendar a tus giras, suscríbete a un calendario iCal o vincula una hoja de Google.'
     )
     expect(w.findComponent({ name: 'CalendarsManager' }).exists()).toBe(true)
     expect(w.findComponent({ name: 'IcalSubscriptionsManager' }).exists()).toBe(true)
@@ -74,7 +74,7 @@ describe('SettingsView › Calendarios (A11, F3)', () => {
     i18n.global.locale.value = 'en'
     const en = await mountTab('calendars')
     expect(en.text()).toContain('Calendars and sheets')
-    expect(en.text()).toContain('Connect Google Calendar, subscribe to an iCal calendar')
+    expect(en.text()).toContain('Link Google Calendar to your tours, subscribe to an iCal calendar')
   })
 
   it('F4: ?sheets=new (vuelta del OAuth) abre el alta de la hoja y limpia el parámetro', async () => {

@@ -190,3 +190,14 @@ describe('ImportReviewView · calendario', () => {
     expect(log.some((c) => c.method === 'POST' && c.path === `${JOB_PATH}confirm/`)).toBe(true)
   })
 })
+
+describe('ImportReviewView · Google Calendar (F5b-1)', () => {
+  it('con calendar.provider=google la cabecera dice "Google Calendar · {nombre}"', async () => {
+    const job = calendarJob([calendarChangedRow()])
+    setupFetch({ ...job, calendar: { ...job.calendar!, provider: 'google', name: 'Personal' } })
+    const w = await mountView()
+    expect(w.get('[data-test="import-calendar-header"]').text()).toContain(
+      'Cambios de Google Calendar · Personal: 1 cambiada · 1 cancelada'
+    )
+  })
+})

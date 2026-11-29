@@ -118,8 +118,7 @@ export default {
     },
     empty: {
       title: 'This tour has no activities yet',
-      // F5a: no Google Calendar until F5b (P-F5-4).
-      body: 'Upload the itinerary or day sheet, or add them manually.',
+      body: 'Upload the itinerary or day sheet, add them manually or bring them from Google Calendar.',
       bodyManual: 'Add the first one manually.',
       add: 'Add activity',
       import: 'Import schedule',
@@ -195,9 +194,9 @@ export default {
       showDayAlertOn: 'On at {time}',
       showDayAlertOff: 'Off',
       showDayAlertDefault: 'Default ({time})',
-      calendarAssigned: 'Assigned',
-      calendarNone: 'No calendar',
-      calendarAssign: 'Assign calendar',
+      calendarAssigned: 'Linked',
+      calendarNone: 'Not linked',
+      calendarAssign: 'Manage',
       sheet: 'Google Sheet',
       welcomeHelp: 'Used in the welcome WhatsApp and the crew portal.',
     },
@@ -470,6 +469,9 @@ export default {
         fallbackCalendar: 'your calendar',
         titleSheet: 'Changes in sheet {sheet}: {n} to review',
         titleSheetUnnamed: 'Changes in your sheet: {n} to review',
+        // F5b-1: `source="google"`.
+        titleGoogle:
+          '{n} Google Calendar change to review in {calendar} | {n} Google Calendar changes to review in {calendar}',
       },
       sheet_sync_failed: {
         title: "We can't read the sheet {sheet}",
@@ -484,6 +486,12 @@ export default {
         ownerNotAdmin: 'A calendar in {tour} was paused: whoever added it is no longer an admin',
         ownerNotAdminNoTour: 'A calendar was paused: whoever added it is no longer an admin',
         ownerNotAdminBody: 'Another tour admin can take it over in Settings › Calendars and sheets.',
+        // F5b-1: linked Google Calendars.
+        googleAccessLost: 'A Google Calendar in {tour} was paused: Google needs to be reconnected',
+        googleAccessLostNoTour: 'A Google Calendar was paused: Google needs to be reconnected',
+        googleCalendarGone: 'A Google Calendar in {tour} was paused: the calendar is no longer available',
+        googleCalendarGoneNoTour: 'A Google Calendar was paused: the calendar is no longer available',
+        googleBody: 'Check the link in Settings › Calendars and sheets.',
       },
       billing_discrepancy: {
         title: 'Twilio billing discrepancies',
@@ -798,17 +806,55 @@ export default {
     phoneError: 'Could not save the phone number.',
     calendars: {
       title: 'Calendars and sheets',
-      sub: 'Connect Google Calendar, subscribe to an iCal calendar or link a Google Sheet.',
+      sub: 'Link Google Calendar to your tours, subscribe to an iCal calendar or link a Google Sheet.',
       howItWorks: {
         title: 'How does it work?',
         general:
-          'You can connect a {calendar} for all your tours — each event is automatically assigned to the right tour by its dates.',
-        generalName: 'general calendar',
+          'You can link the {calendar} to several tours: each one gets only the events within its dates to review.',
+        generalName: 'same calendar',
         perTour:
-          'You can also connect a {calendar} {recommended} — useful if you keep separate Google Calendars for each project.',
+          "Or use a {calendar} {recommended}: that way events don't get mixed up if two tours overlap.",
         perTourName: 'tour-specific calendar',
         recommended: '(recommended)',
+        // F5b-1 (C4): tercer párrafo.
+        linkHint:
+          'Link each calendar to a tour here, or do it from My Tour › Details or from Import. Nothing changes in Giras until you review it.',
       },
+      // F5b-1 (P-F5b-2 = B): every Google Calendar is linked to a tour; no loose calendars.
+      linked: {
+        title: 'Linked Google Calendars',
+        add: 'Link a calendar to a tour',
+        loading: 'Loading calendars',
+        loadError: "We couldn't load the calendars.",
+        retry: 'Retry',
+        empty: "You haven't linked any Google Calendar to a tour yet.",
+        emptyHint: 'Tap “Link a calendar to a tour” to get started.',
+        noTour: 'Not linked to any tour',
+        tours: 'Tours',
+        sync: 'Sync now',
+        syncing: 'Syncing…',
+        syncQueued: "Sync in progress. We'll let you know if there are changes to review.",
+        syncError: "Couldn't sync. Please try again.",
+        unlink: 'Unlink',
+        unlinking: 'Unlinking…',
+        unlinkTitle: 'Unlink {name}?',
+        unlinkConfirm: "We'll stop reading this calendar. What's already imported stays in the tours.",
+        unlinkError: "Couldn't unlink. Please try again.",
+      },
+      tourGoogle: {
+        title: "Tour's Google Calendar",
+        add: 'Link another calendar',
+        addFirst: 'Link a calendar',
+        remove: 'Remove',
+        removeConfirm: "You'll stop receiving changes from this calendar. What's already imported stays.",
+        removing: 'Removing…',
+        removeError: "Couldn't remove it. Please try again.",
+        empty: 'This tour has no linked Google Calendar.',
+        loading: 'Loading calendars',
+        loadError: "We couldn't load the calendars",
+        retry: 'Retry',
+      },
+      removeUsed: 'Tours using it will stop receiving its changes',
     },
     integrationNames: {
       googleCalendar: 'Google Calendar',
@@ -1583,27 +1629,9 @@ export default {
         'Connect Google Calendar so your tour dates turn into activities. You can do it later from Settings.',
       demoBody: 'Sign in with Google to link your calendar.',
       loading: 'Loading Google calendars…',
-      loadError: 'Error loading Google calendars',
-      connectError: 'Error connecting the calendar',
-      existingTitle: 'You already have connected calendars',
-      existingHint: 'You can connect another one or continue.',
-      active: '● Active',
-      inactive: '○ Inactive',
-      pickLabel: 'Select a Google calendar',
-      noCalendars: 'No calendars found in your Google account.',
-      primary: 'Primary',
-      nameLabel: 'Calendar name',
-      namePlaceholder: 'E.g. Europe Tour 2026',
-      connect: 'Connect Google Calendar',
-      useExisting: 'Use an existing calendar →',
-      connecting: 'Connecting calendar…',
+      // Also used by the crew step.
       connectingHint: 'This may take a few seconds',
-      connected: '● Connected',
-      lastSync: 'Last sync: {date}',
-      never: 'Never',
-      assignedTo: 'Assigned to',
-      yourTour: 'your tour',
-      googleSourceSub: 'Sync your calendar',
+      googleSourceSub: 'Link your calendar to the tour',
       fileSource: 'File or photo',
       fileSourceSub: 'Itinerary, PDF, Excel or photo',
       noTour: 'Create the tour in the first step to import its schedule.',
@@ -1615,6 +1643,8 @@ export default {
       reviewHintTeam: 'Review it before it is added: nothing is created until you confirm.',
       reviewNow: 'Review now',
       reviewLater: 'Review later',
+      // F5b-1: after linking the Google Calendar to the tour.
+      connectedReview: 'Done. Events from this calendar will come to you for review.',
     },
     done: {
       team: '{n} person in the Tour team | {n} people in the Tour team',
@@ -2695,6 +2725,12 @@ export default {
       notIcs: "The address doesn't return a calendar.",
       syncFailed: 'Sync failed because of an internal error. We will retry.',
       urlUnreadable: 'We cannot read the saved address. Create the subscription again.',
+      // F5b-1: linked Google Calendars.
+      google_access_lost: "We've lost access to your Google Calendar",
+      google_access_lost_other: 'Whoever linked it ({name}) needs to reconnect Google',
+      google_calendar_gone: 'This calendar is no longer available in Google or you removed it from Giras',
+      take_over_not_supported:
+        "This calendar is read with the Google account of whoever linked it. Remove it and link yours.",
       generic: "Couldn't complete it. Please try again.",
     },
     status: {
@@ -2726,6 +2762,9 @@ export default {
         "The tour has ended or is closed: this calendar no longer syncs and can't be resumed.",
       removalGuard:
         "The calendar lost many events at once: we won't suggest cancelling them. Check the calendar.",
+      // F5b-1: linked Google Calendar.
+      google: 'Google Calendar · {name}',
+      ownerNotAdminGoogle: 'Whoever linked this calendar is no longer a tour admin. Remove it and link yours.',
     },
     manager: {
       title: 'iCal calendars',
@@ -2744,6 +2783,31 @@ export default {
       taking: 'One moment…',
       done: "You're now in charge of this calendar. We'll sync it shortly.",
       resumeBlocked: 'To resume it, tap Take over.',
+    },
+  },
+
+  // ─── F5b-1: link a Google Calendar to the tour ───
+  googleLink: {
+    title: 'Link Google Calendar',
+    help: 'New, changed and deleted events in this calendar will come to you for review. Nothing changes in Giras until you confirm.',
+    primary: 'Primary',
+    alreadyLinked: 'Already linked',
+    link: 'Link',
+    linking: 'Linking…',
+    reading: 'Reading your calendar…',
+    found: 'We found {n} event within the tour dates | We found {n} events within the tour dates',
+    reviewNow: 'Review now',
+    empty: "This calendar has no events within the tour dates. We'll let you know when something changes.",
+    slow: "Still reading. We'll let you know when it's ready.",
+    loading: 'Loading your Google calendars',
+    loadError: "We couldn't load the calendars",
+    retry: 'Retry',
+    noCalendars: 'There are no calendars in your Google account.',
+    tourRequired: 'Choose the tour you want to link the calendar to.',
+    noTours: "You don't manage any open tour to link a calendar to.",
+    errors: {
+      calendar_not_found: "We couldn't find that calendar. Choose it again.",
+      already_subscribed: 'This tour already has that calendar linked',
     },
   },
 
@@ -2889,6 +2953,10 @@ export default {
   },
 
   importer: {
+    // F5b-1: Google Calendar entry in the Import modal.
+    google: {
+      open: 'Google Calendar',
+    },
     title: 'Review import',
     open: 'Import',
     review: 'Review',
@@ -3568,8 +3636,8 @@ export default {
       title: 'Add activity',
       sub: 'Choose how you want to add the activity',
       close: 'Close',
-      google: 'Google Calendar',
-      googleSub: 'Import events',
+      cal: 'Google Calendar',
+      calSub: 'Link your calendar and review what it brings',
       manual: 'Manual',
       manualSub: 'Create with the form',
       file: 'File or photo',
