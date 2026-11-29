@@ -643,6 +643,9 @@ export function chunkPatches<T>(patches: T[], size = MAX_PATCH_ROWS): T[][] {
   return out
 }
 
+/** Cálculo de los parches de una acción en bloque sobre las propuestas, a partir de las filas. */
+export type ProposalBulkBuilder = (rows: ImportActivityRow[]) => ImportActivityRowPatch[]
+
 /** "Descartar todas": `skip` de las propuestas que no lo están. */
 export function proposalSkipPatches(rows: ImportActivityRow[]): ImportActivityRowPatch[] {
   return rows

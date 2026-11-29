@@ -49,7 +49,6 @@ import {
   patchImportDraft,
   reextractImportJob,
   type ImportActivityRow,
-  type ImportActivityRowPatch,
   type ImportAssumptionsPatch,
   type ImportConfirmOptions,
   type ImportDraftPatch,
@@ -94,6 +93,7 @@ import {
   removedActivityUuids,
   warningKey,
   type ImportSourceDocument,
+  type ProposalBulkBuilder,
 } from '@/utils/importReview'
 import { FALLBACK_TOUR_ZONE } from '@/utils/timezones'
 import { calendarCountsText } from '@/utils/icalSubscriptions'
@@ -641,27 +641,46 @@ function patchRow(patch: ImportRowPatch, opts: { closeEditor?: boolean } = {}): 
 const proposalsError = ref('')
 
 /**
- * "Descartar todas", "Recuperar todas" y "Omitir los check-ins por definir": trozos de
- * `MAX_PATCH_ROWS` encolados en secuencia por la cola de siempre. Todas las filas quedan en `saving`
- * hasta el final; si un trozo falla (también `unknown_row`, una propuesta que ya no existe) se para
- * y se avisa en la cabecera de las propuestas. Sin "Deshacer": "Recuperar todas" hace de deshacer.
+ * "Descartar todas", "Recuperar todas" y "Omitir los check-ins por definir". La lista manda el
+ * cálculo (`build`), no los parches: se calculan dentro del paso de la cola, con el job que han
+ * dejado los PATCH anteriores (un vuelo omitido justo antes quita sus propuestas). Trozos de
+ * `MAX_PATCH_ROWS` en secuencia dentro del mismo paso; las filas quedan en `saving` hasta el final.
+ * Si un trozo falla (también `unknown_row`) se para, se avisa en la cabecera de las propuestas y se
+ * recarga el job con GET para que el reintento use ids frescos. Sin "Deshacer": "Recuperar todas"
+ * hace de deshacer.
  */
-async function patchMany(patches: ImportActivityRowPatch[]): Promise<boolean> {
-  if (!patches.length) return true
+function patchMany(build: ProposalBulkBuilder): Promise<boolean> {
   const uuid = jobUuid.value
-  const ids = patches.map((p) => p.client_id)
-  for (const id of ids) saving.value.add(id)
-  let ok = true
-  try {
-    for (const chunk of chunkPatches(patches)) {
-      ok = await enqueue(uuid, { rows: chunk })
-      if (!ok) break
+  // Lo que se ve ahora queda en guardado al momento (desactiva las acciones en bloque).
+  const marked = new Set(build(activityRows.value).map((p) => p.client_id))
+  if (!marked.size) return Promise.resolve(true)
+  for (const id of marked) saving.value.add(id)
+  const run = async (): Promise<boolean> => {
+    if (uuid !== jobUuid.value) return false
+    const patches = build(job.value?.draft?.activities ?? [])
+    for (const p of patches) {
+      marked.add(p.client_id)
+      saving.value.add(p.client_id)
     }
-  } finally {
-    for (const id of ids) saving.value.delete(id)
+    try {
+      for (const chunk of chunkPatches(patches)) {
+        const j = await patchImportDraft(uuid, { rows: chunk })
+        if (uuid !== jobUuid.value) return false
+        job.value = j
+      }
+      return true
+    } catch {
+      if (uuid === jobUuid.value) await refresh()
+      return false
+    }
   }
-  if (uuid === jobUuid.value) proposalsError.value = ok ? '' : t('importer.proposals.bulkError')
-  return ok
+  const next = queue.then(run, run)
+  queue = next
+  return next.then((ok) => {
+    for (const id of marked) saving.value.delete(id)
+    if (uuid === jobUuid.value) proposalsError.value = ok ? '' : t('importer.proposals.bulkError')
+    return ok
+  })
 }
 
 // ─── Omitir y "Deshacer" (F5a §4.2) ───────────────────────────────────────────

@@ -8,7 +8,8 @@
 // Propuestas, fase 1 §4.3: entre "Por resolver" y "Listas", la sección "Propuestas de Giras (n)" con
 // las propuestas que no piden acción (también las omitidas). Las que piden acción (check-ins por
 // definir) van en "Por resolver". Acciones en bloque (`patchMany`): Descartar todas · Recuperar todas
-// · Omitir los check-ins por definir; desactivadas mientras se guarda alguna propuesta.
+// · Omitir los check-ins por definir; desactivadas mientras se guarda cualquier fila. Se emite el
+// cálculo de los parches (no la lista): la vista lo hace al salir el PATCH, con el job vigente.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ImportActivityDay from '@/components/import/ImportActivityDay.vue'
@@ -29,6 +30,7 @@ import {
   undefinedCheckinSkipPatches,
   type ActivityTypeOption,
   type ImportSourceDocument,
+  type ProposalBulkBuilder,
 } from '@/utils/importReview'
 
 const props = withDefaults(
@@ -77,7 +79,8 @@ const emit = defineEmits<{
   edit: [row: ImportActivityRow]
   omit: [row: ImportActivityRow]
   reextract: [payload: { scope: 'row' | 'day'; clientIds: string[] }]
-  patchMany: [patches: ImportActivityRowPatch[]]
+  /** Acción en bloque: la vista calcula los parches al enviar, con el job de ese momento. */
+  patchMany: [build: ProposalBulkBuilder]
 }>()
 defineSlots<{ expanded?: (props: { row: ImportActivityRow }) => unknown }>()
 
@@ -113,11 +116,23 @@ const skipAllPatches = computed(() => proposalSkipPatches(props.rows))
 const restoreAllPatches = computed(() => proposalRestorePatches(props.rows))
 const undefinedCheckinPatches = computed(() => undefinedCheckinSkipPatches(props.rows))
 const undefinedCheckins = computed(() => undefinedCheckinPatches.value.length)
-const proposalsBusy = computed(() => proposalRows.value.some((r) => props.saving.has(r.client_id)))
+/** Cualquier fila guardándose bloquea el bloque: un PATCH en curso puede cambiar las propuestas. */
+const proposalsBusy = computed(() => props.saving.size > 0)
 
 function skipUndefinedCheckins() {
-  if (undefinedCheckinPatches.value.length) emit('patchMany', undefinedCheckinPatches.value)
+  if (undefinedCheckinPatches.value.length) emit('patchMany', undefinedCheckinSkipPatches)
 }
+
+/**
+ * La alerta del envío en bloque sale una sola vez. En móvil (`section` `pending` y `ready` a la
+ * vez), con check-ins por definir va en "Por resolver" (donde está su botón); si no, en la sección.
+ */
+const showPendingProposalsError = computed(
+  () => props.section === 'pending' && !!props.proposalsError && undefinedCheckins.value > 0
+)
+const showProposalsError = computed(
+  () => !!props.proposalsError && !(props.section === 'ready' && undefinedCheckins.value > 0)
+)
 /** Sin filas que pintar: en la parte "Por resolver" no se dice nada (la vista ya lo cuenta). */
 const showEmpty = computed(() => {
   if (props.section === 'pending') return false
@@ -223,7 +238,7 @@ const ALERT = 'text-[13px] text-failed-fg bg-failed-bg rounded-sm px-3 py-2'
           </button>
         </div>
         <p
-          v-if="section === 'pending' && proposalsError && undefinedCheckins > 0"
+          v-if="showPendingProposalsError"
           :class="ALERT"
           role="alert"
           data-test="import-pending-proposals-error"
@@ -306,7 +321,7 @@ const ALERT = 'text-[13px] text-failed-fg bg-failed-bg rounded-sm px-3 py-2'
               :class="LINK_BTN"
               :disabled="proposalsBusy"
               data-test="import-proposals-discard-all"
-              @click="emit('patchMany', skipAllPatches)"
+              @click="emit('patchMany', proposalSkipPatches)"
             >
               {{ t('importer.proposals.discardAll', { n: skipAllPatches.length }) }}
             </button>
@@ -316,7 +331,7 @@ const ALERT = 'text-[13px] text-failed-fg bg-failed-bg rounded-sm px-3 py-2'
               :class="LINK_BTN"
               :disabled="proposalsBusy"
               data-test="import-proposals-restore-all"
-              @click="emit('patchMany', restoreAllPatches)"
+              @click="emit('patchMany', proposalRestorePatches)"
             >
               {{ t('importer.proposals.restoreAll', { n: restoreAllPatches.length }) }}
             </button>
@@ -341,7 +356,7 @@ const ALERT = 'text-[13px] text-failed-fg bg-failed-bg rounded-sm px-3 py-2'
             </div>
           </template>
           <p
-            v-if="proposalsError"
+            v-if="showProposalsError"
             :class="ALERT"
             role="alert"
             data-test="import-proposals-error"
@@ -366,7 +381,7 @@ const ALERT = 'text-[13px] text-failed-fg bg-failed-bg rounded-sm px-3 py-2'
             :removed-uuids="removedUuids"
             :sheet="sheet"
             :reextract-enabled="reextractEnabled"
-            :day-ids="idsOf(d.date)"
+            :day-ids="[]"
             @patch="emit('patch', $event)"
             @city="emit('city', $event)"
             @edit="emit('edit', $event)"

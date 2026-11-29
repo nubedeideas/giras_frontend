@@ -4,6 +4,7 @@ import i18n from '@/i18n'
 import { activityRow, proposalRow } from '@/test/importJobs'
 import { stubMatchMedia } from '@/test/reminders'
 import type { ImportActivityRow } from '@/composables/useImportJobs'
+import type { ProposalBulkBuilder } from '@/utils/importReview'
 import ImportActivityList from './ImportActivityList.vue'
 
 // Propuestas, fase 1 §4.3: sección "Propuestas de Giras" entre "Por resolver" y "Listas".
@@ -28,6 +29,12 @@ function mountList(rows: ImportActivityRow[], props: Record<string, unknown> = {
     props: { rows, tourTimezone: 'Europe/Madrid', saving: new Set<string>(), ...props },
     global: { plugins: [i18n] },
   })
+}
+
+/** Parches que saldrían de la n-ésima acción en bloque, calculados sobre `rows`. */
+function bulkPatches(w: ReturnType<typeof mountList>, rows: ImportActivityRow[], n = 0) {
+  const build = w.emitted('patchMany')?.[n]?.[0] as ProposalBulkBuilder
+  return build(rows)
 }
 
 const idsIn = (w: ReturnType<typeof mountList>, section: string) =>
@@ -69,16 +76,19 @@ describe('ImportActivityList · propuestas', () => {
 
   it('"Descartar todas" emite patchMany con todas las p: sin skip (también la pendiente)', async () => {
     const skippedOne = proposalRow({ client_id: 'p:venue_return_transfer:a5', action: 'skip' })
-    const w = mountList([flight, transfer, checkin, skippedOne])
+    const rows = [flight, transfer, checkin, skippedOne]
+    const w = mountList(rows)
     const btn = w.get('[data-test="import-proposals-discard-all"]')
     expect(btn.text()).toBe('Descartar todas (2)')
     expect(w.find('[data-test="import-proposals-restore-all"]').exists()).toBe(false)
     await btn.trigger('click')
-    expect(w.emitted('patchMany')?.[0]).toEqual([
-      [
-        { client_id: transfer.client_id, action: 'skip' },
-        { client_id: checkin.client_id, action: 'skip' },
-      ],
+    expect(bulkPatches(w, rows)).toEqual([
+      { client_id: transfer.client_id, action: 'skip' },
+      { client_id: checkin.client_id, action: 'skip' },
+    ])
+    // Se emite el cálculo, no la lista: con otras filas (las del job al enviar) salen otros ids.
+    expect(bulkPatches(w, [flight, departure])).toEqual([
+      { client_id: departure.client_id, action: 'skip' },
     ])
   })
 
@@ -95,16 +105,15 @@ describe('ImportActivityList · propuestas', () => {
     const btn = w.get('[data-test="import-proposals-restore-all"]')
     expect(btn.text()).toBe('Recuperar todas (2)')
     await btn.trigger('click')
-    expect(w.emitted('patchMany')?.[0]).toEqual([
-      [
-        { client_id: transfer.client_id, action: 'create' },
-        { client_id: departure.client_id, action: 'create' },
-      ],
+    expect(bulkPatches(w, rows)).toEqual([
+      { client_id: transfer.client_id, action: 'create' },
+      { client_id: departure.client_id, action: 'create' },
     ])
   })
 
   it('"Omitir los check-ins por definir" emite solo los check-ins y está también en Por resolver', async () => {
-    const w = mountList([flight, transfer, checkin])
+    const rows = [flight, transfer, checkin]
+    const w = mountList(rows)
     expect(w.get('[data-test="import-proposals-undefined-hint"]').text()).toBe(
       'Tienes 1 check-in por definir en «Por resolver»: escribe el hotel u omítelo.'
     )
@@ -115,22 +124,26 @@ describe('ImportActivityList · propuestas', () => {
       '[data-test="import-activities-pending"] [data-test="import-skip-undefined-checkins"]'
     )
     await inPending.trigger('click')
-    const expected = [[{ client_id: checkin.client_id, action: 'skip' }]]
-    expect(w.emitted('patchMany')).toEqual([expected, expected])
+    const expected = [{ client_id: checkin.client_id, action: 'skip' }]
+    expect(w.emitted('patchMany')).toHaveLength(2)
+    expect(bulkPatches(w, rows, 0)).toEqual(expected)
+    expect(bulkPatches(w, rows, 1)).toEqual(expected)
 
     // Con section="pending" (móvil) el botón sigue en la cabecera de Por resolver.
     const mobile = mountList([flight, transfer, checkin], { section: 'pending' })
     expect(mobile.find('[data-test="import-skip-undefined-checkins"]').exists()).toBe(true)
   })
 
-  it('las acciones en bloque se desactivan mientras se guarda alguna propuesta', () => {
+  it('las acciones en bloque se desactivan mientras se guarda cualquier fila', () => {
     const w = mountList([flight, transfer, checkin], { saving: new Set([transfer.client_id]) })
     expect(w.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-test="import-proposals-skip-undefined"]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-test="import-skip-undefined-checkins"]').attributes('disabled')).toBeDefined()
-    // Guardar una fila que no es propuesta no las bloquea.
+    // También una fila que no es propuesta: omitir un vuelo cambia sus propuestas.
     const other = mountList([flight, transfer], { saving: new Set(['a1']) })
-    expect(other.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeUndefined()
+    expect(other.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeDefined()
+    const idle = mountList([flight, transfer])
+    expect(idle.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeUndefined()
   })
 
   it('el error del envío en bloque se pinta como alerta en la cabecera', () => {
@@ -138,6 +151,32 @@ describe('ImportActivityList · propuestas', () => {
     const alert = w.get('[data-test="import-proposals-error"]')
     expect(alert.attributes('role')).toBe('alert')
     expect(alert.classes()).toEqual(expect.arrayContaining(['text-failed-fg', 'bg-failed-bg']))
+  })
+
+  it('en móvil (pending + ready) la alerta del bloque sale una sola vez', () => {
+    const error = { proposalsError: 'No hemos podido guardar' }
+    const alerts = (rows: ImportActivityRow[]) => {
+      const pending = mountList(rows, { ...error, section: 'pending' })
+      const ready = mountList(rows, { ...error, section: 'ready' })
+      return [pending, ready].flatMap((w) => w.findAll('[role="alert"]'))
+    }
+    // Con check-ins por definir, en "Por resolver" (junto a su botón).
+    const withCheckin = alerts([flight, transfer, checkin])
+    expect(withCheckin).toHaveLength(1)
+    expect(withCheckin[0].attributes('data-test')).toBe('import-pending-proposals-error')
+    // Sin ellos, en la sección de propuestas.
+    const withoutCheckin = alerts([flight, pendingRow, transfer])
+    expect(withoutCheckin).toHaveLength(1)
+    expect(withoutCheckin[0].attributes('data-test')).toBe('import-proposals-error')
+  })
+
+  it('las cabeceras de día de Propuestas no ofrecen "Volver a leer las de este día"', () => {
+    // Mismo día: el vuelo y su traslado. En Listas sí se ofrece; en Propuestas, no.
+    const flight2 = activityRow({ client_id: 'a3', title: 'Vuelo MAD → BCN' })
+    const w = mountList([flight, flight2, transfer], { reextractEnabled: true })
+    const dayAction = '[data-test="import-day-reextract"]'
+    expect(w.find(`[data-test="import-activities-ready"] ${dayAction}`).exists()).toBe(true)
+    expect(w.find(`[data-test="import-proposals"] ${dayAction}`).exists()).toBe(false)
   })
 
   it('en móvil va plegada mientras quede algo por resolver', async () => {

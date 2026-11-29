@@ -13,6 +13,8 @@ import { useReminderCatalogStore } from '@/stores/reminderCatalog'
 import { useToursStore } from '@/stores/tours'
 import type { ImportJob } from '@/composables/useImportJobs'
 import type { Tour } from '@/types'
+import ImportActivityList from '@/components/import/ImportActivityList.vue'
+import { proposalSkipPatches } from '@/utils/importReview'
 import ImportReviewView from './ImportReviewView.vue'
 
 // Revisión de actividades (F2 §4.3, §6.4). `fetch` por URL: job, roles y tipos van en paralelo.
@@ -637,5 +639,74 @@ describe('ImportReviewView · propuestas de Giras (fase 1)', () => {
     expect(log.filter((c) => c.method === 'PATCH')).toHaveLength(2)
     expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
     expect(w.find('[data-test="import-proposals-restore-all"]').exists()).toBe(true)
+  })
+
+  it('un bloque encolado detrás de un PATCH de fila usa las filas que devolvió ese PATCH', async () => {
+    const flight = activityRow()
+    const rows = [flight, transfer, departure]
+    // Omitir el vuelo: el servidor quita el traslado de llegada y deja el de salida.
+    const afterSkip = [{ ...flight, action: 'skip' as const }, departure]
+    let release: (() => void) | null = null
+    const log = setupFetch(activityJob(rows), async (c) => {
+      if (c.method !== 'PATCH') return undefined
+      const ids = (c.body?.rows as { client_id: string }[]).map((r) => r.client_id)
+      if (ids.includes('a1')) {
+        await new Promise<void>((r) => (release = r))
+        return jsonResponse(activityJob(afterSkip))
+      }
+      return jsonResponse(activityJob(skipAll(afterSkip)))
+    })
+    const w = await mountView()
+    const list = w.findComponent(ImportActivityList)
+    list.vm.$emit('patch', { client_id: 'a1', action: 'skip' })
+    await flushPromises()
+    // Con el PATCH de la fila en vuelo, las acciones en bloque están desactivadas…
+    expect(w.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeDefined()
+    // …y aun así un bloque que llegue a la cola se calcula cuando le toca, no ahora.
+    list.vm.$emit('patchMany', proposalSkipPatches)
+    await flushPromises()
+    expect(log.filter((c) => c.method === 'PATCH')).toHaveLength(1)
+    release!()
+    await flushPromises()
+    const patches = log.filter((c) => c.method === 'PATCH')
+    expect(patches).toHaveLength(2)
+    expect(patches[1].body).toEqual({
+      rows: [{ client_id: 'p:flight_departure_transfer:a1', action: 'skip' }],
+    })
+    expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
+  })
+
+  it('tras un 400 unknown_row recarga el job y el reintento manda los ids nuevos', async () => {
+    const fresh = proposalRow({ client_id: 'p:flight_arrival_transfer:a9' })
+    let current = activityJob([activityRow(), transfer, departure])
+    let fail = true
+    const log = setupFetch(current, (c) => {
+      if (c.path === JOB_PATH && c.method === 'GET') return jsonResponse(current)
+      if (c.method !== 'PATCH') return undefined
+      if (fail) {
+        fail = false
+        // Mientras tanto el servidor ha regenerado las propuestas con otros ids.
+        current = activityJob([activityRow(), fresh])
+        return jsonResponse({ detail: 'Fila desconocida', code: 'unknown_row' }, 400)
+      }
+      return jsonResponse(activityJob(skipAll([activityRow(), fresh])))
+    })
+    const w = await mountView()
+    const gets = () => log.filter((c) => c.path === JOB_PATH && c.method === 'GET').length
+    expect(gets()).toBe(1)
+    await w.get('[data-test="import-proposals-discard-all"]').trigger('click')
+    await flushPromises()
+    expect(gets()).toBe(2)
+    expect(w.get('[data-test="import-proposals-error"]').text()).not.toContain('unknown_row')
+    const btn = w.get('[data-test="import-proposals-discard-all"]')
+    expect(btn.text()).toBe('Descartar todas (1)')
+    await btn.trigger('click')
+    await flushPromises()
+    const patches = log.filter((c) => c.method === 'PATCH')
+    expect(patches).toHaveLength(2)
+    expect(patches[1].body).toEqual({
+      rows: [{ client_id: 'p:flight_arrival_transfer:a9', action: 'skip' }],
+    })
+    expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
   })
 })
