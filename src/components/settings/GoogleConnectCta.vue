@@ -7,6 +7,7 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 /**
  * Bloque "No conectado": texto de consentimiento (lo que Google va a pedir y para qué) y botón
  * "Conectar Google Calendar/Contactos", que lleva a Google con el permiso de ese propósito.
+ * F5b-1 (§4.6): bajo el botón, el límite de 10 minutos del `state` firmado.
  */
 const props = defineProps<{
   purpose: GooglePurpose
@@ -82,6 +83,12 @@ function connect() {
           : t(`googleIntegration.connect.${purpose}`)
       }}
     </BtnPrimary>
+    <p
+      class="text-[12px] text-ink-2"
+      data-testid="google-connect-time-limit"
+    >
+      {{ t('googleIntegration.consent.timeLimit') }}
+    </p>
     <p
       v-if="error"
       class="text-[12px] text-failed-fg"

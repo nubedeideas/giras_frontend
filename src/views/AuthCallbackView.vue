@@ -10,7 +10,7 @@ import {
   DEFAULT_RETURN_TO,
   isSafeReturnTo,
   oauthRedirectUri,
-  takePending,
+  takePendingResult,
   withQuery,
   type GoogleOAuthPending,
 } from '@/utils/googleOAuth'
@@ -99,7 +99,7 @@ async function handleConnect(
 
 onMounted(async () => {
   // Se borra siempre: un `pending` solo vale para una vuelta.
-  const pending = takePending()
+  const { pending, expired, expiredKind } = takePendingResult()
   const state = queryString('state')
   const code = queryString('code')
   const oauthError = queryString('error')
@@ -107,12 +107,14 @@ onMounted(async () => {
   await router.replace({ path: route.path })
 
   if (!pending || !state || pending.state !== state) {
-    kind.value = pending?.kind ?? null
+    const failedKind = pending?.kind ?? expiredKind
+    kind.value = failedKind
     // Sin esto, AppLayout reabriría el asistente encima de Ajustes.
     clearOnboardingResume()
+    // F5b-1 (§4.6): si se tardó más de 10 minutos en Google, se dice que ha caducado.
     failAndGo(
-      t('googleAuth.callback.stateMismatch'),
-      pending?.kind === 'login' ? '/login' : DEFAULT_RETURN_TO
+      t(expired ? 'googleAuth.callback.expired' : 'googleAuth.callback.stateMismatch'),
+      failedKind === 'login' ? '/login' : DEFAULT_RETURN_TO
     )
     return
   }

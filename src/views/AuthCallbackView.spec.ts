@@ -121,6 +121,23 @@ describe('AuthCallbackView: state', () => {
     expect(replace).toHaveBeenCalledWith(target)
   })
 
+  it.each([
+    ['login', { kind: 'login', state: 'login.abc' }, '/login'],
+    ['conexión', { kind: 'connect', state: 'S1', purpose: 'calendar' }, '/settings?tab=calendars'],
+  ])('%s con más de 10 minutos → expired y ninguna llamada a la API (F5b-1)', async (_n, p, target) => {
+    sessionStorage.setItem(
+      PENDING_KEY,
+      JSON.stringify({ ...p, createdAt: Date.now() - 11 * 60 * 1000 })
+    )
+    const { w, replace } = await mountAt({ code: 'C1', state: p.state })
+    expect(w.get('[data-testid="callback-error"]').text()).toBe(
+      'Han pasado más de 10 minutos desde que empezaste la autorización. Vuelve a intentarlo.'
+    )
+    expect(fetchFn).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(3000)
+    expect(replace).toHaveBeenCalledWith(target)
+  })
+
   it('stateMismatch borra el punto de retorno del asistente', async () => {
     sessionStorage.setItem(RESUME_KEY, JSON.stringify({ step: 'calendar', tourUuid: 'T1', createdAt: Date.now() }))
     setPending({ kind: 'connect', state: 'S1', purpose: 'calendar', returnTo: '/home' })
