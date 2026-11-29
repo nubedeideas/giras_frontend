@@ -136,6 +136,10 @@ describe('topes de gasto', () => {
     expect(reextractLimitReached(reextract({ attempts: 3, max_attempts: 4 }))).toBe(false)
     expect(reextractRemaining(reextract({ count: 1 }))).toBe(2)
     expect(reextractRemaining(reextract({ count: 5 }))).toBe(0)
+    // 3 intentos fallidos (count sigue a 0) con 5 intentos como mucho: quedan 2, no 3.
+    expect(reextractRemaining(reextract({ count: 0, attempts: 3, max_attempts: 5 }))).toBe(2)
+    expect(reextractRemaining(reextract({ count: 1, attempts: 1, max_attempts: 5 }))).toBe(2)
+    expect(reextractRemaining(reextract({ attempts: 7, max_attempts: 5 }))).toBe(0)
     // Se ofrece (deshabilitado) aunque esté agotado; no se puede lanzar.
     const job = importJob({ reextract: reextract({ budget_exhausted: true }) })
     expect(reextractOffered(job, true)).toBe(true)

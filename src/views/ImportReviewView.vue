@@ -1008,7 +1008,11 @@ async function onReextractSubmit(hints: ImportReextractHints) {
 /** Segunda pasada: solo con `second_pass.available` (está apagada en el backend por defecto). */
 const secondPass = computed(() => {
   const sp = job.value?.second_pass
-  return sp?.available && isAdmin.value && !reextractRunning.value ? sp : null
+  // Con las relecturas agotadas (máximo, intentos o presupuesto) tampoco se ofrece.
+  if (!sp?.available || !isAdmin.value || reextractRunning.value || reextractExhausted.value) {
+    return null
+  }
+  return sp
 })
 
 const secondPassTitle = computed(() => {

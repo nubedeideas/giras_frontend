@@ -946,9 +946,14 @@ export function reextractLimitReached(r: ImportJob['reextract'] | null | undefin
   return typeof r.max_attempts === 'number' && (r.attempts ?? 0) >= r.max_attempts
 }
 
-/** "Te quedan N relecturas": `max - count`, nunca negativo. */
+/**
+ * "Te quedan N relecturas": lo menor entre `max - count` (relecturas buenas) y
+ * `max_attempts - attempts` (intentos, también los fallidos); nunca negativo.
+ */
 export function reextractRemaining(r: ImportJob['reextract'] | null | undefined): number {
-  return r ? Math.max(0, r.max - r.count) : 0
+  if (!r) return 0
+  const byAttempts = (r.max_attempts ?? Infinity) - (r.attempts ?? 0)
+  return Math.max(0, Math.min(r.max - r.count, byAttempts))
 }
 
 /** Se puede lanzar ya: se ofrece y no ha llegado a ningún límite. */

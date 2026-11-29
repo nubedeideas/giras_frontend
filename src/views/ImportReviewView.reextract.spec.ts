@@ -368,6 +368,17 @@ describe('ImportReviewView · segunda pasada', () => {
     )
   })
 
+  it('no se ofrece con las relecturas agotadas aunque llegue available', async () => {
+    for (const r of [
+      reextract({ budget_exhausted: true }),
+      reextract({ attempts: 5, max_attempts: 5 }),
+      reextract({ count: 3 }),
+    ]) {
+      setupFetch([readyJob({ reextract: r, second_pass: sp() })])
+      expect((await mountView()).find('[data-test="import-second-pass"]').exists()).toBe(false)
+    }
+  })
+
   it('error de la segunda pasada en línea, traducido', async () => {
     const base = readyJob({ second_pass: sp() })
     setupFetch([base], () =>
@@ -409,6 +420,13 @@ describe('ImportReviewView · topes de gasto de las relecturas', () => {
       ],
       ...o,
     })
+
+  it('intentos fallidos también cuentan en «Te quedan N»', async () => {
+    setupFetch([readyJob({ reextract: reextract({ count: 0, attempts: 3, max_attempts: 5 }) })])
+    expect((await mountView()).get('[data-test="import-reextract-left"]').text()).toBe(
+      'Te quedan 2 relecturas en este documento'
+    )
+  })
 
   it('el TM ve cuántas relecturas le quedan y ningún importe, aunque lleguen las claves', async () => {
     setupFetch([readyJob({ reextract: costly() })])
