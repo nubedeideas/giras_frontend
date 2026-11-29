@@ -13,6 +13,8 @@
 // F4 §3.5.2 bis: una fila reescrita en su sitio con otro contenido (`match.weak`) usa el mismo bloque
 // con su propio texto: Sustituir (`replace`) · Mantener la actual (`skip` + `reviewed`), sin
 // preselección hasta elegir.
+// Propuestas, fase 1 §4.5: un check-in propuesto sin hotel (`hotel_name_missing`) pide el nombre del
+// hotel (Guardar → `fields.hotel_name`) u Omitir. Sin "Dar por buena": `reviewed` no lo resuelve.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
@@ -213,6 +215,17 @@ const showZone = computed(
   () => !skipped.value && !showCancel.value && issues.value.has('timezone_inherited')
 )
 
+// ─── Check-in propuesto sin hotel (propuestas, fase 1) ────────────────────────
+
+const showHotel = computed(() => !skipped.value && issues.value.has('hotel_name_missing'))
+const hotelName = ref('')
+watch(id, () => (hotelName.value = ''))
+const hotelNameValue = computed(() => hotelName.value.trim())
+
+function saveHotel() {
+  if (hotelNameValue.value) patch({ fields: { hotel_name: hotelNameValue.value } })
+}
+
 const cityKnown = computed(() => !!props.row.city_key && props.row.city_key in props.cities)
 const cityLabel = computed(() => {
   const key = props.row.city_key
@@ -230,7 +243,8 @@ const showReviewed = computed(
     !props.row.reviewed &&
     status.value !== 'possible_duplicate' &&
     !showChange.value &&
-    !showCancel.value
+    !showCancel.value &&
+    !showHotel.value
 )
 const canReview = computed(() => !!props.row.date && !!props.row.scheduled_at)
 
@@ -294,6 +308,7 @@ const IDLE = 'border-line-2 bg-bg-3 text-ink hover:bg-glass-hover'
         showDate ||
         showTime ||
         showZone ||
+        showHotel ||
         showReviewed
     "
     class="flex flex-col gap-3 rounded-sm border px-3 py-2.5"
@@ -513,6 +528,44 @@ const IDLE = 'border-line-2 bg-bg-3 text-ink hover:bg-glass-hover'
         </button>
       </div>
     </div>
+
+    <!-- Check-in propuesto sin hotel (propuestas, fase 1) -->
+    <form
+      v-if="showHotel"
+      class="flex flex-wrap items-end gap-2"
+      data-test="import-resolver-hotel-name"
+      @submit.prevent="saveHotel"
+    >
+      <label :class="[LABEL, 'flex-1 min-w-[12rem]']">
+        {{ t('importer.activities.resolver.hotelName') }}
+        <input
+          v-model="hotelName"
+          type="text"
+          maxlength="200"
+          :class="INPUT"
+          :placeholder="t('importer.activities.resolver.hotelNamePlaceholder')"
+          :disabled="saving"
+          data-test="resolver-hotel-name"
+        >
+      </label>
+      <button
+        type="submit"
+        :class="[CHOICE, IDLE]"
+        :disabled="saving || !hotelNameValue"
+        data-test="resolver-hotel-name-save"
+      >
+        {{ t('importer.activities.resolver.hotelNameSave') }}
+      </button>
+      <button
+        type="button"
+        :class="[CHOICE, IDLE]"
+        :disabled="saving"
+        data-test="resolver-hotel-name-skip"
+        @click="patch({ action: 'skip' })"
+      >
+        {{ t('importer.activities.skip') }}
+      </button>
+    </form>
 
     <div
       v-if="showType || showDate || showTime || showZone"

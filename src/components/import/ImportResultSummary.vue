@@ -10,6 +10,7 @@
 // F4 §4.4: actividades vinculadas a la hoja (`activities_linked`).
 // F5a §4.3: "Comparte la agenda con tu equipo" (`ImportCrewLinks`) con las personas confirmadas, y
 // el enlace a Mi Gira › Crew pasa a "Gestionar enlaces".
+// Propuestas, fase 1 §4.7: "De ellas, {n} propuestas por Giras" con `proposals_created > 0`.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Translation, useI18n } from 'vue-i18n'
@@ -72,6 +73,8 @@ const hasTeam = computed(
       0
 )
 const flights = computed(() => n(result.value.flights_to_enrich))
+/** Propuestas de Giras creadas en este `confirm` (ausente en jobs anteriores). */
+const proposalsCreated = computed(() => n(result.value.proposals_created))
 /** F3: canceladas por el calendario (del `confirm` o, si falta, del recuento de `post_import`). */
 const cancelled = computed(
   () => result.value.activities_cancelled ?? result.value.post_import?.cancelled ?? 0
@@ -296,6 +299,13 @@ const showCrewLinks = computed(
           skipped: n(result.activities_skipped),
         })
       }}
+    </p>
+    <p
+      v-if="hasActivities && proposalsCreated > 0"
+      class="text-[14px] text-ink-2"
+      data-test="import-result-proposals"
+    >
+      {{ t('importer.proposals.result', { n: proposalsCreated }, proposalsCreated) }}
     </p>
     <p
       v-if="hasTeam"

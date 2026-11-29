@@ -11,6 +11,8 @@
 // F5a §4.2: en móvil, con filas por resolver, "Te quedan {n} por resolver" se puede tocar y emite
 // `goPending` (la vista baja a la primera). El slot `notice` va encima, dentro de la barra fija
 // (el "Omitida: … · Deshacer" de la vista).
+// Propuestas, fase 1 §4.7: con `activities.proposals_to_create > 0`, "· de ellas, {n} propuestas
+// por Giras" en el resumen de escritorio (en móvil no se añade texto).
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
@@ -61,6 +63,13 @@ const activitiesSkipped = computed(() =>
 const linkedText = computed(() =>
   toLink.value > 0 ? ` ${t('importer.confirm.summaryLinked', { n: toLink.value }, toLink.value)}` : ''
 )
+/** Propuestas de Giras que se crearán (ausente en jobs anteriores). */
+const proposalsToCreate = computed(() => activities.value?.proposals_to_create ?? 0)
+const proposalsText = computed(() =>
+  proposalsToCreate.value > 0
+    ? ` ${t('importer.proposals.summary', { n: proposalsToCreate.value }, proposalsToCreate.value)}`
+    : ''
+)
 const toImport = computed(
   () => props.summary.to_create + props.summary.to_link + activitiesToImport.value
 )
@@ -101,7 +110,7 @@ function onPrimary() {
               replaced: activities.to_replace,
               cancelled: toCancel,
             })
-          }}{{ linkedText }}
+          }}{{ linkedText }}{{ proposalsText }}
         </p>
         <p
           v-else-if="hasActivities && activities"
@@ -115,7 +124,7 @@ function onPrimary() {
               skipped: activitiesSkipped,
               replaced: activities.to_replace,
             })
-          }}{{ linkedText }}
+          }}{{ linkedText }}{{ proposalsText }}
         </p>
         <p
           v-else

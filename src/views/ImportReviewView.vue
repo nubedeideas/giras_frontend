@@ -49,6 +49,7 @@ import {
   patchImportDraft,
   reextractImportJob,
   type ImportActivityRow,
+  type ImportActivityRowPatch,
   type ImportAssumptionsPatch,
   type ImportConfirmOptions,
   type ImportDraftPatch,
@@ -71,6 +72,7 @@ import {
   apiErrorRows,
   canConfirm,
   canReextractJob,
+  chunkPatches,
   reextractLimitReached,
   reextractOffered,
   reextractRemaining,
@@ -125,6 +127,7 @@ async function load() {
   onlyPending.value = false
   rowErrors.value = {}
   failedPatchRows.value = new Set()
+  proposalsError.value = ''
   // Los errores de otro job no se arrastran al nuevo.
   confirmError.value = ''
   regionError.value = ''
@@ -631,6 +634,34 @@ function patchRow(patch: ImportRowPatch, opts: { closeEditor?: boolean } = {}): 
     }
     return ok
   })
+}
+
+// ─── Propuestas: cambios en bloque (fase 1 §4.6) ──────────────────────────────
+
+const proposalsError = ref('')
+
+/**
+ * "Descartar todas", "Recuperar todas" y "Omitir los check-ins por definir": trozos de
+ * `MAX_PATCH_ROWS` encolados en secuencia por la cola de siempre. Todas las filas quedan en `saving`
+ * hasta el final; si un trozo falla (también `unknown_row`, una propuesta que ya no existe) se para
+ * y se avisa en la cabecera de las propuestas. Sin "Deshacer": "Recuperar todas" hace de deshacer.
+ */
+async function patchMany(patches: ImportActivityRowPatch[]): Promise<boolean> {
+  if (!patches.length) return true
+  const uuid = jobUuid.value
+  const ids = patches.map((p) => p.client_id)
+  for (const id of ids) saving.value.add(id)
+  let ok = true
+  try {
+    for (const chunk of chunkPatches(patches)) {
+      ok = await enqueue(uuid, { rows: chunk })
+      if (!ok) break
+    }
+  } finally {
+    for (const id of ids) saving.value.delete(id)
+  }
+  if (uuid === jobUuid.value) proposalsError.value = ok ? '' : t('importer.proposals.bulkError')
+  return ok
 }
 
 // ─── Omitir y "Deshacer" (F5a §4.2) ───────────────────────────────────────────
@@ -1399,7 +1430,9 @@ watch(state, (s) => {
                 :removed-uuids="removedUuids"
                 :sheet="sheet"
                 :reextract-enabled="reextractEnabled"
+                :proposals-error="proposalsError"
                 @patch="patchRow"
+                @patch-many="patchMany"
                 @city="onCityZone"
                 @edit="onEdit"
                 @omit="onOmit"
@@ -1558,7 +1591,9 @@ watch(state, (s) => {
                 :sheet="sheet"
                 :section="blockSection"
                 :reextract-enabled="reextractEnabled"
+                :proposals-error="proposalsError"
                 @patch="patchRow"
+                @patch-many="patchMany"
                 @city="onCityZone"
                 @edit="onEdit"
                 @omit="onOmit"

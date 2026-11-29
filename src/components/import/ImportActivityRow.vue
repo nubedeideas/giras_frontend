@@ -16,8 +16,11 @@
 // `date_from_previous_row` (penaliza) como chip `pending` "Fecha de la fila anterior".
 // F5b-2 §4.5: "Volver a leer esta fila" entre las acciones (escritorio y tarjeta) si la fila se puede
 // volver a leer (`reextractable`: ni derivadas ni de calendario, C7).
+// Propuestas, fase 1 §4.4: una fila deducida por las reglas de Giras lleva la insignia "Propuesta" en
+// lugar de la confianza (no es una lectura de la IA), el motivo bajo el tipo ("Llegas a BCN a las
+// 14:10", la hora en `font-time tnum`) y no tiene "Ver origen" (no sale de ninguna fila).
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from 'vue-i18n'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import ImportSourcePeek from '@/components/import/ImportSourcePeek.vue'
 import ImportSwipeItem from '@/components/import/ImportSwipeItem.vue'
@@ -39,14 +42,20 @@ import {
   isCalendarChangeRow,
   isCalendarRow,
   isPairedCheckout,
+  isRuleProposal,
   isSheetLinkRow,
   isSheetRow,
+  proposalReason,
   sheetRowNumber,
   timezoneSourceKey,
   zoneShortName,
   type ImportSourceDocument,
 } from '@/utils/importReview'
-import { importActivityBadge, importConfidenceBadge } from '@/utils/statusBadge'
+import {
+  importActivityBadge,
+  importConfidenceBadge,
+  importProposalBadge,
+} from '@/utils/statusBadge'
 
 const props = withDefaults(
   defineProps<{
@@ -89,6 +98,9 @@ const skipped = computed(() => props.row.action === 'skip')
 const pending = computed(() => activityNeedsAction(props.row))
 const status = computed(() => activityStatus(props.row))
 const time = computed(() => activityTime(props.row))
+/** Propuesta de Giras: sin confianza ni "Ver origen", con insignia y motivo. */
+const proposal = computed(() => isRuleProposal(props.row))
+const reason = computed(() => (proposal.value ? proposalReason(props.row) : null))
 
 const endTime = computed(() => {
   const r = props.row
@@ -255,13 +267,41 @@ const LINK_BTN =
             :title="zoneTitle"
             data-test="import-activity-zone"
           >{{ zoneLabel }}</span>
-          <span v-if="sourceLabel">{{ sourceLabel }}</span>
+          <span v-if="sourceLabel && !proposal">{{ sourceLabel }}</span>
+        </p>
+        <p
+          v-if="reason"
+          class="mt-0.5 text-[13px] text-ink-2"
+          data-test="import-activity-proposal-reason"
+        >
+          <I18nT
+            :keypath="reason.key"
+            tag="span"
+            scope="global"
+          >
+            <template #time>
+              <span class="font-time tnum">{{ reason.params.time }}</span>
+            </template>
+            <template #airport>
+              {{ reason.params.airport }}
+            </template>
+            <template #title>
+              {{ reason.params.title }}
+            </template>
+          </I18nT>
         </p>
       </div>
 
       <div class="flex flex-col items-end gap-1 shrink-0">
         <StatusBadge
-          v-if="!skipped && !noActions"
+          v-if="proposal"
+          size="sm"
+          :status="importProposalBadge()"
+          :label="t('importer.proposals.badge')"
+          data-test="import-activity-proposal-badge"
+        />
+        <StatusBadge
+          v-else-if="!skipped && !noActions"
           size="sm"
           :status="importConfidenceBadge(row.confidence)"
           :label="t(`importer.confidence.${confidenceTone(row.confidence)}`)"
@@ -313,6 +353,7 @@ const LINK_BTN =
 
     <div class="flex flex-wrap items-center gap-1 mt-1 pl-[56px]">
       <button
+        v-if="!proposal"
         type="button"
         :class="LINK_BTN"
         :aria-expanded="peekOpen"
@@ -361,7 +402,7 @@ const LINK_BTN =
     </div>
 
     <ImportSourcePeek
-      v-if="peekOpen"
+      v-if="peekOpen && !proposal"
       class="mt-2"
       :source-ref="row.source_ref"
       :source-document="sourceDocument"

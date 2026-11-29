@@ -5,6 +5,10 @@
 // F5a §4.2: en móvil la vista une las filas por resolver de equipo y actividades en una sola lista;
 // con `section` se pinta solo una de las dos partes (`pending` sin su cabecera, `ready` plegada).
 // F5b-2 §4.5: con `reextractEnabled`, acciones "Volver a leer" por fila y por día (`reextract`).
+// Propuestas, fase 1 §4.3: entre "Por resolver" y "Listas", la sección "Propuestas de Giras (n)" con
+// las propuestas que no piden acción (también las omitidas). Las que piden acción (check-ins por
+// definir) van en "Por resolver". Acciones en bloque (`patchMany`): Descartar todas · Recuperar todas
+// · Omitir los check-ins por definir; desactivadas mientras se guarda alguna propuesta.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ImportActivityDay from '@/components/import/ImportActivityDay.vue'
@@ -18,7 +22,11 @@ import { useIsMobile } from '@/composables/useIsMobile'
 import {
   activityNeedsAction,
   groupActivitiesByDay,
+  isRuleProposal,
+  proposalRestorePatches,
+  proposalSkipPatches,
   reextractableIds,
+  undefinedCheckinSkipPatches,
   type ActivityTypeOption,
   type ImportSourceDocument,
 } from '@/utils/importReview'
@@ -45,6 +53,8 @@ const props = withDefaults(
     section?: 'all' | 'pending' | 'ready'
     /** F5b-2: se puede volver a leer (job admitido y admin). */
     reextractEnabled?: boolean
+    /** Propuestas: error del último envío en bloque (ya traducido). */
+    proposalsError?: string
   }>(),
   {
     types: () => [],
@@ -58,6 +68,7 @@ const props = withDefaults(
     sheet: null,
     section: 'all',
     reextractEnabled: false,
+    proposalsError: '',
   }
 )
 const emit = defineEmits<{
@@ -66,6 +77,7 @@ const emit = defineEmits<{
   edit: [row: ImportActivityRow]
   omit: [row: ImportActivityRow]
   reextract: [payload: { scope: 'row' | 'day'; clientIds: string[] }]
+  patchMany: [patches: ImportActivityRowPatch[]]
 }>()
 defineSlots<{ expanded?: (props: { row: ImportActivityRow }) => unknown }>()
 
@@ -75,10 +87,37 @@ const { isMobile } = useIsMobile()
 const titles = computed(() => Object.fromEntries(props.rows.map((r) => [r.client_id, r.title])))
 const pendingRows = computed(() => props.rows.filter(activityNeedsAction))
 const readyRows = computed(() =>
-  props.onlyPending ? [] : props.rows.filter((r) => !activityNeedsAction(r))
+  props.onlyPending ? [] : props.rows.filter((r) => !activityNeedsAction(r) && !isRuleProposal(r))
 )
 const showPending = computed(() => props.section !== 'ready' && pendingRows.value.length > 0)
 const showReady = computed(() => props.section !== 'pending' && readyRows.value.length > 0)
+
+// ─── Propuestas de Giras ──────────────────────────────────────────────────────
+
+const proposalRows = computed(() => props.rows.filter(isRuleProposal))
+/** Las de la sección: sin las que piden acción (están en "Por resolver"), con las omitidas. */
+const proposalListRows = computed(() =>
+  props.onlyPending ? [] : proposalRows.value.filter((r) => !activityNeedsAction(r))
+)
+const showProposals = computed(
+  () => props.section !== 'pending' && !props.onlyPending && proposalRows.value.length > 0
+)
+const proposalDays = computed(() =>
+  groupActivitiesByDay(proposalListRows.value, props.tourTimezone)
+)
+/** Propuestas que se crearán (sin `skip`), también las pendientes. */
+const proposalsToCreate = computed(
+  () => proposalRows.value.filter((r) => r.action !== 'skip').length
+)
+const skipAllPatches = computed(() => proposalSkipPatches(props.rows))
+const restoreAllPatches = computed(() => proposalRestorePatches(props.rows))
+const undefinedCheckinPatches = computed(() => undefinedCheckinSkipPatches(props.rows))
+const undefinedCheckins = computed(() => undefinedCheckinPatches.value.length)
+const proposalsBusy = computed(() => proposalRows.value.some((r) => props.saving.has(r.client_id)))
+
+function skipUndefinedCheckins() {
+  if (undefinedCheckinPatches.value.length) emit('patchMany', undefinedCheckinPatches.value)
+}
 /** Sin filas que pintar: en la parte "Por resolver" no se dice nada (la vista ya lo cuenta). */
 const showEmpty = computed(() => {
   if (props.section === 'pending') return false
@@ -110,6 +149,14 @@ const readyOpenChoice = ref<boolean | null>(null)
 const readyOpen = computed(
   () => readyOpenChoice.value ?? (!isMobile.value || pendingRows.value.length === 0)
 )
+const proposalsOpenChoice = ref<boolean | null>(null)
+const proposalsOpen = computed(
+  () => proposalsOpenChoice.value ?? (!isMobile.value || pendingRows.value.length === 0)
+)
+
+const LINK_BTN =
+  'min-h-[44px] lg:min-h-0 px-1 text-left text-[13px] font-medium text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm disabled:opacity-50 disabled:cursor-not-allowed'
+const ALERT = 'text-[13px] text-failed-fg bg-failed-bg rounded-sm px-3 py-2'
 </script>
 
 <template>
@@ -154,11 +201,34 @@ const readyOpen = computed(
         class="flex flex-col gap-3"
         data-test="import-activities-pending"
       >
-        <p
-          v-if="section !== 'pending'"
-          class="text-[14px] font-semibold text-failed-fg"
+        <div
+          v-if="section !== 'pending' || undefinedCheckins > 0"
+          class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
         >
-          {{ t('importer.activities.pending', { n: pendingRows.length }) }}
+          <p
+            v-if="section !== 'pending'"
+            class="text-[14px] font-semibold text-failed-fg"
+          >
+            {{ t('importer.activities.pending', { n: pendingRows.length }) }}
+          </p>
+          <button
+            v-if="undefinedCheckins > 0"
+            type="button"
+            :class="LINK_BTN"
+            :disabled="proposalsBusy"
+            data-test="import-skip-undefined-checkins"
+            @click="skipUndefinedCheckins"
+          >
+            {{ t('importer.proposals.skipUndefinedCheckins', { n: undefinedCheckins }) }}
+          </button>
+        </div>
+        <p
+          v-if="section === 'pending' && proposalsError && undefinedCheckins > 0"
+          :class="ALERT"
+          role="alert"
+          data-test="import-pending-proposals-error"
+        >
+          {{ proposalsError }}
         </p>
         <ImportActivityDay
           v-for="d in pendingDays"
@@ -193,6 +263,127 @@ const readyOpen = computed(
             />
           </template>
         </ImportActivityDay>
+      </div>
+
+      <!-- Propuestas de Giras -->
+      <div
+        v-if="showProposals"
+        class="flex flex-col gap-3"
+        data-test="import-proposals"
+      >
+        <div class="flex flex-col gap-1">
+          <button
+            type="button"
+            class="flex items-center justify-between gap-2 min-h-[44px] lg:min-h-[36px] text-left text-[14px] font-semibold text-ink bg-transparent border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm"
+            :aria-expanded="proposalsOpen"
+            data-test="import-proposals-toggle"
+            @click="proposalsOpenChoice = !proposalsOpen"
+          >
+            <span>{{ t('importer.proposals.title', { n: proposalsToCreate }) }}</span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="transition-transform text-ink-2"
+              :class="proposalsOpen ? 'rotate-180' : 'rotate-0'"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+          <p class="text-[13px] text-ink-2">
+            {{ t('importer.proposals.help') }}
+          </p>
+          <div class="flex flex-wrap items-center gap-x-3">
+            <button
+              v-if="skipAllPatches.length"
+              type="button"
+              :class="LINK_BTN"
+              :disabled="proposalsBusy"
+              data-test="import-proposals-discard-all"
+              @click="emit('patchMany', skipAllPatches)"
+            >
+              {{ t('importer.proposals.discardAll', { n: skipAllPatches.length }) }}
+            </button>
+            <button
+              v-else-if="restoreAllPatches.length"
+              type="button"
+              :class="LINK_BTN"
+              :disabled="proposalsBusy"
+              data-test="import-proposals-restore-all"
+              @click="emit('patchMany', restoreAllPatches)"
+            >
+              {{ t('importer.proposals.restoreAll', { n: restoreAllPatches.length }) }}
+            </button>
+          </div>
+          <template v-if="undefinedCheckins > 0">
+            <p
+              class="text-[13px] text-ink-2"
+              data-test="import-proposals-undefined-hint"
+            >
+              {{ t('importer.proposals.undefinedCheckinsHint', { n: undefinedCheckins }, undefinedCheckins) }}
+            </p>
+            <div>
+              <button
+                type="button"
+                :class="LINK_BTN"
+                :disabled="proposalsBusy"
+                data-test="import-proposals-skip-undefined"
+                @click="skipUndefinedCheckins"
+              >
+                {{ t('importer.proposals.skipUndefinedCheckins', { n: undefinedCheckins }) }}
+              </button>
+            </div>
+          </template>
+          <p
+            v-if="proposalsError"
+            :class="ALERT"
+            role="alert"
+            data-test="import-proposals-error"
+          >
+            {{ proposalsError }}
+          </p>
+        </div>
+        <template v-if="proposalsOpen">
+          <ImportActivityDay
+            v-for="d in proposalDays"
+            :key="`g-${d.date ?? 'none'}`"
+            :date="d.date"
+            :rows="d.rows"
+            :tour-timezone="tourTimezone"
+            :types="types"
+            :cities="cities"
+            :saving="saving"
+            :row-errors="rowErrors"
+            :selected-id="selectedId"
+            :source-documents="sourceDocuments"
+            :titles="titles"
+            :removed-uuids="removedUuids"
+            :sheet="sheet"
+            :reextract-enabled="reextractEnabled"
+            :day-ids="idsOf(d.date)"
+            @patch="emit('patch', $event)"
+            @city="emit('city', $event)"
+            @edit="emit('edit', $event)"
+            @omit="emit('omit', $event)"
+            @reextract="emit('reextract', $event)"
+          >
+            <template
+              v-if="$slots.expanded"
+              #expanded="{ row }"
+            >
+              <slot
+                name="expanded"
+                :row="row"
+              />
+            </template>
+          </ImportActivityDay>
+        </template>
       </div>
 
       <!-- Listas -->
