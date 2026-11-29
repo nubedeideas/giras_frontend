@@ -8,6 +8,8 @@ import type { Paginated } from '@/types'
 /** Shape from CalendarSubscriptionSerializer */
 export interface CalendarSubscription {
   id: number
+  /** F5b-1: lo pide el alta de la vinculación con la gira (`google_calendar`). */
+  uuid: string
   calendar_id: string
   calendar_name: string
   is_active: boolean
