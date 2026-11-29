@@ -7,6 +7,7 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import AddActivityModal from '@/components/modals/AddActivityModal.vue'
 import CreateActivityModal from '@/components/modals/CreateActivityModal.vue'
 import DashboardPendingBlock from '@/components/dashboard/DashboardPendingBlock.vue'
+import DashboardProposalsBlock from '@/components/dashboard/DashboardProposalsBlock.vue'
 import DashboardUpcomingBlock from '@/components/dashboard/DashboardUpcomingBlock.vue'
 import DashboardSendsBlock from '@/components/dashboard/DashboardSendsBlock.vue'
 import DashboardInboxBlock from '@/components/dashboard/DashboardInboxBlock.vue'
@@ -223,19 +224,20 @@ function openImportFromCreate() {
             :usage="usage"
             :now="now"
           />
+          <DashboardProposalsBlock class="order-2 lg:order-none md:col-span-2" />
           <DashboardUpcomingBlock
-            class="order-2 lg:order-none"
+            class="order-3 lg:order-none"
             :class="auth.isDemoMode ? 'md:col-span-2' : ''"
             :now="now"
           />
         </div>
         <div class="contents lg:flex lg:flex-col lg:gap-4 lg:col-span-4 min-w-0">
           <DashboardSendsBlock
-            class="order-4 lg:order-none"
+            class="order-5 lg:order-none"
             :zone="tourZone"
           />
           <DashboardPlanBlock
-            class="order-5 lg:order-none"
+            class="order-6 lg:order-none"
             :usage="usage"
             :loading="usageLoading"
             :error="usageError"
@@ -243,7 +245,7 @@ function openImportFromCreate() {
           />
           <DashboardInboxBlock
             v-if="!auth.isDemoMode"
-            class="order-3 lg:order-none"
+            class="order-4 lg:order-none"
           />
         </div>
       </div>

@@ -9,6 +9,7 @@ import { useTours, type TourFull } from '@/composables/useTours'
 import type { Tour } from '@/types'
 import TourInsightsPanel from '@/components/tour/TourInsightsPanel.vue'
 import TourDetailsPanel from '@/components/tour/TourDetailsPanel.vue'
+import TourProposalsPanel from '@/components/tour/TourProposalsPanel.vue'
 import TourDocumentsPanel from '@/components/tour/TourDocumentsPanel.vue'
 import ScheduleConflictsPanel from '@/components/tour/ScheduleConflictsPanel.vue'
 import TourSelectPrompt from '@/components/tour/TourSelectPrompt.vue'
@@ -538,6 +539,12 @@ useImportReturn({
         </button>
       </div>
 
+      <TourProposalsPanel
+        v-if="activeTab === 'details' && isAdmin"
+        :tour-uuid="toursStore.activeTour!.uuid"
+        :is-admin="isAdmin"
+        :timezone="toursStore.activeTour!.timezone"
+      />
       <TourDetailsPanel
         v-if="activeTab === 'details'"
         v-model:editing="editingDetails"

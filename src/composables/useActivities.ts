@@ -176,6 +176,30 @@ export const PRIORITY_COLORS: Record<ActivityPriority, string> = {
 
 // ─── Composable ───────────────────────────────────────────────────────────────
 
+/** Elemento del listado a partir del detalle (`ActivitySerializer`), para meterlo en el store. */
+export function toActivityListItem(a: Activity): ActivityListItem {
+  return {
+    uuid: a.uuid,
+    title: a.title,
+    scheduled_at: a.scheduled_at,
+    end_at: a.end_at,
+    timezone: a.timezone,
+    local_start_time: a.local_start_time ?? null,
+    status: a.status,
+    priority: a.priority,
+    all_day: a.all_day,
+    location_name: a.location_name,
+    destination_name: a.destination_name,
+    activity_type_name: a.activity_type?.name ?? '',
+    activity_type_code: a.activity_type?.code ?? '',
+    activity_type_icon: a.activity_type?.icon ?? '',
+    activity_type_color: a.activity_type?.color ?? '#64748b',
+    category: a.activity_type?.category ?? 'other',
+    ai_review: a.ai_review ?? null,
+    external_source: a.external_source,
+  }
+}
+
 export function useActivities() {
   function listActivities(params: Record<string, string> = {}): Promise<ActivityListItem[]> {
     const qs = new URLSearchParams({ page_size: '100', ...params }).toString()

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { useToursStore } from '@/stores/tours'
+import { useActivityProposalsStore } from '@/stores/activityProposals'
 import { useActivities, type ActivityListItem, type Activity } from '@/composables/useActivities'
 
 // ─── Date grouping helper ─────────────────────────────────────────────────────
@@ -111,8 +112,22 @@ export const useActivitiesStore = defineStore('activities', () => {
 
   // ── Mutations ─────────────────────────────────────────────────────────────
 
+  /**
+   * Propuestas de la gira activa (fase 2b §4.2.3): el backend las recalcula en la misma petición
+   * que crea, edita o borra una actividad; si el store de propuestas ya tiene esta gira, se recarga.
+   */
+  function refreshProposals() {
+    const uuid = toursStore.activeTour?.uuid
+    if (!uuid) return
+    const proposals = useActivityProposalsStore()
+    if (proposals.tourUuid === uuid && proposals.loaded) {
+      void proposals.load(uuid, { force: true })
+    }
+  }
+
   function addActivity(item: ActivityListItem) {
     activities.value.unshift(item)
+    refreshProposals()
   }
 
   function replaceActivity(updated: ActivityListItem) {
@@ -128,11 +143,13 @@ export const useActivitiesStore = defineStore('activities', () => {
         end_at: updated.end_at,
       })
     }
+    refreshProposals()
   }
 
   function removeActivity(uuid: string) {
     activities.value = activities.value.filter((a) => a.uuid !== uuid)
     if (selectedUuid.value === uuid) clearSelection()
+    refreshProposals()
   }
 
   // ── Computed ──────────────────────────────────────────────────────────────
