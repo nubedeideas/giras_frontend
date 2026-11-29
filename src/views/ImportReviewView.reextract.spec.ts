@@ -48,7 +48,11 @@ function runningJob(base: ImportJob): ImportJob {
  * `fetch` por URL. `jobs` son las respuestas sucesivas del GET del job (la última se repite);
  * `post` responde al POST de `reextract/`.
  */
-function setupFetch(jobs: ImportJob[], post?: (body: Record<string, unknown> | null) => Response) {
+function setupFetch(
+  jobs: ImportJob[],
+  post?: (body: Record<string, unknown> | null) => Response,
+  extra: (call: Call) => Response | undefined = () => undefined
+) {
   const log: Call[] = []
   let n = 0
   const fn = vi.fn<typeof fetch>(async (input, init) => {
@@ -57,6 +61,8 @@ function setupFetch(jobs: ImportJob[], post?: (body: Record<string, unknown> | n
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : null
     log.push({ method, path, body })
+    const res = extra({ method, path, body })
+    if (res) return res
     if (path === '/contacts/roles/') return jsonResponse(page([]))
     if (path === '/events/activity-types/') return jsonResponse(page([]))
     if (path === JOB_PATH && method === 'GET') return jsonResponse(jobs[Math.min(n++, jobs.length - 1)])
@@ -195,6 +201,38 @@ describe('ImportReviewView · volver a leer', () => {
       'Hay cambios que no se han guardado. Revísalos antes de volver a leer'
     )
     expect(w.find('[data-row="a1"] [data-test="import-activity-error"]').exists()).toBe(true)
+  })
+
+  it('tras confirmar con unresolved_rows se puede volver a leer (la marca sigue en la fila)', async () => {
+    const base = readyJob()
+    base.draft.activities = []
+    base.draft.team = [teamRow({ in_group: false })]
+    base.summary = { ...base.summary!, in_group: 0, activities: undefined }
+    const unresolved = jsonResponse(
+      {
+        success: false,
+        error: { message: 'x', status_code: 400, details: { code: ['unresolved_rows'], rows: ['t1'] } },
+      },
+      400
+    )
+    const log = setupFetch(
+      [base],
+      () => jsonResponse(runningJob(base), 202),
+      (c) => (c.path === `${JOB_PATH}confirm/` ? unresolved : undefined)
+    )
+    const w = await mountView()
+    await w.get('[data-test="import-confirm"]').trigger('click')
+    await flushPromises()
+    expect(w.get('tr[data-row="t1"] [data-test="import-row-error"]').text()).toBe(
+      'Resuelve u omite esta fila para poder confirmar.'
+    )
+
+    await w.get('[data-test="import-reextract-open"]').trigger('click')
+    await w.get('[data-test="reextract-kind"]').setValue('team')
+    await w.get('form[data-test="reextract-modal"]').trigger('submit')
+    await flushPromises()
+    expect(w.find('[data-test="reextract-error"]').exists()).toBe(false)
+    expect(posts(log)[0].body).toEqual({ scope: 'all', hints: { doc_kind: 'team' } })
   })
 
   it('mientras relee se ve "Volviendo a leer…" en lugar de las fases', async () => {

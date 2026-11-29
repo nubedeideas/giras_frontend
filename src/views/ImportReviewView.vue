@@ -120,6 +120,7 @@ async function load() {
   selectedId.value = null
   onlyPending.value = false
   rowErrors.value = {}
+  failedPatchRows.value = new Set()
   // Los errores de otro job no se arrastran al nuevo.
   confirmError.value = ''
   regionError.value = ''
@@ -567,6 +568,11 @@ function onCityZone(payload: { key: string; timezone: string }) {
 
 const saving = ref(new Set<string>())
 const rowErrors = ref<Record<string, string>>({})
+/**
+ * Filas cuyo último PATCH ha fallado de verdad (no las que solo marca un error: `details.rows` de
+ * otra fila o `unresolved_rows` del confirmar). Solo estas bloquean "Volver a leer".
+ */
+const failedPatchRows = ref(new Set<string>())
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Encola un PATCH; `true` si ha ido bien. La respuesta sustituye al job entero. */
@@ -602,8 +608,14 @@ function patchRow(patch: ImportRowPatch, opts: { closeEditor?: boolean } = {}): 
     const text = rowErrorText(e)
     const marked = Object.fromEntries([id, ...apiErrorRows(e)].map((r) => [r, text]))
     rowErrors.value = { ...rowErrors.value, ...marked }
+    failedPatchRows.value = new Set([...failedPatchRows.value, id])
   }).then((ok) => {
     saving.value.delete(id)
+    if (ok && failedPatchRows.value.has(id)) {
+      const rest = new Set(failedPatchRows.value)
+      rest.delete(id)
+      failedPatchRows.value = rest
+    }
     if (ok && omitted) showUndo(omitted)
     if (ok) {
       if (id in rowErrors.value) {
@@ -920,7 +932,7 @@ function onRowsReextract(payload: { scope: 'row' | 'day'; clientIds: string[] })
 /**
  * POST `reextract/` tras la cola de PATCH. La respuesta (`extracting`) pasa la vista a "Volviendo a
  * leer…". Con `job_not_ready`, el tope o la segunda pasada ya no disponible se recarga el job.
- * Con algún PATCH fallido (`rowErrors`) no se lanza: el TM tiene que ver qué no se ha guardado.
+ * Con algún PATCH fallido (`failedPatchRows`) no se lanza: el TM tiene que ver qué no se ha guardado.
  */
 async function sendReextract(
   body: ImportReextractPayload,
@@ -928,7 +940,7 @@ async function sendReextract(
 ): Promise<boolean> {
   const uuid = jobUuid.value
   if (reextractSending.value) return false
-  const unsaved = () => Object.keys(rowErrors.value).length > 0
+  const unsaved = () => failedPatchRows.value.size > 0
   if (unsaved()) {
     onError(t('importer.reextract.unsaved'))
     return false
