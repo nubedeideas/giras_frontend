@@ -9,6 +9,39 @@ beforeEach(() => {
 })
 
 describe('ImportActivityEditor', () => {
+  it('en una propuesta el tipo no se puede cambiar ni viaja en el PATCH; en una fila normal sí', async () => {
+    const types = [
+      { code: 'flight', name: 'Vuelo', color: null },
+      { code: 'transfer', name: 'Traslado', color: null },
+    ]
+    const proposal = mount(ImportActivityEditor, {
+      props: { row: proposalRow({ activity_type_code: 'transfer', type_name: 'Traslado' }), types },
+      global: { plugins: [i18n] },
+    })
+    const locked = proposal.get('[data-test="activity-editor-type"]')
+    expect(locked.attributes('disabled')).toBeDefined()
+    // Aunque el valor llegue a cambiar, el parche no lleva el tipo (el servidor daría 400).
+    ;(locked.element as HTMLSelectElement).disabled = false
+    await locked.setValue('flight')
+    await proposal.get('[data-test="activity-editor-title"]').setValue('Traslado al hotel')
+    await proposal.get('form').trigger('submit')
+    const sent = proposal.emitted('patch')?.[0]?.[0] as { fields?: Record<string, unknown> }
+    expect(sent.fields).toEqual({ title: 'Traslado al hotel' })
+    expect(sent.fields).not.toHaveProperty('activity_type_code')
+
+    const normal = mount(ImportActivityEditor, {
+      props: { row: activityRow(), types },
+      global: { plugins: [i18n] },
+    })
+    const select = normal.get('[data-test="activity-editor-type"]')
+    expect(select.attributes('disabled')).toBeUndefined()
+    await select.setValue('transfer')
+    await normal.get('form').trigger('submit')
+    expect(normal.emitted('patch')).toEqual([
+      [{ client_id: 'a1', fields: { activity_type_code: 'transfer' } }],
+    ])
+  })
+
   it('una fila del documento dice su origen; una propuesta de Giras no', () => {
     const doc = mount(ImportActivityEditor, {
       props: { row: activityRow() },

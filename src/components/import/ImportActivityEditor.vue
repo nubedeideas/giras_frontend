@@ -99,10 +99,14 @@ const isFlight = computed(() => form.activity_type_code === 'flight')
 const isShow = computed(() => form.activity_type_code === 'show')
 const isHotel = computed(() => ['hotel_checkin', 'hotel_checkout'].includes(form.activity_type_code))
 
+/** Una propuesta de Giras no cambia de tipo: el backend rechaza `activity_type_code` en una `p:`. */
+const typeLocked = computed(() => isRuleProposal(props.row))
+
 const changed = computed<Partial<ImportActivityFields>>(() => {
   const base = fromRow(props.row)
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(base) as (keyof Form)[]) {
+    if (key === 'activity_type_code' && typeLocked.value) continue
     const raw = form[key]
     const value = typeof raw === 'string' ? raw.trim() : raw
     if (value === base[key]) continue
@@ -184,6 +188,7 @@ const LABEL = 'flex flex-col gap-1 text-[13px] font-medium text-ink-2'
         <select
           v-model="form.activity_type_code"
           :class="INPUT"
+          :disabled="typeLocked"
           data-test="activity-editor-type"
         >
           <option
