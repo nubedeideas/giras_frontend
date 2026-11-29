@@ -4,6 +4,7 @@
 // algo por resolver. Mientras se recalculan los supuestos, la lista queda bloqueada.
 // F5a §4.2: en móvil la vista une las filas por resolver de equipo y actividades en una sola lista;
 // con `section` se pinta solo una de las dos partes (`pending` sin su cabecera, `ready` plegada).
+// F5b-2 §4.5: con `reextractEnabled`, acciones "Volver a leer" por fila y por día (`reextract`).
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ImportActivityDay from '@/components/import/ImportActivityDay.vue'
@@ -17,6 +18,7 @@ import { useIsMobile } from '@/composables/useIsMobile'
 import {
   activityNeedsAction,
   groupActivitiesByDay,
+  reextractableIds,
   type ActivityTypeOption,
   type ImportSourceDocument,
 } from '@/utils/importReview'
@@ -41,6 +43,8 @@ const props = withDefaults(
     sheet?: ImportJobSheet | null
     /** F5a: `pending` = solo "Por resolver" (sin cabecera); `ready` = solo "Listas". */
     section?: 'all' | 'pending' | 'ready'
+    /** F5b-2: se puede volver a leer (job admitido y admin). */
+    reextractEnabled?: boolean
   }>(),
   {
     types: () => [],
@@ -53,6 +57,7 @@ const props = withDefaults(
     removedUuids: () => [],
     sheet: null,
     section: 'all',
+    reextractEnabled: false,
   }
 )
 const emit = defineEmits<{
@@ -60,6 +65,7 @@ const emit = defineEmits<{
   city: [payload: { key: string; timezone: string }]
   edit: [row: ImportActivityRow]
   omit: [row: ImportActivityRow]
+  reextract: [payload: { scope: 'row' | 'day'; clientIds: string[] }]
 }>()
 defineSlots<{ expanded?: (props: { row: ImportActivityRow }) => unknown }>()
 
@@ -81,6 +87,23 @@ const showEmpty = computed(() => {
 })
 const pendingDays = computed(() => groupActivitiesByDay(pendingRows.value, props.tourTimezone))
 const readyDays = computed(() => groupActivitiesByDay(readyRows.value, props.tourTimezone))
+
+/**
+ * Filas que se pueden releer por día, con todas las filas (las de "Por resolver" y las "Listas"):
+ * "Volver a leer las de este día" relee el día entero.
+ */
+const dayIds = computed(() => {
+  const map = new Map<string, string[]>()
+  if (!props.reextractEnabled) return map
+  for (const d of groupActivitiesByDay(props.rows, props.tourTimezone)) {
+    if (d.date) map.set(d.date, reextractableIds(d.rows))
+  }
+  return map
+})
+
+function idsOf(date: string | null): string[] {
+  return (date && dayIds.value.get(date)) || []
+}
 
 // Móvil: plegadas mientras quede algo por resolver; el usuario puede abrirlas. Escritorio: abiertas.
 const readyOpenChoice = ref<boolean | null>(null)
@@ -152,10 +175,13 @@ const readyOpen = computed(
           :titles="titles"
           :removed-uuids="removedUuids"
           :sheet="sheet"
+          :reextract-enabled="reextractEnabled"
+          :day-ids="idsOf(d.date)"
           @patch="emit('patch', $event)"
           @city="emit('city', $event)"
           @edit="emit('edit', $event)"
           @omit="emit('omit', $event)"
+          @reextract="emit('reextract', $event)"
         >
           <template
             v-if="$slots.expanded"
@@ -215,10 +241,13 @@ const readyOpen = computed(
             :titles="titles"
             :removed-uuids="removedUuids"
             :sheet="sheet"
+            :reextract-enabled="reextractEnabled"
+            :day-ids="idsOf(d.date)"
             @patch="emit('patch', $event)"
             @city="emit('city', $event)"
             @edit="emit('edit', $event)"
             @omit="emit('omit', $event)"
+            @reextract="emit('reextract', $event)"
           >
             <template
               v-if="$slots.expanded"
