@@ -6,6 +6,7 @@
 // F5a §4.2: las tarjetas se deslizan para omitir o recuperar (`ImportSwipeItem`, mismo camino que el
 // botón; omitir emite además `omit` para el "Deshacer" de la vista). Con `section` se pinta solo
 // "Por resolver" (sin cabecera: la vista la une con la de actividades) o solo "Listas".
+// F5b-2 §4.5: con `reextractEnabled`, "Volver a leer esta fila" entre las acciones (`reextract`).
 import { computed, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -16,6 +17,7 @@ import type { ImportJob, ImportRowPatch, ImportTeamRow } from '@/composables/use
 import { useIsMobile } from '@/composables/useIsMobile'
 import {
   confidenceTone,
+  isReextractableRow,
   needsResolver,
   restoreAction,
   rowDisplayName,
@@ -39,6 +41,8 @@ const props = withDefaults(
     selectedId?: string | null
     /** F5a (tarjetas): `pending` = solo "Por resolver" sin cabecera; `ready` = solo "Listas". */
     section?: 'all' | 'pending' | 'ready'
+    /** F5b-2: se puede volver a leer (job admitido y admin; no en el onboarding). */
+    reextractEnabled?: boolean
   }>(),
   {
     compact: false,
@@ -47,12 +51,14 @@ const props = withDefaults(
     onlyPending: false,
     selectedId: null,
     section: 'all',
+    reextractEnabled: false,
   }
 )
 const emit = defineEmits<{
   patch: [patch: ImportRowPatch]
   edit: [row: ImportTeamRow]
   omit: [row: ImportTeamRow]
+  reextract: [payload: { scope: 'row'; clientIds: string[] }]
 }>()
 defineSlots<{ expanded?: (props: { row: ImportTeamRow }) => unknown }>()
 
@@ -140,6 +146,14 @@ function setRole(r: ImportTeamRow, e: Event) {
   const uuid = (e.target as HTMLSelectElement).value
   if (!uuid || uuid === r.role_uuid) return
   emit('patch', { client_id: r.client_id, fields: { role_uuid: uuid } })
+}
+
+function canReextract(r: ImportTeamRow): boolean {
+  return props.reextractEnabled && !props.compact && isReextractableRow(r)
+}
+
+function reextract(r: ImportTeamRow) {
+  emit('reextract', { scope: 'row', clientIds: [r.client_id] })
 }
 
 function markReviewed(r: ImportTeamRow) {
@@ -331,6 +345,16 @@ const SOFT_BTN =
                   @click="toggleSkip(r)"
                 >
                   {{ isSkipped(r) ? t('importer.team.restore') : t('importer.team.skip') }}
+                </button>
+                <button
+                  v-if="canReextract(r)"
+                  type="button"
+                  :class="LINK_BTN"
+                  :disabled="isSaving(r)"
+                  data-test="import-row-reextract"
+                  @click="reextract(r)"
+                >
+                  {{ t('importer.reextract.rowAction') }}
                 </button>
                 <span
                   v-if="isSaving(r)"
@@ -534,6 +558,16 @@ const SOFT_BTN =
                     @click="toggleSkip(r)"
                   >
                     {{ isSkipped(r) ? t('importer.team.restore') : t('importer.team.skip') }}
+                  </button>
+                  <button
+                    v-if="canReextract(r)"
+                    type="button"
+                    :class="LINK_BTN"
+                    :disabled="isSaving(r)"
+                    data-test="import-row-reextract"
+                    @click="reextract(r)"
+                  >
+                    {{ t('importer.reextract.rowAction') }}
                   </button>
                 </div>
               </td>

@@ -14,6 +14,8 @@
 // camino que el botón; omitir emite además `omit` para que la vista ofrezca "Deshacer".
 // F5b-1 §4.3: `venue_from_show` se lee como "Recinto del show: {recinto}" entre los issues y
 // `date_from_previous_row` (penaliza) como chip `pending` "Fecha de la fila anterior".
+// F5b-2 §4.5: "Volver a leer esta fila" entre las acciones (escritorio y tarjeta) si la fila se puede
+// volver a leer (`reextractable`: ni derivadas ni de calendario, C7).
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -59,6 +61,8 @@ const props = withDefaults(
     removed?: boolean
     /** F4: hoja vinculada del job ("Ver origen" con su nombre y el enlace a la celda). */
     sheet?: ImportJobSheet | null
+    /** F5b-2: ofrece "Volver a leer esta fila". */
+    reextractable?: boolean
   }>(),
   {
     typeColor: null,
@@ -68,12 +72,14 @@ const props = withDefaults(
     sourceDocument: null,
     removed: false,
     sheet: null,
+    reextractable: false,
   }
 )
 const emit = defineEmits<{
   patch: [patch: ImportActivityRowPatch]
   edit: [row: ImportActivityRow]
   omit: [row: ImportActivityRow]
+  reextract: [row: ImportActivityRow]
 }>()
 
 const { t, locale } = useI18n()
@@ -335,6 +341,16 @@ const LINK_BTN =
         @click="toggleSkip"
       >
         {{ skipped ? t('importer.activities.restore') : t('importer.activities.skip') }}
+      </button>
+      <button
+        v-if="reextractable"
+        type="button"
+        :class="LINK_BTN"
+        :disabled="saving"
+        data-test="import-activity-reextract"
+        @click="emit('reextract', row)"
+      >
+        {{ t('importer.reextract.rowAction') }}
       </button>
       <span
         v-if="saving"

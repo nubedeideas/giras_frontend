@@ -14,6 +14,10 @@
 // F5a §4.2: en móvil, "Por resolver ({n})" une arriba las filas por resolver de equipo y actividades
 // (con "Siguiente") y debajo quedan los bloques con sus "Listas" plegadas; omitir una fila (botón o
 // gesto) deja 5 s "Omitida: {título} · Deshacer" en la barra fija, que la recupera con otro PATCH.
+// F5b-2 §4.5: "Volver a leer" (todo el documento en la cabecera, una fila o un día en la lista) con
+// `ImportReextractModal`; "Leer con más precisión" (segunda pasada) solo si el detalle la anuncia.
+// Mientras relee (`extracting` con `reextract.running`) se ve "Volviendo a leer…" y se sondea hasta
+// `ready`; al terminar, "Hemos vuelto a leer {n} filas" o que no se ha podido.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { DateTime } from 'luxon'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -31,6 +35,7 @@ import ImportDropModal from '@/components/import/ImportDropModal.vue'
 import ImportMatchResolver from '@/components/import/ImportMatchResolver.vue'
 import ImportNotificationsPreview from '@/components/import/ImportNotificationsPreview.vue'
 import ImportProgress from '@/components/import/ImportProgress.vue'
+import ImportReextractModal from '@/components/import/ImportReextractModal.vue'
 import ImportResultSummary from '@/components/import/ImportResultSummary.vue'
 import ImportTeamRowEditor from '@/components/import/ImportTeamRowEditor.vue'
 import ImportTeamTable from '@/components/import/ImportTeamTable.vue'
@@ -41,11 +46,14 @@ import {
   discardImportJob,
   getImportJob,
   patchImportDraft,
+  reextractImportJob,
   type ImportActivityRow,
   type ImportAssumptionsPatch,
   type ImportConfirmOptions,
   type ImportDraftPatch,
   type ImportJob,
+  type ImportReextractHints,
+  type ImportReextractPayload,
   type ImportResult,
   type ImportRowPatch,
   type ImportTeamRow,
@@ -61,6 +69,7 @@ import {
   activityTypeOptions,
   apiErrorRows,
   canConfirm,
+  canReextractJob,
   isLiveSourceJob,
   isSheetJob,
   detectedActivities,
@@ -72,6 +81,9 @@ import {
   isHotelRow,
   needsResolver,
   pendingCounts,
+  reextractErrorText,
+  reextractFailed,
+  reextractedRowsCount,
   rowDisplayName,
   removedActivityUuids,
   warningKey,
@@ -115,11 +127,18 @@ async function load() {
   discardError.value = ''
   discardOpen.value = false
   pushedNotices = false
+  reextractShow.value = false
+  reextractError.value = ''
+  secondPassError.value = ''
+  reextractOutcome.value = null
+  reextractWatchFor = null
   clearUndo()
   try {
     const j = await getImportJob(uuid)
     if (id !== request) return
     job.value = j
+    // Relectura en curso al entrar (o al recargar): al terminar se dice cómo ha ido.
+    if (j.reextract?.running) reextractWatchFor = j.uuid
   } catch (e) {
     if (id !== request) return
     loadErrorKey.value = importErrorKey(e)
@@ -352,6 +371,8 @@ const warnings = computed(() =>
   (job.value?.draft?.warnings ?? []).flatMap((w, i) => {
     const key = warningKey(w.code)
     if (!key) return []
+    // F5b-2: el aviso de la relectura fallida ya lo dice el resultado de la relectura.
+    if (w.code === 'reextract_failed' && reextractOutcome.value?.kind === 'failed') return []
     const params = { limit: w.limit ?? '', count: w.count ?? 0, source: w.source ?? '' }
     const text = w.count !== undefined ? t(key, params, w.count) : t(key, params)
     return [{ key: `${i}-${w.code}`, text }]
@@ -827,8 +848,155 @@ async function discard() {
 const dropOpen = ref(false)
 
 function onProcessed(j: ImportJob) {
-  if (j.uuid === jobUuid.value) job.value = j
+  if (j.uuid !== jobUuid.value) return
+  job.value = j
+  if (reextractWatchFor !== j.uuid) return
+  reextractWatchFor = null
+  if (j.status !== 'ready') return
+  reextractOutcome.value = reextractFailed(j)
+    ? { kind: 'failed', n: null }
+    : { kind: 'done', n: reextractedRowsCount(j) }
 }
+
+// ─── Volver a leer y segunda pasada (F5b-2 §4.5) ──────────────────────────────
+
+/** El detalle ya es solo para admins (403); el listado de giras lo confirma si está cargado. */
+const isAdmin = computed(() => jobTour.value?.current_user_is_admin !== false)
+/** "Volver a leer": `file`/`text`/`sheet_sync`, admin, sin relectura en curso y bajo el máximo. */
+const reextractEnabled = computed(() => canReextractJob(job.value, isAdmin.value))
+/** El job en proceso es una relectura (no la primera lectura). */
+const reextractRunning = computed(
+  () => job.value?.status === 'extracting' && !!job.value?.reextract?.running
+)
+
+type ReextractTarget = { scope: 'row' | 'day' | 'all'; clientIds: string[] }
+
+const reextractShow = ref(false)
+const reextractTarget = ref<ReextractTarget>({ scope: 'all', clientIds: [] })
+const reextractSending = ref(false)
+const reextractError = ref('')
+const secondPassError = ref('')
+/** Cómo ha ido la última relectura de esta visita (se pinta al volver a `ready`). */
+const reextractOutcome = ref<{ kind: 'done' | 'failed'; n: number | null } | null>(null)
+/** Job cuya relectura se está esperando (lanzada aquí o en curso al cargar). */
+let reextractWatchFor: string | null = null
+
+/** Años de la pista: los de la gira ±1 (el rango que acepta el backend). */
+const reextractYears = computed(() => {
+  const yearOf = (iso: string | undefined | null) => {
+    const dt = iso ? DateTime.fromISO(iso) : null
+    return dt?.isValid ? dt.year : null
+  }
+  const start = yearOf(jobTour.value?.start_date) ?? assumptions.value?.year ?? baseYear.value
+  const end = yearOf(jobTour.value?.end_date) ?? start
+  if (!start || !end) return []
+  const out: number[] = []
+  for (let y = Math.min(start, end) - 1; y <= Math.max(start, end) + 1; y++) out.push(y)
+  return out
+})
+
+const reextractNotice = computed(() => {
+  const o = reextractOutcome.value
+  if (!o) return ''
+  if (o.kind === 'failed') return t('importer.reextract.failed')
+  // Sin recuento o con 0 filas (relectura de todo sin filas nuevas): sin "0 filas".
+  return !o.n
+    ? t('importer.reextract.doneAll')
+    : t('importer.reextract.done', { n: o.n }, o.n)
+})
+
+function openReextract(target: ReextractTarget) {
+  if (!reextractEnabled.value) return
+  reextractTarget.value = target
+  reextractError.value = ''
+  reextractShow.value = true
+}
+
+function onRowsReextract(payload: { scope: 'row' | 'day'; clientIds: string[] }) {
+  if (!payload.clientIds.length) return
+  openReextract({ scope: payload.scope, clientIds: payload.clientIds })
+}
+
+/**
+ * POST `reextract/` tras la cola de PATCH. La respuesta (`extracting`) pasa la vista a "Volviendo a
+ * leer…". Con `job_not_ready`, el tope o la segunda pasada ya no disponible se recarga el job.
+ * Con algún PATCH fallido (`rowErrors`) no se lanza: el TM tiene que ver qué no se ha guardado.
+ */
+async function sendReextract(
+  body: ImportReextractPayload,
+  onError: (text: string) => void
+): Promise<boolean> {
+  const uuid = jobUuid.value
+  if (reextractSending.value) return false
+  const unsaved = () => Object.keys(rowErrors.value).length > 0
+  if (unsaved()) {
+    onError(t('importer.reextract.unsaved'))
+    return false
+  }
+  reextractSending.value = true
+  try {
+    await queue
+    // Un PATCH de la cola puede fallar mientras se espera.
+    if (uuid !== jobUuid.value) return false
+    if (unsaved()) {
+      onError(t('importer.reextract.unsaved'))
+      return false
+    }
+    const j = await reextractImportJob(uuid, body)
+    if (uuid !== jobUuid.value) return false
+    reextractWatchFor = uuid
+    reextractOutcome.value = null
+    selectedId.value = null
+    clearUndo()
+    job.value = j
+    return true
+  } catch (e) {
+    if (uuid !== jobUuid.value) return false
+    const { key, params } = reextractErrorText(e, job.value?.reextract?.max ?? null)
+    onError(t(key, params))
+    const reload = ['job_not_ready', 'reextract_limit', 'second_pass_unavailable']
+    if (reload.some((c) => apiErrorCodes(e).includes(c))) await refresh()
+    return false
+  } finally {
+    reextractSending.value = false
+  }
+}
+
+async function onReextractSubmit(hints: ImportReextractHints) {
+  const target = reextractTarget.value
+  const body: ImportReextractPayload =
+    target.scope === 'all'
+      ? { scope: 'all', hints }
+      : { scope: 'rows', client_ids: target.clientIds, hints }
+  if (await sendReextract(body, (text) => (reextractError.value = text))) {
+    reextractShow.value = false
+  }
+}
+
+/** Segunda pasada: solo con `second_pass.available` (está apagada en el backend por defecto). */
+const secondPass = computed(() => {
+  const sp = job.value?.second_pass
+  return sp?.available && isAdmin.value && !reextractRunning.value ? sp : null
+})
+
+const secondPassTitle = computed(() => {
+  const sp = secondPass.value
+  if (!sp) return ''
+  if (sp.reason === 'truncated') return t('importer.secondPass.titleTruncated')
+  if (sp.reason === 'scanned') return t('importer.secondPass.titleScanned')
+  const n = summary.value?.activities?.needs_action ?? pending.value.activities
+  return t('importer.secondPass.title', { n }, n)
+})
+
+function onSecondPass() {
+  secondPassError.value = ''
+  void sendReextract({ scope: 'all', second_pass: true }, (text) => (secondPassError.value = text))
+}
+
+// Si el job deja de estar listo (recargado en proceso, descartado...), el modal no sigue abierto.
+watch(state, (s) => {
+  if (s !== 'ready') reextractShow.value = false
+})
 </script>
 
 <template>
@@ -893,6 +1061,7 @@ function onProcessed(j: ImportJob) {
           <ImportProgress
             :job-uuid="job.uuid"
             :expected="job.expected ?? 'any'"
+            :reextract="reextractRunning"
             @ready="onProcessed"
             @failed="onProcessed"
           />
@@ -966,9 +1135,35 @@ function onProcessed(j: ImportJob) {
           class="flex flex-col gap-4"
         >
           <header class="flex flex-col gap-1.5">
-            <h1 class="text-[20px] font-bold text-ink">
-              {{ t('importer.title') }}
-            </h1>
+            <div class="flex flex-wrap items-center justify-between gap-x-3">
+              <h1 class="text-[20px] font-bold text-ink">
+                {{ t('importer.title') }}
+              </h1>
+              <button
+                v-if="reextractEnabled"
+                type="button"
+                class="inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-0 px-1 text-[14px] font-medium text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="busy || reextractSending"
+                data-test="import-reextract-open"
+                @click="openReextract({ scope: 'all', clientIds: [] })"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                {{ t('importer.reextract.open') }}
+              </button>
+            </div>
             <p
               v-if="calendar"
               class="flex flex-wrap items-center gap-x-2 text-[14px] text-ink"
@@ -1020,6 +1215,56 @@ function onProcessed(j: ImportJob) {
               {{ w.text }}
             </li>
           </ul>
+
+          <p
+            v-if="reextractNotice"
+            class="text-[14px] rounded-sm px-3 py-2"
+            :class="
+              reextractOutcome?.kind === 'failed'
+                ? 'text-pending-fg bg-pending-bg'
+                : 'text-sent-fg bg-sent-bg'
+            "
+            role="status"
+            data-test="import-reextract-outcome"
+          >
+            {{ reextractNotice }}
+          </p>
+
+          <!-- Segunda pasada (F5b-2 §4.5): solo si el detalle la ofrece -->
+          <div
+            v-if="secondPass"
+            class="flex flex-col sm:flex-row sm:items-center gap-3 rounded border border-line bg-bg-3 px-4 py-3"
+            data-test="import-second-pass"
+          >
+            <div class="flex-1 min-w-0">
+              <p
+                class="text-[15px] font-semibold text-ink"
+                data-test="import-second-pass-title"
+              >
+                {{ secondPassTitle }}
+              </p>
+              <p class="mt-0.5 text-[13px] text-ink-2">
+                {{ t('importer.secondPass.note') }}
+              </p>
+              <p
+                v-if="secondPassError"
+                class="mt-1 text-[13px] text-failed-fg"
+                role="alert"
+                data-test="import-second-pass-error"
+              >
+                {{ secondPassError }}
+              </p>
+            </div>
+            <BtnSecondary
+              type="button"
+              class="shrink-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="busy || reextractSending"
+              data-test="import-second-pass-action"
+              @click="onSecondPass"
+            >
+              {{ t('importer.secondPass.action') }}
+            </BtnSecondary>
+          </div>
 
           <ImportDeferredNotice :job="job" />
 
@@ -1084,9 +1329,11 @@ function onProcessed(j: ImportJob) {
                 :saving="saving"
                 :row-errors="rowErrors"
                 :selected-id="null"
+                :reextract-enabled="reextractEnabled"
                 @patch="patchRow"
                 @edit="onEdit"
                 @omit="onOmit"
+                @reextract="onRowsReextract"
               />
               <ImportActivityList
                 v-else
@@ -1102,10 +1349,12 @@ function onProcessed(j: ImportJob) {
                 :recalculating="assumptionsSaving"
                 :removed-uuids="removedUuids"
                 :sheet="sheet"
+                :reextract-enabled="reextractEnabled"
                 @patch="patchRow"
                 @city="onCityZone"
                 @edit="onEdit"
                 @omit="onOmit"
+                @reextract="onRowsReextract"
               />
             </template>
           </section>
@@ -1186,9 +1435,11 @@ function onProcessed(j: ImportJob) {
                   :only-pending="onlyPending"
                   :selected-id="isMobile ? null : selectedId"
                   :section="blockSection"
+                  :reextract-enabled="reextractEnabled"
                   @patch="patchRow"
                   @edit="onEdit"
                   @omit="onOmit"
+                  @reextract="onRowsReextract"
                 >
                   <template #expanded="{ row }">
                     <div class="flex flex-col gap-3">
@@ -1257,10 +1508,12 @@ function onProcessed(j: ImportJob) {
                 :removed-uuids="removedUuids"
                 :sheet="sheet"
                 :section="blockSection"
+                :reextract-enabled="reextractEnabled"
                 @patch="patchRow"
                 @city="onCityZone"
                 @edit="onEdit"
                 @omit="onOmit"
+                @reextract="onRowsReextract"
               >
                 <template #expanded="{ row }">
                   <ImportActivityEditor
@@ -1431,6 +1684,17 @@ function onProcessed(j: ImportJob) {
         </div>
       </div>
     </AppModal>
+
+    <ImportReextractModal
+      :show="reextractShow"
+      :scope="reextractTarget.scope"
+      :row-count="reextractTarget.clientIds.length"
+      :years="reextractYears"
+      :busy="reextractSending"
+      :error="reextractError"
+      @close="reextractShow = false"
+      @submit="onReextractSubmit"
+    />
 
     <ImportDropModal
       v-if="job"

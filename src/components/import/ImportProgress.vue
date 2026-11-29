@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// Progreso de un job en proceso (F1 §4.2, F2): fases y llamadas a la IA. F5b-2 §4.5: con
+// `reextract` (relectura en curso) solo "Volviendo a leer…" con las llamadas, sin las fases de la
+// primera lectura; el sondeo y los avisos al terminar son los mismos.
 import { computed, toRef, watch } from 'vue'
 import { Translation as I18nT, useI18n } from 'vue-i18n'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
@@ -7,8 +10,8 @@ import type { ImportExpected, ImportJob } from '@/composables/useImportJobs'
 import { IMPORT_PHASES, importErrorKey, phaseIndex, type ImportPhase } from '@/utils/importReview'
 
 const props = withDefaults(
-  defineProps<{ jobUuid: string | null; expected?: ImportExpected }>(),
-  { expected: 'team' }
+  defineProps<{ jobUuid: string | null; expected?: ImportExpected; reextract?: boolean }>(),
+  { expected: 'team', reextract: false }
 )
 const emit = defineEmits<{ ready: [job: ImportJob]; failed: [job: ImportJob] }>()
 
@@ -69,10 +72,36 @@ const errorText = computed(() => (error.value ? t(importErrorKey(error.value)) :
     class="flex flex-col gap-3"
     data-test="import-progress"
   >
-    <p class="text-[15px] font-semibold text-ink">
+    <template v-if="reextract">
+      <p
+        class="flex items-center gap-2.5 text-[15px] font-semibold text-ink"
+        role="status"
+        aria-live="polite"
+        data-test="import-reextract-running"
+      >
+        <span
+          class="w-4 h-4 rounded-full border-2 border-line-2 border-t-olive animate-spin flex-shrink-0"
+          aria-hidden="true"
+        />
+        <span>{{ t('importer.reextract.running') }}</span>
+        <span
+          v-if="progress"
+          class="font-time tnum text-[14px] font-normal text-ink-2"
+          data-test="import-reextract-calls"
+        >{{ progress.calls_done }}/{{ progress.calls_total }}</span>
+      </p>
+      <p class="text-[13px] text-ink-2">
+        {{ t('importer.reextract.runningHint') }}
+      </p>
+    </template>
+    <p
+      v-else
+      class="text-[15px] font-semibold text-ink"
+    >
       {{ t('importer.progress.title') }}
     </p>
     <ol
+      v-if="!reextract"
       class="flex flex-col gap-2"
       aria-live="polite"
     >
