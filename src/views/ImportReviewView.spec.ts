@@ -555,3 +555,70 @@ describe('ImportReviewView', () => {
     w.unmount()
   })
 })
+
+describe('ImportReviewView · fix de pasaportes (phone_maybe_document)', () => {
+  const doc = teamRow({
+    client_id: 'p1',
+    display_name: 'Ana',
+    phone: '+34612345678',
+    phone_raw: '612345678',
+    confidence: 0.5,
+    needs_action: true,
+    in_group: false,
+    in_group_default: false,
+    issues: ['phone_maybe_document'],
+  })
+  const AVISO = 'Este número parece de un pasaporte o documento, no un teléfono. Revísalo o bórralo.'
+
+  async function editPhone(value: string, fixed: Partial<typeof doc>) {
+    const log = setupFetch(importJob({ draft: { team: [outOfGroup, doc] } }), (c) =>
+      c.method === 'PATCH'
+        ? jsonResponse(importJob({ draft: { team: [outOfGroup, { ...doc, ...fixed }] } }))
+        : undefined
+    )
+    const w = await mountView()
+    expect(w.get('[data-test="import-to-resolve"]').text()).toBe('1 cosa por resolver')
+    expect(w.get('[data-test="import-confirm"]').attributes('disabled')).toBeDefined()
+    expect(w.get('tr[data-row="p1"]').text()).toContain(AVISO)
+    await w.get('tr[data-row="p1"] [data-test="import-row-edit"]').trigger('click')
+    await w.get('[data-test="editor-phone"]').setValue(value)
+    await w.get('[data-test="import-row-editor"]').trigger('submit')
+    await flushPromises()
+    return { w, log }
+  }
+
+  it('editar el teléfono manda el PATCH y la fila deja de bloquear', async () => {
+    const { w, log } = await editPhone('+34 600 111 222', {
+      phone: '+34600111222',
+      phone_raw: '+34 600 111 222',
+      confidence: 0.9,
+      needs_action: false,
+      issues: [],
+    })
+    const patch = log.find((c) => c.method === 'PATCH')
+    expect(patch?.path).toBe('/integrations/import-jobs/J1/draft/')
+    expect(patch?.body).toEqual({
+      rows: [{ client_id: 'p1', fields: { phone: '+34 600 111 222' } }],
+    })
+    expect(w.find('[data-test="import-to-resolve"]').exists()).toBe(false)
+    expect(w.get('[data-test="import-confirm"]').attributes('disabled')).toBeUndefined()
+    expect(w.text()).not.toContain(AVISO)
+  })
+
+  it('borrar el teléfono manda phone vacío y la fila queda sin teléfono, ya resuelta', async () => {
+    const { w, log } = await editPhone('', {
+      phone: null,
+      phone_raw: '',
+      phone_status: 'missing',
+      confidence: 0.9,
+      needs_action: false,
+      issues: ['phone_missing'],
+    })
+    expect(log.find((c) => c.method === 'PATCH')?.body).toEqual({
+      rows: [{ client_id: 'p1', fields: { phone: '' } }],
+    })
+    expect(w.get('[data-test="import-confirm"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('tr[data-row="p1"]').text()).toContain('Sin teléfono: no recibirá WhatsApp')
+    expect(w.text()).not.toContain(AVISO)
+  })
+})

@@ -206,3 +206,65 @@ describe('ImportTeamTable (F5a: secciones y deslizar)', () => {
     )
   })
 })
+
+describe('ImportTeamTable (fix de pasaportes: phone_maybe_document)', () => {
+  const doc = teamRow({
+    client_id: 'p1',
+    display_name: 'Ana',
+    phone: '+34612345678',
+    phone_raw: '612345678',
+    confidence: 0.5,
+    needs_action: true,
+    in_group: false,
+    in_group_default: false,
+    issues: ['phone_maybe_document'],
+  })
+  const jobWith = (row = doc) => importJob({ draft: { team: [teamRow(), row] } })
+  const AVISO = 'Este número parece de un pasaporte o documento, no un teléfono. Revísalo o bórralo.'
+
+  it('escritorio: la fila sale primero, roja, fuera del grupo y con el aviso en ES', () => {
+    stubMatchMedia(false)
+    const w = mountTable({ job: jobWith() })
+    expect(w.findAll('tr[data-row]').map((r) => r.attributes('data-row'))).toEqual(['p1', 't1'])
+    const row = w.get('tr[data-row="p1"]')
+    expect(row.attributes('data-needs-action')).toBe('true')
+    expect(row.get('[data-test="import-row-confidence"]').attributes('data-status')).toBe('failed')
+    expect(row.text()).toContain(AVISO)
+    expect(row.text()).not.toContain('importer.issues')
+    const box = row.get('[data-test="import-row-ingroup"]').element as HTMLInputElement
+    expect(box.checked).toBe(false)
+  })
+
+  it('móvil: está en "Por resolver" y pasa a "Listas" cuando el PATCH quita el aviso', async () => {
+    stubMatchMedia(true)
+    const w = mountTable({ job: jobWith() })
+    expect(w.get('[data-test="import-section-pending"]').text()).toBe('Por resolver (1)')
+    expect(w.findAll('[data-row]').map((r) => r.attributes('data-row'))).toEqual(['p1'])
+    expect(w.get('[data-row="p1"]').text()).toContain(AVISO)
+    // Respuesta del PATCH tras editar el teléfono: sin issue y sin needs_action.
+    await w.setProps({
+      job: jobWith({
+        ...doc,
+        phone: '+34600111222',
+        phone_raw: '600 111 222',
+        confidence: 0.9,
+        needs_action: false,
+        issues: [],
+      }),
+    })
+    expect(w.find('[data-test="import-section-pending"]').exists()).toBe(false)
+    expect(w.findAll('[data-row]').map((r) => r.attributes('data-row'))).toContain('p1')
+    expect(w.get('[data-row="p1"]').text()).not.toContain(AVISO)
+  })
+
+  it('la clave existe también en inglés', () => {
+    i18n.global.locale.value = 'en'
+    stubMatchMedia(false)
+    const w = mountTable({ job: jobWith() })
+    expect(w.get('tr[data-row="p1"]').text()).toContain(
+      'This number looks like a passport or ID number, not a phone. Check it or delete it.'
+    )
+    expect(i18n.global.te('importer.issues.phone_maybe_document', 'en')).toBe(true)
+    expect(i18n.global.te('importer.issues.phone_maybe_document', 'es')).toBe(true)
+  })
+})
