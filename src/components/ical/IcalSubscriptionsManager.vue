@@ -9,7 +9,8 @@ import { useToursStore } from '@/stores/tours'
 import { listIcalSubscriptions, type IcalSubscription } from '@/composables/useIcalSubscriptions'
 
 // Ajustes › Calendarios (A11, F3 §4.3): suscripciones iCal de todas las giras que el usuario
-// administra (`GET ical-subscriptions/` sin gira), con alta desde un modal con selector de gira.
+// administra (`GET ical-subscriptions/?provider=ical` sin gira), con alta desde un modal con
+// selector de gira.
 const { t } = useI18n()
 const auth = useAuthStore()
 const toursStore = useToursStore()
@@ -30,7 +31,8 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const list = await listIcalSubscriptions()
+    // F5b-1: los Google Calendar vinculados van en su propio bloque (`CalendarsManager`).
+    const list = await listIcalSubscriptions(undefined, 'ical')
     if (req !== request) return
     subs.value = list
   } catch {

@@ -10,6 +10,13 @@ import { useAuthStore } from '@/stores/auth'
 import type { Tour } from '@/types'
 import OnbCalendarStep from './OnbCalendarStep.vue'
 import OnboardingWizard from './OnboardingWizard.vue'
+import {
+  calendarSub,
+  googleCal,
+  googleCalendarStatus,
+  googleLink,
+  page,
+} from '@/test/googleCalendarLink'
 
 const NOT_CONNECTED = {
   connected: false,
@@ -215,5 +222,88 @@ describe('OnboardingWizard: "Revisar ahora"', () => {
     expect(w.emitted('complete')).toEqual([[42]])
     expect(router.currentRoute.value.name).toBe('tour-import')
     expect(router.currentRoute.value.params.jobUuid).toBe('J9')
+  })
+})
+
+describe('OnbCalendarStep: Google Calendar (F5b-1, C14)', () => {
+  function connectedFetch() {
+    const ready = googleLink({
+      tour: 'T42',
+      pending_job: {
+        uuid: 'J7',
+        status: 'ready',
+        created_at: '2026-11-29T10:00:00Z',
+        new: 2,
+        changed: 0,
+        cancelled: 0,
+      },
+    })
+    const fn = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.endsWith('/integrations/google/status/')) return jsonResponse(googleCalendarStatus(true))
+      if (url.includes('/calendars/google_calendars/')) return jsonResponse([googleCal()])
+      if (url.includes('/integrations/calendars/')) return jsonResponse(page([calendarSub()]))
+      if (method === 'POST' && url.includes('/ical-subscriptions/')) {
+        return jsonResponse(googleLink({ tour: 'T42', last_status: 'pending' }), 201)
+      }
+      if (url.includes('/ical-subscriptions/L1/')) return jsonResponse(ready)
+      if (url.includes('/ical-subscriptions/')) return jsonResponse(page([]))
+      if (url.includes('/tours/T42/')) return jsonResponse({ uuid: 'T42', name: 'Gira', default_calendar: 1 })
+      return jsonResponse({}, 404)
+    })
+    vi.stubGlobal('fetch', fn)
+    return fn
+  }
+
+  it('vincula el calendario a la gira (reutiliza la suscripción), sin PATCH de la gira', async () => {
+    const fn = connectedFetch()
+    const router = await makeRouter()
+    const w = mount(OnbCalendarStep, {
+      props: { tourId: 42 },
+      global: { plugins: [router, i18n], stubs },
+    })
+    await flushPromises()
+    expect(w.find('[data-testid="onb-calendar-link"]').exists()).toBe(true)
+    await w.get('[data-test="google-link-choose"]').trigger('submit')
+    await flushPromises()
+    const post = fn.mock.calls.find(
+      ([u, i]) => i?.method === 'POST' && String(u).includes('/ical-subscriptions/')
+    )
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+      tour: 'T42',
+      google_calendar: 'C1',
+      name: 'Personal',
+    })
+    expect(
+      fn.mock.calls.some(([u, i]) => i?.method === 'POST' && String(u).includes('/integrations/calendars/'))
+    ).toBe(false)
+    expect(fn.mock.calls.some(([, i]) => i?.method === 'PATCH')).toBe(false)
+    expect(w.get('[data-testid="onb-calendar-linked"]').text()).toBe(
+      'Listo. Los eventos de este calendario te llegarán para revisar.'
+    )
+
+    await w.get('[data-test="google-link-review"]').trigger('click')
+    await flushPromises()
+    expect(w.emitted('reviewImport')).toEqual([['J7']])
+    expect(router.currentRoute.value.name).not.toBe('tour-import')
+
+    await w.get('[data-test="google-link-close"]').trigger('click')
+    expect(w.get('[data-test="google-link-close"]').text()).toBe('Continuar')
+    expect(w.emitted('next')).toHaveLength(1)
+  })
+
+  it('sin vincular, el botón secundario salta el paso', async () => {
+    connectedFetch()
+    const router = await makeRouter()
+    const w = mount(OnbCalendarStep, {
+      props: { tourId: 42 },
+      global: { plugins: [router, i18n], stubs },
+    })
+    await flushPromises()
+    const cancel = w.get('[data-test="google-link-cancel"]')
+    expect(cancel.text()).toBe('Omitir por ahora →')
+    await cancel.trigger('click')
+    expect(w.emitted('skip')).toHaveLength(1)
   })
 })

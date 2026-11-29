@@ -2,14 +2,42 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Translation as I18nT, useI18n } from 'vue-i18n'
-import { useCalendarImport, type CalendarSubscription, type GoogleCalendarItem } from '@/composables/useCalendarImport'
+import { useCalendarImport, type CalendarSubscription } from '@/composables/useCalendarImport'
+import {
+  deleteIcalSubscription,
+  listIcalSubscriptions,
+  syncIcalSubscription,
+  type IcalSubscription,
+} from '@/composables/useIcalSubscriptions'
 import { isGoogleScopeMissing } from '@/composables/useGoogleIntegration'
 import { useToursStore } from '@/stores/tours'
 import { useGoogleStore } from '@/stores/google'
 import { useAuthStore } from '@/stores/auth'
+import { ApiError } from '@/utils/apiClient'
+import { apiErrorCodes } from '@/utils/notificationErrors'
+import {
+  icalApiErrorKey,
+  icalProblemText,
+  icalReviewBadge,
+  icalStatusBadge,
+} from '@/utils/icalSubscriptions'
 import GoogleConnectCta from './GoogleConnectCta.vue'
+import GoogleCalendarLinkForm from '@/components/ical/GoogleCalendarLinkForm.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import BtnPrimary from '@/components/ui/BtnPrimary.vue'
+import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import Pill from '@/components/ui/Pill.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 
+/**
+ * Ajustes › Calendarios › Google Calendar (F5b-1, P-F5b-2 = B): cada calendario de Google está
+ * vinculado a una o varias giras. "Vincular calendario a una gira" abre `GoogleCalendarLinkForm`
+ * con selector de gira (el mismo alta que Mi Gira, Importar y el onboarding). La lista sale de las
+ * `CalendarSubscription` del usuario con sus vinculaciones (`GET ical-subscriptions/?provider=google`
+ * agrupadas por `google_calendar.uuid`), y cada calendario ofrece "Sincronizar ahora" (encola la
+ * lectura de sus vinculaciones) y "Desvincular" (quita sus vinculaciones y el calendario). Ya no se
+ * crea ninguna suscripción sin gira.
+ */
 const calImport = useCalendarImport()
 const toursStore = useToursStore()
 const googleStore = useGoogleStore()
@@ -17,7 +45,7 @@ const authStore = useAuthStore()
 const route = useRoute()
 const { t } = useI18n()
 
-// Sin permiso de Calendar no se llama a google_calendars: se ofrece "Conectar Google Calendar".
+// Sin permiso de Calendar no se puede vincular: se ofrece "Conectar Google Calendar".
 // `scopeMissing` cubre el caso de un 403 google_scope_missing con el estado aún sin refrescar.
 const scopeMissing = ref(false)
 const needsConnect = computed(
@@ -31,167 +59,208 @@ const compactCta = computed(() => googleStore.knownMissing('calendar'))
 function onScopeMissing() {
   scopeMissing.value = true
   showForm.value = false
-  googleStore.load(true)
+  void googleStore.load(true)
 }
 
-// Map from subscription id → list of tour names using it as default_calendar
-const toursByCalendar = computed(() => {
-  const map = new Map<number, string[]>()
-  for (const tour of toursStore.tours) {
-    if (tour.default_calendar_id) {
-      if (!map.has(tour.default_calendar_id)) map.set(tour.default_calendar_id, [])
-      map.get(tour.default_calendar_id)!.push(tour.name)
-    }
+/** Giras abiertas que el usuario administra (la API responde 403/400 al resto). */
+const adminTours = computed(() =>
+  toursStore.tours
+    .filter(
+      (tour) =>
+        tour.current_user_is_admin === true &&
+        tour.status !== 'completed' &&
+        tour.status !== 'cancelled'
+    )
+    .map((tour) => ({ uuid: tour.uuid, name: tour.name }))
+)
+const canLink = computed(() => !authStore.isDemoMode && !needsConnect.value)
+
+const calendars = ref<CalendarSubscription[]>([])
+const links = ref<IcalSubscription[]>([])
+const loading = ref(false)
+const loadFailed = ref(false)
+const showForm = ref(false)
+
+/** Vinculaciones de cada `CalendarSubscription` (por uuid). */
+const linksByCalendar = computed(() => {
+  const map = new Map<string, IcalSubscription[]>()
+  for (const link of links.value) {
+    const uuid = link.google_calendar?.uuid
+    if (!uuid) continue
+    if (!map.has(uuid)) map.set(uuid, [])
+    map.get(uuid)!.push(link)
   }
   return map
 })
 
-const calendars = ref<CalendarSubscription[]>([])
-const loading = ref(false)
-const error = ref('')
-
-// Connect form
-const showForm = ref(false)
-const formCalId = ref('')
-const formCalName = ref('')
-const formLoading = ref(false)
-const formError = ref('')
-
-// Available Google calendars for the select
-const googleCals = ref<GoogleCalendarItem[]>([])
-const loadingGoogleCals = ref(false)
-const googleCalsError = ref('')
-
-async function loadGoogleCals() {
-  loadingGoogleCals.value = true
-  googleCalsError.value = ''
-  try {
-    googleCals.value = await calImport.listGoogleCalendars()
-    // Pre-select primary calendar if available
-    const primary = googleCals.value.find((c) => c.primary)
-    if (primary && !formCalId.value) {
-      formCalId.value = primary.id
-      formCalName.value = primary.summary
-    }
-  } catch (e) {
-    if (isGoogleScopeMissing(e)) onScopeMissing()
-    else googleCalsError.value = e instanceof Error ? e.message : 'Error al cargar calendarios de Google'
-  } finally {
-    loadingGoogleCals.value = false
-  }
+function linksOf(cal: CalendarSubscription): IcalSubscription[] {
+  return linksByCalendar.value.get(cal.uuid) ?? []
 }
 
-function onSelectGoogleCal(id: string) {
-  formCalId.value = id
-  const cal = googleCals.value.find((c) => c.id === id)
-  if (cal) formCalName.value = cal.summary
-}
-
-// Per-calendar actions
-const syncingId = ref<number | null>(null)
-const deletingId = ref<number | null>(null)
-
+let request = 0
 async function load() {
+  const req = ++request
   loading.value = true
-  error.value = ''
+  loadFailed.value = false
   try {
-    calendars.value = await calImport.listCalendars()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Error al cargar calendarios'
+    const [cals, googleLinks] = await Promise.all([
+      calImport.listCalendars(),
+      authStore.isDemoMode ? Promise.resolve([]) : listIcalSubscriptions(undefined, 'google'),
+    ])
+    if (req !== request) return
+    calendars.value = cals
+    links.value = googleLinks
+  } catch {
+    if (req !== request) return
+    loadFailed.value = true
   } finally {
-    loading.value = false
+    if (req === request) loading.value = false
   }
 }
 
 function openForm() {
-  if (needsConnect.value) return
+  if (!canLink.value) return
   showForm.value = true
-  formCalId.value = ''
-  formCalName.value = ''
-  formError.value = ''
-  if (googleCals.value.length === 0) loadGoogleCals()
 }
 
-async function connectCalendar() {
-  if (!formCalId.value) {
-    formError.value = 'Selecciona un calendario'
-    return
-  }
-  if (!formCalName.value.trim()) {
-    formError.value = 'El nombre es obligatorio'
-    return
-  }
-  formLoading.value = true
-  formError.value = ''
-  try {
-    const sub = await calImport.createCalendar(formCalId.value.trim(), formCalName.value.trim())
-    calendars.value.push(sub)
-    showForm.value = false
-    formCalId.value = ''
-    formCalName.value = ''
-  } catch (e) {
-    if (isGoogleScopeMissing(e)) onScopeMissing()
-    else formError.value = e instanceof Error ? e.message : 'Error al conectar'
-  } finally {
-    formLoading.value = false
-  }
+function closeForm() {
+  showForm.value = false
+  void load()
 }
+
+function tourColor(link: IcalSubscription): string | null {
+  return toursStore.tours.find((tour) => tour.uuid === link.tour)?.color ?? null
+}
+
+function problemText(link: IcalSubscription): string {
+  const p = icalProblemText(link)
+  if (!p) return ''
+  return p.named ? t(p.key, p.named) : t(p.key)
+}
+
+function openReview(link: IcalSubscription) {
+  if (toursStore.activeTour?.uuid !== link.tour) toursStore.setActiveTourByUuid(link.tour)
+}
+
+// ─── Sincronizar ahora ────────────────────────────────────────────────────────
+
+const syncingUuid = ref<string | null>(null)
+/** Aviso o error del último "Sincronizar ahora", por calendario (mensajes ya traducidos). */
+const syncNotice = ref<{ uuid: string; text: string; error: boolean } | null>(null)
 
 async function syncCalendar(cal: CalendarSubscription) {
-  syncingId.value = cal.id
-  try {
-    await calImport.syncCalendarNow(cal.id)
-    await load()
-  } catch (e) {
-    // Sin permiso: se muestra el bloque "Conectar"; el resto de errores sigue en silencio.
-    if (isGoogleScopeMissing(e)) onScopeMissing()
-  } finally {
-    syncingId.value = null
+  const targets = linksOf(cal).filter((l) => l.sync_enabled)
+  if (syncingUuid.value || targets.length === 0) return
+  syncingUuid.value = cal.uuid
+  syncNotice.value = null
+  let queued = 0
+  let failure: unknown = null
+  for (const link of targets) {
+    try {
+      await syncIcalSubscription(link.uuid)
+      queued++
+    } catch (e) {
+      if (isGoogleScopeMissing(e)) {
+        onScopeMissing()
+        syncingUuid.value = null
+        return
+      }
+      failure = failure ?? e
+    }
+  }
+  syncingUuid.value = null
+  if (queued > 0) {
+    syncNotice.value = { uuid: cal.uuid, text: t('settings.calendars.linked.syncQueued'), error: false }
+    void load()
+  } else if (failure) {
+    const tooSoon = apiErrorCodes(failure).includes('sync_too_soon')
+    const { key, named } = icalApiErrorKey(failure)
+    syncNotice.value = {
+      uuid: cal.uuid,
+      text: tooSoon ? t(key, named ?? {}) : t('settings.calendars.linked.syncError'),
+      error: true,
+    }
   }
 }
 
-async function deleteCalendar(cal: CalendarSubscription) {
-  deletingId.value = cal.id
+// ─── Desvincular ──────────────────────────────────────────────────────────────
+
+const unlinkTarget = ref<CalendarSubscription | null>(null)
+const unlinking = ref(false)
+const unlinkError = ref('')
+
+function askUnlink(cal: CalendarSubscription) {
+  unlinkTarget.value = cal
+  unlinkError.value = ''
+}
+
+function isGone(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 404
+}
+
+/**
+ * Quita las vinculaciones del calendario (cada DELETE reasigna `default_calendar` de su gira,
+ * D-F5b-5) y después la `CalendarSubscription`. Las giras afectadas se recargan en el store.
+ */
+async function unlink() {
+  const cal = unlinkTarget.value
+  if (!cal || unlinking.value) return
+  unlinking.value = true
+  unlinkError.value = ''
+  const tours = new Set<string>()
   try {
-    await calImport.deleteCalendar(cal.id)
-    calendars.value = calendars.value.filter((c) => c.id !== cal.id)
+    for (const link of linksOf(cal)) {
+      try {
+        await deleteIcalSubscription(link.uuid)
+      } catch (e) {
+        if (!isGone(e)) throw e
+      }
+      tours.add(link.tour)
+    }
+    try {
+      await calImport.deleteCalendar(cal.id)
+    } catch (e) {
+      if (!isGone(e)) throw e
+    }
   } catch {
-    // silent
+    unlinkError.value = t('settings.calendars.linked.unlinkError')
+    void load()
+    return
   } finally {
-    deletingId.value = null
+    unlinking.value = false
+    for (const uuid of tours) void toursStore.refreshTour(uuid).catch(() => {})
   }
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return 'Nunca'
-  const d = new Date(iso)
-  const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-  return `${d.getDate()} ${months[d.getMonth()]} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
+  unlinkTarget.value = null
+  calendars.value = calendars.value.filter((c) => c.id !== cal.id)
+  links.value = links.value.filter((l) => l.google_calendar?.uuid !== cal.uuid)
 }
 
 onMounted(async () => {
   await Promise.all([load(), authStore.isDemoMode ? null : googleStore.load()])
-  // Vuelta de Google tras conectar Calendar: se abre el formulario con los calendarios listados.
+  // Vuelta de Google tras conectar Calendar: se abre el alta de la vinculación.
   if (
     route.query.google_connect === 'ok' &&
     route.query.purpose === 'calendar' &&
-    !needsConnect.value
+    canLink.value
   ) {
     openForm()
   }
 })
 
 defineExpose({ load })
+
+const linkClass =
+  'inline-flex items-center min-h-[44px] lg:min-h-0 p-0 text-[14px] font-medium bg-transparent border-none cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive disabled:opacity-60 disabled:cursor-not-allowed'
 </script>
 
 <template>
-  <!-- Info blurb -->
-  <div class="bg-acid-dim border border-line-acid rounded-xl px-3.5 py-3 mb-4 space-y-1">
+  <!-- ¿Cómo funciona? -->
+  <div class="bg-acid-dim border border-line-acid rounded-xl px-3.5 py-3 mb-4 space-y-1.5">
     <p class="text-[13px] font-semibold text-olive">
       {{ t('settings.calendars.howItWorks.title') }}
     </p>
     <p
-      class="text-[12px] text-ink-3 leading-relaxed"
+      class="text-[13px] text-ink-2 leading-relaxed"
       data-test="calendars-how"
     >
       <I18nT
@@ -218,43 +287,28 @@ defineExpose({ load })
         </template>
       </I18nT>
     </p>
+    <p
+      class="text-[13px] text-ink-2 leading-relaxed"
+      data-test="calendars-link-hint"
+    >
+      {{ t('settings.calendars.howItWorks.linkHint') }}
+    </p>
   </div>
 
-  <!-- Section label + connect button -->
-  <div class="flex items-center justify-between mb-2">
-    <label class="text-[11px] font-bold text-ink-2 tracking-[0.6px] uppercase">
-      Calendarios conectados
-    </label>
-    <button
-      v-if="!needsConnect"
-      class="flex items-center gap-1 text-[12px] font-semibold text-olive bg-acid-dim border border-line-acid rounded-md px-2 py-1 cursor-pointer hover:bg-[rgba(168,216,0,0.18)] transition-colors"
+  <!-- Título + vincular -->
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <h3 class="text-[11px] font-bold text-ink-2 tracking-[0.6px] uppercase">
+      {{ t('settings.calendars.linked.title') }}
+    </h3>
+    <BtnSecondary
+      v-if="canLink && !showForm"
+      type="button"
+      small
       data-testid="calendar-open-form"
-      @click="showForm ? (showForm = false) : openForm()"
+      @click="openForm"
     >
-      <svg
-        width="9"
-        height="9"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="3"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <line
-          x1="12"
-          y1="5"
-          x2="12"
-          y2="19"
-        /><line
-          x1="5"
-          y1="12"
-          x2="19"
-          y2="12"
-        />
-      </svg>
-      Conectar
-    </button>
+      {{ t('settings.calendars.linked.add') }}
+    </BtnSecondary>
   </div>
 
   <!-- Sin permiso de Google Calendar -->
@@ -267,302 +321,96 @@ defineExpose({ load })
     :intro="t('googleIntegration.missing.calendar')"
   />
 
-  <!-- Connect form -->
+  <!-- Vincular calendario a una gira -->
   <div
     v-else-if="showForm"
-    class="bg-glass border border-line rounded-xl px-3.5 py-3 mb-3 space-y-2.5"
+    class="bg-bg-3 border border-line rounded px-4 py-4 mb-3"
     data-testid="calendar-connect-form"
   >
-    <p class="text-[13px] font-semibold text-ink">
-      Conectar nuevo calendario
-    </p>
-
-    <!-- Google Calendar selector -->
-    <div class="space-y-1.5">
-      <label class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase block">
-        Calendario de Google
-      </label>
-
-      <!-- Loading state -->
-      <div
-        v-if="loadingGoogleCals"
-        class="flex items-center gap-2 py-2"
-      >
-        <svg
-          class="animate-spin text-ink-4 flex-shrink-0"
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-dasharray="40 22"
-            stroke-linecap="round"
-          />
-        </svg>
-        <span class="text-[13px] text-ink-4">Cargando calendarios de Google…</span>
-      </div>
-
-      <!-- Error fetching google cals -->
-      <div
-        v-else-if="googleCalsError"
-        class="space-y-1.5"
-      >
-        <p class="text-[12px] text-failed-fg">
-          {{ googleCalsError }}
-        </p>
-        <button
-          class="text-[12px] text-olive underline bg-transparent border-none cursor-pointer"
-          @click="loadGoogleCals"
-        >
-          Reintentar
-        </button>
-      </div>
-
-      <!-- Calendar select -->
-      <template v-else>
-        <div class="space-y-1">
-          <button
-            v-for="cal in googleCals"
-            :key="cal.id"
-            type="button"
-            class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 border cursor-pointer transition-all duration-150 text-left"
-            :class="formCalId === cal.id
-              ? 'bg-glass-active border-line-acid'
-              : 'bg-glass border-line hover:bg-glass-2'"
-            @click="onSelectGoogleCal(cal.id)"
-          >
-            <!-- Google logo -->
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              class="flex-shrink-0"
-            >
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-              />
-            </svg>
-
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5">
-                <p class="text-[14px] font-medium text-ink truncate">
-                  {{ cal.summary }}
-                </p>
-                <span
-                  v-if="cal.primary"
-                  class="flex-shrink-0 text-[12px] font-semibold px-1.5 py-0.5 rounded-full bg-scheduled-bg text-scheduled-fg border border-[rgba(26,143,255,0.2)]"
-                >
-                  Principal
-                </span>
-              </div>
-              <p class="text-[12px] text-ink-4 font-mono truncate">
-                {{ cal.id }}
-              </p>
-            </div>
-
-            <!-- Radio indicator -->
-            <div
-              class="w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all"
-              :class="formCalId === cal.id ? 'border-acid bg-acid' : 'border-line-2 bg-transparent'"
-            >
-              <div
-                v-if="formCalId === cal.id"
-                class="w-1 h-1 rounded-full bg-black"
-              />
-            </div>
-          </button>
-        </div>
-
-        <!-- No calendars from Google -->
-        <p
-          v-if="googleCals.length === 0"
-          class="text-[12px] text-ink-4 py-1"
-        >
-          No se encontraron calendarios con acceso de escritura en tu cuenta de Google.
-        </p>
-      </template>
-    </div>
-
-    <div class="space-y-1.5">
-      <label class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase block">
-        Nombre (para identificarlo)
-      </label>
-      <input
-        v-model="formCalName"
-        class="w-full bg-bg-2 border border-line rounded-lg px-3 py-2 text-[14px] text-ink placeholder-ink-4 outline-none focus:border-line-acid transition-colors"
-        placeholder="Ej: Gira Europa 2025"
-        @keydown.enter="connectCalendar"
-      >
-    </div>
-
-    <p
-      v-if="formError"
-      class="text-[12px] text-failed-fg"
-    >
-      {{ formError }}
-    </p>
-
-    <div class="flex gap-2">
-      <button
-        class="flex-1 py-2 rounded-lg text-[13px] font-semibold border-none cursor-pointer transition-all"
-        :class="formLoading ? 'bg-glass text-ink-4 cursor-not-allowed' : 'bg-acid text-ink'"
-        :disabled="formLoading"
-        @click="connectCalendar"
-      >
-        <span
-          v-if="formLoading"
-          class="flex items-center justify-center gap-1.5"
-        >
-          <svg
-            class="animate-spin"
-            width="10"
-            height="10"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <circle
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-dasharray="40 22"
-              stroke-linecap="round"
-            />
-          </svg>
-          Conectando…
-        </span>
-        <span v-else>Conectar calendario</span>
-      </button>
-      <button
-        class="px-3 py-2 rounded-lg text-[13px] text-ink-3 bg-glass border border-line cursor-pointer hover:text-ink transition-colors"
-        @click="showForm = false; formError = ''"
-      >
-        Cancelar
-      </button>
-    </div>
+    <GoogleCalendarLinkForm
+      :tour-uuid="null"
+      :tours="adminTours"
+      return-to="/settings?tab=calendars"
+      compact
+      :cancel-label="t('common.cancel')"
+      :close-label="t('common.close')"
+      @created="load"
+      @cancel="closeForm"
+      @review="showForm = false"
+    />
   </div>
 
-  <!-- Loading -->
+  <!-- Cargando -->
   <div
-    v-if="loading"
-    class="flex justify-center py-6"
+    v-if="loading && calendars.length === 0"
+    class="flex flex-col gap-2 py-2"
+    role="status"
+    :aria-label="t('settings.calendars.linked.loading')"
+    data-testid="calendars-loading"
   >
-    <svg
-      class="animate-spin text-ink-4"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-    >
-      <circle
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        stroke-width="3"
-        stroke-dasharray="40 22"
-        stroke-linecap="round"
-      />
-    </svg>
+    <div
+      v-for="n in 2"
+      :key="n"
+      class="h-16 rounded bg-bg-2 animate-pulse"
+    />
   </div>
 
   <!-- Error -->
-  <p
-    v-else-if="error"
-    class="text-[13px] text-failed-fg py-2"
+  <div
+    v-else-if="loadFailed"
+    class="flex flex-col items-start gap-2 py-2"
   >
-    {{ error }}
-  </p>
+    <p
+      class="text-[14px] text-failed-fg"
+      role="alert"
+      data-testid="calendars-load-error"
+    >
+      {{ t('settings.calendars.linked.loadError') }}
+    </p>
+    <BtnSecondary
+      type="button"
+      small
+      @click="load"
+    >
+      {{ t('settings.calendars.linked.retry') }}
+    </BtnSecondary>
+  </div>
 
-  <!-- Empty -->
+  <!-- Vacío -->
   <div
     v-else-if="calendars.length === 0 && !showForm"
     class="text-center py-6 space-y-1.5"
+    data-testid="calendars-empty"
   >
-    <svg
-      width="26"
-      height="26"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      class="text-ink-4 mx-auto"
-    >
-      <rect
-        x="3"
-        y="4"
-        width="18"
-        height="18"
-        rx="2"
-      /><line
-        x1="3"
-        y1="10"
-        x2="21"
-        y2="10"
-      />
-      <line
-        x1="8"
-        y1="2"
-        x2="8"
-        y2="6"
-      /><line
-        x1="16"
-        y1="2"
-        x2="16"
-        y2="6"
-      />
-    </svg>
-    <p class="text-[13px] text-ink-3">
-      No hay calendarios conectados
+    <p class="text-[14px] text-ink-2">
+      {{ t('settings.calendars.linked.empty') }}
     </p>
     <p
-      v-if="!needsConnect"
-      class="text-[12px] text-ink-4"
+      v-if="canLink"
+      class="text-[13px] text-ink-2"
     >
-      Pulsa "Conectar" para añadir tu Google Calendar
+      {{ t('settings.calendars.linked.emptyHint') }}
     </p>
   </div>
 
-  <!-- Calendar list -->
-  <div
-    v-else
+  <!-- Lista de calendarios con sus giras -->
+  <ul
+    v-else-if="calendars.length > 0"
     class="space-y-2"
   >
-    <div
+    <li
       v-for="cal in calendars"
       :key="cal.id"
-      class="bg-glass border border-line rounded-xl px-3.5 py-3 space-y-2"
+      class="bg-bg-3 border border-line rounded px-3.5 py-3 flex flex-col gap-2.5"
+      data-testid="calendar-item"
     >
-      <!-- Top row -->
       <div class="flex items-start gap-3">
-        <!-- Google icon -->
-        <div class="w-8 h-8 rounded-lg bg-glass-2 flex items-center justify-center flex-shrink-0 mt-0.5">
+        <div class="w-8 h-8 rounded-sm bg-bg-2 flex items-center justify-center flex-shrink-0 mt-0.5">
           <svg
             viewBox="0 0 24 24"
             width="16"
             height="16"
+            aria-hidden="true"
           >
             <path
               fill="#4285F4"
@@ -582,11 +430,10 @@ defineExpose({ load })
             />
           </svg>
         </div>
-
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <p class="text-[14px] font-semibold text-ink truncate">
-              {{ cal.calendar_name }}
+            <p class="text-[15px] font-semibold text-ink break-words">
+              {{ cal.calendar_name || cal.calendar_id }}
             </p>
             <Pill
               v-if="cal.is_active === false"
@@ -594,102 +441,198 @@ defineExpose({ load })
             >
               {{ t('googleIntegration.status.disabled') }}
             </Pill>
-            <!-- Webhook status badge -->
-            <span
-              v-else
-              class="text-[12px] font-semibold px-1.5 py-0.5 rounded-full border flex-shrink-0"
-              :class="cal.webhook_status === 'active'
-                ? 'bg-wa-bg text-wa-fg border-wa-bg'
-                : cal.webhook_status === 'expired'
-                  ? 'bg-pending-bg text-pending-fg border-[#FCD34D]'
-                  : 'bg-glass border-line text-ink-4'"
-            >
-              {{ cal.webhook_status === 'active' ? '● Activo' : cal.webhook_status === 'expired' ? '○ Expirado' : '○ Sin webhook' }}
-            </span>
           </div>
-          <p class="text-[12px] text-ink-4 font-mono mt-0.5 truncate">
+          <p class="text-[13px] text-ink-2 mt-0.5 break-all">
             {{ cal.calendar_id }}
-          </p>
-          <p class="text-[12px] text-ink-4 mt-0.5">
-            Últ. sync: <span class="font-time tnum">{{ formatDate(cal.last_synced_at) }}</span>
           </p>
         </div>
       </div>
 
-      <!-- Assigned tours -->
-      <div
-        v-if="toursByCalendar.get(cal.id)?.length"
-        class="flex flex-wrap gap-1 px-0.5"
+      <!-- Giras vinculadas -->
+      <ul
+        v-if="linksOf(cal).length > 0"
+        class="flex flex-col gap-1.5"
+        :aria-label="t('settings.calendars.linked.tours')"
       >
-        <span
-          v-for="tourName in toursByCalendar.get(cal.id)"
-          :key="tourName"
-          class="text-[12px] font-semibold px-1.5 py-0.5 rounded-full bg-acid-dim text-olive border border-line-acid"
+        <li
+          v-for="link in linksOf(cal)"
+          :key="link.uuid"
+          class="flex flex-col gap-1 rounded-sm bg-bg-2 px-3 py-2"
+          data-testid="calendar-link"
         >
-          {{ tourName }}
-        </span>
-      </div>
-      <div
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="tourColor(link)"
+              class="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              :style="{ background: tourColor(link)! }"
+              aria-hidden="true"
+            />
+            <span
+              class="flex-1 min-w-0 text-[14px] text-ink truncate"
+              data-testid="calendar-link-tour"
+            >{{ link.tour_name }}</span>
+            <StatusBadge
+              :status="icalStatusBadge(link).status"
+              :label="t(icalStatusBadge(link).labelKey)"
+              size="sm"
+              data-testid="calendar-link-status"
+            />
+            <StatusBadge
+              v-if="icalReviewBadge(link)"
+              :status="icalReviewBadge(link)!.status"
+              :label="t(icalReviewBadge(link)!.labelKey)"
+              size="sm"
+            />
+          </div>
+          <p
+            v-if="problemText(link)"
+            class="text-[13px] text-failed-fg"
+            data-testid="calendar-link-problem"
+          >
+            {{ problemText(link) }}
+          </p>
+          <RouterLink
+            v-if="link.pending_job?.status === 'ready'"
+            :to="{ name: 'tour-import', params: { jobUuid: link.pending_job.uuid } }"
+            :class="[linkClass, 'self-start text-olive hover:text-olive-strong']"
+            data-testid="calendar-link-review"
+            @click="openReview(link)"
+          >
+            {{ t('ical.form.reviewNow') }}
+          </RouterLink>
+        </li>
+      </ul>
+      <p
         v-else
-        class="px-0.5"
+        class="text-[13px] text-ink-2"
+        data-testid="calendar-no-tour"
       >
-        <span class="text-[12px] text-ink-4">Sin gira asignada</span>
-      </div>
+        {{ t('settings.calendars.linked.noTour') }}
+      </p>
 
-      <!-- Action buttons -->
-      <div class="flex items-center gap-2 pt-1 border-t border-line">
+      <p
+        v-if="syncNotice && syncNotice.uuid === cal.uuid"
+        class="text-[13px]"
+        :class="syncNotice.error ? 'text-failed-fg' : 'text-ink-2'"
+        :role="syncNotice.error ? 'alert' : 'status'"
+        data-testid="calendar-sync-notice"
+      >
+        {{ syncNotice.text }}
+      </p>
+
+      <!-- Acciones -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-line">
         <button
-          v-if="cal.is_active !== false"
-          class="flex items-center gap-1 text-[12px] font-semibold text-ink-3 hover:text-olive bg-transparent border-none cursor-pointer transition-colors px-0 py-0"
-          :class="syncingId === cal.id ? 'opacity-50 cursor-not-allowed' : ''"
-          :disabled="syncingId === cal.id"
+          v-if="linksOf(cal).some((l) => l.sync_enabled)"
+          type="button"
+          :class="[linkClass, 'text-ink hover:text-olive']"
+          :disabled="syncingUuid !== null"
+          data-testid="calendar-sync"
           @click="syncCalendar(cal)"
         >
-          <svg
-            class="transition-transform"
-            :class="syncingId === cal.id ? 'animate-spin' : ''"
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" />
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-          </svg>
-          {{ syncingId === cal.id ? 'Sincronizando…' : 'Sincronizar ahora' }}
+          {{
+            syncingUuid === cal.uuid
+              ? t('settings.calendars.linked.syncing')
+              : t('settings.calendars.linked.sync')
+          }}
         </button>
-
-        <span
-          v-if="cal.is_active !== false"
-          class="text-ink-4 text-[12px]"
-        >·</span>
-
         <button
-          class="flex items-center gap-1 text-[12px] font-semibold text-ink-4 hover:text-failed-fg bg-transparent border-none cursor-pointer transition-colors px-0 py-0"
-          :class="deletingId === cal.id ? 'opacity-50 cursor-not-allowed' : ''"
-          :disabled="deletingId === cal.id"
-          @click="deleteCalendar(cal)"
+          type="button"
+          :class="[linkClass, 'text-ink-2 hover:text-failed-fg']"
+          data-testid="calendar-unlink"
+          @click="askUnlink(cal)"
         >
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-            <path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4h6v2" />
-          </svg>
-          {{ deletingId === cal.id ? 'Eliminando…' : 'Desconectar' }}
+          {{ t('settings.calendars.linked.unlink') }}
         </button>
       </div>
+    </li>
+  </ul>
+
+  <!-- Confirmación de "Desvincular" -->
+  <AppModal
+    :show="unlinkTarget !== null"
+    @close="unlinkTarget = null"
+  >
+    <button
+      type="button"
+      class="absolute top-3 right-3 flex items-center justify-center w-[44px] h-[44px] lg:w-8 lg:h-8 rounded-sm border border-line bg-bg-2 text-ink-2 cursor-pointer hover:bg-glass-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+      :aria-label="t('common.close')"
+      data-testid="calendar-unlink-close"
+      @click="unlinkTarget = null"
+    >
+      <svg
+        width="11"
+        height="11"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <line
+          x1="18"
+          y1="6"
+          x2="6"
+          y2="18"
+        /><line
+          x1="6"
+          y1="6"
+          x2="18"
+          y2="18"
+        />
+      </svg>
+    </button>
+    <div
+      v-if="unlinkTarget"
+      class="pr-12"
+      data-testid="calendar-unlink-confirm"
+    >
+      <p class="text-[17px] font-bold text-ink break-words">
+        {{
+          t('settings.calendars.linked.unlinkTitle', {
+            name: unlinkTarget.calendar_name || unlinkTarget.calendar_id,
+          })
+        }}
+      </p>
+      <p class="mt-2 text-[14px] text-ink-2">
+        {{ t('settings.calendars.linked.unlinkConfirm') }}
+      </p>
+      <p
+        v-if="linksOf(unlinkTarget).length > 0"
+        class="mt-2 text-[14px] text-pending-fg rounded-sm bg-pending-bg px-3 py-2"
+        data-testid="calendar-unlink-used"
+      >
+        {{ t('settings.calendars.removeUsed') }}:
+        {{ linksOf(unlinkTarget).map((l) => l.tour_name).join(', ') }}
+      </p>
     </div>
-  </div>
+    <p
+      v-if="unlinkError"
+      class="mt-3 text-[13px] text-failed-fg"
+      role="alert"
+      data-testid="calendar-unlink-error"
+    >
+      {{ unlinkError }}
+    </p>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <BtnPrimary
+        type="button"
+        :disabled="unlinking"
+        data-testid="calendar-unlink-yes"
+        @click="unlink"
+      >
+        {{
+          unlinking ? t('settings.calendars.linked.unlinking') : t('settings.calendars.linked.unlink')
+        }}
+      </BtnPrimary>
+      <BtnSecondary
+        type="button"
+        data-testid="calendar-unlink-no"
+        @click="unlinkTarget = null"
+      >
+        {{ t('common.cancel') }}
+      </BtnSecondary>
+    </div>
+  </AppModal>
 </template>

@@ -11,9 +11,21 @@ const OAUTH_NOTICE_KEYS = ['google_connect', 'purpose', 'reason']
  * y sin restos de una vuelta anterior.
  */
 export function sheetsReturnTo(fullPath: string, tourUuid: string): string {
+  return importReturnTo(fullPath, tourUuid, 'sheets')
+}
+
+/**
+ * F5b-1 (§4.2): ruta a la que vuelve "Conectar Google Calendar" desde el alta de la vinculación:
+ * la indicada con `?import=google&tour=<uuid>`, que reabre el modal Importar en Google Calendar.
+ */
+export function googleCalendarReturnTo(fullPath: string, tourUuid: string): string {
+  return importReturnTo(fullPath, tourUuid, 'google')
+}
+
+function importReturnTo(fullPath: string, tourUuid: string, value: 'sheets' | 'google'): string {
   const url = new URL(fullPath, 'http://giras.local')
   for (const key of OAUTH_NOTICE_KEYS) url.searchParams.delete(key)
-  url.searchParams.set('import', 'sheets')
+  url.searchParams.set('import', value)
   url.searchParams.set('tour', tourUuid)
   return `${url.pathname}${url.search}`
 }
@@ -23,20 +35,29 @@ export interface ImportReturnOptions {
   ready: () => boolean
   /** Abre el modal Importar en el formulario de la hoja. */
   onSheets: () => void
+  /**
+   * F5b-1: abre el modal Importar en "Google Calendar" (`?import=google`). Sin él, la vista no
+   * gestiona esa vuelta y el parámetro no se toca.
+   */
+  onGoogle?: () => void
 }
 
 /**
- * Vuelta del OAuth de "Conectar Google Sheets" a una vista que monta `ImportDropModal`
- * (`?import=sheets&tour=<uuid>`): quita esos dos parámetros de la URL al montar, activa la gira de
- * la vuelta en cuanto la lista de giras está cargada y, cuando `ready()`, abre el formulario una
- * sola vez. Cualquier otro valor de `import` no se toca (lo gestiona la vista).
+ * Vuelta del OAuth de "Conectar Google Sheets" (o, F5b-1, "Conectar Google Calendar") a una vista
+ * que monta `ImportDropModal` (`?import=sheets|google&tour=<uuid>`): quita esos dos parámetros de
+ * la URL al montar, activa la gira de la vuelta en cuanto la lista de giras está cargada y, cuando
+ * `ready()`, abre el formulario una sola vez. Cualquier otro valor de `import` no se toca (lo
+ * gestiona la vista).
  */
 export function useImportReturn(opts: ImportReturnOptions) {
   const route = useRoute()
   const router = useRouter()
   const toursStore = useToursStore()
 
-  if (route.query.import !== 'sheets') return
+  const kind = route.query.import
+  const onOpen =
+    kind === 'sheets' ? opts.onSheets : kind === 'google' ? opts.onGoogle : undefined
+  if (!onOpen) return
   const tourUuid = typeof route.query.tour === 'string' && route.query.tour ? route.query.tour : null
   let pending = true
   void router.replace({ query: { ...route.query, import: undefined, tour: undefined } })
@@ -51,7 +72,7 @@ export function useImportReturn(opts: ImportReturnOptions) {
       }
       if (!opts.ready()) return
       pending = false
-      opts.onSheets()
+      onOpen()
       queueMicrotask(() => stop())
     },
     { immediate: true }

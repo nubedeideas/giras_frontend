@@ -176,14 +176,10 @@ const stubs = {
     props: ['show'],
     template: '<div data-testid="create-modal" :data-show="String(show)" />',
   },
-  ImportCalActivitiesModal: {
-    props: ['show'],
-    template: '<div data-testid="import-modal" :data-show="String(show)" />',
-  },
   ImportDropModal: {
-    props: ['show', 'tourUuid', 'entryPoint', 'expected'],
+    props: ['show', 'tourUuid', 'entryPoint', 'expected', 'startWithGoogle'],
     template:
-      '<div data-testid="import-drop-modal" :data-show="String(show)" :data-entry="entryPoint" :data-expected="expected" />',
+      '<div data-testid="import-drop-modal" :data-show="String(show)" :data-entry="entryPoint" :data-expected="expected" :data-google="String(startWithGoogle)" />',
   },
 }
 
@@ -296,7 +292,7 @@ describe('DashboardView', () => {
     expect(calls('/notifications/')).toHaveLength(0)
   })
 
-  it('gira sin actividades: CTA que abre crear actividad (sin Google Calendar hasta F5b)', async () => {
+  it('gira sin actividades: CTA que abre crear actividad', async () => {
     setupFetch({ '/events/activities/': () => jsonResponse(page([])) })
     setupStores()
     const w = await mountView()
@@ -304,7 +300,16 @@ describe('DashboardView', () => {
     expect(w.find('[data-testid="dashboard-pending"]').exists()).toBe(false)
     await w.find('[data-testid="empty-add"]').trigger('click')
     expect(w.find('[data-testid="create-modal"]').attributes('data-show')).toBe('true')
-    expect(w.find('[data-testid="empty-calendar"]').exists()).toBe(false)
+  })
+
+  it('F5b-1 A5: "Conectar Google Calendar" abre el importador en Google', async () => {
+    setupFetch({ '/events/activities/': () => jsonResponse(page([])) })
+    setupStores()
+    const w = await mountView()
+    await w.get('[data-testid="empty-calendar"]').trigger('click')
+    const modal = w.get('[data-testid="import-drop-modal"]')
+    expect(modal.attributes('data-show')).toBe('true')
+    expect(modal.attributes('data-google')).toBe('true')
   })
 
   it('F2 A5: gira vacía con admin abre el importador (dashboard · itinerary)', async () => {

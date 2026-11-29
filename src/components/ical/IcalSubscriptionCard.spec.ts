@@ -8,6 +8,7 @@ import { callAt, jsonResponse, mockFetch } from '@/test/http'
 import { adminTour, icalApiError, icalSub } from '@/test/icalSubscriptions'
 import type { IcalSubscription } from '@/composables/useIcalSubscriptions'
 import { useImportsStore } from '@/stores/imports'
+import { googleLink } from '@/test/googleCalendarLink'
 import IcalSubscriptionCard from './IcalSubscriptionCard.vue'
 
 async function mountCard(sub: IcalSubscription, opts: { follow?: boolean } = {}) {
@@ -315,5 +316,69 @@ describe('IcalSubscriptionCard: creador que ya no es admin (F5a)', () => {
     const err = w.get('[data-test="ical-action-error"]').text()
     expect(err.length).toBeGreaterThan(0)
     expect(w.get('[data-test="ical-take-over"]').attributes('disabled')).toBeUndefined()
+  })
+})
+
+describe('IcalSubscriptionCard: Google Calendar (F5b-1)', () => {
+  it('"Google Calendar · {nombre}", sin URL y "Quitar" con su confirmación', async () => {
+    mockFetch()
+    const w = await mountCard(googleLink())
+    expect(w.text()).toContain('Google Calendar · Personal')
+    expect(w.find('[data-test="ical-url-display"]').exists()).toBe(false)
+    expect(w.get('[data-test="ical-sync"]').text()).toBe('Sincronizar ahora')
+    await w.get('[data-test="ical-delete"]').trigger('click')
+    expect(w.get('[data-test="ical-delete-confirm"]').text()).toContain(
+      'Dejarás de recibir los cambios de este calendario. Lo ya importado se queda.'
+    )
+  })
+
+  it('acceso perdido: el motivo y "Conectar Google Calendar" si la vinculé yo; si no, quién', async () => {
+    mockFetch()
+    const mine = await mountCard(
+      googleLink({
+        last_status: 'error',
+        last_error_code: 'google_access_lost',
+        owner: { name: 'Oscar', is_me: true, is_admin: true },
+      })
+    )
+    expect(mine.get('[data-test="ical-error"]').text()).toBe('Hemos perdido el acceso a tu Google Calendar')
+    expect(mine.find('[data-testid="google-connect-calendar"]').exists()).toBe(true)
+
+    const other = await mountCard(
+      googleLink({
+        last_status: 'error',
+        last_error_code: 'google_access_lost',
+        owner: { name: 'Ana', is_me: false, is_admin: true },
+      })
+    )
+    expect(other.get('[data-test="ical-error"]').text()).toBe(
+      'Quien lo vinculó (Ana) tiene que volver a conectar Google'
+    )
+    expect(other.find('[data-testid="google-connect-calendar"]').exists()).toBe(false)
+  })
+
+  it('calendario quitado: su motivo; dueño que ya no es admin: sin "Hacerme responsable"', async () => {
+    mockFetch()
+    const gone = await mountCard(
+      googleLink({ last_status: 'error', last_error_code: 'google_calendar_gone', sync_enabled: false })
+    )
+    expect(gone.get('[data-test="ical-error"]').text()).toBe(
+      'Este calendario ya no está disponible en Google o lo has quitado de Giras'
+    )
+    expect(gone.find('[data-test="ical-delete"]').exists()).toBe(true)
+
+    const w = await mountCard(
+      googleLink({
+        last_status: 'error',
+        last_error_code: 'owner_not_admin',
+        sync_enabled: false,
+        owner: { name: 'Ana', is_me: false, is_admin: false },
+      })
+    )
+    expect(w.get('[data-test="ical-owner-not-admin-google"]').text()).toBe(
+      'Quien vinculó este calendario ya no es administrador de la gira. Elimínalo y vincula el tuyo.'
+    )
+    expect(w.find('[data-test="ical-take-over"]').exists()).toBe(false)
+    expect(w.find('[data-test="ical-delete"]').exists()).toBe(true)
   })
 })

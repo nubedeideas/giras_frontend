@@ -196,10 +196,13 @@ const importExpected = ref<ImportExpected>('any')
 
 /** F4: el modal se abre directamente en "Vincular Google Sheets" (vuelta del OAuth). */
 const importSheets = ref(false)
+/** F5b-1: abrir en la vinculación de Google Calendar (vuelta del OAuth, `?import=google`). */
+const importGoogle = ref(false)
 
-function openImport(expected: ImportExpected, sheets = false) {
+function openImport(expected: ImportExpected, sheets = false, google = false) {
   importExpected.value = expected
   importSheets.value = sheets
+  importGoogle.value = google
   showImport.value = true
 }
 const pendingImports = ref<ImportJobListItem[]>([])
@@ -250,7 +253,9 @@ const latestCalendar = computed(() => {
   if (!job || latestSheet.value || (job.source_kind !== 'ical_sync' && !job.calendar)) return null
   const cal = job.calendar
   const n = cal ? cal.new + cal.changed + cal.cancelled : (job.activities_found ?? 0)
-  return { name: cal?.name || job.filenames[0] || t('ical.card.unnamed'), n }
+  const base = cal?.name || job.filenames[0] || t('ical.card.unnamed')
+  // F5b-1: un Google Calendar vinculado se nombra "Google Calendar · {nombre}".
+  return { name: cal?.provider === 'google' ? t('ical.card.google', { name: base }) : base, n }
 })
 
 function importFileLabel(job: ImportJobListItem): string {
@@ -266,6 +271,7 @@ function importDate(iso: string): string {
 function closeImport() {
   showImport.value = false
   importSheets.value = false
+  importGoogle.value = false
   // Un job cerrado a medias puede haber terminado ya: se refresca el aviso.
   void loadPendingImports()
 }
@@ -343,8 +349,15 @@ watch(
       applyRequestedTab()
       return
     }
-    // `import=sheets` (vuelta del OAuth de Google Sheets) lo gestiona `useImportReturn`.
-    if (importParam === 'sheets' && tab === undefined && notice === undefined) return
+    // `import=sheets|google` (vuelta del OAuth de Google Sheets o Calendar) lo gestiona
+    // `useImportReturn`.
+    if (
+      (importParam === 'sheets' || importParam === 'google') &&
+      tab === undefined &&
+      notice === undefined
+    ) {
+      return
+    }
     // Un `notice` sin `tab` también lleva a la pestaña de avisos; un `import` solo, a ninguna.
     requestedTab.value =
       typeof tab === 'string' ? tab : tab === undefined && notice !== undefined ? 'notices' : ''
@@ -362,6 +375,7 @@ useImportReturn({
     !!toursStore.activeTour?.uuid &&
     detailSettledFor.value === toursStore.activeTour.uuid,
   onSheets: () => openImport('any', true),
+  onGoogle: () => openImport('any', false, true),
 })
 </script>
 
@@ -527,6 +541,7 @@ useImportReturn({
         @retry="loadDetail(toursStore.activeTour!.uuid)"
         @saved="onDetailsSaved"
         @poster-changed="onPosterChanged"
+        @changed="refreshDetail(toursStore.activeTour?.uuid)"
       />
       <TourInsightsPanel
         v-else-if="activeTab === 'insights'"
@@ -569,6 +584,7 @@ useImportReturn({
       entry-point="tour"
       :expected="importExpected"
       :start-with-sheets="importSheets"
+      :start-with-google="importGoogle"
       @close="closeImport"
     />
   </div>

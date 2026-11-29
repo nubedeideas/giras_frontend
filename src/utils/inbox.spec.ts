@@ -654,3 +654,50 @@ describe('import_pending, ical_sync_failed e import_done con canceladas (F3)', (
     ).toBe('Importación: 2 actividades creadas · 1 cancelada')
   })
 })
+
+describe('Google Calendar vinculado (F5b-1)', () => {
+  it('import_pending con source=google: título de Google con plural y destino la revisión', () => {
+    const params = {
+      job_uuid: 'J5',
+      calendar: 'Personal',
+      new: 2,
+      changed: 1,
+      cancelled: 0,
+      source: 'google',
+    }
+    const item = inboxItem({ kind: 'import_pending', params })
+    expect(formatInboxItem(item, t).title).toBe(
+      'Hay 3 cambios de Google Calendar por revisar en Personal'
+    )
+    expect(fmt({ kind: 'import_pending', params: { ...params, new: 1, changed: 0 } }).title).toBe(
+      'Hay 1 cambio de Google Calendar por revisar en Personal'
+    )
+    expect(inboxTargetLocation(item)).toEqual({ name: 'tour-import', params: { jobUuid: 'J5' } })
+    i18n.global.locale.value = 'en'
+    expect(formatInboxItem(item, t).title).toBe('3 Google Calendar changes to review in Personal')
+  })
+
+  it('ical_sync_failed con google_access_lost y google_calendar_gone: textos propios', () => {
+    const lost = inboxItem({
+      kind: 'ical_sync_failed',
+      tour: { uuid: 'T1', name: 'Gira 2027' },
+      params: { subscription_uuid: 'L1', calendar: 'Personal', error_code: 'google_access_lost' },
+    })
+    expect(formatInboxItem(lost, t)).toEqual({
+      title: 'Un Google Calendar de Gira 2027 se ha pausado: hay que volver a conectar Google',
+      body: 'Revisa la vinculación en Ajustes › Calendarios y hojas.',
+    })
+    expect(inboxTargetLocation(lost)).toEqual({ path: '/settings', query: { tab: 'calendars' } })
+    expect(
+      fmt({
+        kind: 'ical_sync_failed',
+        tour: null,
+        params: { subscription_uuid: 'L1', error_code: 'google_calendar_gone' },
+      }).title
+    ).toBe('Un Google Calendar se ha pausado: el calendario ya no está disponible')
+    i18n.global.locale.value = 'en'
+    expect(formatInboxItem(lost, t).title).toBe(
+      'A Google Calendar in Gira 2027 was paused: Google needs to be reconnected'
+    )
+  })
+})

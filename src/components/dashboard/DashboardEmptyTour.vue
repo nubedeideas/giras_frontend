@@ -5,11 +5,9 @@ import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 
 /**
  * Gira sin actividades (F2 A5): con `canImport` (admin fuera de la demo), "Importar agenda" es la
- * acción principal y "Añadir a mano" queda como secundaria; sin él, "Añadir a mano" pasa a
- * principal.
- *
- * F5a (P-F5-4): "Conectar Google Calendar" (`connectCalendar` → `ImportCalActivitiesModal`) está
- * oculto hasta F5b, que lo sustituye por la fuente Google del importador. El evento se mantiene.
+ * acción principal y "Añadir a mano" y "Conectar Google Calendar" (`connectCalendar`: el modal
+ * Importar en la vinculación de Google, F5b-1 §4.2) quedan como secundarias; sin él, "Añadir a
+ * mano" pasa a principal.
  */
 defineProps<{ canImport?: boolean }>()
 const emit = defineEmits<{ add: []; connectCalendar: []; import: [] }>()
@@ -85,6 +83,13 @@ const { t } = useI18n()
           @click="emit('add')"
         >
           {{ t('dashboard.empty.manual') }}
+        </BtnSecondary>
+        <BtnSecondary
+          class="justify-center"
+          data-testid="empty-calendar"
+          @click="emit('connectCalendar')"
+        >
+          {{ t('dashboard.empty.connectCalendar') }}
         </BtnSecondary>
       </template>
       <BtnPrimary

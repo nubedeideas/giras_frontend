@@ -6,11 +6,8 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 
 /**
  * Cómo añadir actividades (A1-A4 de la spec F2 §4.6): a mano y, con `canImport` (admin de la gira
- * fuera de la demo), "Archivo o foto", que abre el importador.
- *
- * F5a (P-F5-4): la opción "Google Calendar" (`openImportCal` → `ImportCalActivitiesModal`) está
- * oculta hasta F5b, que la sustituye por la fuente Google del importador. El evento se mantiene
- * para que las vistas no cambien hasta entonces.
+ * fuera de la demo), "Google Calendar" (`openImportCal`: la vista abre el modal Importar en la
+ * vinculación de Google, F5b-1 §4.2) y "Archivo o foto", que abre el importador.
  */
 const props = defineProps<{ show: boolean; canImport?: boolean }>()
 const emit = defineEmits<{ close: []; openCreate: []; openImportCal: []; openImport: [] }>()
@@ -32,6 +29,7 @@ const options = computed(() => {
     { key: 'manual', title: t('activities.add.manual'), sub: t('activities.add.manualSub') },
   ]
   if (props.canImport) {
+    list.unshift({ key: 'cal', title: t('activities.add.cal'), sub: t('activities.add.calSub') })
     list.push({ key: 'file', title: t('activities.add.file'), sub: t('activities.add.fileSub') })
   }
   return list
@@ -151,7 +149,7 @@ function confirm() {
     <!-- Opciones: apiladas en móvil, 2 o 3 columnas desde `sm` -->
     <div
       class="grid grid-cols-1 gap-2 mb-5"
-      :class="canImport ? 'sm:grid-cols-2' : 'sm:grid-cols-1'"
+      :class="canImport ? 'sm:grid-cols-3' : 'sm:grid-cols-1'"
       role="radiogroup"
       :aria-label="t('activities.add.title')"
     >

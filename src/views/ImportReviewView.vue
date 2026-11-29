@@ -365,10 +365,12 @@ const calendarLink = { name: 'settings', query: { tab: 'calendars' } }
 const calendarHeader = computed(() => {
   const c = calendar.value
   if (!c) return ''
+  // F5b-1: un Google Calendar vinculado se nombra "Google Calendar · {nombre}".
+  const name = c.provider === 'google' ? t('ical.card.google', { name: c.name }) : c.name
   const counts = calendarCountsText((key, named, n) => t(key, named, n), c)
   return counts
-    ? t('importer.calendar.header', { name: c.name, counts })
-    : t('importer.calendar.headerNoCounts', { name: c.name })
+    ? t('importer.calendar.header', { name, counts })
+    : t('importer.calendar.headerNoCounts', { name })
 })
 /** F4: job de una hoja de Google vinculada (nombre, recuentos y `open_url` para quien la lee). */
 const sheet = computed(() => job.value?.sheet ?? null)

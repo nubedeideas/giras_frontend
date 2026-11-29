@@ -252,13 +252,20 @@ export const useToursStore = defineStore('tours', () => {
     return applyTourResponse(res)
   }
 
-  // ── Calendar assignment ────────────────────────────────────────────────────
+  // ── Recarga de una gira ────────────────────────────────────────────────────
 
-  async function assignCalendar(uuid: string, subscriptionId: number | null): Promise<void> {
-    const full = await api.updateTour(uuid, { default_calendar: subscriptionId })
-    const updated = toTour(full)
+  /**
+   * GET /tours/{uuid}/ y sustituye la gira en `tours`. F5b-1 (D-F5b-5): tras crear o quitar una
+   * vinculación de Google Calendar, el backend puede haber cambiado `default_calendar` (el
+   * indicador "Cal ●"); el front ya no lo manda en el PATCH.
+   */
+  async function refreshTour(uuid: string): Promise<Tour> {
+    const full = await api.getTour(uuid)
     const idx = tours.value.findIndex((t) => t.uuid === uuid)
+    // Se conserva el id de la sesión: `activeTourId` y las vistas seleccionan por él.
+    const updated = idx >= 0 ? { ...toTour(full), id: tours.value[idx].id } : toTour(full)
     if (idx >= 0) tours.value[idx] = updated
+    return updated
   }
 
   return {
@@ -277,7 +284,7 @@ export const useToursStore = defineStore('tours', () => {
     applyTourResponse,
     uploadPoster,
     deleteTour,
-    assignCalendar,
+    refreshTour,
     pauseNotifications,
     resumeNotifications,
   }

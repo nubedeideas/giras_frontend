@@ -19,7 +19,6 @@ const stubs = {
   SelectTourModal: true,
   AddActivityModal: true,
   CreateActivityModal: true,
-  ImportCalActivitiesModal: true,
 }
 
 beforeEach(() => {
@@ -103,9 +102,9 @@ describe('EventsView: importar agenda (F2 A1, A6, A7)', () => {
       template: '<div data-testid="create-modal" :data-show="String(show)" />',
     },
     ImportDropModal: {
-      props: ['show', 'tourUuid', 'entryPoint', 'expected'],
+      props: ['show', 'tourUuid', 'entryPoint', 'expected', 'startWithGoogle'],
       template:
-        '<div data-testid="import-modal" :data-show="String(show)" :data-entry="entryPoint" :data-expected="expected" />',
+        '<div data-testid="import-modal" :data-show="String(show)" :data-entry="entryPoint" :data-expected="expected" :data-google="String(startWithGoogle)" />',
     },
   }
 
@@ -140,6 +139,16 @@ describe('EventsView: importar agenda (F2 A1, A6, A7)', () => {
     w.findComponent({ name: 'AddActivityModal' }).vm.$emit('openImport')
     await flushPromises()
     expect(modal().attributes('data-show')).toBe('true')
+  })
+
+  it('F5b-1: "Google Calendar" del modal de añadir abre ImportDropModal en Google', async () => {
+    const w = await mountView()
+    w.findComponent({ name: 'AddActivityModal' }).vm.$emit('openImportCal')
+    await flushPromises()
+    const modal = w.get('[data-testid="import-modal"]')
+    expect(modal.attributes('data-show')).toBe('true')
+    expect(modal.attributes('data-google')).toBe('true')
+    expect(w.findComponent({ name: 'ImportCalActivitiesModal' }).exists()).toBe(false)
   })
 
   it('la pista del formulario cierra el formulario y abre el importador', async () => {

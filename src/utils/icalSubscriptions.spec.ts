@@ -5,6 +5,7 @@ import { icalApiError, icalSub } from '@/test/icalSubscriptions'
 import type { IcalSyncStatus } from '@/composables/useIcalSubscriptions'
 import {
   calendarCountsText,
+  googleLinkErrorKey,
   icalApiErrorKey,
   icalErrorKey,
   icalReviewBadge,
@@ -179,5 +180,45 @@ describe('calendarCountsText', () => {
       '1 new · 2 changed · 1 cancelled'
     )
     i18n.global.locale.value = 'es'
+  })
+})
+
+describe('F5b-1: errores de Google Calendar', () => {
+  const err = (code: string, status = 400, extra = {}) =>
+    new ApiError(status, icalApiError(code, status, extra))
+
+  it('last_error_code de Google con su texto en ES y EN', () => {
+    const cases: [string, string][] = [
+      ['google_access_lost', 'ical.errors.google_access_lost'],
+      ['google_calendar_gone', 'ical.errors.google_calendar_gone'],
+      ['google_unavailable', 'ical.errors.connect'],
+    ]
+    for (const [code, key] of cases) {
+      expect(icalErrorKey(code)).toBe(key)
+      expect(i18n.global.te(key, 'es')).toBe(true)
+      expect(i18n.global.te(key, 'en')).toBe(true)
+    }
+  })
+
+  it('alta de la vinculación: calendar_not_found, already_subscribed y el resto como iCal', () => {
+    expect(googleLinkErrorKey(err('calendar_not_found', 404)).key).toBe(
+      'googleLink.errors.calendar_not_found'
+    )
+    expect(googleLinkErrorKey(err('already_subscribed', 409)).key).toBe(
+      'googleLink.errors.already_subscribed'
+    )
+    expect(googleLinkErrorKey(err('tour_closed')).key).toBe('ical.errors.tour_closed')
+    expect(googleLinkErrorKey(err('too_many_subscriptions')).named).toEqual({ max: 5 })
+    expect(icalApiErrorKey(err('take_over_not_supported')).key).toBe(
+      'ical.errors.take_over_not_supported'
+    )
+    for (const key of [
+      'googleLink.errors.calendar_not_found',
+      'googleLink.errors.already_subscribed',
+      'ical.errors.take_over_not_supported',
+    ]) {
+      expect(i18n.global.te(key, 'es')).toBe(true)
+      expect(i18n.global.te(key, 'en')).toBe(true)
+    }
   })
 })

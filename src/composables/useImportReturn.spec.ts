@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useToursStore } from '@/stores/tours'
 import { adminTour } from '@/test/icalSubscriptions'
-import { sheetsReturnTo, useImportReturn } from './useImportReturn'
+import { googleCalendarReturnTo, sheetsReturnTo, useImportReturn } from './useImportReturn'
 
 beforeEach(() => {
   localStorage.clear()
@@ -23,8 +23,16 @@ describe('sheetsReturnTo', () => {
   })
 })
 
+describe('googleCalendarReturnTo (F5b-1)', () => {
+  it('añade import=google y la gira y quita los restos del OAuth', () => {
+    expect(googleCalendarReturnTo('/home?google_connect=ok&purpose=calendar', 'T1')).toBe(
+      '/home?import=google&tour=T1'
+    )
+  })
+})
+
 describe('useImportReturn', () => {
-  async function setup(path: string, ready: () => boolean) {
+  async function setup(path: string, ready: () => boolean, withGoogle = false) {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/events', component: { template: '<div />' } }],
@@ -32,15 +40,16 @@ describe('useImportReturn', () => {
     await router.push(path)
     await router.isReady()
     const onSheets = vi.fn()
+    const onGoogle = vi.fn()
     const C = defineComponent({
       setup() {
-        useImportReturn({ ready, onSheets })
+        useImportReturn(withGoogle ? { ready, onSheets, onGoogle } : { ready, onSheets })
         return () => h('div')
       },
     })
     const w = mount(C, { global: { plugins: [router] } })
     await flushPromises()
-    return { w, router, onSheets }
+    return { w, router, onSheets, onGoogle }
   }
 
   it('espera a la lista de giras, activa la de la vuelta y abre una sola vez', async () => {
@@ -75,5 +84,17 @@ describe('useImportReturn', () => {
     const { router, onSheets } = await setup('/events?import=team', () => true)
     expect(onSheets).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query.import).toBe('team')
+  })
+
+  it('F5b-1: ?import=google abre Google Calendar solo si la vista lo gestiona', async () => {
+    useToursStore().tours = [adminTour()]
+    const a = await setup('/events?import=google&tour=T1', () => true, true)
+    expect(a.onGoogle).toHaveBeenCalledOnce()
+    expect(a.onSheets).not.toHaveBeenCalled()
+    expect(a.router.currentRoute.value.query.import).toBeUndefined()
+
+    const b = await setup('/events?import=google&tour=T1', () => true)
+    expect(b.onSheets).not.toHaveBeenCalled()
+    expect(b.router.currentRoute.value.query.import).toBe('google')
   })
 })

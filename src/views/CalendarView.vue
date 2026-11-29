@@ -14,7 +14,6 @@ import DetailPane from '@/components/ui/DetailPane.vue'
 import SelectTourModal from '@/components/modals/SelectTourModal.vue'
 import AddActivityModal from '@/components/modals/AddActivityModal.vue'
 import CreateActivityModal from '@/components/modals/CreateActivityModal.vue'
-import ImportCalActivitiesModal from '@/components/modals/ImportCalActivitiesModal.vue'
 import ImportDropModal from '@/components/import/ImportDropModal.vue'
 import { useImportReturn } from '@/composables/useImportReturn'
 
@@ -30,13 +29,19 @@ const { isMobile } = useIsMobile()
 const showSelectTour = ref(false)
 const showAddModal = ref(false)
 const showCreate = ref(false)
-const showImportCal = ref(false)
 const showImport = ref(false)
 const addDate = ref<string | null>(null)
 
 const canImport = computed(
   () => toursStore.activeTour?.current_user_is_admin === true && !auth.isDemoMode
 )
+
+/** F5b-1 (§4.2): "Google Calendar" abre el modal Importar en la vinculación de Google. */
+const importGoogle = ref(false)
+function openImportGoogle() {
+  importGoogle.value = true
+  showImport.value = true
+}
 
 const importSheets = ref(false)
 useImportReturn({
@@ -45,11 +50,13 @@ useImportReturn({
     importSheets.value = true
     showImport.value = true
   },
+  onGoogle: openImportGoogle,
 })
 
 function closeImport() {
   showImport.value = false
   importSheets.value = false
+  importGoogle.value = false
 }
 
 function openImportFromCreate() {
@@ -149,7 +156,7 @@ const showMobileDetail = computed(
     :can-import="canImport"
     @close="showAddModal = false"
     @open-create="showCreate = true"
-    @open-import-cal="showImportCal = true"
+    @open-import-cal="openImportGoogle"
     @open-import="showImport = true"
   />
   <CreateActivityModal
@@ -166,10 +173,7 @@ const showMobileDetail = computed(
     entry-point="activities"
     expected="itinerary"
     :start-with-sheets="importSheets"
+    :start-with-google="importGoogle"
     @close="closeImport"
-  />
-  <ImportCalActivitiesModal
-    :show="showImportCal"
-    @close="showImportCal = false"
   />
 </template>

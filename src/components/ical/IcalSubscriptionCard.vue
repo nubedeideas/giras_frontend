@@ -6,6 +6,7 @@ import AppModal from '@/components/ui/AppModal.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import GoogleConnectCta from '@/components/settings/GoogleConnectCta.vue'
 import { useToursStore } from '@/stores/tours'
 import { useImportsStore } from '@/stores/imports'
 import { useInboxStore } from '@/stores/inbox'
@@ -21,7 +22,7 @@ import {
 } from '@/composables/useIcalSubscriptions'
 import {
   icalApiErrorKey,
-  icalErrorKey,
+  icalProblemText,
   icalReviewBadge,
   icalStatusBadge,
   pendingJobCount,
@@ -35,6 +36,10 @@ import {
 // terminada o cerrada no hay "Reanudar" (el backend respondería 400) y se explica por qué.
 // F5a: si quien la añadió ya no es administrador (`owner_not_admin`), la tarjeta lo explica y
 // ofrece "Hacerme responsable" (`take-over/`) y "Eliminar" en lugar de sincronizar o reanudar.
+// F5b-1: con `provider="google"` (Google Calendar vinculado), "Google Calendar · {nombre}" sin URL,
+// motivos de Google (acceso perdido con "Conectar Google Calendar" si la vinculé yo, calendario
+// quitado) y, si quien lo vinculó ya no es admin, solo "Eliminar": el calendario se lee con su
+// cuenta y otro admin no puede hacerse responsable (D-F5b-6).
 const props = defineProps<{ sub: IcalSubscription }>()
 const emit = defineEmits<{
   changed: [sub: IcalSubscription]
@@ -62,7 +67,18 @@ const reviewBadge = computed(() => icalReviewBadge(props.sub))
 const tourColor = computed(
   () => toursStore.tours.find((tour) => tour.uuid === props.sub.tour)?.color ?? null
 )
-const displayName = computed(() => props.sub.name || t('ical.card.unnamed'))
+const isGoogle = computed(() => props.sub.provider === 'google')
+const displayName = computed(() => {
+  const name = props.sub.name || props.sub.google_calendar?.name || t('ical.card.unnamed')
+  return isGoogle.value ? t('ical.card.google', { name }) : name
+})
+/** Google: hemos perdido el acceso y la vinculación es mía (puedo volver a conectar). */
+const canReconnectGoogle = computed(
+  () =>
+    isGoogle.value &&
+    props.sub.last_error_code === 'google_access_lost' &&
+    props.sub.owner?.is_me !== false
+)
 
 /** Sondeando el final de una sincronización lanzada desde esta tarjeta. */
 const polling = ref(false)
@@ -78,11 +94,12 @@ const canSync = computed(
 /** Pausada porque quien la añadió ya no es administrador de la gira. */
 const ownerNotAdmin = computed(() => props.sub.last_error_code === 'owner_not_admin')
 
-const errorText = computed(() =>
-  !ownerNotAdmin.value && props.sub.last_status === 'error' && props.sub.last_error_code
-    ? t(icalErrorKey(props.sub.last_error_code))
-    : ''
-)
+const errorText = computed(() => {
+  if (ownerNotAdmin.value || props.sub.last_status !== 'error') return ''
+  const p = icalProblemText(props.sub)
+  if (!p) return ''
+  return p.named ? t(p.key, p.named) : t(p.key)
+})
 
 const reviewJob = computed(() =>
   props.sub.pending_job?.status === 'ready' ? props.sub.pending_job : null
@@ -224,6 +241,7 @@ const actionClass =
           <span class="truncate">{{ sub.tour_name }}</span>
         </p>
         <p
+          v-if="!isGoogle && sub.url_display"
           class="mt-0.5 text-[13px] text-ink-2 break-all"
           data-test="ical-url-display"
         >
@@ -281,9 +299,23 @@ const actionClass =
     >
       {{ errorText }}
     </p>
+    <GoogleConnectCta
+      v-if="canReconnectGoogle"
+      compact
+      purpose="calendar"
+      return-to="/settings?tab=calendars"
+    />
+
+    <p
+      v-if="ownerNotAdmin && isGoogle"
+      class="text-[14px] text-failed-fg rounded-sm bg-failed-bg px-3 py-2"
+      data-test="ical-owner-not-admin-google"
+    >
+      {{ t('ical.card.ownerNotAdminGoogle') }}
+    </p>
 
     <div
-      v-if="ownerNotAdmin"
+      v-if="ownerNotAdmin && !isGoogle"
       class="flex flex-col items-start gap-2 rounded-sm bg-failed-bg px-3 py-2.5"
       data-test="ical-owner-not-admin"
     >
@@ -383,7 +415,7 @@ const actionClass =
         data-test="ical-delete"
         @click="confirmDelete = true; actionError = ''"
       >
-        {{ t('ical.card.delete') }}
+        {{ isGoogle ? t('settings.calendars.tourGoogle.remove') : t('ical.card.delete') }}
       </button>
     </div>
 
@@ -418,7 +450,7 @@ const actionClass =
           {{ t('ical.card.deleteTitle', { name: displayName }) }}
         </p>
         <p class="mt-2 text-[14px] text-ink-2">
-          {{ t('ical.card.deleteConfirm') }}
+          {{ isGoogle ? t('settings.calendars.tourGoogle.removeConfirm') : t('ical.card.deleteConfirm') }}
         </p>
         <p
           v-if="actionError"

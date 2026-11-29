@@ -49,7 +49,7 @@ describe('IcalSubscriptionsManager', () => {
     const w = mountManager()
     expect(w.find('[data-test="ical-manager-loading"]').exists()).toBe(true)
     await flushPromises()
-    expect(callAt(fn, 0).url).toMatch(/\/integrations\/ical-subscriptions\/$/)
+    expect(callAt(fn, 0).url).toMatch(/\/integrations\/ical-subscriptions\/\?provider=ical$/)
     expect(w.findAll('[data-test="card-stub"]').map((c) => c.text())).toEqual([
       'Gira 2027 (iCloud)',
       'Otra',
