@@ -37,10 +37,20 @@ export function getArtistDetails(id: string): Promise<ArtistDetails> {
   })
 }
 
-/** Cifra compacta según el idioma: es «47,3 M», en «47.3M». */
+/**
+ * Cifra compacta según el idioma: es «47,3 M», en «47.3M».
+ *
+ * En inglés, el sufijo depende de la versión de ICU (`en-GB` da «m»/«k» en unas y «M»/«K» en
+ * otras; el CI y el Mac no coinciden): se usa `en-US` y se fuerza la mayúscula.
+ */
 export function formatFollowers(n: number, locale = 'es'): string {
-  return new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(n)
+  if (locale === 'es') {
+    return new Intl.NumberFormat('es-ES', {
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    }).format(n)
+  }
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+    .format(n)
+    .replace(/[kmbt]$/, (s) => s.toUpperCase())
 }
