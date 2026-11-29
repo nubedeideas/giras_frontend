@@ -31,11 +31,15 @@ function activity(over: Record<string, unknown> = {}): Activity {
   } as unknown as Activity
 }
 
-function setup() {
+/** `detail`: lo que devuelve el GET del detalle al abrir; sin él, 404 (se usa el del store). */
+function setup(detail?: Activity) {
   const bodies: Record<string, unknown>[] = []
   stubFetch((url, init) => {
     if (url.pathname.endsWith('/activity-types/')) {
       return jsonResponse({ count: 0, next: null, previous: null, results: [] })
+    }
+    if (url.pathname.endsWith('/events/activities/A1/') && (init?.method ?? 'GET') === 'GET') {
+      return detail ? jsonResponse(detail) : jsonResponse({}, 404)
     }
     if (url.pathname.endsWith('/events/activities/A1/') && init?.method === 'PATCH') {
       const body = JSON.parse(String(init.body))
@@ -99,12 +103,12 @@ describe('EditActivityModal: zona horaria (F0 §4.3)', () => {
     expect(bodies[0].end_at).toBe('2026-12-01T10:15:00.000Z')
   })
 
-  it('sin tocar las horas, reenvía el mismo instante', async () => {
+  it('sin cambios no manda ningún PATCH', async () => {
     const bodies = setup()
     const w = await mountOpen(activity())
     await save(w)
-    expect(bodies[0].scheduled_at).toBe('2026-12-01T20:00:00.000Z')
-    expect(bodies[0].end_at).toBe('2026-12-01T22:30:00.000Z')
+    expect(bodies).toHaveLength(0)
+    expect(w.emitted('close')).toHaveLength(1)
   })
 
   it('actividad sin zona válida: usa la de la gira activa', async () => {
@@ -129,6 +133,7 @@ describe('EditActivityModal: zona horaria (F0 §4.3)', () => {
         end_at: '2026-12-02T04:59:59Z',
       })
     )
+    await w.get<HTMLInputElement>('input[type="date"]').setValue('2026-12-01')
     await save(w)
     expect(bodies[0]).toMatchObject({ all_day: true, timezone: 'America/Bogota', end_at: null })
     const sent = DateTime.fromISO(String(bodies[0].scheduled_at)).setZone('America/Bogota')
@@ -138,7 +143,80 @@ describe('EditActivityModal: zona horaria (F0 §4.3)', () => {
   it('el PATCH incluye la zona de la actividad también con hora', async () => {
     const bodies = setup()
     const w = await mountOpen(activity())
+    await inputs(w)[0].setValue('2026-12-01T22:00')
     await save(w)
     expect(bodies[0].timezone).toBe('Europe/Madrid')
+  })
+})
+
+describe('EditActivityModal: PATCH solo con lo cambiado (propuestas F2a)', () => {
+  function titleInput(w: Awaited<ReturnType<typeof mountOpen>>) {
+    return w.findAll<HTMLInputElement>('input').find((i) => i.attributes('type') === undefined)!
+  }
+
+  it('editar solo el título no manda horas, lugares ni zona', async () => {
+    const bodies = setup()
+    const w = await mountOpen(activity({ location_name: 'WiZink', destination_name: 'Hotel' }))
+    await titleInput(w).setValue('Concierto Madrid')
+    await save(w)
+    expect(bodies).toEqual([{ title: 'Concierto Madrid' }])
+  })
+
+  it('cambiar la hora de inicio la manda, con all_day y zona, sin tocar el fin', async () => {
+    const bodies = setup()
+    const w = await mountOpen(activity())
+    await inputs(w)[0].setValue('2026-12-01T20:30')
+    await save(w)
+    expect(bodies).toEqual([
+      { scheduled_at: '2026-12-01T19:30:00.000Z', all_day: false, timezone: 'Europe/Madrid' },
+    ])
+  })
+
+  it('notas y lugar cambiados van en el PATCH, y nada más', async () => {
+    const bodies = setup()
+    const w = await mountOpen(activity())
+    await w.get('textarea').setValue('Llevar acreditaciones')
+    const location = w.findAll<HTMLInputElement>('input[placeholder="Nombre del lugar"]')[0]
+    await location.setValue('Sala Apolo')
+    await save(w)
+    expect(bodies).toEqual([{ notes: 'Llevar acreditaciones', location_name: 'Sala Apolo' }])
+  })
+
+  it('al abrir pide el detalle y enseña la hora actual del backend', async () => {
+    // El store tiene 21:00 Madrid; el backend ya lo movió a 21:20.
+    const bodies = setup(activity({ scheduled_at: '2026-12-01T20:20:00Z' }))
+    const w = await mountOpen(activity())
+    expect(inputs(w)[0].element.value).toBe('2026-12-01T21:20')
+    await titleInput(w).setValue('Concierto Madrid')
+    await save(w)
+    expect(bodies).toEqual([{ title: 'Concierto Madrid' }])
+  })
+
+  it('el detalle refrescado no pisa lo que el usuario ya ha escrito', async () => {
+    let release: (r: Response) => void = () => {}
+    const bodies: Record<string, unknown>[] = []
+    stubFetch((url, init) => {
+      if (url.pathname.endsWith('/activity-types/')) {
+        return jsonResponse({ count: 0, next: null, previous: null, results: [] })
+      }
+      if (init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body))
+        bodies.push(body)
+        return jsonResponse({ ...activity(), ...body })
+      }
+      return new Promise<Response>((resolve) => {
+        release = resolve
+      })
+    })
+    const w = mount(EditActivityModal, {
+      props: { show: false, activity: activity() },
+      global: { plugins: [i18n] },
+    })
+    await w.setProps({ show: true })
+    await titleInput(w).setValue('Mi título')
+    release(jsonResponse(activity({ title: 'Otro', scheduled_at: '2026-12-01T20:20:00Z' })))
+    await flushPromises()
+    expect(titleInput(w).element.value).toBe('Mi título')
+    expect(inputs(w)[0].element.value).toBe('2026-12-01T21:20')
   })
 })

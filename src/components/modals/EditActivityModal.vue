@@ -7,6 +7,8 @@ import {
   type ActivityTypeListItem,
   type ActivityStatus,
   type ActivityPriority,
+  type ActivityListItem,
+  type UpdateActivityPayload,
   STATUS_LABELS,
   PRIORITY_LABELS,
 } from '@/composables/useActivities'
@@ -41,6 +43,27 @@ const destinationName = ref('')
 const notes = ref('')
 const description = ref('')
 
+/**
+ * Detalle recién pedido al abrir: el backend ajusta solo la hora de algunas actividades (traslados
+ * propuestos) y la del store puede estar vieja. `null` hasta que llega o si falla.
+ */
+const fresh = ref<Activity | null>(null)
+
+/** Valores del formulario tal y como se abrió (o se refrescó): el PATCH solo manda lo que difiere. */
+interface FormSnapshot {
+  title: string
+  status: ActivityStatus
+  priority: ActivityPriority
+  scheduledAt: string
+  endAt: string
+  allDay: boolean
+  locationName: string
+  destinationName: string
+  notes: string
+  description: string
+}
+let baseline: FormSnapshot | null = null
+
 const activityTypes = ref<ActivityTypeListItem[]>([])
 const loadingTypes = ref(false)
 const saving = ref(false)
@@ -53,7 +76,7 @@ const saveError = ref('')
  * activa; si tampoco, UTC. Sin selector de zona en edición (spec F0 §4.3).
  */
 const zone = computed(() => {
-  const own = props.activity?.timezone
+  const own = (fresh.value ?? props.activity)?.timezone
   if (isValidZone(own)) return own
   const tourZone = toursStore.activeTour?.timezone
   return isValidZone(tourZone) ? tourZone : 'UTC'
@@ -105,32 +128,182 @@ async function loadTypes() {
   }
 }
 
+function snapshotOf(act: Activity): FormSnapshot {
+  return {
+    title: act.title,
+    status: act.status,
+    priority: act.priority,
+    scheduledAt: toInputValue(act.scheduled_at),
+    endAt: toInputValue(act.end_at),
+    allDay: act.all_day,
+    locationName: act.location_name,
+    destinationName: act.destination_name,
+    notes: act.notes,
+    description: act.description,
+  }
+}
+
+function currentForm(): FormSnapshot {
+  return {
+    title: title.value,
+    status: status.value,
+    priority: priority.value,
+    scheduledAt: scheduledAt.value,
+    endAt: endAt.value,
+    allDay: allDay.value,
+    locationName: locationName.value,
+    destinationName: destinationName.value,
+    notes: notes.value,
+    description: description.value,
+  }
+}
+
+function applyForm(snap: FormSnapshot, only?: (keyof FormSnapshot)[]) {
+  const keys = only ?? (Object.keys(snap) as (keyof FormSnapshot)[])
+  for (const key of keys) {
+    switch (key) {
+      case 'title': title.value = snap.title; break
+      case 'status': status.value = snap.status; break
+      case 'priority': priority.value = snap.priority; break
+      case 'scheduledAt': scheduledAt.value = snap.scheduledAt; break
+      case 'endAt': endAt.value = snap.endAt; break
+      case 'allDay': allDay.value = snap.allDay; break
+      case 'locationName': locationName.value = snap.locationName; break
+      case 'destinationName': destinationName.value = snap.destinationName; break
+      case 'notes': notes.value = snap.notes; break
+      case 'description': description.value = snap.description; break
+    }
+  }
+}
+
 function populateForm(act: Activity) {
-  title.value = act.title
+  fresh.value = null
   activityTypeUuid.value = act.activity_type?.uuid ?? ''
   originalActivityTypeUuid.value = activityTypeUuid.value
-  status.value = act.status
-  priority.value = act.priority
-  scheduledAt.value = toInputValue(act.scheduled_at)
-  endAt.value = toInputValue(act.end_at)
-  allDay.value = act.all_day
-  locationName.value = act.location_name
-  destinationName.value = act.destination_name
-  notes.value = act.notes
-  description.value = act.description
+  baseline = snapshotOf(act)
+  applyForm(baseline)
   saveError.value = ''
+}
+
+function toListItem(act: Activity): ActivityListItem {
+  return {
+    uuid: act.uuid,
+    title: act.title,
+    scheduled_at: act.scheduled_at,
+    end_at: act.end_at,
+    timezone: act.timezone,
+    local_start_time: null,
+    status: act.status,
+    priority: act.priority,
+    all_day: act.all_day,
+    location_name: act.location_name,
+    destination_name: act.destination_name,
+    activity_type_name: act.activity_type?.name ?? '',
+    activity_type_code: act.activity_type?.code ?? '',
+    activity_type_icon: act.activity_type?.icon ?? '',
+    activity_type_color: act.activity_type?.color ?? '#64748b',
+    category: act.activity_type?.category ?? 'other',
+    ai_review: act.ai_review ?? null,
+  }
+}
+
+/** Guard de respuesta obsoleta: cerrar o cambiar de actividad invalida el GET en vuelo. */
+let freshRequest = 0
+
+/**
+ * Pide el detalle actual y refresca los campos que el usuario aún no ha tocado. Si falla, el
+ * formulario se queda con los datos del store (el PATCH parcial ya evita pisar horas).
+ */
+async function refreshActivity(uuid: string) {
+  const request = ++freshRequest
+  let act: Activity
+  try {
+    act = await api.getActivity(uuid)
+  } catch {
+    return
+  }
+  if (request !== freshRequest || !props.show || props.activity?.uuid !== uuid || !baseline) return
+  const old = baseline
+  const now = currentForm()
+  const untouched = (Object.keys(old) as (keyof FormSnapshot)[]).filter((k) => now[k] === old[k])
+  fresh.value = act
+  baseline = snapshotOf(act)
+  applyForm(baseline, untouched)
+  if (activityTypeUuid.value === originalActivityTypeUuid.value) {
+    activityTypeUuid.value = act.activity_type?.uuid ?? ''
+  }
+  originalActivityTypeUuid.value = act.activity_type?.uuid ?? ''
+  store.replaceActivity(toListItem(act))
 }
 
 watch(() => props.show, async (v) => {
   if (v && props.activity) {
     populateForm(props.activity)
+    void refreshActivity(props.activity.uuid)
     await loadTypes()
+  } else {
+    freshRequest++
   }
 })
 
 watch(() => props.activity, (act) => {
-  if (act && props.show) populateForm(act)
+  if (act && props.show) {
+    populateForm(act)
+    void refreshActivity(act.uuid)
+  }
 })
+
+/**
+ * Solo lo que el usuario ha cambiado respecto a cómo se abrió el formulario. Las horas y los
+ * lugares nunca se reenvían sin tocarlos: el backend puede haberlos ajustado después (traslados
+ * propuestos) y un PATCH con los valores viejos los devolvería atrás y avisaría al equipo de un
+ * cambio que nadie ha hecho.
+ */
+function buildPayload(): UpdateActivityPayload {
+  const base = baseline ?? currentForm()
+  const payload: UpdateActivityPayload = {}
+  const trimmed = title.value.trim()
+  if (trimmed !== base.title) payload.title = trimmed
+  // `activity_type` es de solo lectura en ActivitySerializer: el tipo se escribe con
+  // `activity_type_id`, y solo si cambió (un cambio confirma la revisión de la IA).
+  if (activityTypeUuid.value && activityTypeUuid.value !== originalActivityTypeUuid.value) {
+    payload.activity_type_id = activityTypeUuid.value
+  }
+  if (status.value !== base.status) payload.status = status.value
+  if (priority.value !== base.priority) payload.priority = priority.value
+  if (locationName.value !== base.locationName) payload.location_name = locationName.value
+  if (destinationName.value !== base.destinationName) {
+    payload.destination_name = destinationName.value
+  }
+  if (notes.value !== base.notes) payload.notes = notes.value
+  if (description.value !== base.description) payload.description = description.value
+
+  const allDayChanged = allDay.value !== base.allDay
+  const startChanged = scheduledAt.value !== base.scheduledAt
+  const endChanged = endAt.value !== base.endAt
+  if (allDayChanged || startChanged || (endChanged && !allDay.value)) {
+    // `all_day` y `timezone` acompañan siempre a las horas: sin ellos el PATCH no normaliza
+    // "todo el día" (`_normalize_all_day_dates` lee ambos de lo que llega).
+    payload.all_day = allDay.value
+    payload.timezone = zone.value
+    if (allDay.value) {
+      // Todo el día: mediodía de esa fecha en la zona (no medianoche UTC, que al oeste de UTC el
+      // backend normalizaría al día anterior). El backend fija 00:00-23:59:59 locales.
+      if (scheduledAt.value) {
+        const noon = fromInputValue(`${scheduledAt.value.slice(0, 10)}T12:00`)
+        if (noon) payload.scheduled_at = noon
+      }
+      payload.end_at = null
+    } else {
+      if (startChanged || allDayChanged) {
+        const start = fromInputValue(scheduledAt.value)
+        if (start) payload.scheduled_at = start
+      }
+      if (endChanged || allDayChanged) payload.end_at = fromInputValue(endAt.value)
+    }
+  }
+  return payload
+}
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
@@ -139,53 +312,14 @@ async function save() {
   saving.value = true
   saveError.value = ''
   try {
-    const updated = await api.updateActivity(props.activity.uuid, {
-      title: title.value.trim(),
-      // `activity_type` es de solo lectura en ActivitySerializer: el tipo se escribe con
-      // `activity_type_id`, y solo si cambió (un cambio confirma la revisión de la IA).
-      activity_type_id:
-        activityTypeUuid.value && activityTypeUuid.value !== originalActivityTypeUuid.value
-          ? activityTypeUuid.value
-          : undefined,
-      status: status.value,
-      priority: priority.value,
-      // Todo el día: mediodía de esa fecha en la zona (no medianoche UTC, que al oeste de UTC el
-      // backend normalizaría al día anterior). El backend fija 00:00-23:59:59 locales.
-      scheduled_at: allDay.value
-        ? (scheduledAt.value
-            ? (fromInputValue(`${scheduledAt.value.slice(0, 10)}T12:00`) ?? undefined)
-            : undefined)
-        : (fromInputValue(scheduledAt.value) ?? undefined),
-      end_at: allDay.value ? null : fromInputValue(endAt.value),
-      all_day: allDay.value,
-      // Sin `timezone` el PATCH normaliza "todo el día" con UTC (`_normalize_all_day_dates`).
-      timezone: zone.value,
-      location_name: locationName.value,
-      destination_name: destinationName.value,
-      notes: notes.value,
-      description: description.value,
-    })
-
-    // Refresh list item
-    store.replaceActivity({
-      uuid: updated.uuid,
-      title: updated.title,
-      scheduled_at: updated.scheduled_at,
-      end_at: updated.end_at,
-      timezone: updated.timezone,
-      local_start_time: null,
-      status: updated.status,
-      priority: updated.priority,
-      all_day: updated.all_day,
-      location_name: updated.location_name,
-      destination_name: updated.destination_name,
-      activity_type_name: updated.activity_type?.name ?? '',
-      activity_type_code: updated.activity_type?.code ?? '',
-      activity_type_icon: updated.activity_type?.icon ?? '',
-      activity_type_color: updated.activity_type?.color ?? '#64748b',
-      category: updated.activity_type?.category ?? 'other',
-      ai_review: updated.ai_review ?? null,
-    })
+    const payload = buildPayload()
+    if (Object.keys(payload).length === 0) {
+      // Nada que guardar: no se manda un PATCH vacío.
+      emit('close')
+      return
+    }
+    const updated = await api.updateActivity(props.activity.uuid, payload)
+    store.replaceActivity(toListItem(updated))
 
     // El backend puede traducir el tipo al del owner de la gira: manda el de la respuesta.
     activityTypeUuid.value = updated.activity_type?.uuid ?? ''
