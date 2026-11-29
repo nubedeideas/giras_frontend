@@ -212,10 +212,15 @@ describe('F5b-1: errores de Google Calendar', () => {
     expect(icalApiErrorKey(err('take_over_not_supported')).key).toBe(
       'ical.errors.take_over_not_supported'
     )
+    // Reanudar con el calendario de Google borrado o quitado de Giras (400 del PATCH).
+    expect(icalApiErrorKey(err('google_calendar_gone')).key).toBe(
+      'ical.errors.google_calendar_gone'
+    )
     for (const key of [
       'googleLink.errors.calendar_not_found',
       'googleLink.errors.already_subscribed',
       'ical.errors.take_over_not_supported',
+      'ical.errors.google_calendar_gone',
     ]) {
       expect(i18n.global.te(key, 'es')).toBe(true)
       expect(i18n.global.te(key, 'en')).toBe(true)

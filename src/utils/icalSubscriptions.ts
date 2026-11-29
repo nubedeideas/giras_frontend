@@ -186,6 +186,9 @@ export function icalApiErrorKey(
         return { key: 'googleLink.errors.calendar_not_found' }
       case 'take_over_not_supported':
         return { key: 'ical.errors.take_over_not_supported' }
+      // F5b-1: reanudar una vinculación cuyo calendario ya no existe o se quitó de Giras.
+      case 'google_calendar_gone':
+        return { key: 'ical.errors.google_calendar_gone' }
     }
   }
   if (e instanceof ApiError) {
