@@ -1230,6 +1230,7 @@ function onProcessed(j: ImportJob) {
                 :error="assumptionsError"
                 :sheet-job="sheetJob"
                 :warnings="job?.draft?.warnings ?? []"
+                :date-order-live="job?.date_order_live"
                 :live-order="jobTour?.date_order ?? null"
                 @patch="patchAssumptions"
               />

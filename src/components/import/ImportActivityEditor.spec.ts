@@ -79,6 +79,26 @@ describe('ImportActivityEditor', () => {
     expect((w.get('[data-test="activity-editor-notes"]').element as HTMLTextAreaElement).value).toBe('')
   })
 
+  it('F5b-1: en un show, "Lugar" se llama "Recinto" y sigue mandando location_name', async () => {
+    const label = (w: ReturnType<typeof mount>) =>
+      w.get('[data-test="activity-editor-location"]').element.parentElement?.textContent?.trim()
+    const flight = mount(ImportActivityEditor, {
+      props: { row: activityRow() },
+      global: { plugins: [i18n] },
+    })
+    expect(label(flight)).not.toBe('Recinto')
+    const w = mount(ImportActivityEditor, {
+      props: { row: activityRow({ activity_type_code: 'show', type_name: 'Show' }) },
+      global: { plugins: [i18n] },
+    })
+    expect(label(w)).toBe('Recinto')
+    await w.get('[data-test="activity-editor-location"]').setValue('Sala But')
+    await w.get('form').trigger('submit')
+    expect(w.emitted('patch')).toEqual([
+      [{ client_id: 'a1', fields: { location_name: 'Sala But' } }],
+    ])
+  })
+
   it('maxlength como el backend', () => {
     const w = mount(ImportActivityEditor, {
       props: { row: activityRow(), types: [{ code: 'flight', name: 'Vuelo', color: null }] },

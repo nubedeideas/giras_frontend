@@ -68,7 +68,7 @@ afterEach(() => {
 describe('ActivityDetail › origen (F3)', () => {
   it('etiquetas por i18n de google_calendar, ics e import_job; el resto tal cual', async () => {
     expect((await mountWith('ics')).get('[data-test="activity-source"]').text()).toBe(
-      'Calendario (.ics / iCal)'
+      'Calendario (iCal o Google)'
     )
     expect((await mountWith('import_job')).get('[data-test="activity-source"]').text()).toBe(
       'Importación'

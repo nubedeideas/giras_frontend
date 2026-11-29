@@ -362,6 +362,16 @@ export interface ImportDateOrderSaved {
   value: DateOrderSetting
 }
 
+/**
+ * F5b-1 (§3.5, D-F5b-10): orden guardado **ahora** en la gira (`Tour.date_order`) o, en jobs
+ * `sheet_sync`, en la hoja vinculada (`SheetSubscription.date_order`), leído en cada respuesta del
+ * detalle. No cambia `date_order_saved` ni el borrador.
+ */
+export interface ImportDateOrderLive {
+  scope: 'tour' | 'subscription'
+  value: DateOrderSetting
+}
+
 export type ImportTimezoneSource =
   | 'iata'
   | 'city'
@@ -444,6 +454,13 @@ export type ImportActivityIssue =
   | 'possible_duplicate'
   // F3: salida de hotel deducida del fin del evento del calendario.
   | 'checkout_inferred'
+  // F5a: fecha tomada de la celda de fecha de la hoja (informativo).
+  | 'date_from_cell'
+  // F5b-1 (§3.4): prueba, montaje o desmontaje sin lugar que hereda el recinto del show del mismo
+  // día y ciudad (`metadata.venue_name`); informativo.
+  | 'venue_from_show'
+  // F5b-1 (§3.5): fila sin fecha que toma la de la fila anterior del grupo (−0,1, a revisar).
+  | 'date_from_previous_row'
 
 export type ImportActivityMatchStatus =
   | 'new'
@@ -470,6 +487,8 @@ export type ImportActivityDateSource =
   | 'gsheet'
   // F5a: fecha tomada de la celda de fecha de la hoja (issue `date_from_cell`).
   | 'cell'
+  // F5b-1: fecha de la fila anterior del grupo (issue `date_from_previous_row`).
+  | 'previous_row'
 
 /** Campos que cambiaron en el calendario respecto a la actividad importada (F3). */
 export type ImportActivityChangedField = 'scheduled_at' | 'end_at' | 'title' | 'location_name'
@@ -536,6 +555,12 @@ export interface ImportActivityMetadata {
   confirmation_number?: string
   check_in_time?: string
   check_out_time?: string
+  /**
+   * F5b-1 (§3.4): recinto del show (sigue a `location_name`) y su ciudad; también en prueba,
+   * montaje y desmontaje que lo heredan (issue `venue_from_show`).
+   */
+  venue_name?: string
+  venue_city?: string
   [key: string]: unknown
 }
 
@@ -803,6 +828,11 @@ export interface ImportJob extends ImportJobListItem {
   error_message: string
   purged_at: string | null
   documents: ImportJobDocument[]
+  /**
+   * F5b-1: orden de fechas vivo de la gira o de la hoja; `null` si la hoja vinculada ya no existe.
+   * Opcional hasta que lo despliegue el backend (sin él, la barra usa el de la gira del store).
+   */
+  date_order_live?: ImportDateOrderLive | null
 }
 
 /** Campos editables de una fila de equipo (`PATCH draft/`, §3.4.6). */

@@ -2,6 +2,8 @@
 // Editor de una fila de actividad (F2 §4.3): tipo, título, fecha, horas, todo el día, zona, lugar,
 // destino; vuelo (número y localizador), hotel (nombre y confirmación) y notas. Solo manda los
 // campos cambiados, en un único PATCH. En móvil va dentro de `MobileDetailOverlay` (la vista).
+// F5b-1 §4.3: en un show, "Lugar" se llama "Recinto" (el backend copia `location_name` a
+// `metadata.venue_name`); no hay campo aparte.
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
@@ -94,6 +96,7 @@ watch(
 )
 
 const isFlight = computed(() => form.activity_type_code === 'flight')
+const isShow = computed(() => form.activity_type_code === 'show')
 const isHotel = computed(() => ['hotel_checkin', 'hotel_checkout'].includes(form.activity_type_code))
 
 const changed = computed<Partial<ImportActivityFields>>(() => {
@@ -261,7 +264,7 @@ const LABEL = 'flex flex-col gap-1 text-[13px] font-medium text-ink-2'
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <label :class="LABEL">
-        {{ t('importer.activities.editor.locationName') }}
+        {{ isShow ? t('importer.editor.venue') : t('importer.activities.editor.locationName') }}
         <input
           v-model="form.location_name"
           type="text"

@@ -1363,6 +1363,7 @@ export default {
         'Google will ask you to allow Giras to read your contacts. We only import them when you decide to, and you choose which ones to add to your crew.',
       sheets:
         "Google will ask your permission for Giras to access only the Drive files you choose with Giras. Then you pick the sheet in Google's picker: we only read it, never change it, and we can't see the rest of your files.",
+      timeLimit: 'You have 10 minutes to finish in Google.',
     },
     missing: {
       calendar: 'To use this feature, connect Google Calendar.',
@@ -1393,7 +1394,8 @@ export default {
     errors: {
       google_account_mismatch: 'Connect the same Google account you use to sign in to Giras.',
       google_account_in_use: 'That Google account is already linked to another Giras user.',
-      state_expired: 'The authorization has expired. Please try again.',
+      state_expired:
+        'The authorization expired (you have 10 minutes to complete it). Please try again.',
       invalid_state: 'The authorization is not valid. Please try again.',
       state_used: 'This authorization has already been used. Please try again.',
       state_user_mismatch: 'The authorization belongs to another session. Please try again.',
@@ -1420,6 +1422,8 @@ export default {
       wait: 'One moment…',
       errorTitle: "Couldn't complete",
       stateMismatch: "The authorization session doesn't match. Please try again.",
+      expired:
+        'More than 10 minutes have passed since you started authorizing. Please try again.',
       denied: 'Access denied. You can close this window and try again.',
       noCode: 'No authorization code was received from Google.',
       loginError: 'Error signing in with Google',
@@ -2959,6 +2963,7 @@ export default {
     },
     editor: {
       title: 'Edit person',
+      venue: 'Venue',
       empty: 'Pick a row to review or edit it.',
       firstName: 'First name',
       lastName: 'Last name',
@@ -3321,6 +3326,7 @@ export default {
       rememberDisabledYmd: "yyyy-mm-dd dates aren't ambiguous: no need to remember it",
       contradicted: "Some dates in {document} don't fit {order}",
       tourChanged: 'The tour now reads dates as {order}',
+      sheetChanged: 'The sheet now reads dates as {order}',
       applyHere: 'Apply to this review',
     },
     activities: {
@@ -3487,6 +3493,8 @@ export default {
       in_past: 'Already past: no reminders',
       checkout_inferred: 'Check-out taken from the event end',
       date_from_cell: 'Date taken from the cell',
+      venue_from_show: 'Show venue: {venue}',
+      date_from_previous_row: 'Date from the row above',
     },
     tzSource: {
       iata: 'From the airport',
@@ -3590,7 +3598,7 @@ export default {
     source: {
       label: 'Source',
       google_calendar: 'Google Calendar',
-      ics: 'Calendar (.ics / iCal)',
+      ics: 'Calendar (iCal or Google)',
       import_job: 'Import',
       gsheet: 'Google Sheet',
     },
