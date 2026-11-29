@@ -9,6 +9,7 @@ import { useToursStore } from '@/stores/tours'
 import { useActivitiesStore } from '@/stores/activities'
 import { jsonResponse } from '@/test/http'
 import { notice } from '@/test/notices'
+import { proposal } from '@/test/activityProposals'
 import DashboardView from './DashboardView.vue'
 
 const TOUR = 'T1'
@@ -115,6 +116,7 @@ type Handler = () => Response
 type Routes = Record<string, Handler>
 
 const ROUTES: Routes = {
+  '/events/activity-proposals/': () => jsonResponse(page([])),
   'ai_review=pending': () => jsonResponse(page([])),
   '/events/activities/': () => jsonResponse(page([ACTIVITY])),
   '/subscription/usage/': () => jsonResponse(USAGE),
@@ -413,6 +415,7 @@ describe('DashboardView', () => {
     expect(calls('/notifications/notices/')).toHaveLength(0)
     expect(calls('ai_review=pending')).toHaveLength(0)
     expect(calls('/notifications/recipient-overrides/')).toHaveLength(0)
+    expect(calls('/events/activity-proposals/')).toHaveLength(0)
     expect(calls('/subscription/usage/')).toHaveLength(1)
     expect(w.find('[data-testid="dashboard-pending"] [data-testid="block-empty"]').exists()).toBe(
       true
@@ -546,5 +549,45 @@ describe('DashboardView', () => {
     )
     expect(del).toHaveLength(1)
     expect(calls('/notifications/inbox/?')).toHaveLength(2)
+  })
+})
+
+describe('DashboardView: bloque «Propuestas de Giras» (fase 2b)', () => {
+  it('va tras «Por resolver» y desplaza el orden móvil del resto de bloques', async () => {
+    setupFetch({ '/events/activity-proposals/': () => jsonResponse(page([proposal()])) })
+    setupStores()
+    const w = await mountView()
+    const ids = w
+      .findAll('[data-testid^="dashboard-"]')
+      .map((el) => el.attributes('data-testid'))
+      .filter((id) => /^dashboard-(pending|proposals|upcoming|sends|plan|inbox)$/.test(id!))
+    expect(ids).toEqual([
+      'dashboard-pending',
+      'dashboard-proposals',
+      'dashboard-upcoming',
+      'dashboard-sends',
+      'dashboard-plan',
+      'dashboard-inbox',
+    ])
+    const order = (id: string) =>
+      (w.get(`[data-testid="dashboard-${id}"]`).classes().find((c) => /^order-\d$/.test(c)) ?? '')
+    expect(['pending', 'proposals', 'upcoming', 'inbox', 'sends', 'plan'].map(order)).toEqual([
+      'order-1',
+      'order-2',
+      'order-3',
+      'order-4',
+      'order-5',
+      'order-6',
+    ])
+    expect(w.get('[data-testid="dashboard-proposals"]').classes()).toContain('md:col-span-2')
+    expect(calls('/events/activity-proposals/')).toHaveLength(1)
+  })
+
+  it('sin propuestas el bloque no se pinta', async () => {
+    setupFetch()
+    setupStores()
+    const w = await mountView()
+    expect(calls('/events/activity-proposals/')).toHaveLength(1)
+    expect(w.find('[data-testid="dashboard-proposals"]').exists()).toBe(false)
   })
 })

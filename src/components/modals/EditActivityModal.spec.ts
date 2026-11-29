@@ -6,6 +6,9 @@ import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { stubFetch } from '@/test/reminders'
 import { useToursStore } from '@/stores/tours'
+import { useActivitiesStore } from '@/stores/activities'
+import { useActivityProposalsStore } from '@/stores/activityProposals'
+import { page } from '@/test/activityProposals'
 import type { Activity } from '@/composables/useActivities'
 import type { Tour } from '@/types'
 import EditActivityModal from './EditActivityModal.vue'
@@ -63,6 +66,10 @@ async function mountOpen(act: Activity) {
 
 function inputs(w: Awaited<ReturnType<typeof mountOpen>>) {
   return w.findAll<HTMLInputElement>('input[type="datetime-local"]')
+}
+
+function titleInput(w: Awaited<ReturnType<typeof mountOpen>>) {
+  return w.findAll<HTMLInputElement>('input').find((i) => i.attributes('type') === undefined)!
 }
 
 async function save(w: Awaited<ReturnType<typeof mountOpen>>) {
@@ -150,10 +157,6 @@ describe('EditActivityModal: zona horaria (F0 §4.3)', () => {
 })
 
 describe('EditActivityModal: PATCH solo con lo cambiado (propuestas F2a)', () => {
-  function titleInput(w: Awaited<ReturnType<typeof mountOpen>>) {
-    return w.findAll<HTMLInputElement>('input').find((i) => i.attributes('type') === undefined)!
-  }
-
   it('editar solo el título no manda horas, lugares ni zona', async () => {
     const bodies = setup()
     const w = await mountOpen(activity({ location_name: 'WiZink', destination_name: 'Hotel' }))
@@ -218,5 +221,38 @@ describe('EditActivityModal: PATCH solo con lo cambiado (propuestas F2a)', () =>
     await flushPromises()
     expect(titleInput(w).element.value).toBe('Mi título')
     expect(inputs(w)[0].element.value).toBe('2026-12-01T21:20')
+  })
+})
+
+describe('EditActivityModal: propuestas (fase 2b)', () => {
+  it('abrir no recarga las propuestas; guardar sí', async () => {
+    const tours = useToursStore()
+    tours.tours = [{ id: 1, uuid: 'T1', name: 'Gira', timezone: 'Europe/Madrid' } as Tour]
+    tours.setActiveTourByUuid('T1')
+    const fn = stubFetch((url, init) => {
+      if (url.pathname === '/api/events/activity-proposals/') return jsonResponse(page([]))
+      if (url.pathname.endsWith('/activity-types/')) return jsonResponse(page([]))
+      if (url.pathname.endsWith('/events/activities/A1/') && init?.method === 'PATCH') {
+        return jsonResponse({ ...activity(), ...JSON.parse(String(init.body)) })
+      }
+      return jsonResponse(activity({ title: 'Del backend' }))
+    })
+    const proposalsCalls = () =>
+      fn.mock.calls.filter(
+        ([u]) => new URL(String(u)).pathname === '/api/events/activity-proposals/'
+      )
+    const activities = useActivitiesStore()
+    activities.activities = [{ uuid: 'A1', title: 'Concierto' } as never]
+    await useActivityProposalsStore().load('T1')
+    expect(proposalsCalls()).toHaveLength(1)
+
+    const w = await mountOpen(activity())
+    // El GET del detalle sincroniza la fila, sin pedir propuestas.
+    expect(activities.activities[0].title).toBe('Del backend')
+    expect(proposalsCalls()).toHaveLength(1)
+
+    await titleInput(w).setValue('Nuevo título')
+    await save(w)
+    expect(proposalsCalls()).toHaveLength(2)
   })
 })

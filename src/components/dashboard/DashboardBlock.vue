@@ -14,8 +14,10 @@ withDefaults(
     empty?: boolean
     /** Texto del error; por defecto, `dashboard.loadError`. */
     errorText?: string
+    /** Filas del esqueleto de carga. */
+    skeletonRows?: number
   }>(),
-  { count: null, loading: false, error: false, empty: false, errorText: '' }
+  { count: null, loading: false, error: false, empty: false, errorText: '', skeletonRows: 3 }
 )
 const emit = defineEmits<{ retry: [] }>()
 
@@ -45,7 +47,7 @@ const { t } = useI18n()
       aria-busy="true"
     >
       <div
-        v-for="i in 3"
+        v-for="i in skeletonRows"
         :key="i"
         class="h-[44px] rounded-lg bg-bg-4 animate-pulse motion-reduce:animate-none"
       />

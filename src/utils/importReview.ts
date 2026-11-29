@@ -15,6 +15,7 @@
 import { DateTime } from 'luxon'
 import { ApiError } from '@/utils/apiClient'
 import { apiErrorCodes } from '@/utils/notificationErrors'
+import { proposalReasonKey } from '@/utils/proposalReason'
 import type { ActivityType } from '@/composables/useActivityTypes'
 import {
   IMPORT_REEXTRACT_SOURCE_KINDS,
@@ -623,14 +624,7 @@ export function proposalReason(
 ): { key: string; params: Record<string, string> } | null {
   const p = r.proposal
   if (!p?.reason_code) return null
-  const params = {
-    time: p.reason_params?.time ?? '',
-    airport: p.reason_params?.airport ?? '',
-    title: p.reason_params?.title ?? '',
-  }
-  const withAirport = ['flight_arrival', 'no_hotel_after_arrival', 'flight_departure']
-  const suffix = withAirport.includes(p.reason_code) && !params.airport ? 'NoAirport' : ''
-  return { key: `importer.proposals.reason.${p.reason_code}${suffix}`, params }
+  return proposalReasonKey(p.reason_code, p.reason_params)
 }
 
 /** Máximo de filas por `PATCH draft/` (`MAX_PATCH_ROWS` del backend). */

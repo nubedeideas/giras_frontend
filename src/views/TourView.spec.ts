@@ -22,6 +22,10 @@ const stubs = {
   TourSelectPrompt: true,
   CrewPortalPanel: { template: '<div data-testid="crew-panel" />' },
   TourRemindersPanel: { template: '<div data-testid="reminders-panel" />' },
+  TourProposalsPanel: {
+    props: ['tourUuid', 'isAdmin', 'timezone'],
+    template: '<div data-testid="proposals-panel" :data-tour="tourUuid" :data-tz="timezone" />',
+  },
 }
 
 function setup(detail: Record<string, unknown>, ownerEmail = 'owner@x.es') {
@@ -672,5 +676,29 @@ describe('TourView: pestaña Datos', () => {
     tours.setActiveTour(2)
     await flushPromises()
     expect(w.get('[data-testid="details"]').attributes('data-editing')).toBe('false')
+  })
+})
+
+describe('TourView: propuestas de actividades (fase 2b)', () => {
+  it('el panel va en «Datos», encima de los datos, solo para admins', async () => {
+    setup({ current_user_is_admin: true })
+    const w = await mountView()
+    await flushPromises()
+    const panel = w.get('[data-testid="proposals-panel"]')
+    expect(panel.attributes('data-tour')).toBe('T1')
+    expect(panel.attributes('data-tz')).toBe('Europe/Madrid')
+    const html = w.html()
+    expect(html.indexOf('proposals-panel')).toBeLessThan(html.indexOf('data-testid="details"'))
+
+    await w.findAll('button').find((b) => b.text() === 'Documentos')!.trigger('click')
+    expect(w.find('[data-testid="proposals-panel"]').exists()).toBe(false)
+  })
+
+  it('un no admin no ve el panel', async () => {
+    setup({ current_user_is_admin: false })
+    const w = await mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="details"]').exists()).toBe(true)
+    expect(w.find('[data-testid="proposals-panel"]').exists()).toBe(false)
   })
 })

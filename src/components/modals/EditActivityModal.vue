@@ -233,7 +233,8 @@ async function refreshActivity(uuid: string) {
     activityTypeUuid.value = act.activity_type?.uuid ?? ''
   }
   originalActivityTypeUuid.value = act.activity_type?.uuid ?? ''
-  store.replaceActivity(toListItem(act))
+  // Solo lectura: sincroniza la fila sin recargar las propuestas (eso es para los guardados).
+  store.syncActivity(toListItem(act))
 }
 
 watch(() => props.show, async (v) => {

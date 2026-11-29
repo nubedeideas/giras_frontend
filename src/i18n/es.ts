@@ -3706,6 +3706,42 @@ export default {
     },
   },
 
+  // ─── Propuestas de actividades fuera del importador (fase 2b) ───
+  activityProposals: {
+    title: 'Propuestas de Giras',
+    help: 'Las hemos deducido de los vuelos, pruebas y shows que has añadido. Acepta las que te sirvan.',
+    accept: 'Aceptar',
+    edit: {
+      title: 'Revisar propuesta',
+      date: 'Fecha',
+      start: 'Inicio',
+      end: 'Fin',
+      name: 'Título',
+      origin: 'Origen',
+      destination: 'Destino',
+      hotel: 'Hotel',
+      hotelPlaceholder: 'Nombre del hotel',
+      zoneHint: 'Hora de {zone}',
+      submit: 'Crear actividad',
+      cancel: 'Cancelar',
+    },
+    discard: 'Descartar',
+    editAction: 'Editar',
+    needsHotel: 'Escribe el hotel para crear el check-in.',
+    loadError: 'No hemos podido cargar las propuestas.',
+    retry: 'Reintentar',
+    actionError: 'No hemos podido guardar el cambio. Inténtalo de nuevo.',
+    stale: 'Esta propuesta había cambiado o ya estaba revisada. Hemos actualizado la lista: revísala de nuevo.',
+    created: 'Hemos creado «{title}».',
+    saving: 'Guardando…',
+    errors: {
+      hotel_name_required: 'Escribe el hotel.',
+      scheduled_in_past: 'Esa hora ya ha pasado: elige otra.',
+      invalid_end: 'El fin tiene que ser posterior al inicio.',
+      activity_type_unavailable: 'Este tipo de actividad ya no está activo en la gira.',
+      invalid_metadata: 'Faltan datos o no son válidos para este tipo de actividad. Revisa la propuesta.',
+    },
+  },
   activities: {
     add: {
       title: 'Añadir actividad',

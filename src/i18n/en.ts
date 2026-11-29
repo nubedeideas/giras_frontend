@@ -3682,6 +3682,42 @@ export default {
     },
   },
 
+  // ─── Activity proposals outside the importer (phase 2b) ───
+  activityProposals: {
+    title: 'Suggested by Giras',
+    help: 'We worked these out from the flights, soundchecks and shows you added. Accept the ones you need.',
+    accept: 'Accept',
+    edit: {
+      title: 'Review suggestion',
+      date: 'Date',
+      start: 'Start',
+      end: 'End',
+      name: 'Title',
+      origin: 'From',
+      destination: 'To',
+      hotel: 'Hotel',
+      hotelPlaceholder: 'Hotel name',
+      zoneHint: '{zone} time',
+      submit: 'Create activity',
+      cancel: 'Cancel',
+    },
+    discard: 'Discard',
+    editAction: 'Edit',
+    needsHotel: 'Type the hotel to create the check-in.',
+    loadError: "We couldn't load the suggestions.",
+    retry: 'Try again',
+    actionError: "We couldn't save the change. Please try again.",
+    stale: "This suggestion had changed or was already reviewed. We've refreshed the list, so check it again.",
+    created: 'We\'ve created "{title}".',
+    saving: 'Saving…',
+    errors: {
+      hotel_name_required: 'Type the hotel.',
+      scheduled_in_past: 'That time has already passed: pick another.',
+      invalid_end: 'The end must be after the start.',
+      activity_type_unavailable: 'This activity type is no longer active in the tour.',
+      invalid_metadata: 'Some details are missing or not valid for this activity type. Check the suggestion.',
+    },
+  },
   activities: {
     add: {
       title: 'Add activity',
