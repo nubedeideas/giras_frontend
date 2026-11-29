@@ -3254,6 +3254,8 @@ export default {
       low: 'Low',
     },
     issues: {
+      phone_maybe_document:
+        'This number looks like a passport or ID number, not a phone. Check it or delete it.',
       phone_missing: "No phone: won't get WhatsApp",
       phone_invalid: "The phone doesn't look valid",
       phone_not_mobile: "Looks like a landline: WhatsApp won't reach it",

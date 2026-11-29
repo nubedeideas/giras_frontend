@@ -113,6 +113,9 @@ export type ImportJobErrorCode =
 
 /** Issues de una fila del equipo (§3.4.6, §3.4.5). */
 export type ImportRowIssue =
+  // Fix de pasaportes (§3.3): el "teléfono" puede ser un pasaporte o documento; bloquea hasta
+  // que se edite el teléfono, se borre, se omita la fila o se dé por buena.
+  | 'phone_maybe_document'
   | 'phone_invalid'
   | 'phone_missing'
   | 'phone_not_mobile'

@@ -3277,6 +3277,8 @@ export default {
       low: 'Baja',
     },
     issues: {
+      phone_maybe_document:
+        'Este número parece de un pasaporte o documento, no un teléfono. Revísalo o bórralo.',
       phone_missing: 'Sin teléfono: no recibirá WhatsApp',
       phone_invalid: 'El teléfono no parece válido',
       phone_not_mobile: 'Parece un fijo: WhatsApp no le llegará',
