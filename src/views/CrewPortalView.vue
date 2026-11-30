@@ -227,12 +227,22 @@ function dotColor(a: CrewActivity): string {
           data-testid="crew-day"
           class="mb-4"
         >
-          <h3
-            class="text-[15px] font-semibold mb-2 capitalize"
-            :class="day.is_today ? 'text-olive' : 'text-ink'"
-          >
-            <span v-if="day.is_today">{{ t('crewPortal.today') }} · </span>{{ dayLabel(day.date, locale) }}
-          </h3>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3
+              class="text-[15px] font-semibold capitalize"
+              :class="day.is_today ? 'text-olive' : 'text-ink'"
+            >
+              <span v-if="day.is_today">{{ t('crewPortal.today') }} · </span>{{ dayLabel(day.date, locale) }}
+            </h3>
+            <RouterLink
+              v-if="day.activities.length"
+              data-testid="crew-view-day"
+              :to="{ name: 'crew-day', params: { token, date: day.date } }"
+              class="flex-shrink-0 inline-flex items-center min-h-[44px] lg:min-h-0 px-1 text-[14px] text-olive font-medium no-underline"
+            >
+              {{ t('crewPortal.viewDay') }} →
+            </RouterLink>
+          </div>
 
           <p
             v-if="!day.activities.length"

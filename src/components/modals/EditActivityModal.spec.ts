@@ -3,9 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { DateTime } from 'luxon'
 import i18n from '@/i18n'
+import es from '@/i18n/es'
 import { jsonResponse } from '@/test/http'
 import { stubFetch } from '@/test/reminders'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore } from '@/stores/auth'
 import { useActivitiesStore } from '@/stores/activities'
 import { useActivityProposalsStore } from '@/stores/activityProposals'
 import { page } from '@/test/activityProposals'
@@ -254,5 +256,196 @@ describe('EditActivityModal: propuestas (fase 2b)', () => {
     await titleInput(w).setValue('Nuevo título')
     await save(w)
     expect(proposalsCalls()).toHaveLength(2)
+  })
+})
+
+describe('EditActivityModal: participantes del day sheet', () => {
+  function attendee(uuid: string, show = false) {
+    return {
+      contact: { uuid, display_name: `Persona ${uuid}`, role_label: '', has_phone: true },
+      in_tour: true,
+      show_in_day_sheet: show,
+    }
+  }
+
+  function adminTour(isAdmin = true) {
+    const tours = useToursStore()
+    tours.tours = [
+      {
+        id: 1,
+        uuid: 'T1',
+        name: 'Gira',
+        timezone: 'Europe/Madrid',
+        current_user_is_admin: isAdmin,
+      } as Tour,
+    ]
+    tours.setActiveTourByUuid('T1')
+  }
+
+  /**
+   * `putStatus`: estados del PUT en orden (200 por defecto). `patchEcho`: cómo devuelve el
+   * backend lo enviado en el PATCH (por defecto, tal cual).
+   */
+  function setupWithAttendees(
+    putStatus: number[] = [],
+    base: Activity = activity(),
+    patchEcho: (body: Record<string, unknown>) => Record<string, unknown> = (b) => b
+  ) {
+    const log: string[] = []
+    const puts: unknown[] = []
+    const fn = stubFetch((url, init) => {
+      const method = init?.method ?? 'GET'
+      if (url.pathname.endsWith('/activity-types/')) return jsonResponse(page([]))
+      if (url.pathname === '/api/events/activities/A1/attendees/') {
+        if (method === 'PUT') {
+          log.push('PUT')
+          const body = JSON.parse(String(init!.body)) as { attendees: { contact_uuid: string }[] }
+          puts.push(body)
+          const status = putStatus.shift() ?? 200
+          if (status !== 200) {
+            return jsonResponse(
+              {
+                success: false,
+                error: { message: 'x', details: { code: ['contact_not_in_tour'] } },
+              },
+              status
+            )
+          }
+          return jsonResponse({ attendees: body.attendees.map((e) => attendee(e.contact_uuid)) })
+        }
+        return jsonResponse({ attendees: [attendee('c1')] })
+      }
+      if (url.pathname === '/api/contacts/') return jsonResponse(page([]))
+      if (url.pathname.endsWith('/events/activities/A1/') && method === 'PATCH') {
+        log.push('PATCH')
+        return jsonResponse({ ...base, ...patchEcho(JSON.parse(String(init!.body))) })
+      }
+      if (url.pathname.endsWith('/events/activities/A1/')) return jsonResponse({}, 404)
+      return jsonResponse({}, 404)
+    })
+    return { fn, log, puts }
+  }
+
+  it('sin canManageCrew no hay sección ni llamadas de participantes', async () => {
+    adminTour(false)
+    const { fn } = setupWithAttendees()
+    const w = await mountOpen(activity())
+    expect(w.find('[data-testid="edit-activity-participants"]').exists()).toBe(false)
+    const paths = fn.mock.calls.map(([u]) => new URL(String(u)).pathname)
+    expect(paths.some((p) => p.includes('/attendees/') || p === '/api/contacts/')).toBe(false)
+  })
+
+  it('sin cambios en participantes ni campos: ni PATCH ni PUT', async () => {
+    adminTour()
+    const { log } = setupWithAttendees()
+    const w = await mountOpen(activity())
+    expect(w.find('[data-testid="edit-activity-participants"]').exists()).toBe(true)
+    await save(w)
+    expect(log).toEqual([])
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('PATCH y después PUT con solo la marca cambiada', async () => {
+    adminTour()
+    const { log, puts } = setupWithAttendees()
+    const w = await mountOpen(activity())
+    await titleInput(w).setValue('Concierto Madrid')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT'])
+    expect(puts).toEqual([{ attendees: [{ contact_uuid: 'c1', show_in_day_sheet: true }] }])
+    expect(w.emitted('saved')).toHaveLength(1)
+    expect(w.emitted('attendeesSaved')).toHaveLength(1)
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('solo quitar un participante manda el PUT sin PATCH', async () => {
+    adminTour()
+    const { log, puts } = setupWithAttendees()
+    const w = await mountOpen(activity())
+    await w.get('[data-testid="participant-remove"]').trigger('click')
+    await save(w)
+    expect(log).toEqual(['PUT'])
+    expect(puts).toEqual([{ attendees: [] }])
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('si el PUT falla, sigue abierto con el error mapeado y no repite el PATCH', async () => {
+    adminTour()
+    const { log } = setupWithAttendees([400])
+    const w = await mountOpen(activity())
+    await titleInput(w).setValue('Concierto Madrid')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT'])
+    expect(w.emitted('close')).toBeUndefined()
+    // El PATCH sí se aplicó: el detalle se actualiza aunque el modal siga abierto.
+    expect(w.emitted('saved')).toHaveLength(1)
+    const p = es.activityForm.participants
+    expect(w.text()).toContain(`${p.saveError} ${p.notInTour}`)
+    expect(w.text()).not.toContain('contact_not_in_tour')
+
+    // Reintento: el PATCH ya está aplicado; solo va el PUT.
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'PUT'])
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('notas con salto final: el formulario se alinea y el reintento no repite el PATCH', async () => {
+    adminTour()
+    const { log } = setupWithAttendees([400], activity(), (b) =>
+      typeof b.notes === 'string' ? { ...b, notes: b.notes.trim() } : b
+    )
+    const w = await mountOpen(activity())
+    await w.get('textarea').setValue('Llevar pases\n')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT'])
+    expect(w.get<HTMLTextAreaElement>('textarea').element.value).toBe('Llevar pases')
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'PUT'])
+  })
+
+  it('todo el día: el reintento tras fallar el PUT no repite el PATCH', async () => {
+    adminTour()
+    const allDay = activity({
+      all_day: true,
+      scheduled_at: '2026-12-01T05:00:00Z',
+      end_at: '2026-12-02T04:59:59Z',
+      timezone: 'America/Bogota',
+    })
+    const { log } = setupWithAttendees([400], allDay)
+    const w = await mountOpen(allDay)
+    await w.get<HTMLInputElement>('input[type="date"]').setValue('2026-12-01')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT'])
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'PUT'])
+  })
+
+  it('sin PATCH, si falla el PUT no dice que se guardó la actividad', async () => {
+    adminTour()
+    setupWithAttendees([500])
+    const w = await mountOpen(activity())
+    await w.get('[data-testid="participant-remove"]').trigger('click')
+    await save(w)
+    const p = es.activityForm.participants
+    expect(w.text()).toContain(p.saveErrorOnly)
+    expect(w.text()).not.toContain(p.saveError)
+    expect(w.emitted('saved')).toBeUndefined()
+    expect(w.emitted('close')).toBeUndefined()
+  })
+
+  it('canManageCrew: is_staff sí, solo is_superuser no (IsTourAdminOrStaff)', async () => {
+    adminTour(false)
+    setupWithAttendees()
+    const auth = useAuthStore()
+    auth.user = { email: 'x@x.es', is_staff: false, is_superuser: true } as never
+    let w = await mountOpen(activity())
+    expect(w.find('[data-testid="edit-activity-participants"]').exists()).toBe(false)
+    auth.user = { email: 'x@x.es', is_staff: true, is_superuser: false } as never
+    w = await mountOpen(activity())
+    expect(w.find('[data-testid="edit-activity-participants"]').exists()).toBe(true)
   })
 })

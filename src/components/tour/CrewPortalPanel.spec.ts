@@ -49,6 +49,7 @@ function setupFetch(
     const url = String(input)
     const custom = extra(url, init)
     if (custom) return custom
+    if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
     if (url.endsWith('/tours/T1/') && init?.method === 'PATCH') {
       Object.assign(tour, JSON.parse(String(init.body)))
       return jsonResponse(tour)
@@ -262,6 +263,7 @@ describe('CrewPortalPanel', () => {
     let resolveT1: (r: Response) => void = () => {}
     const fn = vi.fn<typeof fetch>(async (input) => {
       const url = String(input)
+      if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
       if (url.includes('/tours/T1/crew-links/')) return new Promise<Response>((r) => (resolveT1 = r))
       if (url.includes('/tours/T2/crew-links/')) {
         return jsonResponse({ count: 1, next: null, previous: null, results: [row('x2', 'none', null)] })
@@ -285,6 +287,7 @@ describe('CrewPortalPanel', () => {
   it('al cambiar de gira no se ven las filas anteriores mientras carga', async () => {
     const fn = vi.fn<typeof fetch>(async (input) => {
       const url = String(input)
+      if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
       if (url.includes('/tours/T2/crew-links/')) return new Promise<Response>(() => {})
       if (url.includes('/crew-links/')) {
         return jsonResponse({ count: 1, next: null, previous: null, results: [row('x1', 'active', link(URL_A))] })

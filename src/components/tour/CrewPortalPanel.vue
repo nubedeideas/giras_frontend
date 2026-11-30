@@ -6,6 +6,7 @@ import Pill from '@/components/ui/Pill.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import DaySheetContactsSection from '@/components/tour/DaySheetContactsSection.vue'
 import { useTours } from '@/composables/useTours'
 import {
   useCrewLinks,
@@ -523,6 +524,8 @@ async function confirmPending() {
         </BtnSecondary>
       </div>
     </div>
+
+    <DaySheetContactsSection :tour-uuid="tourUuid" />
 
     <AppModal
       :show="!!pending"

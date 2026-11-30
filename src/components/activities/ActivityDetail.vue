@@ -765,7 +765,7 @@ async function confirmDelete() {
       :show="showEdit"
       :activity="activity"
       @close="showEdit = false"
-      @saved="(act) => { showEdit = false; store.selectActivity(act.uuid) }"
+      @saved="(act) => store.applyDetail(act)"
     />
 
     <!-- Create notification modal -->

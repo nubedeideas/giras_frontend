@@ -105,6 +105,15 @@ export const useActivitiesStore = defineStore('activities', () => {
     }
   }
 
+  /**
+   * Respuesta de un guardado de la actividad seleccionada: sustituye el detalle sin pedirlo otra
+   * vez. Si es otra actividad, la selecciona (y la carga).
+   */
+  function applyDetail(updated: Activity) {
+    if (selectedUuid.value === updated.uuid) selectedDetail.value = updated
+    else void selectActivity(updated.uuid)
+  }
+
   function clearSelection() {
     selectedUuid.value = null
     selectedDetail.value = null
@@ -258,6 +267,7 @@ export const useActivitiesStore = defineStore('activities', () => {
     groupedByDay,
     loadActivities,
     selectActivity,
+    applyDetail,
     clearSelection,
     addActivity,
     syncActivity,
