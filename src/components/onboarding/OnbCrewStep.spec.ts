@@ -22,18 +22,21 @@ const CONNECTED = {
 
 const ROLE = { uuid: 'R1', name: 'Técnico', slug: 'tech', color: '#000', is_system: true }
 
-function gContact(uuid: string) {
+/** Contacto de la agenda de Google (lista en vivo). `contact_uuid` = la clave si ya está importado. */
+function gItem(key: string, imported: boolean, extra: Record<string, unknown> = {}) {
   return {
-    uuid,
-    full_name: `Persona ${uuid}`,
-    first_name: 'Persona',
-    last_name: uuid,
-    primary_email: `${uuid}@x.es`,
+    resource_name: `people/c${key}`,
+    display_name: `Pat ${key}`,
+    first_name: 'Pat',
+    last_name: key,
+    primary_email: `${key.toLowerCase()}@x.es`,
     primary_phone: '',
-    source: 'google',
-    is_favorite: false,
-    is_emergency: false,
-    is_confirmed: false,
+    company_name: '',
+    job_title: '',
+    photo_url: '',
+    contact_uuid: imported ? key : null,
+    role: null,
+    ...extra,
   }
 }
 
@@ -42,7 +45,14 @@ const page = (results: unknown[]) => ({ count: results.length, next: null, previ
 type Call = { method: string; path: string; body: Record<string, unknown> | null }
 
 function setupFetch(
-  opts: { googleContacts?: string[]; failLink?: string[]; confirmed?: string[]; inTour?: string[] } = {}
+  opts: {
+    googleContacts?: string[]
+    failLink?: string[]
+    confirmed?: string[]
+    inTour?: string[]
+    photos?: Record<string, string>
+    googleStatus?: number
+  } = {}
 ) {
   const log: Call[] = []
   const fn = vi.fn<typeof fetch>(async (input, init) => {
@@ -52,19 +62,27 @@ function setupFetch(
     log.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (path === '/integrations/google/status/') return jsonResponse(CONNECTED)
     if (path === '/contacts/roles/') return jsonResponse(page([ROLE]))
-    if (path === '/integrations/contacts/' && method === 'GET') {
-      return jsonResponse(page([{ id: 7, sync_enabled: true, last_synced_at: null, error_count: 0, last_error: '' }]))
-    }
-    if (path === '/integrations/contacts/7/sync_now/') {
-      return jsonResponse({ created: 2, updated: 0, deleted: 0, skipped: 0, errors: [] })
-    }
     if (path === '/contacts/google-contacts/') {
-      return jsonResponse(
-        (opts.googleContacts ?? []).map((u) => ({
-          ...gContact(u),
-          is_confirmed: opts.confirmed?.includes(u) ?? false,
-        }))
+      if (opts.googleStatus) {
+        return jsonResponse({ code: 'google_unavailable', detail: 'x' }, opts.googleStatus)
+      }
+      const results = (opts.googleContacts ?? []).map((k) =>
+        gItem(k, opts.confirmed?.includes(k) ?? false, { photo_url: opts.photos?.[k] ?? '' })
       )
+      return jsonResponse({ results, total: results.length, truncated: false })
+    }
+    if (path === '/contacts/google-contacts/import/' && method === 'POST') {
+      const items = ((init?.body && JSON.parse(String(init.body)).contacts) ?? []) as {
+        resource_name: string
+      }[]
+      return jsonResponse({
+        results: items.map((i) => ({
+          resource_name: i.resource_name,
+          contact_uuid: i.resource_name.replace('people/c', ''),
+          status: 'created',
+        })),
+        failed: [],
+      })
     }
     const link = path.match(/^\/contacts\/([^/]+)\/add_to_tour\/$/)
     if (link) {
@@ -72,11 +90,13 @@ function setupFetch(
       return jsonResponse({ message: 'ok', created: true, added_to_team: true })
     }
     if (path === '/contacts/' && method === 'POST') {
-      return jsonResponse({ ...gContact('NEW'), full_name: 'Ana López', is_confirmed: true }, 201)
+      return jsonResponse(
+        { uuid: 'NEW', contact_type: 'person', first_name: 'Ana', last_name: 'López', company_name: '' },
+        201
+      )
     }
-    if (/^\/contacts\/[^/]+\/$/.test(path) && method === 'PATCH') return jsonResponse({})
     if (path === '/contacts/') {
-      return jsonResponse(page((opts.inTour ?? []).map((u) => ({ ...gContact(u), is_confirmed: true }))))
+      return jsonResponse(page((opts.inTour ?? []).map((u) => ({ uuid: u, first_name: 'Pat', last_name: u }))))
     }
     return jsonResponse({}, 404)
   })
@@ -149,54 +169,96 @@ describe('OnbCrewStep: vincular contactos a la gira (F0 A4)', () => {
     )
   })
 
-  it('Google: un contacto importado sin esta gira se puede seleccionar y se vincula', async () => {
+  it('Google: lista en vivo (sin suscripciones); un importado sin esta gira se puede seleccionar y se vincula', async () => {
     const log = setupFetch({ googleContacts: ['IN', 'OUT'], confirmed: ['IN', 'OUT'], inTour: ['IN'] })
     const w = await mountStep()
     await w.get('[data-testid="crew-sync"]').trigger('click')
     await flushPromises()
+    expect(log.filter((c) => c.path === '/contacts/google-contacts/')).toHaveLength(1)
+    expect(log.some((c) => c.path.startsWith('/integrations/contacts/'))).toBe(false)
     expect(log.some((c) => c.method === 'GET' && c.path === '/contacts/')).toBe(true)
-    expect(w.get('[data-test="import-row-IN"]').text()).toContain('Ya en esta gira')
-    expect(w.get('[data-test="import-row-OUT"]').text()).toContain('Importado, aún no está en esta gira')
+    expect(w.get('[data-test="import-row-people/cIN"]').text()).toContain('Ya en esta gira')
+    expect(w.get('[data-test="import-row-people/cOUT"]').text()).toContain(
+      'Importado, aún no está en esta gira'
+    )
+    expect(w.text()).toContain(i18n.global.t('contacts.googleImport.privacyNote'))
     await w.get('[data-testid="crew-select-all"]').trigger('click')
     await w.get('[data-testid="crew-import"]').trigger('click')
     await flushPromises()
+    const imp = log.find((c) => c.path === '/contacts/google-contacts/import/')
+    expect(imp?.body).toEqual({ contacts: [{ resource_name: 'people/cOUT', role_uuid: null }] })
     const links = log.filter((c) => c.path.endsWith('/add_to_tour/')).map((c) => c.path)
     expect(links).toEqual(['/contacts/OUT/add_to_tour/'])
   })
 
-  it('Google: por contacto, el PATCH que lo confirma va antes que add_to_tour; un fallo no para al resto', async () => {
+  it('Google: importa primero y vincula después con el rol; un fallo no para al resto', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const uuids = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']
-    const log = setupFetch({ googleContacts: uuids, failLink: ['C2'] })
+    const keys = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']
+    const log = setupFetch({ googleContacts: keys, failLink: ['C2'] })
     const w = await mountStep()
     await w.get('[data-testid="crew-sync"]').trigger('click')
     await flushPromises()
+    await w.get('[data-test="import-row-people/cC1"] select').setValue('R1')
     await w.get('[data-testid="crew-select-all"]').trigger('click')
     await w.get('[data-testid="crew-import"]').trigger('click')
     await flushPromises()
 
-    for (const uuid of uuids) {
-      const patch = log.findIndex((c) => c.method === 'PATCH' && c.path === `/contacts/${uuid}/`)
-      const link = log.findIndex((c) => c.path === `/contacts/${uuid}/add_to_tour/`)
-      expect(patch, uuid).toBeGreaterThan(-1)
-      expect(link, uuid).toBeGreaterThan(patch)
-      expect(log[patch].body).toMatchObject({ is_confirmed: true })
-      expect(log[link].body).toEqual({ tour_uuid: 'T1' })
-    }
-    // Lotes de 4: el quinto contacto no se confirma hasta que acaba el primer lote.
-    const lastLinkOfFirstBatch = Math.max(
-      ...['C1', 'C2', 'C3', 'C4'].map((u) =>
-        log.findIndex((c) => c.path === `/contacts/${u}/add_to_tour/`)
+    const impAt = log.findIndex((c) => c.path === '/contacts/google-contacts/import/')
+    expect(impAt).toBeGreaterThan(-1)
+    expect((log[impAt].body?.contacts as unknown[]).length).toBe(6)
+    expect(log[impAt].body?.contacts).toContainEqual({ resource_name: 'people/cC1', role_uuid: 'R1' })
+    expect(log.some((c) => c.method === 'PATCH')).toBe(false)
+    for (const key of keys) {
+      const link = log.findIndex((c) => c.path === `/contacts/${key}/add_to_tour/`)
+      expect(link, key).toBeGreaterThan(impAt)
+      expect(log[link].body).toEqual(
+        key === 'C1' ? { tour_uuid: 'T1', role_uuid: 'R1' } : { tour_uuid: 'T1' }
       )
+    }
+    // Lotes de 4: el quinto vínculo sale después de los cuatro primeros.
+    const lastOfFirstBatch = Math.max(
+      ...['C1', 'C2', 'C3', 'C4'].map((k) => log.findIndex((c) => c.path === `/contacts/${k}/add_to_tour/`))
     )
-    const patchC5 = log.findIndex((c) => c.method === 'PATCH' && c.path === '/contacts/C5/')
-    expect(patchC5).toBeGreaterThan(lastLinkOfFirstBatch)
+    expect(log.findIndex((c) => c.path === '/contacts/C5/add_to_tour/')).toBeGreaterThan(lastOfFirstBatch)
 
     expect(w.get('[data-testid="crew-link-error"]').text()).toBe(
-      '1 contacto no se ha podido añadir a la gira.'
+      '1 contacto no se ha podido importar.'
     )
-    // El recuento de importados no incluye el fallido.
     expect(w.text()).toContain('5 contactos añadidos')
+  })
+
+  it('Google: 502 → loadError traducido; foto con fallback a iniciales', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setupFetch({ googleStatus: 502 })
+    const w = await mountStep()
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain(i18n.global.t('contacts.googleImport.loadError'))
+    expect(w.text()).not.toContain('google_unavailable')
+
+    setupFetch({ googleContacts: ['F', 'G'], photos: { F: 'https://lh3.googleusercontent.com/f' } })
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    const img = w.get('[data-test="import-row-people/cF"] [data-test="contact-avatar-photo"]')
+    expect(img.attributes('referrerpolicy')).toBe('no-referrer')
+    expect(img.attributes('loading')).toBe('lazy')
+    expect(w.get('[data-test="import-row-people/cG"] [data-test="contact-avatar-initials"]').text()).toBe('PG')
+  })
+
+  it('Google en inglés: sin texto en español', async () => {
+    i18n.global.locale.value = 'en'
+    setupFetch({ googleContacts: ['A'] })
+    const w = await mountStep()
+    expect(w.text()).toContain('Pick from your address book')
+    expect(w.text()).toContain('Choose from Google Contacts')
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    const text = w.text()
+    expect(text).toContain('Select all (1)')
+    expect(text).toContain('Import selected')
+    for (const es of ['Seleccionar', 'Importar', 'Sin rol', 'Elige', 'seleccionado', 'Solo se guardan']) {
+      expect(text, es).not.toContain(es)
+    }
   })
 
   it('sin gira no llama a add_to_tour', async () => {

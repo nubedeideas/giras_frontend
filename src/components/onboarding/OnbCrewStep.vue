@@ -3,21 +3,21 @@ import { ref, computed, reactive, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { DateTime } from 'luxon'
 import { useContactsStore } from '@/stores/contacts'
 import { useAuthStore } from '@/stores/auth'
 import {
+  createdContactName,
   importContactStatus,
   useGoogleContactsImport,
-  type ImportContact,
+  type CreatedContact,
+  type GoogleContactItem,
   type ImportRole,
-  type ContactSubscription,
-  type SyncStats,
 } from '@/composables/useGoogleContactsImport'
 import { useGoogleStore } from '@/stores/google'
 import { useToursStore } from '@/stores/tours'
 import { useContacts } from '@/composables/useContacts'
 import { isGoogleScopeMissing } from '@/composables/useGoogleIntegration'
+import ContactAvatar from '@/components/contacts/ContactAvatar.vue'
 import GoogleConnectCta from '@/components/settings/GoogleConnectCta.vue'
 import GoogleConnectNotice from '@/components/settings/GoogleConnectNotice.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
@@ -40,7 +40,7 @@ import { useReminderCatalogStore } from '@/stores/reminderCatalog'
 const props = defineProps<{ tourId?: number | null }>()
 const emit = defineEmits<{ next: []; skip: [] }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const contactsStore = useContactsStore()
 const authStore = useAuthStore()
 const api = useGoogleContactsImport()
@@ -90,14 +90,16 @@ async function loadRoles() {
 }
 
 // ─── Google state machine ─────────────────────────────────────────────────────
+// La lista se lee en vivo de Google y no se guarda: solo se guardan los que se importan.
 
-type GoogleStep = 'idle' | 'loading' | 'syncing' | 'selecting' | 'importing' | 'done'
+type GoogleStep = 'idle' | 'loading' | 'selecting' | 'importing' | 'done'
 const gStep = ref<GoogleStep>('idle')
-const subscription = ref<ContactSubscription | null>(null)
-const syncStats = ref<SyncStats | null>(null)
-const contacts = ref<ImportContact[]>([])
+const contacts = ref<GoogleContactItem[]>([])
+const truncated = ref(false)
+const total = ref(0)
 const gError = ref('')
 const searchFilter = ref('')
+// Estado local por `resource_name`: seleccionado + rol elegido
 const contactState = ref<Record<string, { selected: boolean; roleUuid: string }>>({})
 
 const filteredContacts = computed(() => {
@@ -105,20 +107,21 @@ const filteredContacts = computed(() => {
   if (!q) return contacts.value
   return contacts.value.filter(
     (c) =>
-      c.full_name.toLowerCase().includes(q) ||
+      c.display_name.toLowerCase().includes(q) ||
       c.primary_email.toLowerCase().includes(q) ||
-      (c.company_name ?? '').toLowerCase().includes(q) ||
-      (c.job_title ?? '').toLowerCase().includes(q),
+      c.primary_phone.toLowerCase().includes(q) ||
+      c.company_name.toLowerCase().includes(q) ||
+      c.job_title.toLowerCase().includes(q)
   )
 })
 
-const selectedUuids = computed(() =>
+const selectedNames = computed(() =>
   Object.entries(contactState.value)
     .filter(([, s]) => s.selected)
-    .map(([uuid]) => uuid),
+    .map(([name]) => name)
 )
 
-// `is_confirmed` es global: un contacto importado para otra gira sigue siendo seleccionable aquí.
+// Un contacto importado para otra gira sigue siendo seleccionable aquí.
 const linkedUuids = ref<Set<string> | null>(null)
 let linkedRequest = 0
 
@@ -128,8 +131,9 @@ async function loadLinked() {
   const linked = tour ? await api.fetchTourContactUuids(tour) : new Set<string>()
   if (req !== linkedRequest) return
   linkedUuids.value = linked
-  Object.entries(contactState.value).forEach(([uuid, s]) => {
-    if (s.selected && linked?.has(uuid)) s.selected = false
+  contacts.value.forEach((c) => {
+    const s = contactState.value[c.resource_name]
+    if (s?.selected && importContactStatus(c, linked) === 'inTour') s.selected = false
   })
 }
 
@@ -137,7 +141,7 @@ watch(tourUuid, () => {
   if (gStep.value === 'selecting') void loadLinked()
 })
 
-function statusOf(c: ImportContact) {
+function statusOf(c: GoogleContactItem) {
   return importContactStatus(c, linkedUuids.value)
 }
 
@@ -148,106 +152,116 @@ const selectableContacts = computed(() =>
 const allFilteredSelected = computed(
   () =>
     selectableContacts.value.length > 0 &&
-    selectableContacts.value.every((c) => contactState.value[c.uuid]?.selected),
+    selectableContacts.value.every((c) => contactState.value[c.resource_name]?.selected)
 )
 
 function toggleAll() {
   const val = !allFilteredSelected.value
   selectableContacts.value.forEach((c) => {
-    if (contactState.value[c.uuid]) contactState.value[c.uuid].selected = val
+    const s = contactState.value[c.resource_name]
+    if (s) s.selected = val
   })
 }
 
-function initContactState(list: ImportContact[]) {
+function toggleRow(c: GoogleContactItem) {
+  const s = contactState.value[c.resource_name]
+  if (statusOf(c) !== 'inTour' && s) s.selected = !s.selected
+}
+
+function initContactState(list: GoogleContactItem[]) {
   const state: Record<string, { selected: boolean; roleUuid: string }> = {}
   list.forEach((c) => {
-    state[c.uuid] = { selected: false, roleUuid: c.role?.uuid ?? '' }
+    state[c.resource_name] = { selected: false, roleUuid: c.role?.uuid ?? '' }
   })
   contactState.value = state
 }
 
-async function startSync() {
+function onGoogleError(e: unknown, fallbackKey: string) {
+  if (isGoogleScopeMissing(e)) {
+    scopeMissing.value = true
+    googleStore.load(true)
+  } else {
+    console.error('[OnbCrewStep]', e)
+    gError.value = t(fallbackKey)
+  }
+  gStep.value = 'idle'
+}
+
+async function loadGoogle() {
   gError.value = ''
   gStep.value = 'loading'
   try {
-    const sub = await api.getOrCreateSubscription()
-    subscription.value = sub
-    await loadRoles()
-    gStep.value = 'syncing'
-    const stats = await api.syncNow(sub.id)
-    syncStats.value = stats
-    const list = await api.fetchGoogleContacts()
-    await loadLinked()
-    contacts.value = list
-    initContactState(list)
+    const [, list] = await Promise.all([loadRoles(), api.fetchGoogleContacts(), loadLinked()])
+    contacts.value = list.results
+    truncated.value = list.truncated
+    total.value = list.total
+    initContactState(list.results)
     gStep.value = 'selecting'
   } catch (e) {
-    if (isGoogleScopeMissing(e)) {
-      scopeMissing.value = true
-      googleStore.load(true)
-    } else {
-      gError.value = e instanceof Error ? e.message : t('onboarding.crew.unknownError')
-    }
-    gStep.value = 'idle'
+    onGoogleError(e, 'contacts.googleImport.loadError')
   }
 }
 
 onMounted(async () => {
   if (authStore.isDemoMode) return
   await googleStore.load()
-  // Vuelta de "Conectar Google Contactos" desde este paso: sincroniza sola.
+  // Vuelta de "Conectar Google Contactos" desde este paso: carga la lista sola.
   if (
     route.query.google_connect === 'ok' &&
     route.query.purpose === 'contacts' &&
     !needsConnect.value &&
     gStep.value === 'idle'
   ) {
-    startSync()
+    loadGoogle()
   }
 })
 
-/** Contactos que no se han podido añadir a la gira en la última importación o alta. */
+/** Contactos que no se han podido importar o añadir a la gira en la última importación o alta. */
 const linkFailed = ref(0)
-/** Contactos importados de verdad (los fallidos no cuentan). */
-const importedOk = computed(() => Math.max(0, selectedUuids.value.length - linkFailed.value))
+/** Contactos importados y vinculados de verdad (los fallidos no cuentan). */
+const importedOk = ref(0)
 
 /**
- * Confirma (PATCH, con su rol) y después vincula a la gira cada contacto elegido: `add_to_tour`
- * no ve contactos sin confirmar. Por lotes de `LINK_CONCURRENCY`; un fallo no para al resto.
+ * Importa los elegidos (`POST /contacts/google-contacts/import/`, en lotes de 200) y después
+ * vincula cada contacto devuelto a la gira, con su rol, en lotes de `LINK_CONCURRENCY`. Un fallo
+ * no para al resto: los no importados y los no vinculados se suman en el aviso.
  */
-async function importOne(uuid: string): Promise<void> {
-  const roleUuid = contactState.value[uuid]?.roleUuid || null
-  await api.patchContactRole(uuid, roleUuid)
-  await linkToTour(uuid, roleUuid ?? undefined)
-}
-
 async function doImport() {
-  if (selectedUuids.value.length === 0) return
+  if (selectedNames.value.length === 0) return
   gStep.value = 'importing'
   gError.value = ''
   linkFailed.value = 0
-  const uuids = [...selectedUuids.value]
-  let failed = 0
-  for (let i = 0; i < uuids.length; i += LINK_CONCURRENCY) {
-    const batch = uuids.slice(i, i + LINK_CONCURRENCY)
-    const results = await Promise.allSettled(batch.map((uuid) => importOne(uuid)))
-    results.forEach((r, j) => {
+  importedOk.value = 0
+  const items = selectedNames.value.map((name) => ({
+    resource_name: name,
+    role_uuid: contactState.value[name]?.roleUuid || null,
+  }))
+  const roleOf = new Map(items.map((i) => [i.resource_name, i.role_uuid]))
+  let result
+  try {
+    result = await api.importGoogleContacts(items)
+  } catch (e) {
+    onGoogleError(e, 'contacts.googleImport.importError')
+    return
+  }
+  let failed = result.failed.length
+  const imported = result.results
+  for (let i = 0; i < imported.length; i += LINK_CONCURRENCY) {
+    const batch = imported.slice(i, i + LINK_CONCURRENCY)
+    const settled = await Promise.allSettled(
+      batch.map((r) => linkToTour(r.contact_uuid, roleOf.get(r.resource_name) ?? undefined))
+    )
+    settled.forEach((r, j) => {
       if (r.status === 'rejected') {
         failed++
-        console.error('[OnbCrewStep] importar contacto', batch[j], r.reason)
+        console.error('[OnbCrewStep] add_to_tour', batch[j].contact_uuid, r.reason)
       }
     })
   }
   linkFailed.value = failed
+  importedOk.value = Math.max(0, items.length - failed)
   await contactsStore.fetchContacts()
   gStep.value = 'done'
-}
-
-function formatDate(iso: string | null) {
-  if (!iso) return t('onboarding.crew.never')
-  return DateTime.fromISO(iso)
-    .setLocale(locale.value)
-    .toLocaleString({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 // ─── Manual state machine ─────────────────────────────────────────────────────
@@ -255,7 +269,7 @@ function formatDate(iso: string | null) {
 type ManualStep = 'form' | 'saving' | 'done'
 const manualStep = ref<ManualStep>('form')
 const manualError = ref('')
-const createdContact = ref<ImportContact | null>(null)
+const createdContact = ref<CreatedContact | null>(null)
 
 const form = reactive({
   contact_type: 'person' as 'person' | 'company',
@@ -337,7 +351,8 @@ async function submitManual() {
     await contactsStore.fetchContacts()
     manualStep.value = 'done'
   } catch (e) {
-    manualError.value = e instanceof Error ? e.message : t('onboarding.crew.createError')
+    console.error('[OnbCrewStep] crear contacto', e)
+    manualError.value = t('onboarding.crew.createError')
     manualStep.value = 'form'
   }
 }
@@ -474,7 +489,7 @@ async function confirmFileImport() {
     <div class="grid grid-cols-3 gap-2 mb-5">
       <div
         v-for="opt in [
-          { key: 'google', label: 'Google Contacts', sub: t('onboarding.crew.googleSub') },
+          { key: 'google', label: 'Google Contacts', sub: t('contacts.googleImport.sourceSub') },
           { key: 'manual', label: t('onboarding.crew.manual'), sub: t('onboarding.crew.manualSub') },
           { key: 'file', label: t('onboarding.crew.fileSource'), sub: t('onboarding.crew.fileSourceSub') },
         ]"
@@ -543,6 +558,7 @@ async function confirmFileImport() {
         <div
           v-else-if="gStep === 'idle'"
           class="text-center"
+          data-testid="crew-sync-idle"
         >
           <div class="bg-glass border border-line rounded-xl p-5 mb-4">
             <div class="w-10 h-10 rounded-xl bg-scheduled-bg flex items-center justify-center mx-auto mb-3">
@@ -550,6 +566,7 @@ async function confirmFileImport() {
                 viewBox="0 0 24 24"
                 width="18"
                 height="18"
+                aria-hidden="true"
               >
                 <path
                   fill="#4285F4"
@@ -572,50 +589,30 @@ async function confirmFileImport() {
             <p class="text-[15px] font-semibold text-ink mb-1">
               Google Contacts
             </p>
-            <p
-              v-if="subscription"
-              class="text-[13px] text-ink-3"
-            >
-              {{ t('onboarding.crew.lastSync', { date: formatDate(subscription.last_synced_at) }) }}
-            </p>
-            <p
-              v-else
-              class="text-[13px] text-ink-3"
-            >
-              {{ t('onboarding.crew.googleIntro') }}
+            <p class="text-[13px] text-ink-2">
+              {{ t('contacts.googleImport.intro') }}
             </p>
           </div>
           <p
             v-if="gError"
+            role="alert"
             class="text-[13px] text-failed-fg mb-3"
+            data-test="google-error"
           >
             {{ gError }}
           </p>
           <BtnPrimary
             full
             data-testid="crew-sync"
-            @click="startSync"
+            @click="loadGoogle"
           >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polyline points="1 4 1 10 7 10" /><polyline points="23 20 23 14 17 14" />
-              <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" />
-            </svg>
-            {{ subscription ? t('onboarding.crew.resync') : t('onboarding.crew.sync') }}
+            {{ t('contacts.googleImport.load') }}
           </BtnPrimary>
         </div>
 
-        <!-- LOADING / SYNCING -->
+        <!-- LOADING -->
         <div
-          v-else-if="gStep === 'loading' || gStep === 'syncing'"
+          v-else-if="gStep === 'loading'"
           class="text-center py-6"
         >
           <svg
@@ -624,6 +621,7 @@ async function confirmFileImport() {
             height="24"
             viewBox="0 0 24 24"
             fill="none"
+            aria-hidden="true"
           >
             <circle
               cx="12"
@@ -636,212 +634,250 @@ async function confirmFileImport() {
             />
           </svg>
           <p class="text-[15px] font-semibold text-ink mb-1">
-            {{ gStep === 'loading' ? t('onboarding.crew.connecting') : t('onboarding.crew.syncing') }}
+            {{ t('contacts.googleImport.loading') }}
           </p>
-          <p class="text-[13px] text-ink-3">
-            {{ t('onboarding.calendar.connectingHint') }}
+          <p class="text-[13px] text-ink-2">
+            {{ t('contacts.googleImport.loadingHint') }}
           </p>
         </div>
 
         <!-- SELECTING -->
         <div v-else-if="gStep === 'selecting'">
-          <div
-            v-if="syncStats"
-            class="flex items-center gap-3 mb-3 flex-wrap"
+          <p
+            v-if="truncated"
+            class="text-[13px] text-pending-fg bg-pending-bg rounded-sm px-3 py-2 mb-2.5"
+            data-test="google-truncated"
           >
-            <span class="text-[12px] text-ink-3"><strong class="text-olive">+{{ syncStats.created }}</strong> {{ t('onboarding.crew.statNew') }}</span>
-            <span class="text-[12px] text-ink-3"><strong class="text-ink">{{ syncStats.updated }}</strong> {{ t('onboarding.crew.statUpdated') }}</span>
-            <span class="text-[12px] text-ink-3"><strong class="text-ink">{{ contacts.length }}</strong> {{ t('onboarding.crew.statTotal') }}</span>
-          </div>
-          <div class="flex items-center gap-[7px] bg-glass border border-line rounded px-2.5 py-2 mb-2.5">
-            <svg
-              width="11"
-              height="11"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="text-ink-4 flex-shrink-0"
-            >
-              <circle
-                cx="11"
-                cy="11"
-                r="8"
-              /><line
-                x1="21"
-                y1="21"
-                x2="16.65"
-                y2="16.65"
-              />
-            </svg>
-            <input
-              v-model="searchFilter"
-              :placeholder="t('onboarding.crew.filterPlaceholder')"
-              class="flex-1 bg-transparent border-none outline-none text-ink text-[14px] placeholder:text-ink-4"
-            >
-            <button
-              v-if="searchFilter"
-              class="text-ink-4 hover:text-ink border-none bg-transparent cursor-pointer"
-              @click="searchFilter = ''"
-            >
+            {{ t('contacts.googleImport.truncated', { max: total }) }}
+          </p>
+          <p
+            v-if="contacts.length === 0"
+            class="py-6 text-center text-[14px] text-ink-2 border border-line rounded-lg mb-3"
+            data-test="google-empty"
+          >
+            {{ t('contacts.googleImport.empty') }}
+          </p>
+          <template v-else>
+            <div class="flex items-center gap-[7px] bg-glass border border-line rounded px-2.5 py-2 mb-2.5">
               <svg
-                width="10"
-                height="10"
+                width="11"
+                height="11"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="2.5"
+                stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
-              ><line
-                x1="18"
-                y1="6"
-                x2="6"
-                y2="18"
-              /><line
-                x1="6"
-                y1="6"
-                x2="18"
-                y2="18"
-              /></svg>
-            </button>
-          </div>
-          <div class="flex items-center gap-2 px-1 mb-1.5">
-            <button
-              class="w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0 cursor-pointer p-0"
-              :class="allFilteredSelected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
-              data-testid="crew-select-all"
-              @click="toggleAll"
-            >
-              <svg
-                v-if="allFilteredSelected"
-                width="8"
-                height="8"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#000"
-                stroke-width="3.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              ><polyline points="20 6 9 17 4 12" /></svg>
-            </button>
-            <span class="text-[12px] text-ink-3">
-              {{ allFilteredSelected ? t('onboarding.crew.deselectAll') : t('onboarding.crew.selectAll') }}
-              ({{ selectableContacts.length }})
-            </span>
-            <span class="ml-auto text-[12px] text-olive font-semibold">{{ t('onboarding.crew.selectedCount', { count: selectedUuids.length }) }}</span>
-          </div>
-          <div class="max-h-48 overflow-y-auto mb-4 border border-line rounded-lg overflow-hidden">
-            <div
-              v-if="filteredContacts.length === 0"
-              class="py-6 text-center text-[14px] text-ink-3"
-            >
-              {{ t('onboarding.crew.noMatches') }}
-            </div>
-            <div
-              v-for="c in filteredContacts"
-              :key="c.uuid"
-              class="flex items-center gap-2 px-2.5 py-2 transition-colors border-b border-line last:border-b-0"
-              :class="statusOf(c) === 'inTour' ? 'cursor-default' : contactState[c.uuid]?.selected ? 'bg-glass-active' : 'hover:bg-glass cursor-pointer'"
-              :data-test="`import-row-${c.uuid}`"
-              @click="statusOf(c) !== 'inTour' && contactState[c.uuid] && (contactState[c.uuid].selected = !contactState[c.uuid].selected)"
-            >
-              <div
-                class="w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0"
-                :class="statusOf(c) === 'inTour' ? 'bg-wa-bg border-wa-fg' : contactState[c.uuid]?.selected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
+                class="text-ink-4 flex-shrink-0"
+                aria-hidden="true"
               >
-                <svg
-                  v-if="statusOf(c) === 'inTour'"
-                  width="8"
-                  height="8"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="var(--wa-fg)"
-                  stroke-width="3.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ><polyline points="20 6 9 17 4 12" /></svg>
-                <svg
-                  v-else-if="contactState[c.uuid]?.selected"
-                  width="8"
-                  height="8"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#000"
-                  stroke-width="3.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ><polyline points="20 6 9 17 4 12" /></svg>
-              </div>
-              <div
-                class="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-[12px] font-bold text-ink-2 border border-line"
-                :style="{ background: c.role?.color ?? 'var(--bg4)' }"
-              >
-                {{ c.first_name.charAt(0) }}{{ c.last_name.charAt(0) }}
-              </div>
-              <div class="flex-1 min-w-0">
-                <p
-                  class="text-[14px] font-medium truncate leading-snug"
-                  :class="statusOf(c) === 'inTour' ? 'text-ink-2' : 'text-ink'"
-                >
-                  {{ c.full_name }}
-                </p>
-                <p class="text-[12px] text-ink-3 truncate">
-                  {{ c.primary_email || c.job_title || '—' }}
-                </p>
-                <p
-                  v-if="statusOf(c) === 'unlinked'"
-                  class="text-[12px] text-ink-2 truncate"
-                  data-test="import-unlinked"
-                >
-                  {{ t('contacts.googleImport.unlinked') }}
-                </p>
-              </div>
-              <div
-                class="flex-shrink-0"
-                @click.stop
-              >
-                <StatusBadge
-                  v-if="statusOf(c) === 'inTour'"
-                  status="off"
-                  :label="t('contacts.googleImport.inTour')"
-                  size="sm"
-                  data-test="already-imported"
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="8"
+                /><line
+                  x1="21"
+                  y1="21"
+                  x2="16.65"
+                  y2="16.65"
                 />
-                <div
-                  v-else-if="contactState[c.uuid]"
-                  class="relative flex items-center gap-1"
+              </svg>
+              <input
+                v-model="searchFilter"
+                :placeholder="t('contacts.googleImport.filterPlaceholder')"
+                :aria-label="t('contacts.googleImport.filterPlaceholder')"
+                class="flex-1 bg-transparent border-none outline-none text-ink text-[14px] placeholder:text-ink-4"
+                data-test="google-filter"
+              >
+              <button
+                v-if="searchFilter"
+                type="button"
+                class="text-ink-4 hover:text-ink border-none bg-transparent cursor-pointer"
+                :aria-label="t('common.close')"
+                @click="searchFilter = ''"
+              >
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                ><line
+                  x1="18"
+                  y1="6"
+                  x2="6"
+                  y2="18"
+                /><line
+                  x1="6"
+                  y1="6"
+                  x2="18"
+                  y2="18"
+                /></svg>
+              </button>
+            </div>
+            <div class="flex items-center gap-2 px-1 mb-1.5">
+              <button
+                type="button"
+                class="flex items-center gap-2 min-h-[44px] lg:min-h-0 border-none bg-transparent p-0 cursor-pointer"
+                data-testid="crew-select-all"
+                @click="toggleAll"
+              >
+                <span
+                  class="w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0"
+                  :class="allFilteredSelected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
                 >
-                  <div
-                    v-if="contactState[c.uuid].roleUuid"
-                    class="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                    :style="{ background: roles.find((r) => r.uuid === contactState[c.uuid].roleUuid)?.color ?? '#888' }"
-                  />
-                  <select
-                    v-model="contactState[c.uuid].roleUuid"
-                    class="bg-glass border border-line rounded px-1.5 py-1 text-ink-3 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors appearance-none cursor-pointer max-w-[90px]"
+                  <svg
+                    v-if="allFilteredSelected"
+                    width="8"
+                    height="8"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="text-ink"
+                    aria-hidden="true"
+                  ><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+                <span class="text-[12px] text-ink-2">{{
+                  allFilteredSelected
+                    ? t('contacts.googleImport.deselectAll', { n: selectableContacts.length })
+                    : t('contacts.googleImport.selectAll', { n: selectableContacts.length })
+                }}</span>
+              </button>
+              <span
+                class="ml-auto text-[12px] text-olive font-semibold"
+                data-test="google-selected-count"
+              >{{ t('contacts.googleImport.selectedCount', { n: selectedNames.length }, selectedNames.length) }}</span>
+            </div>
+            <div class="max-h-48 overflow-y-auto mb-2 border border-line rounded-lg overflow-hidden">
+              <div
+                v-if="filteredContacts.length === 0"
+                class="py-6 text-center text-[14px] text-ink-2"
+              >
+                {{ t('contacts.googleImport.noMatches') }}
+              </div>
+              <div
+                v-for="c in filteredContacts"
+                :key="c.resource_name"
+                class="flex items-center gap-2 px-2.5 py-2 min-h-[44px] transition-colors border-b border-line last:border-b-0"
+                :class="statusOf(c) === 'inTour' ? 'cursor-default' : contactState[c.resource_name]?.selected ? 'bg-glass-active cursor-pointer' : 'hover:bg-glass cursor-pointer'"
+                :data-test="`import-row-${c.resource_name}`"
+                @click="toggleRow(c)"
+              >
+                <!-- Checkbox / indicador de ya en la gira -->
+                <div
+                  class="w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0"
+                  :class="statusOf(c) === 'inTour' ? 'bg-wa-bg border-wa-fg' : contactState[c.resource_name]?.selected ? 'bg-acid border-acid' : 'border-line-2 bg-glass'"
+                >
+                  <svg
+                    v-if="statusOf(c) === 'inTour'"
+                    width="8"
+                    height="8"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--wa-fg)"
+                    stroke-width="3.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  ><polyline points="20 6 9 17 4 12" /></svg>
+                  <svg
+                    v-else-if="contactState[c.resource_name]?.selected"
+                    width="8"
+                    height="8"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="text-ink"
+                    aria-hidden="true"
+                  ><polyline points="20 6 9 17 4 12" /></svg>
+                </div>
+                <ContactAvatar
+                  :photo-url="c.photo_url"
+                  :first-name="c.first_name"
+                  :last-name="c.last_name"
+                  :fallback-name="c.display_name"
+                  :bg="c.role?.color"
+                  size-class="w-7 h-7 border border-line"
+                />
+                <div class="flex-1 min-w-0">
+                  <p
+                    class="text-[14px] font-medium truncate leading-snug"
+                    :class="statusOf(c) === 'inTour' ? 'text-ink-2' : 'text-ink'"
                   >
-                    <option value="">
-                      {{ t('onboarding.crew.noRole') }}
-                    </option>
-                    <option
-                      v-for="r in roles"
-                      :key="r.uuid"
-                      :value="r.uuid"
+                    {{ c.display_name }}
+                  </p>
+                  <p class="text-[12px] text-ink-2 truncate">
+                    {{ c.primary_email || c.primary_phone || c.job_title || '—' }}
+                  </p>
+                  <p
+                    v-if="statusOf(c) === 'unlinked'"
+                    class="text-[12px] text-ink-2 truncate"
+                    data-test="import-unlinked"
+                  >
+                    {{ t('contacts.googleImport.unlinked') }}
+                  </p>
+                </div>
+                <div
+                  class="flex-shrink-0"
+                  @click.stop
+                >
+                  <StatusBadge
+                    v-if="statusOf(c) === 'inTour'"
+                    status="off"
+                    :label="t('contacts.googleImport.inTour')"
+                    size="sm"
+                    data-test="already-imported"
+                  />
+                  <div
+                    v-else-if="contactState[c.resource_name]"
+                    class="relative flex items-center gap-1"
+                  >
+                    <div
+                      v-if="contactState[c.resource_name].roleUuid"
+                      class="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                      :style="{ background: roles.find((r) => r.uuid === contactState[c.resource_name].roleUuid)?.color ?? 'var(--ink-3)' }"
+                    />
+                    <select
+                      v-model="contactState[c.resource_name].roleUuid"
+                      :aria-label="t('onboarding.crew.role')"
+                      class="bg-glass border border-line rounded px-1.5 py-1 text-ink-2 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors appearance-none cursor-pointer max-w-[90px]"
                     >
-                      {{ r.name }}
-                    </option>
-                  </select>
+                      <option value="">
+                        {{ t('contacts.googleImport.noRole') }}
+                      </option>
+                      <option
+                        v-for="r in roles"
+                        :key="r.uuid"
+                        :value="r.uuid"
+                      >
+                        {{ r.name }}
+                      </option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          </template>
+          <p
+            class="text-[13px] text-ink-2 mb-4"
+            data-test="google-privacy-note"
+          >
+            {{ t('contacts.googleImport.privacyNote') }}
+          </p>
           <div class="flex gap-2">
             <BtnPrimary
               full
-              :disabled="selectedUuids.length === 0"
+              :disabled="selectedNames.length === 0"
               data-testid="crew-import"
               @click="doImport"
             >
@@ -854,14 +890,20 @@ async function confirmFileImport() {
                 stroke-width="2.5"
                 stroke-linecap="round"
                 stroke-linejoin="round"
+                aria-hidden="true"
               ><polyline points="20 6 9 17 4 12" /></svg>
               {{
-                selectedUuids.length > 0
-                  ? t('onboarding.crew.importN', selectedUuids.length)
-                  : t('onboarding.crew.importSelected')
+                selectedNames.length > 0
+                  ? t('contacts.googleImport.importN', { n: selectedNames.length }, selectedNames.length)
+                  : t('contacts.googleImport.importSelected')
               }}
             </BtnPrimary>
-            <BtnSecondary @click="gStep = 'idle'">
+            <BtnSecondary
+              :aria-label="t('contacts.googleImport.back')"
+              :title="t('contacts.googleImport.back')"
+              data-test="google-back"
+              @click="gStep = 'idle'"
+            >
               ↩
             </BtnSecondary>
           </div>
@@ -878,6 +920,7 @@ async function confirmFileImport() {
             height="22"
             viewBox="0 0 24 24"
             fill="none"
+            aria-hidden="true"
           >
             <circle
               cx="12"
@@ -890,14 +933,14 @@ async function confirmFileImport() {
             />
           </svg>
           <p class="text-[15px] text-ink-2">
-            {{ t('onboarding.crew.importing') }}
+            {{ t('contacts.googleImport.importing') }}
           </p>
         </div>
 
-        <!-- DONE (google) -->
+        <!-- DONE -->
         <div
           v-else-if="gStep === 'done'"
-          class="text-center py-3"
+          class="text-center py-4"
         >
           <div class="w-10 h-10 rounded-xl bg-acid flex items-center justify-center mx-auto mb-3">
             <svg
@@ -905,25 +948,27 @@ async function confirmFileImport() {
               height="18"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#000"
+              stroke="currentColor"
               stroke-width="2.5"
               stroke-linecap="round"
               stroke-linejoin="round"
+              class="text-ink"
+              aria-hidden="true"
             ><polyline points="20 6 9 17 4 12" /></svg>
           </div>
           <p class="text-[15px] font-bold text-ink mb-1">
             {{ t('onboarding.crew.importedTitle') }}
           </p>
-          <p class="text-[13px] text-ink-3 mb-5">
+          <p class="text-[13px] text-ink-2 mb-4">
             {{ t('onboarding.crew.importedCount', importedOk) }}
           </p>
           <p
             v-if="linkFailed > 0"
             role="alert"
-            class="text-[13px] text-failed-fg -mt-3 mb-5"
+            class="text-[13px] text-failed-fg mb-4"
             data-testid="crew-link-error"
           >
-            {{ t('onboarding.crew.linkError', { n: linkFailed }, linkFailed) }}
+            {{ t('contacts.googleImport.importFailed', { n: linkFailed }, linkFailed) }}
           </p>
           <BtnPrimary
             full
@@ -1125,7 +1170,7 @@ async function confirmFileImport() {
           {{ t('onboarding.crew.createdTitle') }}
         </p>
         <p class="text-[13px] text-ink-3 mb-5">
-          {{ t('onboarding.crew.createdBody', { name: createdContact?.full_name ?? '' }) }}
+          {{ t('onboarding.crew.createdBody', { name: createdContactName(createdContact) }) }}
         </p>
         <p
           v-if="linkFailed > 0"
@@ -1234,7 +1279,7 @@ async function confirmFileImport() {
                 :class="form.role ? 'pl-7 pr-2.5' : 'px-2.5'"
               >
                 <option value="">
-                  {{ t('onboarding.crew.noRole') }}
+                  {{ t('contacts.googleImport.noRole') }}
                 </option>
                 <option
                   v-for="r in roles"

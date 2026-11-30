@@ -30,9 +30,9 @@ function status(contacts: boolean) {
   }
 }
 
-const SUB = { id: 9, sync_enabled: true, last_synced_at: null, error_count: 0, last_error: '' }
+const EMPTY_LIST = { results: [], total: 0, truncated: false }
 
-function setupFetch(opts: { contacts: boolean | (() => boolean); syncNow?: () => Response }) {
+function setupFetch(opts: { contacts: boolean | (() => boolean); googleList?: () => Response }) {
   const fn = vi.fn<typeof fetch>(async (input) => {
     const url = String(input)
     const contacts = typeof opts.contacts === 'function' ? opts.contacts() : opts.contacts
@@ -40,11 +40,9 @@ function setupFetch(opts: { contacts: boolean | (() => boolean); syncNow?: () =>
     if (url.endsWith('/integrations/google/authorize/')) {
       return jsonResponse({ authorization_url: 'https://accounts.google.com/c', state: 'S', scopes: [] })
     }
-    if (url.endsWith('/integrations/contacts/')) return jsonResponse([SUB])
-    if (url.endsWith('/integrations/contacts/9/sync_now/')) {
-      return opts.syncNow ? opts.syncNow() : jsonResponse({ created: 1, updated: 0, deleted: 0, skipped: 0, errors: [] })
+    if (url.endsWith('/contacts/google-contacts/')) {
+      return opts.googleList ? opts.googleList() : jsonResponse(EMPTY_LIST)
     }
-    if (url.endsWith('/contacts/google-contacts/')) return jsonResponse([])
     if (url.endsWith('/contacts/roles/')) return jsonResponse([])
     return jsonResponse({}, 404)
   })
@@ -96,11 +94,11 @@ describe('ImportContactsModal (pestaña Google)', () => {
     expect(redirectTo).toHaveBeenCalledWith('https://accounts.google.com/c')
   })
 
-  it('syncNow con 403 google_scope_missing → vuelve a idle con CTA y sin error genérico', async () => {
+  it('la lista con 403 google_scope_missing → vuelve a idle con CTA y sin error genérico', async () => {
     let granted = true
     setupFetch({
       contacts: () => granted,
-      syncNow: () => {
+      googleList: () => {
         granted = false
         return jsonResponse(SCOPE_MISSING, 403)
       },
@@ -113,16 +111,45 @@ describe('ImportContactsModal (pestaña Google)', () => {
     expect(w.find('.text-failed-fg').exists()).toBe(false)
   })
 
-  it('autoSync con contactos conectados arranca la sincronización al abrirse', async () => {
-    const fn = setupFetch({ contacts: true })
-    await mountModal({ show: true, autoSync: true })
-    expect(fn.mock.calls.some(([u]) => String(u).endsWith('/contacts/9/sync_now/'))).toBe(true)
+  it('la lista con 502 → loadError traducido, sin código crudo', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setupFetch({
+      contacts: true,
+      googleList: () => jsonResponse({ code: 'google_unavailable', detail: 'Google caído' }, 502),
+    })
+    const w = await mountModal()
+    await w.get('[data-testid="contacts-start-sync"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="google-error"]').text()).toBe(
+      i18n.global.t('contacts.googleImport.loadError')
+    )
+    expect(w.text()).not.toContain('google_unavailable')
+    expect(w.text()).not.toContain('Google caído')
   })
 
-  it('autoSync sin permiso no sincroniza', async () => {
+  it('autoSync con contactos conectados carga la lista al abrirse, sin tocar suscripciones', async () => {
+    const fn = setupFetch({ contacts: true })
+    await mountModal({ show: true, autoSync: true })
+    const urls = fn.mock.calls.map(([u]) => String(u))
+    expect(urls.filter((u) => u.endsWith('/contacts/google-contacts/'))).toHaveLength(1)
+    expect(urls.some((u) => u.includes('/integrations/contacts/'))).toBe(false)
+  })
+
+  it('autoSync sin permiso no llama a Google', async () => {
     const fn = setupFetch({ contacts: false })
     await mountModal({ show: true, autoSync: true })
-    expect(fn.mock.calls.some(([u]) => String(u).includes('sync_now'))).toBe(false)
+    expect(fn.mock.calls.some(([u]) => String(u).includes('google-contacts'))).toBe(false)
+  })
+
+  it('lista vacía → mensaje de agenda vacía y la nota de privacidad', async () => {
+    setupFetch({ contacts: true })
+    const w = await mountModal({ show: true, autoSync: true })
+    expect(w.get('[data-test="google-empty"]').text()).toBe(
+      i18n.global.t('contacts.googleImport.empty')
+    )
+    expect(w.get('[data-test="google-privacy-note"]').text()).toBe(
+      'Solo se guardan en Giras los contactos que importes. El resto de tu agenda no se guarda.'
+    )
   })
 })
 
@@ -212,28 +239,44 @@ describe('ImportContactsModal (pestaña Hoja o foto)', () => {
   })
 })
 
-describe('ImportContactsModal (Google: contactos ya importados sin gira)', () => {
-  function gContact(uuid: string, isConfirmed: boolean) {
+describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
+  function gItem(key: string, contactUuid: string | null, extra: Record<string, unknown> = {}) {
     return {
-      uuid,
-      full_name: `Persona ${uuid}`,
-      first_name: 'Persona',
-      last_name: uuid,
-      primary_email: `${uuid}@x.es`,
+      resource_name: `people/c${key}`,
+      display_name: `Pat ${key}`,
+      first_name: 'Pat',
+      last_name: key,
+      primary_email: `${key.toLowerCase()}@x.es`,
       primary_phone: '',
-      source: 'google',
-      is_favorite: false,
-      is_emergency: false,
-      is_confirmed: isConfirmed,
+      company_name: '',
+      job_title: '',
+      photo_url: '',
+      contact_uuid: contactUuid,
+      role: null,
+      ...extra,
     }
   }
 
   type Call = { method: string; path: string; search: string; body: Record<string, unknown> | null }
 
-  /** A: importado y en la gira · B: importado sin gira (el caso del bug) · C: nuevo. */
-  function setupGoogle(opts: { failLink?: string[]; tourListStatus?: number } = {}) {
+  /** A: importado y en la gira · B: importado sin gira · C y D: nuevos. */
+  function setupGoogle(
+    opts: {
+      failLink?: string[]
+      notFound?: string[]
+      tourListStatus?: number
+      truncated?: boolean
+      list?: ReturnType<typeof gItem>[]
+    } = {}
+  ) {
     const linked = new Set(['A'])
     const log: Call[] = []
+    const list = opts.list ?? [
+      gItem('A', 'A'),
+      gItem('B', 'B'),
+      gItem('C', null, { company_name: 'Acme Sonido' }),
+      gItem('D', null),
+    ]
     const fn = vi.fn<typeof fetch>(async (input, init) => {
       const url = new URL(String(input))
       const path = url.pathname.replace(/^\/api/, '')
@@ -241,24 +284,40 @@ describe('ImportContactsModal (Google: contactos ya importados sin gira)', () =>
       const body = init?.body ? JSON.parse(String(init.body)) : null
       log.push({ method, path, search: url.search, body })
       if (path === '/integrations/google/status/') return jsonResponse(status(true))
-      if (path === '/integrations/contacts/') return jsonResponse([SUB])
-      if (path === '/integrations/contacts/9/sync_now/') {
-        return jsonResponse({ created: 0, updated: 0, deleted: 0, skipped: 0, errors: [] })
-      }
       if (path === '/contacts/google-contacts/') {
-        return jsonResponse([gContact('A', true), gContact('B', true), gContact('C', false)])
+        return jsonResponse({ results: list, total: list.length, truncated: !!opts.truncated })
       }
-      if (path === '/contacts/roles/') return jsonResponse([])
+      if (path === '/contacts/google-contacts/import/' && method === 'POST') {
+        const items = (body?.contacts ?? []) as { resource_name: string }[]
+        const nf = new Set((opts.notFound ?? []).map((k) => `people/c${k}`))
+        return jsonResponse({
+          results: items
+            .filter((i) => !nf.has(i.resource_name))
+            .map((i) => {
+              const key = i.resource_name.replace('people/c', '')
+              return {
+                resource_name: i.resource_name,
+                contact_uuid: key,
+                status: key === 'B' ? 'existing' : 'created',
+              }
+            }),
+          failed: items
+            .filter((i) => nf.has(i.resource_name))
+            .map((i) => ({ resource_name: i.resource_name, code: 'not_found' })),
+        })
+      }
+      if (path === '/contacts/roles/') {
+        return jsonResponse([{ uuid: 'R1', name: 'Técnico', slug: 'tech', color: '#000', is_system: true }])
+      }
       const link = path.match(/^\/contacts\/([^/]+)\/add_to_tour\/$/)
       if (link) {
         if (opts.failLink?.includes(link[1])) return jsonResponse({ error: 'x' }, 500)
         linked.add(link[1])
         return jsonResponse({ message: 'ok', created: true, added_to_team: true })
       }
-      if (/^\/contacts\/[^/]+\/$/.test(path) && method === 'PATCH') return jsonResponse({})
       if (path === '/contacts/' && method === 'GET') {
         if (opts.tourListStatus) return jsonResponse({ detail: 'x' }, opts.tourListStatus)
-        const results = [...linked].map((u) => gContact(u, true))
+        const results = [...linked].map((u) => ({ uuid: u, first_name: 'P', last_name: u, full_name: u }))
         return jsonResponse({ count: results.length, next: null, previous: null, results })
       }
       return jsonResponse({}, 404)
@@ -277,49 +336,96 @@ describe('ImportContactsModal (Google: contactos ya importados sin gira)', () =>
     return w
   }
 
-  it('solo bloquea lo que ya está en la gira; lo importado sin gira es seleccionable', async () => {
-    setupGoogle()
-    const w = await openSelecting()
-    const rowA = w.get('[data-test="import-row-A"]')
-    const rowB = w.get('[data-test="import-row-B"]')
-    expect(rowA.text()).toContain('Ya en esta gira')
-    expect(rowA.find('[data-test="import-unlinked"]').exists()).toBe(false)
-    expect(rowB.text()).toContain('Importado, aún no está en esta gira')
-    expect(rowB.text()).not.toContain('Ya en esta gira')
-    expect(w.text()).toContain('Seleccionar todo (2)')
+  const row = (w: Awaited<ReturnType<typeof openSelecting>>, key: string) =>
+    w.get(`[data-test="import-row-people/c${key}"]`)
+
+  async function clickImport(w: Awaited<ReturnType<typeof openSelecting>>) {
+    await w.get('[data-test="google-import"]').trigger('click')
+    await flushPromises()
+  }
+
+  it('una sola lectura de la lista en vivo y ninguna llamada a suscripciones', async () => {
+    const log = setupGoogle()
+    await openSelecting()
+    expect(log.filter((c) => c.path === '/contacts/google-contacts/')).toHaveLength(1)
+    expect(log.some((c) => c.path.startsWith('/integrations/contacts/'))).toBe(false)
+    expect(log.some((c) => /sync_now|\/sync\/|\/stats\//.test(c.path))).toBe(false)
   })
 
-  it('importar vincula a la gira activa los importados sin gira y los nuevos', async () => {
+  it('badges: solo bloquea lo que ya está en la gira; lo importado sin gira es seleccionable', async () => {
+    setupGoogle()
+    const w = await openSelecting()
+    expect(row(w, 'A').text()).toContain('Ya en esta gira')
+    expect(row(w, 'A').find('[data-test="import-unlinked"]').exists()).toBe(false)
+    expect(row(w, 'B').text()).toContain('Importado, aún no está en esta gira')
+    expect(row(w, 'B').text()).not.toContain('Ya en esta gira')
+    expect(row(w, 'C').find('[data-test="import-unlinked"]').exists()).toBe(false)
+    expect(w.text()).toContain('Seleccionar todo (3)')
+    // La fila "en la gira" no se puede seleccionar.
+    await row(w, 'A').trigger('click')
+    expect(w.get('[data-test="google-selected-count"]').text()).toBe('0 seleccionados')
+  })
+
+  it('el filtro busca por nombre, email y empresa, y «Seleccionar todo» actúa sobre lo filtrado', async () => {
+    setupGoogle()
+    const w = await openSelecting()
+    await w.get('[data-test="google-filter"]').setValue('acme')
+    expect(w.findAll('[data-test^="import-row-"]')).toHaveLength(1)
+    expect(w.text()).toContain('Seleccionar todo (1)')
+    await w.get('[data-test="google-select-all"]').trigger('click')
+    expect(w.get('[data-test="google-selected-count"]').text()).toBe('1 seleccionado')
+    expect(w.text()).toContain('Deseleccionar todo (1)')
+    await w.get('[data-test="google-filter"]').setValue('zzz')
+    expect(w.text()).toContain('No hay contactos que coincidan')
+    await w.get('[data-test="google-filter"]').setValue('')
+    await w.get('[data-test="google-select-all"]').trigger('click')
+    expect(w.get('[data-test="google-selected-count"]').text()).toBe('3 seleccionados')
+    expect(w.get('[data-test="google-import"]').text()).toContain('Importar 3 contactos')
+  })
+
+  it('importa con resource_name + role_uuid y después vincula a la gira los contact_uuid devueltos', async () => {
     const log = setupGoogle()
     const w = await openSelecting()
-    await w.get('[data-test="import-row-A"]').trigger('click')
-    await w.get('[data-test="import-row-B"]').trigger('click')
-    await w.get('[data-test="import-row-C"]').trigger('click')
-    await w.findAll('button').find((b) => b.text().startsWith('Importar'))!.trigger('click')
-    await flushPromises()
+    await row(w, 'B').trigger('click')
+    await row(w, 'C').trigger('click')
+    await row(w, 'C').get('select').setValue('R1')
+    await clickImport(w)
 
+    const imports = log.filter((c) => c.path === '/contacts/google-contacts/import/')
+    expect(imports).toHaveLength(1)
+    expect(imports[0].body).toEqual({
+      contacts: [
+        { resource_name: 'people/cB', role_uuid: null },
+        { resource_name: 'people/cC', role_uuid: 'R1' },
+      ],
+    })
+    const importAt = log.indexOf(imports[0])
     const links = log.filter((c) => c.path.endsWith('/add_to_tour/'))
     expect(links.map((c) => c.path).sort()).toEqual([
       '/contacts/B/add_to_tour/',
       '/contacts/C/add_to_tour/',
     ])
-    links.forEach((c) => expect(c.body).toMatchObject({ tour_uuid: 'T1' }))
-    // El panel se recarga filtrando por la gira y ya trae a los tres.
+    links.forEach((c) => {
+      expect(log.indexOf(c)).toBeGreaterThan(importAt)
+      expect(c.body).toMatchObject({ tour_uuid: 'T1' })
+    })
+    // Nada de PATCH de confirmación: lo hace el backend al importar.
+    expect(log.some((c) => c.method === 'PATCH')).toBe(false)
     const { useContactsStore } = await import('@/stores/contacts')
     expect(useContactsStore().contacts.map((c) => c.uuid).sort()).toEqual(['A', 'B', 'C'])
+    expect(w.text()).toContain('¡Contactos importados!')
+    expect(w.text()).toContain('2 contactos añadidos')
     expect(w.find('[data-test="import-link-error"]').exists()).toBe(false)
   })
 
-  it('si un vínculo falla, se avisa en vez de tragárselo', async () => {
+  it('suma en el aviso los no importados (not_found) y los vínculos fallidos', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    setupGoogle({ failLink: ['B'] })
+    setupGoogle({ failLink: ['B'], notFound: ['D'] })
     const w = await openSelecting()
-    await w.get('[data-test="import-row-B"]').trigger('click')
-    await w.get('[data-test="import-row-C"]').trigger('click')
-    await w.findAll('button').find((b) => b.text().startsWith('Importar'))!.trigger('click')
-    await flushPromises()
+    await w.get('[data-test="google-select-all"]').trigger('click')
+    await clickImport(w)
     expect(w.get('[data-test="import-link-error"]').text()).toBe(
-      '1 contacto no se ha podido añadir a la gira.'
+      '2 contactos no se han podido importar.'
     )
     expect(w.text()).toContain('1 contacto añadido')
   })
@@ -329,6 +435,100 @@ describe('ImportContactsModal (Google: contactos ya importados sin gira)', () =>
     setupGoogle({ tourListStatus: 403 })
     const w = await openSelecting()
     expect(w.text()).not.toContain('Ya en esta gira')
-    expect(w.text()).toContain('Seleccionar todo (3)')
+    expect(w.text()).toContain('Seleccionar todo (4)')
+  })
+
+  it('truncated → aviso con el máximo', async () => {
+    setupGoogle({ truncated: true })
+    const w = await openSelecting()
+    expect(w.get('[data-test="google-truncated"]').text()).toBe(
+      'Tu agenda tiene más de 4 contactos: solo mostramos los primeros 4.'
+    )
+  })
+
+  it('foto: avatar con no-referrer y lazy; si falla o no hay, iniciales', async () => {
+    setupGoogle({
+      list: [
+        gItem('P', null, { photo_url: 'https://lh3.googleusercontent.com/a/foto' }),
+        gItem('Q', null),
+      ],
+    })
+    const w = await openSelecting()
+    const img = row(w, 'P').get('[data-test="contact-avatar-photo"]')
+    expect(img.attributes('src')).toBe('https://lh3.googleusercontent.com/a/foto')
+    expect(img.attributes('referrerpolicy')).toBe('no-referrer')
+    expect(img.attributes('loading')).toBe('lazy')
+    expect(row(w, 'Q').find('[data-test="contact-avatar-photo"]').exists()).toBe(false)
+    expect(row(w, 'Q').get('[data-test="contact-avatar-initials"]').text()).toBe('PQ')
+    await img.trigger('error')
+    expect(row(w, 'P').find('[data-test="contact-avatar-photo"]').exists()).toBe(false)
+    expect(row(w, 'P').get('[data-test="contact-avatar-initials"]').text()).toBe('PP')
+  })
+
+  it('el botón ↩ tiene etiqueta accesible y vuelve al inicio', async () => {
+    setupGoogle()
+    const w = await openSelecting()
+    const back = w.get('[data-test="google-back"]')
+    expect(back.attributes('aria-label')).toBe('Volver')
+    await back.trigger('click')
+    expect(w.find('[data-testid="contacts-start-sync"]').exists()).toBe(true)
+  })
+
+  it('en inglés no queda texto en español en las pestañas Google y Manual', async () => {
+    i18n.global.locale.value = 'en'
+    setupGoogle()
+    const w = await openSelecting()
+    await row(w, 'B').trigger('click')
+    const google = w.text()
+    expect(google).toContain('Pick from your address book')
+    expect(google).toContain('Select all (3)')
+    expect(google).toContain('1 selected')
+    expect(google).toContain('Import 1 contact')
+    expect(google).toContain('Already in this tour')
+    expect(google).toContain('Imported, not in this tour yet')
+    expect(google).toContain("Only the contacts you import are saved in Giras. The rest of your address book isn't stored.")
+    expect(w.get('[data-test="google-filter"]').attributes('placeholder')).toBe('Filter contacts...')
+    await w.findAll('div').find((d) => d.text() === 'ManualForm')!.trigger('click')
+    await flushPromises()
+    const manual = w.text()
+    for (const es of [
+      'Seleccionar', 'Importar', 'Sin rol', 'Persona', 'Empresa', 'Nombre', 'Apellido', 'Cargo',
+      'Teléfono', 'Ciudad', 'País', 'Notas', 'Favorito', 'Emergencia', 'Crear contacto',
+      'Formulario', 'Elige de tu agenda', 'Cerrar',
+    ]) {
+      expect(google + manual, es).not.toContain(es)
+    }
+    const placeholders = w.findAll('input, textarea').map((i) => i.attributes('placeholder') ?? '')
+    expect(placeholders.join(' ')).not.toMatch(/México|Juan|Ciudad|Notas/)
+  })
+})
+
+describe('ImportContactsModal (Manual)', () => {
+  it('placeholders de España y el aviso de creado con el nombre del contacto', async () => {
+    const fn = vi.fn<typeof fetch>(async (input, init) => {
+      const path = new URL(String(input)).pathname.replace(/^\/api/, '')
+      if (path === '/integrations/google/status/') return jsonResponse(status(true))
+      if (path === '/contacts/roles/') return jsonResponse([])
+      if (path === '/contacts/' && init?.method === 'POST') {
+        return jsonResponse(
+          { uuid: 'N', contact_type: 'person', first_name: 'Lucía', last_name: 'Pérez', company_name: '' },
+          201
+        )
+      }
+      return jsonResponse({ count: 0, next: null, previous: null, results: [] })
+    })
+    vi.stubGlobal('fetch', fn)
+    const w = await mountModal()
+    await w.findAll('div').find((d) => d.text() === 'ManualFormulario')!.trigger('click')
+    await flushPromises()
+    const placeholders = w.findAll('input').map((i) => i.attributes('placeholder'))
+    expect(placeholders).toContain('+34 600 000 000')
+    expect(placeholders).toContain('Madrid')
+    expect(placeholders).toContain('España')
+    await w.get('input[placeholder="Lucía"]').setValue('Lucía')
+    await w.findAll('button').find((b) => b.text() === 'Crear contacto')!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('¡Contacto creado!')
+    expect(w.text()).toContain('Lucía Pérez se ha añadido a tus contactos')
   })
 })
