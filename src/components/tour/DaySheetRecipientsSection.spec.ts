@@ -32,10 +32,17 @@ function stubApi(payload: DaySheetRecipients, putStatus: number[] = []) {
       puts.push(body)
       const status = putStatus.shift() ?? 200
       if (status !== 200) {
-        return jsonResponse(
-          { success: false, error: { message: 'x', details: { code: ['contact_not_in_tour'] } } },
-          status
-        )
+        // Forma real del backend (`_crew_error`, cbbe04a): 400 plano con `code`.
+        return status === 400
+          ? jsonResponse(
+              {
+                code: 'contact_not_in_tour',
+                detail: 'Algún contacto no está en la gira.',
+                contact_uuids: body.contact_uuids,
+              },
+              400
+            )
+          : jsonResponse({ success: false, error: { message: 'x', status_code: status } }, status)
       }
       return jsonResponse({
         ...payload,
