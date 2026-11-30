@@ -11,7 +11,9 @@ const E = es.tourHub.crew.daySheetRecipients.estimate
 function estimate(over: Partial<DaySheetEstimate> = {}): DaySheetEstimate {
   return {
     perNight: { email: 4, whatsapp: 3 },
-    total: { whatsapp: 30 },
+    total: { email: 40, whatsapp: 30 },
+    nights: 10,
+    whatsappNights: 10,
     costUsd: 0.75,
     fitsQuota: true,
     nightsCovered: null,
@@ -48,6 +50,31 @@ describe('DaySheetRecipientsEstimate', () => {
     expect(w.text()).toContain(E.approx)
     expect(w.find('[data-testid="dsr-quota-bar"]').exists()).toBe(false)
     expect(w.find('[data-testid="dsr-over-quota"]').exists()).toBe(false)
+  })
+
+  it('todas las noches con actividades: sin la línea de solo email', () => {
+    const w = mountCard({})
+    expect(w.find('[data-testid="dsr-email-only-days"]').exists()).toBe(false)
+  })
+
+  it('alguna noche sin actividades: «Los días sin actividades solo se envía el email»', () => {
+    const w = mountCard({
+      estimate: estimate({ nights: 10, whatsappNights: 6, total: { email: 40, whatsapp: 18 } }),
+    })
+    expect(w.get('[data-testid="dsr-email-only-days"]').text()).toBe(E.emailOnlyDays)
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain('18 WhatsApp')
+    // Sin WhatsApp por noche o sin envío, la línea no aporta nada.
+    const noWa = mountCard({
+      estimate: estimate({ perNight: { email: 4, whatsapp: 0 }, nights: 10, whatsappNights: 6 }),
+    })
+    expect(noWa.find('[data-testid="dsr-email-only-days"]').exists()).toBe(false)
+    const none = mountCard({ to: null, estimate: estimate({ nights: 10, whatsappNights: 6 }) })
+    expect(none.find('[data-testid="dsr-email-only-days"]').exists()).toBe(false)
+    i18n.global.locale.value = 'en'
+    const en = mountCard({ estimate: estimate({ nights: 10, whatsappNights: 6 }) })
+    expect(en.get('[data-testid="dsr-email-only-days"]').text()).toBe(
+      'On days with no activities only the email is sent.'
+    )
   })
 
   it('en inglés, US$ delante y punto decimal', () => {

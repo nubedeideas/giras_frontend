@@ -341,6 +341,7 @@ export default {
           noQuotaNoAdmin:
             "Your quota doesn't cover a single night: no day sheet WhatsApp will go out; only the email.",
           approx: 'Approximate. One message per person per night.',
+          emailOnlyDays: 'On days with no activities only the email is sent.',
           quotaBadge: 'Not enough quota',
           quota: 'Plan WhatsApp: {used} of {limit}',
           unlimited: 'Your plan has no WhatsApp limit.',

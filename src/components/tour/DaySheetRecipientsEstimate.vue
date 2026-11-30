@@ -57,6 +57,14 @@ const overQuotaText = computed(() => {
   )
 })
 
+/** Hay WhatsApp por noche pero alguna noche no lleva actividades: esa noche solo sale el email. */
+const emailOnlyDays = computed(
+  () =>
+    !!props.to &&
+    props.estimate.perNight.whatsapp > 0 &&
+    props.estimate.whatsappNights < props.estimate.nights
+)
+
 const emailsLabel = computed(() =>
   t(
     'tourHub.crew.daySheetRecipients.estimate.emails',
@@ -98,6 +106,13 @@ const emailsLabel = computed(() =>
       class="text-[12px] text-ink-2 mt-1"
     >
       {{ t('tourHub.crew.daySheetRecipients.estimate.approx') }}
+    </p>
+    <p
+      v-if="emailOnlyDays"
+      class="text-[12px] text-ink-2 mt-1"
+      data-testid="dsr-email-only-days"
+    >
+      {{ t('tourHub.crew.daySheetRecipients.estimate.emailOnlyDays') }}
     </p>
 
     <!-- Cupo del plan -->

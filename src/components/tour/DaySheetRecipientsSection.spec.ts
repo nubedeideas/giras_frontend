@@ -463,6 +463,34 @@ describe('DaySheetRecipientsSection', () => {
     expect(body()).toContain('Cada noche: 2 emails y 0 WhatsApp.')
   })
 
+  it('nights=10 y whatsapp_nights=6: total y cupo solo con las noches con actividades', async () => {
+    const results = ['a', 'b', 'c', 'd', 'e'].map((u) =>
+      recipientRow(u, { selected: true, will_receive: true })
+    )
+    const schedule = {
+      runs: true,
+      from: '2026-12-01',
+      to: '2026-12-10',
+      nights: 10,
+      whatsapp_nights: 6,
+    }
+    // 5 WhatsApp por noche × 6 = 30: cabe justo en 30 (con 10 noches serían 50).
+    stubApi(
+      recipientsPayload({
+        results,
+        schedule,
+        plan: { limit: 30, used: 0, remaining: 30, percentage: 0, is_unlimited: false },
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain(
+      'Hasta el 10 dic 2026: 30 WhatsApp, unos 0,75 US$.'
+    )
+    expect(w.find('[data-testid="dsr-over-quota"]').exists()).toBe(false)
+    expect(w.get('[data-testid="dsr-email-only-days"]').text()).toBe(R.estimate.emailOnlyDays)
+  })
+
   it('Free (3) con 4 personas con teléfono: aviso de cupo', async () => {
     stubApi(
       recipientsPayload({
@@ -505,7 +533,13 @@ describe('DaySheetRecipientsSection', () => {
     stubApi(
       recipientsPayload({
         results: [recipientRow('a', { selected: true, will_receive: true })],
-        schedule: { runs: false, from: '2026-12-01', to: '2026-12-10', nights: 10 },
+        schedule: {
+          runs: false,
+          from: '2026-12-01',
+          to: '2026-12-10',
+          nights: 10,
+          whatsapp_nights: 10,
+        },
       })
     )
     const w = mountSection()
@@ -564,8 +598,16 @@ describe('DaySheetRecipientsSection', () => {
   })
 
   it.each([
-    ['notRunning', { runs: false, from: '2026-12-01', to: '2026-12-10', nights: 10 }, 'dsr-not-running'],
-    ['noNights', { runs: true, from: null, to: null, nights: 0 }, 'dsr-no-nights'],
+    [
+      'notRunning',
+      { runs: false, from: '2026-12-01', to: '2026-12-10', nights: 10, whatsapp_nights: 10 },
+      'dsr-not-running',
+    ],
+    [
+      'noNights',
+      { runs: true, from: null, to: null, nights: 0, whatsapp_nights: 0 },
+      'dsr-no-nights',
+    ],
   ])('aviso %s', async (key, schedule, testid) => {
     stubApi(recipientsPayload({ results: [recipientRow('a')], schedule }))
     const w = mountSection()

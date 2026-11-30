@@ -347,6 +347,7 @@ export default {
           noQuotaNoAdmin:
             'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet; solo el email.',
           approx: 'Aproximado. Cuenta una persona por mensaje y noche.',
+          emailOnlyDays: 'Los días sin actividades solo se envía el email.',
           quotaBadge: 'Cupo insuficiente',
           quota: 'WhatsApp del plan: {used} de {limit}',
           unlimited: 'Tu plan no tiene límite de WhatsApp.',

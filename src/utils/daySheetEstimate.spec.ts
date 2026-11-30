@@ -24,7 +24,7 @@ function input(over: Partial<DaySheetEstimateInput> = {}): DaySheetEstimateInput
     admins: { with_email: 0, with_phone: 0, contact_uuids: [] },
     whatsappEnabled: true,
     whatsappReady: true,
-    schedule: { runs: true, nights: 10 },
+    schedule: { runs: true, nights: 10, whatsapp_nights: 10 },
     costPerWhatsappUsd: 0.025,
     plan: null,
     ...over,
@@ -66,7 +66,11 @@ describe('estimateDaySheet', () => {
 
   it('Free (3) con 3 personas y 1 noche: cabe justo', () => {
     const e = estimateDaySheet(
-      input({ people: people(3), plan: plan(3), schedule: { runs: true, nights: 1 } })
+      input({
+        people: people(3),
+        plan: plan(3),
+        schedule: { runs: true, nights: 1, whatsapp_nights: 1 },
+      })
     )
     expect(e.total.whatsapp).toBe(3)
     expect(e.fitsQuota).toBe(true)
@@ -75,7 +79,11 @@ describe('estimateDaySheet', () => {
 
   it('Starter con 10 personas y 30 noches: 300 WhatsApp, 7,50 US$', () => {
     const e = estimateDaySheet(
-      input({ people: people(10), plan: plan(500), schedule: { runs: true, nights: 30 } })
+      input({
+        people: people(10),
+        plan: plan(500),
+        schedule: { runs: true, nights: 30, whatsapp_nights: 30 },
+      })
     )
     expect(e.total.whatsapp).toBe(300)
     expect(e.costUsd).toBe(7.5)
@@ -105,9 +113,43 @@ describe('estimateDaySheet', () => {
     expect(e.perNight).toEqual({ email: 2, whatsapp: 2 })
   })
 
+  it('nights=10 y whatsapp_nights=6: el WhatsApp, el coste y el cupo solo cuentan 6 noches', () => {
+    const schedule = { runs: true, nights: 10, whatsapp_nights: 6 }
+    const e = estimateDaySheet(input({ people: people(5), plan: plan(30), schedule }))
+    expect(e.perNight).toEqual({ email: 5, whatsapp: 5 })
+    expect(e.total).toEqual({ email: 50, whatsapp: 30 })
+    expect(e.nights).toBe(10)
+    expect(e.whatsappNights).toBe(6)
+    expect(e.costUsd).toBe(0.75)
+    // 30 WhatsApp caben justo en 30 de cupo (con 10 noches serían 50 y no cabría).
+    expect(e.fitsQuota).toBe(true)
+    expect(e.nightsCovered).toBe(6)
+
+    const tight = estimateDaySheet(input({ people: people(5), plan: plan(29), schedule }))
+    expect(tight.fitsQuota).toBe(false)
+    expect(tight.nightsCovered).toBe(5)
+  })
+
+  it('whatsapp_nights=0: ningún WhatsApp en total, los emails siguen', () => {
+    const e = estimateDaySheet(
+      input({
+        people: people(4),
+        plan: plan(0),
+        schedule: { runs: true, nights: 3, whatsapp_nights: 0 },
+      })
+    )
+    expect(e.total).toEqual({ email: 12, whatsapp: 0 })
+    expect(e.costUsd).toBe(0)
+    expect(e.fitsQuota).toBe(true)
+  })
+
   it('runs=false: total 0', () => {
     const e = estimateDaySheet(
-      input({ people: people(4), plan: plan(3), schedule: { runs: false, nights: 10 } })
+      input({
+        people: people(4),
+        plan: plan(3),
+        schedule: { runs: false, nights: 10, whatsapp_nights: 10 },
+      })
     )
     expect(e.perNight.whatsapp).toBe(4)
     expect(e.total.whatsapp).toBe(0)

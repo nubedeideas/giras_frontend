@@ -43,7 +43,7 @@ export function recipientsPayload(over: Partial<DaySheetRecipients> = {}): DaySh
     admins: { count: 1, with_email: 1, with_phone: 0, contact_uuids: [] },
     channels: { whatsapp_enabled: true, whatsapp_ready: true },
     portal: { enabled: true, block_code: null },
-    schedule: { runs: true, from: '2026-12-01', to: '2026-12-10', nights: 10 },
+    schedule: { runs: true, from: '2026-12-01', to: '2026-12-10', nights: 10, whatsapp_nights: 10 },
     cost_per_whatsapp_usd: 0.025,
     plan: { limit: 500, used: 0, remaining: 500, percentage: 0, is_unlimited: false },
     ...over,

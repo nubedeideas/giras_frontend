@@ -72,7 +72,13 @@ export interface DaySheetRecipientsSchedule {
   /** YYYY-MM-DD (D5); null si nights=0 */
   from: string | null
   to: string | null
+  /** Noches que quedan; el email sale todas */
   nights: number
+  /**
+   * De esas noches, las que tienen al menos una actividad no cancelada en su día local: los días
+   * sin actividades el day sheet solo sale por email (backend ece569e)
+   */
+  whatsapp_nights: number
 }
 
 export interface DaySheetRecipients {
