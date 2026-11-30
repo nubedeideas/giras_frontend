@@ -1323,11 +1323,11 @@ export default {
   },
 
   privacy: {
-    lastUpdated: '25 de noviembre de 2026',
+    lastUpdated: '30 de noviembre de 2026',
     lastUpdatedLabel: 'Última actualización:',
     metaTitle: 'Política de privacidad — Giras',
     metaDescription:
-      'Cómo trata Giras tus datos personales: cuenta, giras, contactos del crew, notificaciones por WhatsApp y email, integración con Google Calendar y Google Contacts y tus derechos RGPD.',
+      'Cómo trata Giras tus datos personales: cuenta, giras, contactos del crew, notificaciones por WhatsApp y email, integración con Google Calendar, Google Contacts y Google Sheets y tus derechos RGPD.',
     eyebrow: 'Legal',
     titleLine1: 'Política de',
     titleHighlight: 'Privacidad',
@@ -1353,7 +1353,7 @@ export default {
         items: [
           'Datos de cuenta: nombre, email y foto de perfil, obtenidos al iniciar sesión con Google o mediante enlace mágico (magic link) enviado a tu email, además de los datos que completas en tu perfil y en el onboarding.',
           'Giras y actividades: nombre de la gira y del artista, fechas, horarios, lugares, vuelos, hoteles, transportes, notas y documentos que añades o importas.',
-          'Contactos del crew: nombre, rol, teléfono, email, organización y foto de las personas que añades a tus giras, ya sea a mano o importándolas desde Google Contacts.',
+          'Contactos del crew: nombre, rol, teléfono, email, organización y cargo de las personas que añades a tus giras, ya sea a mano, desde un archivo o importándolas desde Google Contacts. De las que importas desde Google Contacts guardamos también el enlace a su foto de Google, que solo ves tú y los administradores de la gira.',
           'Notificaciones: contenido de los mensajes que Giras envía por WhatsApp y email, destinatarios, fecha de envío, estados de entrega y lectura, confirmaciones y respuestas.',
           'Facturación: plan contratado, importes y estado de los pagos. Los datos de tu tarjeta los introduces directamente en la pasarela de pago y Giras no los almacena.',
           'Solicitudes de acceso: si nos dejas tu email en la web, guardamos ese email junto con datos de la campaña de origen (parámetros UTM y similares).',
@@ -1373,22 +1373,23 @@ export default {
         id: 'datos-de-google',
         title: '4. Datos de Google',
         paragraphs: [
-          'Si inicias sesión con Google, recibimos solo tu nombre, tu email y tu foto de perfil (permisos openid, email y profile) para crear y verificar tu cuenta. Iniciar sesión no da acceso a tus calendarios ni a tus contactos.',
-          'Los demás permisos se piden solo cuando eliges conectar Google Calendar, Google Contactos o Google Sheets desde Giras (en Ajustes → Calendarios y hojas, al importar contactos o equipo, en el asistente inicial o al vincular una hoja), y en cada caso únicamente los de esa función:',
+          'Si inicias sesión con Google, recibimos solo tu nombre, tu email y tu foto de perfil (permisos openid, email y profile) para crear y verificar tu cuenta. Iniciar sesión no da acceso a tus calendarios, a tus contactos ni a tus archivos.',
+          'Los demás permisos se piden solo cuando eliges conectar Google Calendar, Google Contacts o Google Sheets desde Giras (en Ajustes → Calendarios y hojas, al añadir contactos o equipo, en el asistente inicial o al vincular una hoja), y en cada caso únicamente los de esa función:',
         ],
         items: [
-          'Google Calendar, lectura (calendar.readonly): leemos los eventos de los calendarios que eliges conectar (título, fechas, horas, ubicación y descripción) para crear y actualizar automáticamente las actividades de tu gira.',
-          'Google Contacts, lectura (contacts.readonly): leemos nombre, emails, teléfonos, organización, dirección y foto de tus contactos solo cuando decides importarlos, para añadirlos al crew de tus giras.',
-          'Google Drive, archivos elegidos (drive.file): solo tenemos acceso a las hojas de cálculo que eliges en el selector de Google para vincularlas a una gira. Leemos su contenido (las pestañas que marcas) cada 6 horas para proponerte actividades y personas nuevas o cambiadas. Aunque el permiso lo permitiría, nunca modificamos, creamos ni borramos archivos, y no vemos el resto de tu Drive.',
+          'Google Calendar, lectura (calendar.readonly): leemos la lista de tus calendarios para que elijas cuál vincular a una gira y, después, solo los eventos de ese calendario (título, descripción, ubicación, fechas, horas y repetición), aproximadamente cada hora. Los eventos nuevos, cambiados o cancelados te los proponemos en la pantalla de revisión de la importación: no se crea ni se cambia ninguna actividad hasta que lo confirmas. Nunca escribimos en tu Google Calendar.',
+          'Google Contacts, lectura (contacts.readonly): cuando abres la importación de contactos, te mostramos tu lista de contactos de Google (nombre, emails, teléfonos, organización y foto) para que elijas a quién añadir. Esa lista se lee en el momento y no se guarda: en Giras solo se guardan los contactos que importas (nombre, emails, teléfonos, organización, cargo y el enlace a su foto). La foto solo se muestra dentro de Giras, a ti y a los administradores de la gira; nunca al crew. Nunca modificamos tus contactos de Google.',
+          'Google Drive, archivos elegidos (drive.file): solo tenemos acceso a las hojas de cálculo que eliges en el selector de Google para vincularlas a una gira. Leemos su contenido (las pestañas que marcas) cada 6 horas para proponerte actividades y personas nuevas o cambiadas, que también revisas antes de confirmar. Aunque el permiso lo permitiría, nunca modificamos, creamos ni borramos archivos, y no vemos el resto de tu Drive.',
         ],
         paragraphsAfter: [
-          'Usamos estos datos exclusivamente para ofrecerte esas funciones dentro de Giras. No vendemos los datos de Google, no los usamos para publicidad ni para crear perfiles, y no los compartimos con terceros salvo con los proveedores necesarios para prestar el servicio descritos en esta política. Ninguna persona de Giras los lee salvo que nos des tu permiso expreso (por ejemplo, para resolver una incidencia de soporte), cuando sea necesario por seguridad o cuando lo exija la ley.',
-          'Los eventos de tus calendarios conectados pueden procesarse con Google Gemini para extraer la información logística (horarios, lugares, vuelos) y para generar los resúmenes diarios. Los datos de Google no se usan para entrenar modelos de inteligencia artificial generalizados.',
+          'Usamos estos datos exclusivamente para ofrecerte esas funciones dentro de Giras. No vendemos los datos de Google, no los usamos para publicidad ni para crear perfiles, y solo los transferimos en los casos que explica este apartado y a los proveedores necesarios para prestar el servicio descritos en esta política. Ninguna persona de Giras los lee salvo que nos des tu permiso expreso (por ejemplo, para resolver una incidencia de soporte), cuando sea necesario por seguridad o cuando lo exija la ley.',
+          'Los contactos que importas pasan a formar parte de tu gira y reciben por WhatsApp y email los avisos de las actividades en las que participan. Además, si en Mi Gira → Crew → Contactos del day sheet marcas a un contacto, el crew de esa gira verá en el day sheet y en su portal del crew su nombre, su rol y un botón para escribirle por WhatsApp o llamarle (lo que incluye su teléfono), solo en los días en que participa. Esa visibilidad la eliges tú, contacto a contacto, y puedes quitarla cuando quieras.',
+          'Para proponerte actividades procesamos con Google Gemini el título y la descripción de los eventos de los calendarios que vinculas y el contenido de las hojas que vinculas; antes de enviarlos sustituimos por marcadores los teléfonos, los emails y los números de documento. Gemini también redacta el resumen diario de la gira a partir de la hora, el tipo, el título y el lugar de las actividades del día siguiente y, si pulsas «Sugerir con IA» en una actividad, propone a quién avisar a partir de su título, tipo, lugar y descripción, sin teléfonos ni emails. Tus contactos de Google no se envían a Gemini. Los datos de Google no se usan para entrenar modelos de inteligencia artificial generalizados.',
           'Los datos se transmiten cifrados (HTTPS/TLS) y se almacenan en servidores situados en Lituania (Unión Europea) gestionados por Hostinger, con acceso restringido. Las copias de seguridad se guardan cifradas. Los tokens de acceso a Google se guardan cifrados en reposo.',
-          'Puedes desconectar tu cuenta de Google en cualquier momento desde Ajustes → Calendarios → Desconectar Google: revocamos el acceso en Google y borramos las credenciales. También puedes revocarlo desde tu cuenta de Google. Al revocarlo, dejamos de acceder a tus datos de Google y, si nos lo pides en giras@nubedeideas.com, eliminamos además los datos importados.',
+          'Puedes desconectar tu cuenta de Google en cualquier momento desde Ajustes → Calendarios y hojas → Desconectar Google: revocamos el acceso en Google, borramos las credenciales y eliminamos cualquier dato de tus contactos de Google que no hayas importado. Los contactos que importaste y las actividades que confirmaste se quedan en Giras porque forman parte de tus giras; puedes borrarlos tú o pedirnos que los eliminemos en giras@nubedeideas.com. También puedes revocar el acceso desde tu cuenta de Google.',
         ],
         statement:
-          'El uso que Giras hace de la información recibida de las APIs de Google se ajusta a la Política de datos de usuario de los servicios de API de Google, incluidos los requisitos de uso limitado.',
+          'El uso que Giras hace de la información recibida de las APIs de Google, y su transferencia a cualquier otra aplicación, se ajusta a la Política de datos de usuario de los servicios de API de Google, incluidos los requisitos de uso limitado.',
         links: [
           {
             label: 'Política de datos de usuario de los servicios de API de Google',
@@ -1410,7 +1411,7 @@ export default {
           'Hostinger: alojamiento de los servidores y de la base de datos.',
           'Twilio: envío de las notificaciones por WhatsApp Business y recepción de sus estados de entrega y respuestas.',
           'Mailgun: envío de emails (notificaciones, enlaces de acceso y resúmenes), en su región de la UE.',
-          'Google: inicio de sesión, Google Calendar y Google Contacts; Google Maps para geolocalizar lugares y estimar trayectos; Google Gemini para leer los archivos, fotos y textos que importas (equipo, itinerarios, calendarios .ics y hojas de Google) —antes de enviarlos sustituimos por marcadores los teléfonos, emails y números de documento de las hojas de cálculo, los textos y los PDF con texto; las fotos y los PDF escaneados se envían completos, sin los datos de ubicación de las fotos ni los metadatos del PDF—, y también para la importación inteligente de actividades de tu calendario y los resúmenes diarios; Google Drive para guardar las copias de seguridad cifradas; y Google Tag Manager y Google Analytics, solo si aceptas las cookies de analítica.',
+          'Google: inicio de sesión, Google Calendar, Google Contacts y Google Sheets (con acceso solo a las hojas que eliges); Google Maps para geolocalizar lugares y estimar trayectos; Google Gemini para leer los archivos, fotos y textos que importas (equipo, itinerarios, calendarios .ics y hojas de Google) —antes de enviarlos sustituimos por marcadores los teléfonos, emails y números de documento de las hojas de cálculo, los textos y los PDF con texto; las fotos y los PDF escaneados se envían completos, sin los datos de ubicación de las fotos ni los metadatos del PDF—, para clasificar los eventos de los calendarios que vinculas (solo título y descripción, también enmascarados), para los resúmenes diarios y para las sugerencias de a quién avisar; Google Drive para guardar las copias de seguridad cifradas; y Google Tag Manager y Google Analytics, solo si aceptas las cookies de analítica.',
           'Cirium: consulta del estado y los horarios de los vuelos de tus actividades a partir del número de vuelo.',
           'Cobry y Viva Wallet: procesamiento de los pagos de las suscripciones.',
           'Spotify y Chartmetric: búsqueda de datos públicos del artista al crear una gira.',
@@ -1426,7 +1427,7 @@ export default {
         title: '6. Base legal',
         items: [
           'Ejecución del contrato: tratamos los datos de tu cuenta, tus giras, tu crew, las notificaciones y la facturación porque son necesarios para prestarte el servicio que contratas.',
-          'Consentimiento: conectar Google Calendar o Google Contacts y las cookies de analítica dependen de tu consentimiento, que puedes retirar en cualquier momento sin que afecte a la licitud del tratamiento anterior.',
+          'Consentimiento: conectar Google Calendar, Google Contacts o Google Sheets y las cookies de analítica dependen de tu consentimiento, que puedes retirar en cualquier momento sin que afecte a la licitud del tratamiento anterior.',
           'Interés legítimo: tratamos datos técnicos para mantener la seguridad de la plataforma, prevenir fraudes y abusos y resolver errores, y el email de las solicitudes de acceso para responderte.',
           'Obligación legal: conservamos los datos de facturación durante los plazos que exige la normativa fiscal y mercantil.',
         ],
