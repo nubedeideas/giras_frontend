@@ -75,7 +75,8 @@ export function preview(overrides: Partial<NoticePreview> = {}): NoticePreview {
       },
     ],
     counts: { total: 2, reachable: 1, no_phone: 1, no_email: 0, no_account: 1 },
-    cost: { whatsapp: 12, cost_usd: 0.3, remaining: 120, over_quota: false },
+    // Forma del TM: el backend omite `cost_usd` (solo lo manda al Super Admin).
+    cost: { whatsapp: 12, remaining: 120, over_quota: false },
     allowed_channels: ['whatsapp', 'email', 'in_app'],
     allowed_templates: [{ slug: 'whatsapp_flight_alert', name: 'Alerta de vuelo', approved: true }],
     ...overrides,

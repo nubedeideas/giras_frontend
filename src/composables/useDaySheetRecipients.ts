@@ -97,8 +97,11 @@ export interface DaySheetRecipients {
     block_code: 'disabled' | 'expired' | 'tour_cancelled' | 'unavailable' | null
   }
   schedule: DaySheetRecipientsSchedule
-  /** WHATSAPP_ESTIMATED_COST_USD. No se pinta: el TM no ve importes (Oscar, 2026-11-30) */
-  cost_per_whatsapp_usd: number
+  /**
+   * WHATSAPP_ESTIMATED_COST_USD, solo para el Super Admin: el backend lo omite al TM. No se pinta:
+   * el TM no ve importes (Oscar, 2026-11-30)
+   */
+  cost_per_whatsapp_usd?: number
   /** `_plan_summary(tour)`; null sin suscripción */
   plan: ReminderPlanUsage | null
 }

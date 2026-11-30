@@ -80,7 +80,8 @@ export interface NoticePreview {
    */
   cost: {
     whatsapp: number
-    cost_usd: number
+    /** Solo para el Super Admin: el backend lo omite al TM. No se pinta. */
+    cost_usd?: number
     remaining: number | null
     over_quota: boolean
     quota_exhausted?: boolean

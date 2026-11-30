@@ -54,6 +54,17 @@ function posts(fn: ReturnType<typeof stubFetch>) {
 }
 
 describe('TourRemindersPanel', () => {
+  it('estimación sin `cost_usd` (el backend lo omite al TM): ni NaN ni importes', async () => {
+    const estimate = { ...catalog().estimate! }
+    delete estimate.cost_usd
+    stubFetch(handler(catalog({ estimate })))
+    const w = await mountPanel()
+    expect(w.get('[data-test="estimate-body"]').text()).toBe(
+      'Con la agenda actual se enviarán unos 840 WhatsApp, 240 emails y 18 avisos en la app.'
+    )
+    expect(w.text()).not.toMatch(/NaN|USD|US\$/)
+  })
+
   it('pide el catálogo con estimación y pinta resumen y cupo', async () => {
     const fn = stubFetch(handler())
     const w = await mountPanel()

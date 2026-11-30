@@ -66,7 +66,8 @@ describe('NoticesPanel', () => {
     const meta = w.get('[data-test="notice-card-meta"]').text()
     expect(meta).toContain('Caduca')
     expect(meta).toContain('1 destinatario')
-    expect(meta).not.toMatch(/USD|US\$|0,30/)
+    // Preview sin `cost_usd` (forma del TM): ni NaN ni importes.
+    expect(meta).not.toMatch(/NaN|USD|US\$/)
     expect(w.get('[data-test="notice-history-status"]').text()).toBe('Enviado por Oscar Ahora')
     expect(useNoticesStore().pendingCount).toBe(1)
   })

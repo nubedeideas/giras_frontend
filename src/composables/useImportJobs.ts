@@ -975,7 +975,8 @@ export interface ImportReextractHistoryEntry {
   scope: ImportReextractScope
   rows_requested: number
   calls: number
-  cost_usd: number
+  /** `usd()` pinta «—» si falta. */
+  cost_usd?: number
   model: string
   outcome: 'ok' | 'truncated' | 'failed'
   /** Código interno del motivo; no se pinta en crudo. */

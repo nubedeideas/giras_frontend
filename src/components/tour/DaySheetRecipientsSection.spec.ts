@@ -492,6 +492,20 @@ describe('DaySheetRecipientsSection', () => {
     expect(w.get('[data-testid="dsr-email-only-days"]').text()).toBe(R.estimate.emailOnlyDays)
   })
 
+  it('payload sin cost_per_whatsapp_usd (el backend lo omite al TM): ni NaN ni importes', async () => {
+    const payload = recipientsPayload({
+      results: [recipientRow('a', { selected: true, will_receive: true })],
+    })
+    delete payload.cost_per_whatsapp_usd
+    stubApi(payload)
+    const w = mountSection()
+    await flushPromises()
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
+      'Cada noche: 2 emails y 1 WhatsApp. Hasta el 10 dic 2026: 10 WhatsApp.'
+    )
+    expect(w.text()).not.toMatch(/NaN|USD|US\$/)
+  })
+
   it('Free (3) con 4 personas con teléfono: aviso de cupo', async () => {
     stubApi(
       recipientsPayload({

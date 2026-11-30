@@ -52,7 +52,8 @@ export interface ReminderEstimate {
   whatsapp: number
   email: number
   in_app: number
-  cost_usd: number
+  /** Solo para el Super Admin: el backend lo omite al TM. No se pinta. */
+  cost_usd?: number
   first_send_at: string | null
   approximate: true
 }
