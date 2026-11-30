@@ -91,3 +91,38 @@ describe('ActivityListPanel: gira vacía (F2 A6)', () => {
     expect(w.get('[data-test="activities-no-results"]').text()).toBe('No results')
   })
 })
+
+describe('ActivityListPanel: cabecera en i18n', () => {
+  it('ES: «Actividades» y «Añadir»; EN: «Activities» y «Add»', async () => {
+    setup()
+    const w = mountPanel()
+    const header = () => w.get('p.text-base').text()
+    const addBtn = () => w.findAll('button').find((b) => ['Añadir', 'Add'].includes(b.text()))
+    expect(header()).toBe('Actividades')
+    expect(addBtn()?.text()).toBe('Añadir')
+    expect(w.text()).not.toContain('Agregar')
+    expect(w.get('input').attributes('placeholder')).toBe('Buscar actividades...')
+    expect(w.text()).toContain('Próximas')
+
+    i18n.global.locale.value = 'en'
+    await w.vm.$nextTick()
+    expect(header()).toBe('Activities')
+    expect(addBtn()?.text()).toBe('Add')
+    expect(w.get('input').attributes('placeholder')).toBe('Search activities...')
+    expect(w.text()).toContain('Upcoming')
+    expect(w.text()).toContain('Filter by category')
+    for (const es of ['Actividades', 'Todas', 'Próximas', 'Pasadas', 'Filtrar por categoría']) {
+      expect(w.text()).not.toContain(es)
+    }
+  })
+
+  it('el filtro de categorías usa reminders.categories', async () => {
+    const store = setup()
+    store.filterCategory = ['production']
+    const w = mountPanel()
+    expect(w.text()).toContain('Producción')
+    store.filterCategory = ['production', 'media']
+    await w.vm.$nextTick()
+    expect(w.text()).toContain('2 categorías')
+  })
+})

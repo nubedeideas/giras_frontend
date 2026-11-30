@@ -110,6 +110,8 @@ export interface Contact {
   is_favorite: boolean
   is_emergency: boolean
   source?: ContactSource
+  /** Foto principal de Google (solo los importados de Google; `''` si no hay). Solo lectura. */
+  photo_url?: string
   // Computed by backend (also set in mock)
   full_name: string
   display_name?: string

@@ -9,6 +9,7 @@ import {
 } from '@/composables/useNotificationReports'
 import { browserZone, formatInZoneShort } from '@/utils/datetime'
 import GlassBlock from '@/components/ui/GlassBlock.vue'
+import ContactAvatar from '@/components/contacts/ContactAvatar.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import RecipientStatusChip from '@/components/activities/RecipientStatusChip.vue'
 
@@ -104,19 +105,15 @@ const EMAIL_LABEL: Record<string, string> = {
           class="relative w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2"
           :style="{ borderColor: contact.role?.color ?? 'var(--acid)' }"
         >
-          <img
-            v-if="contact.avatar"
-            :src="contact.avatar"
-            :alt="contact.full_name"
-            class="w-full h-full object-cover"
-          >
-          <div
-            v-else
-            class="w-full h-full flex items-center justify-center text-lg font-bold text-white"
-            :style="{ background: contact.role?.color ?? 'var(--avatar-bg)' }"
-          >
-            {{ contact.first_name.charAt(0) }}{{ contact.last_name.charAt(0) }}
-          </div>
+          <ContactAvatar
+            :photo-url="contact.photo_url || contact.avatar"
+            :first-name="contact.first_name"
+            :last-name="contact.last_name"
+            :fallback-name="contact.company_name || contact.full_name"
+            :bg="contact.role?.color"
+            size-class="w-full h-full"
+            text-class="text-lg font-bold text-white"
+          />
           <!-- Favorite / Emergency badge -->
           <div
             v-if="contact.is_favorite"

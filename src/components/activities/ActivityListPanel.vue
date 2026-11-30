@@ -18,14 +18,15 @@ defineProps<{ canImport?: boolean }>()
 const emit = defineEmits<{ openAdd: []; openImport: [] }>()
 const { t } = useI18n()
 
+// Etiquetas en `reminders.categories.*` (mismo vocabulario que los recordatorios).
 const CATEGORIES = [
-  { value: 'logistics', label: 'Logística',  color: '#1a8fff' },
-  { value: 'production', label: 'Producción', color: 'var(--pending-fg)' },
-  { value: 'media',      label: 'Medios',     color: '#9b5de5' },
-  { value: 'meetings',   label: 'Reuniones',  color: '#06b6d4' },
-  { value: 'fan',        label: 'Fan',        color: '#e91e8c' },
-  { value: 'personal',   label: 'Personal',   color: '#1fad5a' },
-  { value: 'other',      label: 'Otro',       color: '#64748b' },
+  { value: 'logistics', color: '#1a8fff' },
+  { value: 'production', color: 'var(--pending-fg)' },
+  { value: 'media', color: '#9b5de5' },
+  { value: 'meetings', color: '#06b6d4' },
+  { value: 'fan', color: '#e91e8c' },
+  { value: 'personal', color: '#1fad5a' },
+  { value: 'other', color: '#64748b' },
 ]
 
 const hasTourUuid = computed(() => !!toursStore.activeTour?.uuid)
@@ -51,7 +52,7 @@ const tourIsEmpty = computed(
     <div class="px-3.5 pt-[18px] pb-2.5 border-b border-line flex-shrink-0">
       <div class="flex items-center justify-between mb-3">
         <p class="text-base font-bold tracking-[-0.2px] text-ink">
-          Actividades
+          {{ t('activities.panel.title') }}
         </p>
         <BtnPrimary
           small
@@ -79,7 +80,7 @@ const tourIsEmpty = computed(
               y2="12"
             />
           </svg>
-          Agregar
+          {{ t('activities.panel.add') }}
         </BtnPrimary>
       </div>
 
@@ -109,7 +110,8 @@ const tourIsEmpty = computed(
         </svg>
         <input
           v-model="store.searchQuery"
-          placeholder="Buscar actividades..."
+          :placeholder="t('activities.panel.search')"
+          :aria-label="t('activities.panel.search')"
           class="flex-1 bg-transparent border-none outline-none text-ink text-[14px] placeholder:text-ink-4"
         >
       </div>
@@ -132,15 +134,15 @@ const tourIsEmpty = computed(
               <span class="text-[13px] text-ink truncate">
                 {{
                   store.filterCategory.length === 1
-                    ? CATEGORIES.find((c) => c.value === store.filterCategory[0])?.label
-                    : `${store.filterCategory.length} categorías`
+                    ? t(`reminders.categories.${store.filterCategory[0]}`)
+                    : t('activities.panel.categoriesCount', { n: store.filterCategory.length }, store.filterCategory.length)
                 }}
               </span>
             </template>
             <span
               v-else
               class="text-[13px] text-ink-4"
-            >Filtrar por categoría</span>
+            >{{ t('activities.panel.filterByCategory') }}</span>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
             <span
@@ -199,7 +201,7 @@ const tourIsEmpty = computed(
               class="w-2 h-2 rounded-full flex-shrink-0"
               :style="{ background: cat.color }"
             />
-            <span class="text-[14px] text-ink">{{ cat.label }}</span>
+            <span class="text-[14px] text-ink">{{ t(`reminders.categories.${cat.value}`) }}</span>
           </button>
         </div>
 
@@ -215,9 +217,9 @@ const tourIsEmpty = computed(
       <div class="flex gap-1 p-1 mt-2 rounded-[10px] bg-glass-hover">
         <button
           v-for="tab in [
-            { key: 'all', label: 'Todas' },
-            { key: 'upcoming', label: 'Próximas' },
-            { key: 'past', label: 'Pasadas' },
+            { key: 'all', label: t('activities.panel.tabs.all') },
+            { key: 'upcoming', label: t('activities.panel.tabs.upcoming') },
+            { key: 'past', label: t('activities.panel.tabs.past') },
           ]"
           :key="tab.key"
           class="flex-1 min-h-[44px] lg:min-h-[32px] border-none rounded-[7px] text-[13px] cursor-pointer transition-all duration-200 tracking-[0.2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
@@ -249,7 +251,7 @@ const tourIsEmpty = computed(
         class="h-full flex items-center justify-center px-4 text-center"
       >
         <p class="text-[13px] text-ink-4">
-          Elige una gira para ver sus actividades
+          {{ t('activities.panel.chooseTour') }}
         </p>
       </div>
     </div>
@@ -260,7 +262,7 @@ const tourIsEmpty = computed(
       class="flex-1 flex flex-col items-center justify-center gap-2 px-4 text-center"
     >
       <p class="text-[13px] text-ink-4">
-        Esta gira aún no tiene datos del servidor
+        {{ t('common.noServerData') }}
       </p>
     </div>
 
