@@ -159,12 +159,12 @@ describe('DaySheetView: modo crew', () => {
     const w = mountView()
     await flushPromises()
     const scroll = w.get('[data-testid="day-scroll"]')
-    expect(scroll.classes()).toEqual(expect.arrayContaining(['h-dvh', 'overflow-y-auto']))
+    expect(scroll.classes()).toEqual(expect.arrayContaining(['h-viewport', 'overflow-y-auto']))
     const main = w.get('main')
     expect(main.classes()).toEqual(
       expect.arrayContaining(['max-w-md', 'px-4', 'pb-[calc(72px+env(safe-area-inset-bottom))]'])
     )
-    expect(main.classes()).not.toContain('pb-10')
+    expect(main.classes()).not.toContain('pb-[calc(2.5rem+env(safe-area-inset-bottom))]')
     // Los botones táctiles miden 44 px o más.
     for (const sel of ['day-directions', 'day-contact-whatsapp']) {
       for (const el of w.findAll(`[data-testid="${sel}"]`)) {
@@ -289,7 +289,7 @@ describe('DaySheetView: modo crew', () => {
     expect(w.get('[data-testid="day-today"]').text()).toBe('Hoy')
     expect(w.find('[data-testid="day-key-times"]').exists()).toBe(false)
     expect(w.find('[data-testid="day-bottom-bar"]').exists()).toBe(false)
-    expect(w.get('main').classes()).toContain('pb-10')
+    expect(w.get('main').classes()).toContain('pb-[calc(2.5rem+env(safe-area-inset-bottom))]')
     expect(w.text()).toContain('Día libre en Lisboa')
   })
 

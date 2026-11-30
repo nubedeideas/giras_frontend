@@ -109,6 +109,22 @@ describe('MobileNav', () => {
     expect(links[4].text()).toContain('Ajustes')
   })
 
+  it('respeta la barra de inicio y los insets laterales del iPhone', async () => {
+    const router = await makeRouter('/home')
+    const nav = mount(MobileNav, { global: { plugins: [i18n, router] } }).get(
+      '[data-test="mobile-nav"]'
+    )
+    expect(nav.classes()).toEqual(
+      expect.arrayContaining([
+        'fixed',
+        'bottom-0',
+        'pb-[env(safe-area-inset-bottom)]',
+        'pl-[env(safe-area-inset-left)]',
+        'pr-[env(safe-area-inset-right)]',
+      ])
+    )
+  })
+
   it('Ajustes muestra el engranaje, sin avatar ni iniciales', async () => {
     useAuthStore().user = { ...USER, avatar: 'https://cdn.example.com/a.png' }
     const router = await makeRouter('/home')

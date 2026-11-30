@@ -79,7 +79,8 @@ const initials = computed(() => userInitials(auth.user))
 
 <template>
   <header
-    class="flex-shrink-0 flex items-center justify-between gap-2 lg:gap-4 min-h-[56px] px-4 lg:px-6 py-2 bg-bg-3 border-b border-line"
+    class="flex-shrink-0 flex items-center justify-between gap-2 lg:gap-4 min-h-[56px] pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:px-6 lg:pt-2 bg-bg-3 border-b border-line"
+    data-test="app-header"
   >
     <div class="flex items-center gap-2.5 min-w-0 flex-1">
       <!-- Desktop already shows the logo in AppSidebar — mobile-only here -->
@@ -147,7 +148,7 @@ const initials = computed(() => userInitials(auth.user))
     <div
       v-if="posterWarning"
       role="alert"
-      class="fixed z-[60] top-[64px] right-4 left-4 sm:left-auto sm:max-w-sm flex items-start gap-2 rounded bg-pending-bg text-pending-fg border border-line px-3.5 py-3 shadow-[0_12px_32px_var(--shadow-md)]"
+      class="fixed z-[60] top-[calc(64px+env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] left-[max(1rem,env(safe-area-inset-left))] sm:left-auto sm:max-w-sm flex items-start gap-2 rounded bg-pending-bg text-pending-fg border border-line px-3.5 py-3 shadow-[0_12px_32px_var(--shadow-md)]"
       data-test="tour-poster-warning"
     >
       <p class="flex-1 text-[14px] leading-snug">

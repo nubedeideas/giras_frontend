@@ -73,7 +73,7 @@ function goToSubscription() {
 <template>
   <div
     v-if="visible"
-    class="flex-shrink-0 flex items-center gap-2.5 px-4 py-1.5 border-b"
+    class="flex-shrink-0 flex items-center gap-2.5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-1.5 border-b"
     :class="tone.box"
     :data-level="level"
     data-test="usage-banner"

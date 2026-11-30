@@ -12,7 +12,7 @@ const { status, accept, reject } = useConsent()
   <Transition name="fade">
     <div
       v-if="status === null"
-      class="fixed inset-x-0 z-[200] flex justify-center px-3 bottom-[76px] lg:bottom-4"
+      class="fixed inset-x-0 z-[200] flex justify-center pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(76px+env(safe-area-inset-bottom))] lg:bottom-4"
     >
       <div
         class="sidebar-dark w-full max-w-xl bg-bg-3 border border-line rounded-2xl shadow-[0_8px_30px_var(--shadow-md)] p-4 flex flex-col sm:flex-row sm:items-center gap-3"

@@ -22,6 +22,8 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/auth/magic-link',
+    // `/auth/verify` es el enlace que mandaba el email del backend: sin alias se quedaba en blanco
+    alias: '/auth/verify',
     name: 'auth-magic-link',
     component: () => import('@/views/MagicLinkView.vue'),
     meta: { public: true },
@@ -152,7 +154,9 @@ export function setupRouterGuards(router: Router) {
     window.dataLayer.push({
       event: 'page_view',
       // El callback de OAuth lleva `code` y `state` de Google en la query: no pueden llegar a GTM.
-      page_path: to.name === 'auth-callback' ? to.path : to.fullPath,
+      // Sin query en las rutas de auth: el token del enlace mágico no debe llegar a GTM
+      page_path:
+        to.name === 'auth-callback' || to.name === 'auth-magic-link' ? to.path : to.fullPath,
       page_title: document.title,
     })
   })

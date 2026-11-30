@@ -171,7 +171,7 @@ function openImportFromCreate() {
 
     <div
       v-else
-      class="max-w-[1400px] mx-auto px-4 sm:px-6 py-5 lg:py-6 pb-28 lg:pb-6"
+      class="max-w-[1400px] mx-auto px-4 sm:px-6 py-5 lg:py-6 pb-24 lg:pb-6"
     >
       <header class="mb-5 flex items-start gap-4">
         <div class="min-w-0 flex-1">
@@ -253,7 +253,7 @@ function openImportFromCreate() {
       <!-- Móvil: botón flotante sobre el MobileNav -->
       <button
         type="button"
-        class="lg:hidden fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 w-14 h-14 rounded-full bg-acid text-night shadow-[0_8px_24px_var(--shadow-md)] flex items-center justify-center border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+        class="lg:hidden fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 w-14 h-14 rounded-full bg-acid text-night shadow-[0_8px_24px_var(--shadow-md)] flex items-center justify-center border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
         :aria-label="t('dashboard.empty.add')"
         :title="t('dashboard.empty.add')"
         data-testid="dashboard-add-fab"

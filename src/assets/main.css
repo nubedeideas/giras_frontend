@@ -80,6 +80,11 @@
   --wa-bg: #e3f7ea;
   --wa-fg: #0b6b34;
   --priority-high: #9a3412;
+
+  /* Alto real de la MobileNav sin el inset inferior: pestaña py-2 (16) + icono h-7 (28) + gap-1 (4)
+     + texto 12px leading-tight (15) = 63, + borde superior 1px. AppLayout reserva este hueco más
+     env(safe-area-inset-bottom) para que la barra no tape el contenido. */
+  --mobile-nav-h: 64px;
 }
 
 /* ─── Night (sidebar, MobileNav, TourMenuPanel, ConsentBanner) ─────────────── */
@@ -136,6 +141,16 @@
   }
 }
 
+/* Alto de pantalla visible: 100dvh con 100vh de respaldo en la misma regla. No vale
+   `h-screen h-dvh`: Tailwind emite .h-dvh antes que .h-screen y gana 100vh, que en iOS/Android
+   con la barra del navegador fija deja el pie del contenido debajo de esa barra. */
+@layer utilities {
+  .h-viewport {
+    height: 100vh;
+    height: 100dvh;
+  }
+}
+
 /* ─── Base ───────────────────────────────────────────────────────────────── */
 html,
 body {
@@ -146,8 +161,11 @@ body {
   overflow: hidden;
 }
 
+/* 100dvh: alto visible real en iOS/Android con la barra del navegador fija (el documento no
+   hace scroll, así que la barra nunca se recoge). 100vh queda como respaldo. */
 #app {
   height: 100vh;
+  height: 100dvh;
 }
 
 ::-webkit-scrollbar {

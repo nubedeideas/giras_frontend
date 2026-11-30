@@ -140,12 +140,16 @@ watch(
   <div
     ref="scrollEl"
     data-testid="day-scroll"
-    class="h-screen h-dvh overflow-y-auto overscroll-contain bg-bg text-ink"
+    class="h-viewport overflow-y-auto overscroll-contain bg-bg text-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     @scroll.passive="updateActive"
   >
     <main
-      class="max-w-md mx-auto px-4 pt-5"
-      :class="showBar ? 'pb-[calc(72px+env(safe-area-inset-bottom))]' : 'pb-10'"
+      class="max-w-md mx-auto px-4 pt-[calc(1.25rem+env(safe-area-inset-top))]"
+      :class="
+        showBar
+          ? 'pb-[calc(72px+env(safe-area-inset-bottom))]'
+          : 'pb-[calc(2.5rem+env(safe-area-inset-bottom))]'
+      "
     >
       <!-- Carga inicial: esqueleto -->
       <div

@@ -287,16 +287,16 @@ function closeNotices() {
 }
 
 // En móvil la barra de confirmar es fija: el contenido deja sitio para ella (más alta con la
-// estimación de WhatsApp y su aviso).
+// estimación de WhatsApp y su aviso). AppLayout ya reserva el hueco de la MobileNav y del inset
+// inferior (64px + env), así que aquí solo va lo que sobresale la barra por encima de la nav
+// (antes 160/190/260px + env contando la nav).
 const readyPadding = computed(() => {
-  if (state.value !== 'ready' || showNotices.value) return 'pb-28 lg:pb-6'
+  if (state.value !== 'ready' || showNotices.value) return 'pb-14 lg:pb-6'
   const e = whatsappEstimate.value
   if (e && e.people > 0) {
-    return e.exceeds
-      ? 'pb-[calc(260px+env(safe-area-inset-bottom))] lg:pb-0'
-      : 'pb-[calc(190px+env(safe-area-inset-bottom))] lg:pb-0'
+    return e.exceeds ? 'pb-[203px] lg:pb-0' : 'pb-[133px] lg:pb-0'
   }
-  return 'pb-[calc(160px+env(safe-area-inset-bottom))] lg:pb-0'
+  return 'pb-[103px] lg:pb-0'
 })
 const pending = computed(() => pendingCounts(job.value))
 const needsAction = computed(() => pending.value.total)
