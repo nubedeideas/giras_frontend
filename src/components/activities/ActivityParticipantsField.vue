@@ -27,6 +27,11 @@ interface Row {
   hasPhone: boolean
   inTour: boolean
   show: boolean
+  /**
+   * Añadida en este modal y no estaba al abrirlo: su marca real y su teléfono normalizado solo
+   * los conoce el backend. Sin casilla hasta guardar; el PUT no manda su marca (la conserva).
+   */
+  pending: boolean
 }
 
 const rows = ref<Row[]>([])
@@ -35,8 +40,8 @@ const loading = ref(false)
 const loadError = ref(false)
 const query = ref('')
 
-/** Estado al abrir (o tras guardar): uuid → marca. Las filas nuevas no están. */
-let initial = new Map<string, boolean>()
+/** Filas al abrir (o tras guardar), por uuid. Las añadidas después no están. */
+let initial = new Map<string, Row>()
 
 function rowFrom(a: ActivityAttendee): Row {
   return {
@@ -46,12 +51,13 @@ function rowFrom(a: ActivityAttendee): Row {
     hasPhone: a.contact.has_phone,
     inTour: a.in_tour,
     show: a.show_in_day_sheet,
+    pending: false,
   }
 }
 
 function applyAttendees(list: ActivityAttendee[]) {
   rows.value = list.map(rowFrom)
-  initial = new Map(list.map((a) => [a.contact.uuid, a.show_in_day_sheet]))
+  initial = new Map(list.map((a) => [a.contact.uuid, rowFrom(a)]))
 }
 
 let request = 0
@@ -107,14 +113,21 @@ const results = computed(() => {
 
 function add(c: Contact) {
   if (rows.value.some((r) => r.uuid === c.uuid)) return
-  rows.value.push({
-    uuid: c.uuid,
-    name: contactName(c),
-    role: c.role?.name || c.job_title || '',
-    hasPhone: !!c.primary_phone,
-    inTour: true,
-    show: false,
-  })
+  // Quitar y volver a añadir recupera la fila tal y como estaba (con su marca real).
+  const before = initial.get(c.uuid)
+  rows.value.push(
+    before
+      ? { ...before }
+      : {
+          uuid: c.uuid,
+          name: contactName(c),
+          role: c.role?.name || c.job_title || '',
+          hasPhone: false,
+          inTour: true,
+          show: false,
+          pending: true,
+        }
+  )
   query.value = ''
 }
 
@@ -129,8 +142,10 @@ function flagLocked(r: Row): boolean {
 
 // ─── API para el modal ───────────────────────────────────────────────────────
 
+/** Solo cuenta lo que el usuario ha tocado de verdad: las filas pendientes nunca. */
 function flagChanged(r: Row): boolean {
-  return r.show !== (initial.get(r.uuid) ?? false)
+  const before = initial.get(r.uuid)
+  return !r.pending && !!before && r.show !== before.show
 }
 
 function hasChanges(): boolean {
@@ -227,7 +242,15 @@ const inputClass =
               {{ t('activityForm.participants.remove') }}
             </button>
           </div>
+          <p
+            v-if="r.pending"
+            data-testid="participant-pending"
+            class="mt-1 text-[13px] text-ink-2"
+          >
+            {{ t('activityForm.participants.flagAfterSave') }}
+          </p>
           <label
+            v-else
             class="flex items-center gap-2 min-h-[44px] lg:min-h-0 mt-1 text-[13px] text-ink-2"
             :class="flagLocked(r) ? 'cursor-not-allowed' : 'cursor-pointer'"
           >

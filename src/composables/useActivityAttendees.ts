@@ -63,9 +63,14 @@ export function useActivityAttendees() {
   return { loading, error, get, replace }
 }
 
-/** Mensaje del PUT fallido: nunca el código crudo (`contact_not_in_tour`). */
-export function attendeesSaveErrorMessage(e: unknown, t: Translate): string {
-  const base = t('activityForm.participants.saveError')
+/**
+ * Mensaje del PUT fallido: nunca el código crudo (`contact_not_in_tour`). `patched`: el PATCH de
+ * la actividad sí se aplicó (si no, decir «se guardó la actividad» sería falso).
+ */
+export function attendeesSaveErrorMessage(e: unknown, t: Translate, patched = true): string {
+  const base = t(
+    patched ? 'activityForm.participants.saveError' : 'activityForm.participants.saveErrorOnly'
+  )
   return apiErrorCode(e) === 'contact_not_in_tour'
     ? `${base} ${t('activityForm.participants.notInTour')}`
     : base

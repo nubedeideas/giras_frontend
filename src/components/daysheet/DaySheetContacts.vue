@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import type { DayContact } from '@/composables/useDaySheet'
 
-defineProps<{ contacts: DayContact[] }>()
+defineProps<{ contacts: DayContact[]; emptyText?: string }>()
 const { t } = useI18n()
 </script>
 
@@ -13,7 +13,7 @@ const { t } = useI18n()
       data-testid="day-contacts-empty"
       class="text-[15px] text-ink-2 bg-bg-3 border border-line rounded p-4"
     >
-      {{ t('daySheet.contacts.empty') }}
+      {{ emptyText || t('daySheet.contacts.empty') }}
     </p>
     <ul
       v-else

@@ -326,6 +326,7 @@ export default {
     contacts: {
       title: 'Contacts',
       empty: "Your tour manager hasn't shared any contacts for this day.",
+      emptyMember: "You haven't marked any contacts for this day. Mark them in My Tour › Crew or in each activity's participants.",
       whatsapp: 'WhatsApp',
       whatsappAria: 'Message {name} on WhatsApp',
       call: 'Call',
@@ -351,6 +352,7 @@ export default {
       body: 'Nothing scheduled. Get some rest.',
     },
     memberNotice: "This is what the crew sees. Only the contacts you've marked appear.",
+    backToApp: 'Back to Giras',
     retry: 'Try again',
     errorTitle: "We can't show this day",
     errors: {
@@ -834,6 +836,8 @@ export default {
       loadError: "Couldn't load participants",
       saveError: 'The activity was saved, but not the participants. Try again.',
       notInTour: 'That contact is no longer in this tour',
+      flagAfterSave: 'Save to choose whether they appear on the day sheet.',
+      saveErrorOnly: "Couldn't save the participants. Try again.",
     },
   },
 

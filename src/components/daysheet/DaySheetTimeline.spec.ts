@@ -40,6 +40,27 @@ describe('DaySheetTimeline', () => {
     expect(transfer.text()).not.toMatch(/\bvan\b/)
   })
 
+  it('con transport_type other, el texto original del vehículo sigue en los detalles', () => {
+    const w = mountTimeline([
+      dayActivity({
+        uuid: 'ferry',
+        title: 'Ferry a Ibiza',
+        activity_type: {
+          code: 'transport',
+          name: 'Traslado',
+          category: 'logistics',
+          icon: 'van',
+          color: '#7a7a7a',
+        },
+        details: { transport_type: 'Ferry' },
+        is_transfer: true,
+        transfer: { distance_km: null, duration_minutes: 150, transport_type: 'other' },
+      }),
+    ])
+    expect(w.get('[data-testid="day-transfer-chip"]').text()).toBe('2 h 30 min')
+    expect(w.get('[data-testid="day-activity-detail"]').text()).toContain('Ferry')
+  })
+
   it('Cómo llegar solo donde hay directions_url, en pestaña nueva y de 44 px', () => {
     const w = mountTimeline()
     const links = w.findAll('[data-testid="day-directions"]')

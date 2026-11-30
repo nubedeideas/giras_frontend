@@ -84,13 +84,13 @@ const saveError = ref('')
 
 /**
  * Participantes y marca del day sheet: solo admin de la gira o staff (el PUT da 403 al resto),
- * con el criterio de `TourView`: `current_user_is_admin` de la gira; staff y superusuarios
- * también gestionan el crew.
+ * con el criterio de `IsTourAdminOrStaff`: `current_user_is_admin` de la gira o `is_staff`.
  */
 const canManageCrew = computed(() => {
   const tourUuid = props.activity?.tour
   if (!tourUuid) return false
-  if (auth.user?.is_staff || auth.user?.is_superuser) return true
+  // Mismo criterio que `IsTourAdminOrStaff`: solo `is_staff`, no `is_superuser`.
+  if (auth.user?.is_staff) return true
   const tour =
     toursStore.tours.find((x) => x.uuid === tourUuid) ??
     (toursStore.activeTour?.uuid === tourUuid ? toursStore.activeTour : null)
@@ -355,26 +355,32 @@ async function save() {
       emit('close')
       return
     }
+    let patched = false
     if (Object.keys(payload).length > 0) {
       const updated = await api.updateActivity(props.activity.uuid, payload)
       store.replaceActivity(toListItem(updated))
       lastUpdated = updated
-      // Lo guardado pasa a ser la base: si el PUT falla, reintentar no repite el PATCH.
+      patched = true
+      // Lo guardado pasa a ser la base y el formulario se alinea con la respuesta (textos
+      // recortados, formato de «todo el día»): si el PUT falla, reintentar no repite el PATCH.
       baseline = snapshotOf(updated)
+      applyForm(baseline)
       // El backend puede traducir el tipo al del owner de la gira: manda el de la respuesta.
       activityTypeUuid.value = updated.activity_type?.uuid ?? ''
       originalActivityTypeUuid.value = activityTypeUuid.value
+      // El detalle se actualiza ya, aunque luego falle el PUT. `saved` no cierra el modal.
+      emit('saved', updated)
     }
     if (participants && participantsChanged) {
       try {
         await participants.save()
       } catch (e) {
         // El PATCH ya aplicado se queda; el modal sigue abierto para reintentar.
-        saveError.value = attendeesSaveErrorMessage(e, tr)
+        saveError.value = attendeesSaveErrorMessage(e, tr, patched || !!lastUpdated)
         return
       }
     }
-    emit('saved', lastUpdated ?? fresh.value ?? props.activity)
+    if (!patched) emit('saved', lastUpdated ?? fresh.value ?? props.activity)
     emit('close')
   } catch (e) {
     saveError.value = activitySaveErrorMessage(e, tr, 'Error al guardar')

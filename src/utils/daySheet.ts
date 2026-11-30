@@ -7,6 +7,11 @@ import { zoneAbbr } from '@/utils/crewPortal'
 
 const VEHICLES: ReadonlySet<string> = new Set(['van', 'bus', 'car', 'train'])
 
+/** Tipo de vehículo con traducción propia (`other` y desconocidos no la tienen). */
+export function isKnownVehicle(type: string | null | undefined): boolean {
+  return !!type && VEHICLES.has(type)
+}
+
 function isNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)
 }
@@ -40,7 +45,7 @@ export function transferChip(
   return [
     distanceLabel(transfer.distance_km, locale),
     durationLabel(transfer.duration_minutes),
-    type && VEHICLES.has(type) ? t(`daySheet.vehicle.${type}`) : '',
+    isKnownVehicle(type) ? t(`daySheet.vehicle.${type}`) : '',
   ]
     .filter(Boolean)
     .join(' · ')

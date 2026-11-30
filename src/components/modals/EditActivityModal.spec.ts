@@ -7,6 +7,7 @@ import es from '@/i18n/es'
 import { jsonResponse } from '@/test/http'
 import { stubFetch } from '@/test/reminders'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore } from '@/stores/auth'
 import { useActivitiesStore } from '@/stores/activities'
 import { useActivityProposalsStore } from '@/stores/activityProposals'
 import { page } from '@/test/activityProposals'
@@ -281,8 +282,15 @@ describe('EditActivityModal: participantes del day sheet', () => {
     tours.setActiveTourByUuid('T1')
   }
 
-  /** `putStatus`: estados del PUT en orden (200 por defecto). */
-  function setupWithAttendees(putStatus: number[] = []) {
+  /**
+   * `putStatus`: estados del PUT en orden (200 por defecto). `patchEcho`: cómo devuelve el
+   * backend lo enviado en el PATCH (por defecto, tal cual).
+   */
+  function setupWithAttendees(
+    putStatus: number[] = [],
+    base: Activity = activity(),
+    patchEcho: (body: Record<string, unknown>) => Record<string, unknown> = (b) => b
+  ) {
     const log: string[] = []
     const puts: unknown[] = []
     const fn = stubFetch((url, init) => {
@@ -310,7 +318,7 @@ describe('EditActivityModal: participantes del day sheet', () => {
       if (url.pathname === '/api/contacts/') return jsonResponse(page([]))
       if (url.pathname.endsWith('/events/activities/A1/') && method === 'PATCH') {
         log.push('PATCH')
-        return jsonResponse({ ...activity(), ...JSON.parse(String(init!.body)) })
+        return jsonResponse({ ...base, ...patchEcho(JSON.parse(String(init!.body))) })
       }
       if (url.pathname.endsWith('/events/activities/A1/')) return jsonResponse({}, 404)
       return jsonResponse({}, 404)
@@ -371,7 +379,8 @@ describe('EditActivityModal: participantes del day sheet', () => {
     await save(w)
     expect(log).toEqual(['PATCH', 'PUT'])
     expect(w.emitted('close')).toBeUndefined()
-    expect(w.emitted('saved')).toBeUndefined()
+    // El PATCH sí se aplicó: el detalle se actualiza aunque el modal siga abierto.
+    expect(w.emitted('saved')).toHaveLength(1)
     const p = es.activityForm.participants
     expect(w.text()).toContain(`${p.saveError} ${p.notInTour}`)
     expect(w.text()).not.toContain('contact_not_in_tour')
@@ -380,5 +389,63 @@ describe('EditActivityModal: participantes del day sheet', () => {
     await save(w)
     expect(log).toEqual(['PATCH', 'PUT', 'PUT'])
     expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('notas con salto final: el formulario se alinea y el reintento no repite el PATCH', async () => {
+    adminTour()
+    const { log } = setupWithAttendees([400], activity(), (b) =>
+      typeof b.notes === 'string' ? { ...b, notes: b.notes.trim() } : b
+    )
+    const w = await mountOpen(activity())
+    await w.get('textarea').setValue('Llevar pases\n')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT'])
+    expect(w.get<HTMLTextAreaElement>('textarea').element.value).toBe('Llevar pases')
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'PUT'])
+  })
+
+  it('todo el día: el reintento tras fallar el PUT no repite el PATCH', async () => {
+    adminTour()
+    const allDay = activity({
+      all_day: true,
+      scheduled_at: '2026-12-01T05:00:00Z',
+      end_at: '2026-12-02T04:59:59Z',
+      timezone: 'America/Bogota',
+    })
+    const { log } = setupWithAttendees([400], allDay)
+    const w = await mountOpen(allDay)
+    await w.get<HTMLInputElement>('input[type="date"]').setValue('2026-12-01')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT'])
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'PUT'])
+  })
+
+  it('sin PATCH, si falla el PUT no dice que se guardó la actividad', async () => {
+    adminTour()
+    setupWithAttendees([500])
+    const w = await mountOpen(activity())
+    await w.get('[data-testid="participant-remove"]').trigger('click')
+    await save(w)
+    const p = es.activityForm.participants
+    expect(w.text()).toContain(p.saveErrorOnly)
+    expect(w.text()).not.toContain(p.saveError)
+    expect(w.emitted('saved')).toBeUndefined()
+    expect(w.emitted('close')).toBeUndefined()
+  })
+
+  it('canManageCrew: is_staff sí, solo is_superuser no (IsTourAdminOrStaff)', async () => {
+    adminTour(false)
+    setupWithAttendees()
+    const auth = useAuthStore()
+    auth.user = { email: 'x@x.es', is_staff: false, is_superuser: true } as never
+    let w = await mountOpen(activity())
+    expect(w.find('[data-testid="edit-activity-participants"]').exists()).toBe(false)
+    auth.user = { email: 'x@x.es', is_staff: true, is_superuser: false } as never
+    w = await mountOpen(activity())
+    expect(w.find('[data-testid="edit-activity-participants"]').exists()).toBe(true)
   })
 })

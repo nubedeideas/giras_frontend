@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
@@ -68,6 +68,11 @@ const errorText = computed(() => {
   return t(`daySheet.errors.${code}`)
 })
 
+/** El TM no debe leer «Tu tour manager no ha compartido…». */
+const contactsEmptyText = computed(() =>
+  mode.value === 'tour' ? t('daySheet.contacts.emptyMember') : t('daySheet.contacts.empty')
+)
+
 const portalLink = computed(() => ({ name: 'crew-portal', params: { token: token.value } }))
 
 // ─── Secciones y barra inferior ─────────────────────────────────────────────
@@ -76,13 +81,26 @@ const scrollEl = ref<HTMLElement | null>(null)
 const scheduleEl = ref<HTMLElement | null>(null)
 const contactsEl = ref<HTMLElement | null>(null)
 const activeSection = ref<DaySectionId>('horario')
-let observer: IntersectionObserver | null = null
 
-function observeSections() {
-  if (!observer) return
-  observer.disconnect()
-  if (scheduleEl.value) observer.observe(scheduleEl.value)
-  if (contactsEl.value) observer.observe(contactsEl.value)
+/** Margen (px) para dar por alcanzado el final del contenedor. */
+const BOTTOM_SLACK = 4
+
+/**
+ * Pestaña activa según la posición real del scroll (se recalcula en cada `scroll`, también al
+ * subir): «Contactos» si su sección ya ha entrado en el 40 % superior del contenedor o si se ha
+ * llegado al final (una sección corta nunca alcanza esa franja); si no, «Horario».
+ */
+function updateActive() {
+  const root = scrollEl.value
+  const contacts = contactsEl.value
+  if (!root || !contacts) return
+  const scrollable = root.scrollHeight > root.clientHeight + BOTTOM_SLACK
+  if (scrollable && root.scrollTop + root.clientHeight >= root.scrollHeight - BOTTOM_SLACK) {
+    activeSection.value = 'contactos'
+    return
+  }
+  const top = contacts.getBoundingClientRect().top - root.getBoundingClientRect().top
+  activeSection.value = top <= root.clientHeight * 0.4 ? 'contactos' : 'horario'
 }
 
 function go(section: DaySectionId) {
@@ -91,29 +109,7 @@ function go(section: DaySectionId) {
   el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
-onMounted(() => {
-  refresh()
-  // Solo en el cliente: la sección activa es la que cruza la franja superior del contenedor.
-  if (typeof IntersectionObserver !== 'undefined') {
-    observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) activeSection.value = entry.target.id as DaySectionId
-        }
-      },
-      { root: scrollEl.value, rootMargin: '0px 0px -60% 0px', threshold: 0 }
-    )
-    observeSections()
-  }
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  observer = null
-})
-
-// Las secciones aparecen al llegar los datos: se observan entonces.
-watch([scheduleEl, contactsEl], () => nextTick(observeSections))
+onMounted(refresh)
 
 // Cambio de día o de enlace sin desmontar la vista: nada del día anterior a la vista.
 watch(
@@ -132,6 +128,7 @@ watch(
     ref="scrollEl"
     data-testid="day-scroll"
     class="h-screen h-dvh overflow-y-auto overscroll-contain bg-bg text-ink"
+    @scroll.passive="updateActive"
   >
     <main
       class="max-w-md mx-auto px-4 pt-5"
@@ -240,13 +237,24 @@ watch(
           </RouterLink>
         </header>
 
-        <p
+        <div
           v-if="mode === 'tour'"
-          data-testid="day-member-notice"
-          class="mb-3 text-[13px] text-ink-2 bg-bg-3 border border-line rounded px-3 py-2"
+          class="mb-3 flex flex-wrap items-center justify-between gap-x-3"
         >
-          {{ t('daySheet.memberNotice') }}
-        </p>
+          <p
+            data-testid="day-member-notice"
+            class="flex-1 min-w-[200px] text-[13px] text-ink-2 bg-bg-3 border border-line rounded px-3 py-2"
+          >
+            {{ t('daySheet.memberNotice') }}
+          </p>
+          <RouterLink
+            data-testid="day-back-to-app"
+            :to="{ name: 'home' }"
+            class="inline-flex items-center min-h-[44px] text-[14px] text-olive font-medium no-underline"
+          >
+            ← {{ t('daySheet.backToApp') }}
+          </RouterLink>
+        </div>
 
         <!-- Aviso de error en una recarga (se conserva el día) -->
         <p
@@ -282,7 +290,10 @@ watch(
             <h2 class="text-[11px] font-bold uppercase tracking-[1px] text-ink-2 mb-2">
               {{ t('daySheet.contacts.title') }}
             </h2>
-            <DaySheetContacts :contacts="sheet.contacts" />
+            <DaySheetContacts
+              :contacts="sheet.contacts"
+              :empty-text="contactsEmptyText"
+            />
           </section>
         </template>
 
@@ -323,7 +334,10 @@ watch(
             <h2 class="text-[11px] font-bold uppercase tracking-[1px] text-ink-2 mb-2">
               {{ t('daySheet.contacts.title') }}
             </h2>
-            <DaySheetContacts :contacts="sheet.contacts" />
+            <DaySheetContacts
+              :contacts="sheet.contacts"
+              :empty-text="contactsEmptyText"
+            />
           </section>
         </template>
       </template>

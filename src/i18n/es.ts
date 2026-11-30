@@ -328,6 +328,7 @@ export default {
     contacts: {
       title: 'Contactos',
       empty: 'Tu tour manager no ha compartido contactos para este día.',
+      emptyMember: 'No has marcado contactos para este día. Márcalos en Mi Gira › Crew o en los participantes de cada actividad.',
       whatsapp: 'WhatsApp',
       whatsappAria: 'Escribir a {name} por WhatsApp',
       call: 'Llamar',
@@ -353,6 +354,7 @@ export default {
       body: 'No hay nada programado. Descansa.',
     },
     memberNotice: 'Así lo ve el crew. Solo aparecen los contactos que has marcado.',
+    backToApp: 'Volver a Giras',
     retry: 'Reintentar',
     errorTitle: 'No podemos mostrar este día',
     errors: {
@@ -841,6 +843,8 @@ export default {
       loadError: 'No se pudieron cargar los participantes',
       saveError: 'Se guardó la actividad, pero no los participantes. Inténtalo de nuevo.',
       notInTour: 'Ese contacto ya no está en la gira',
+      flagAfterSave: 'Guarda para elegir si sale en el day sheet.',
+      saveErrorOnly: 'No se pudieron guardar los participantes. Inténtalo de nuevo.',
     },
   },
 

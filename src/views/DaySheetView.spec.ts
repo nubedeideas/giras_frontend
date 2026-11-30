@@ -55,22 +55,25 @@ function mountView() {
   })
 }
 
-class FakeObserver {
-  static instances: FakeObserver[] = []
-  observed: Element[] = []
-  constructor(public cb: IntersectionObserverCallback) {
-    FakeObserver.instances.push(this)
-  }
-  observe(el: Element) {
-    this.observed.push(el)
-  }
-  disconnect() {
-    this.observed = []
-  }
-  unobserve() {}
-  takeRecords() {
-    return []
-  }
+/** Geometría falsa del contenedor y de la sección de contactos (jsdom no maqueta). */
+function setGeometry(
+  w: ReturnType<typeof mountView>,
+  g: { scrollTop: number; clientHeight: number; scrollHeight: number; contactsTop: number }
+) {
+  const root = w.get('[data-testid="day-scroll"]').element as HTMLElement
+  Object.defineProperty(root, 'scrollTop', { value: g.scrollTop, configurable: true })
+  Object.defineProperty(root, 'clientHeight', { value: g.clientHeight, configurable: true })
+  Object.defineProperty(root, 'scrollHeight', { value: g.scrollHeight, configurable: true })
+  root.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
+  const contacts = w.get('#contactos').element as HTMLElement
+  contacts.getBoundingClientRect = () => ({ top: g.contactsTop }) as DOMRect
+  return root
+}
+
+/** Contenedor de 700 px sobre 2000 px de contenido; dispara `scroll`. */
+async function scrollTo(w: ReturnType<typeof mountView>, scrollTop: number, contactsTop: number) {
+  setGeometry(w, { scrollTop, clientHeight: 700, scrollHeight: 2000, contactsTop })
+  await w.get('[data-testid="day-scroll"]').trigger('scroll')
 }
 
 beforeEach(() => {
@@ -79,8 +82,6 @@ beforeEach(() => {
   i18n.global.locale.value = 'es'
   authSpy.mockClear()
   route.current = { name: 'crew-day', params: { token: TOKEN, date: DATE } }
-  FakeObserver.instances = []
-  vi.stubGlobal('IntersectionObserver', FakeObserver)
 })
 
 describe('DaySheetView: modo crew', () => {
@@ -178,28 +179,37 @@ describe('DaySheetView: modo crew', () => {
     }
   })
 
-  it('la barra lleva a Contactos y la pestaña activa sigue al IntersectionObserver', async () => {
+  it('la barra lleva a Contactos y la pestaña sigue al scroll, también al subir', async () => {
     stubApi({ [CREW_PATH]: () => jsonResponse(daySheet()) })
     const scrollSpy = vi.fn()
     Element.prototype.scrollIntoView = scrollSpy
     const w = mountView()
     await flushPromises()
-
-    const observer = FakeObserver.instances[0]
-    expect(observer.observed.map((e) => e.id)).toEqual(['horario', 'contactos'])
+    const active = () =>
+      ['horario', 'contactos'].find(
+        (id) => w.get(`[data-testid="day-nav-${id}"]`).attributes('aria-current') === 'true'
+      )
 
     await w.get('[data-testid="day-nav-contactos"]').trigger('click')
     expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     expect(scrollSpy.mock.contexts[0]).toBe(w.get('#contactos').element)
-    expect(w.get('[data-testid="day-nav-contactos"]').attributes('aria-current')).toBe('true')
+    expect(active()).toBe('contactos')
 
-    const entry = { isIntersecting: true, target: w.get('#horario').element }
-    observer.cb(
-      [entry as unknown as IntersectionObserverEntry],
-      observer as unknown as IntersectionObserver
-    )
-    await flushPromises()
-    expect(w.get('[data-testid="day-nav-horario"]').attributes('aria-current')).toBe('true')
+    // Arriba del todo: Contactos queda lejos → Horario.
+    await scrollTo(w, 0, 1500)
+    expect(active()).toBe('horario')
+
+    // Contactos entra en el 40 % superior → Contactos.
+    await scrollTo(w, 1000, 200)
+    expect(active()).toBe('contactos')
+
+    // Final del contenedor con una sección corta que no llega a la franja → Contactos.
+    await scrollTo(w, 1300, 600)
+    expect(active()).toBe('contactos')
+
+    // Al volver a subir, Horario otra vez.
+    await scrollTo(w, 300, 1200)
+    expect(active()).toBe('horario')
   })
 
   it('día libre: tarjeta propia, sin tarjetas de horas ni barra', async () => {
@@ -270,6 +280,29 @@ describe('DaySheetView: modo crew', () => {
     expect(link.props('to')).toEqual({ name: 'crew-portal', params: { token: TOKEN } })
   })
 
+  it('429: texto de rate_limited y Reintentar', async () => {
+    stubApi({
+      [CREW_PATH]: () => jsonResponse({ success: false, error: { message: 'x' } }, 429),
+    })
+    const w = mountView()
+    await flushPromises()
+    const box = w.get('[data-testid="day-error"]')
+    expect(box.attributes('data-code')).toBe('rate_limited')
+    expect(box.text()).toContain(es.daySheet.errors.rate_limited)
+    expect(w.find('[data-testid="day-retry"]').exists()).toBe(true)
+  })
+
+  it('invalid_date: su texto, sin reintentar ni enlace a la agenda', async () => {
+    stubApi({ [CREW_PATH]: () => jsonResponse({ code: 'invalid_date', detail: 'x' }, 404) })
+    const w = mountView()
+    await flushPromises()
+    const box = w.get('[data-testid="day-error"]')
+    expect(box.attributes('data-code')).toBe('invalid_date')
+    expect(box.text()).toContain(es.daySheet.errors.invalid_date)
+    expect(w.find('[data-testid="day-retry"]').exists()).toBe(false)
+    expect(w.findAllComponents(RouterLinkStub)).toHaveLength(0)
+  })
+
   it('red: Reintentar vuelve a pedir el día', async () => {
     let calls = 0
     stubApi({
@@ -300,8 +333,26 @@ describe('DaySheetView: modo tour', () => {
     await flushPromises()
     expect(new URL(String(fn.mock.calls[0][0])).pathname).toBe(TOUR_PATH)
     expect(w.get('[data-testid="day-member-notice"]').text()).toBe(es.daySheet.memberNotice)
-    expect(w.findAllComponents(RouterLinkStub)).toHaveLength(0)
+    // Sin enlace al portal del crew; sí de vuelta a la app.
+    const links = w.findAllComponents(RouterLinkStub)
+    expect(links).toHaveLength(1)
+    expect(links[0].props('to')).toEqual({ name: 'home' })
+    expect(links[0].text()).toContain(es.daySheet.backToApp)
     expect(w.text()).not.toContain('Hola')
+  })
+
+  it('sin contactos, el TM lee su propio texto vacío', async () => {
+    stubApi({
+      [TOUR_PATH]: () =>
+        jsonResponse(
+          daySheet({ viewer: 'member', contact: null, portal_range: null, contacts: [] })
+        ),
+    })
+    const w = mountView()
+    await flushPromises()
+    const empty = w.get('[data-testid="day-contacts-empty"]').text()
+    expect(empty).toBe(es.daySheet.contacts.emptyMember)
+    expect(empty).not.toContain('tour manager')
   })
 
   it('404 en modo tour: gira no encontrada, no el texto del enlace del crew', async () => {
@@ -313,7 +364,7 @@ describe('DaySheetView: modo tour', () => {
 })
 
 describe('DaySheetView: SSR', () => {
-  it('el setup no toca window, fetch ni IntersectionObserver (vite-ssg)', async () => {
+  it('el setup no toca window ni fetch (vite-ssg)', async () => {
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
     const app = createSSRApp({ render: () => h(DaySheetView) })
@@ -323,6 +374,5 @@ describe('DaySheetView: SSR', () => {
     const html = await renderToString(app)
     expect(html).toContain('data-testid="day-scroll"')
     expect(fetchSpy).not.toHaveBeenCalled()
-    expect(FakeObserver.instances).toHaveLength(0)
   })
 })

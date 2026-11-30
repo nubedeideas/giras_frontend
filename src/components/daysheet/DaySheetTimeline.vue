@@ -4,7 +4,7 @@ import type { DayActivity } from '@/composables/useDaySheet'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { activityBadge } from '@/utils/statusBadge'
 import { activityTimeLabel, dayOffsetLabel, detailLines, showStatus } from '@/utils/crewPortal'
-import { hotelDistanceLabel, transferChip } from '@/utils/daySheet'
+import { hotelDistanceLabel, isKnownVehicle, transferChip } from '@/utils/daySheet'
 
 const props = defineProps<{ activities: DayActivity[]; zone: string }>()
 const { t, locale } = useI18n()
@@ -21,9 +21,13 @@ function dotColor(a: DayActivity): string {
   return a.activity_type?.color || 'var(--ink-3)'
 }
 
-/** En los traslados, el tipo de vehículo ya va traducido en el chip: no se repite en crudo. */
+/**
+ * Si el chip ya lleva el vehículo traducido (van, bus, car, train), no se repite en crudo en los
+ * detalles. Con `other` el texto original («Minibús», «Ferry») solo está ahí y se conserva.
+ */
 function details(a: DayActivity) {
-  return detailLines(a.is_transfer ? { ...a.details, transport_type: undefined } : a.details)
+  const inChip = a.is_transfer && isKnownVehicle(a.transfer?.transport_type)
+  return detailLines(inChip ? { ...a.details, transport_type: undefined } : a.details)
 }
 
 function chip(a: DayActivity): string {

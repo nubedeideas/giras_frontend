@@ -105,10 +105,47 @@ describe('ActivityParticipantsField', () => {
     expect(api.hasChanges()).toBe(true)
     expect(api.entries()).toEqual([{ contact_uuid: 'c1' }, { contact_uuid: 'c9' }])
 
+    // Recién añadido: sin casilla hasta guardar (marca y teléfono los sabe el backend).
+    const added = w.findAll('[data-testid="participant-row"]')[1]
+    expect(added.find('[data-testid="participant-flag"]').exists()).toBe(false)
+    expect(added.get('[data-testid="participant-pending"]').text()).toBe(
+      es.activityForm.participants.flagAfterSave
+    )
+
     const remove = w.findAll('[data-testid="participant-remove"]')[0]
     expect(remove.attributes('aria-label')).toBe('Quitar a Persona c1')
     await remove.trigger('click')
     expect(api.entries()).toEqual([{ contact_uuid: 'c9' }])
+  })
+
+  it('quitar y volver a añadir a alguien marcado conserva su marca y no la manda', async () => {
+    const ana = { ...tourContact('c1', 'Ana Ruiz') }
+    const { puts } = setup([attendee('c1', { show_in_day_sheet: true }), attendee('c2')], [ana])
+    const { w, api } = await mountField()
+    await w.findAll('[data-testid="participant-remove"]')[0].trigger('click')
+    await w.get('[data-testid="participants-search"]').setValue('ana')
+    await w.get('[data-testid="participant-option"]').trigger('click')
+    const back = w.findAll('[data-testid="participant-row"]').find(
+      (r) => r.attributes('data-uuid') === 'c1'
+    )!
+    const flag = back.get<HTMLInputElement>('[data-testid="participant-flag"]')
+    expect(flag.element.checked).toBe(true)
+    // Mismo conjunto y mismas marcas: nada que guardar.
+    expect(api.hasChanges()).toBe(false)
+    // Si otra cosa obliga a guardar, la fila de Ana tampoco lleva marca.
+    await w.findAll('[data-testid="participant-remove"]')[0].trigger('click')
+    await api.save()
+    expect(puts).toEqual([{ attendees: [{ contact_uuid: 'c1' }] }])
+  })
+
+  it('añadir a alguien ya marcado en la gira no manda su marca (no la apaga)', async () => {
+    const { puts } = setup([], [tourContact('c7', 'Marta Ya Marcada')])
+    const { w, api } = await mountField()
+    await w.get('[data-testid="participants-search"]').setValue('marta')
+    await w.get('[data-testid="participant-option"]').trigger('click')
+    expect(w.find('[data-testid="participant-flag"]').exists()).toBe(false)
+    await api.save()
+    expect(puts).toEqual([{ attendees: [{ contact_uuid: 'c7' }] }])
   })
 
   it('la marca solo va en las filas cuya marca cambió', async () => {
