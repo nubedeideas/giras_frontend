@@ -333,9 +333,9 @@ export default {
           emails: '{n} email | {n} emails',
           none: 'No day sheet is being sent right now.',
           overQuota:
-            "Your quota ({remaining} WhatsApp) covers {nights} night. When there isn't enough for everyone, no day sheet WhatsApp goes out that night, not even yours; the email still does. It also uses up your reminders' quota. | Your quota ({remaining} WhatsApp) covers {nights} nights. When there isn't enough for everyone, no day sheet WhatsApp goes out that night, not even yours; the email still does. It also uses up your reminders' quota.",
+            "Your quota ({remaining} WhatsApp) covers {nights} night with activities. When there isn't enough for everyone, no day sheet WhatsApp goes out that night, not even yours; the email still does. It also uses up your reminders' quota. | Your quota ({remaining} WhatsApp) covers {nights} nights with activities. When there isn't enough for everyone, no day sheet WhatsApp goes out that night, not even yours; the email still does. It also uses up your reminders' quota.",
           overQuotaNoAdmin:
-            "Your quota ({remaining} WhatsApp) covers {nights} night. When there isn't enough for everyone, no day sheet WhatsApp goes out that night; the email still does. It also uses up your reminders' quota. | Your quota ({remaining} WhatsApp) covers {nights} nights. When there isn't enough for everyone, no day sheet WhatsApp goes out that night; the email still does. It also uses up your reminders' quota.",
+            "Your quota ({remaining} WhatsApp) covers {nights} night with activities. When there isn't enough for everyone, no day sheet WhatsApp goes out that night; the email still does. It also uses up your reminders' quota. | Your quota ({remaining} WhatsApp) covers {nights} nights with activities. When there isn't enough for everyone, no day sheet WhatsApp goes out that night; the email still does. It also uses up your reminders' quota.",
           noQuota:
             "Your quota doesn't cover a single night: no day sheet WhatsApp will go out, not even yours; only the email.",
           noQuotaNoAdmin:
@@ -3283,6 +3283,11 @@ export default {
       daySheet: 'Once the tour is active, a summary of the next day will be sent by email every night.',
       daySheetWhatsapp:
         'Once the tour is active, a summary of the next day will be sent every night by email and by WhatsApp, which uses quota.',
+      daySheetEmails: '{n} email | {n} emails',
+      daySheetPerNight: 'Each night: {emails} and {whatsapp} WhatsApp.',
+      daySheetPerNightEmail: 'Each night: {emails}.',
+      daySheetWhatsappNights:
+        'WhatsApp only on {n} night with activities. | WhatsApp only on the {n} nights with activities.',
       viewPlans: 'See plans',
       subscriptionCancelled:
         "The tour's subscription is cancelled: no notifications will go out until you renew it.",

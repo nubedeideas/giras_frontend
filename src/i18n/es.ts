@@ -339,9 +339,9 @@ export default {
           emails: '{n} email | {n} emails',
           none: 'Ahora mismo no se envía ningún day sheet.',
           overQuota:
-            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios.',
+            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche con actividades. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches con actividades. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios.',
           overQuotaNoAdmin:
-            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios.',
+            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche con actividades. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches con actividades. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios.',
           noQuota:
             'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; solo el email.',
           noQuotaNoAdmin:
@@ -3313,6 +3313,11 @@ export default {
       daySheet: 'Al activar la gira, cada noche se enviará un resumen del día siguiente por email.',
       daySheetWhatsapp:
         'Al activar la gira, cada noche se enviará un resumen del día siguiente por email y por WhatsApp, que gasta cupo.',
+      daySheetEmails: '{n} email | {n} emails',
+      daySheetPerNight: 'Cada noche: {emails} y {whatsapp} WhatsApp.',
+      daySheetPerNightEmail: 'Cada noche: {emails}.',
+      daySheetWhatsappNights:
+        'WhatsApp solo en {n} noche con actividades. | WhatsApp solo en las {n} noches con actividades.',
       viewPlans: 'Ver planes',
       subscriptionCancelled:
         'La suscripción de la gira está cancelada: no saldrá ningún aviso hasta que la renueves.',

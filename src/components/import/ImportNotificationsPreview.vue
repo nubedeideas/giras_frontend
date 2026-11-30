@@ -212,6 +212,19 @@ const daySheet = computed(() => {
     : t('importer.notices.daySheet')
 })
 
+/** Cantidades por noche (sin importes); el WhatsApp solo sale las noches con actividades. */
+const daySheetPerNight = computed(() => {
+  const d = preview.value?.day_sheet
+  if (!daySheet.value || !d?.per_night) return ''
+  const { email, whatsapp } = d.per_night
+  const emails = t('importer.notices.daySheetEmails', { n: email }, email)
+  if (whatsapp <= 0) return t('importer.notices.daySheetPerNightEmail', { emails })
+  const base = t('importer.notices.daySheetPerNight', { emails, whatsapp })
+  const nights = d.nights_with_activities
+  if (nights === null) return base
+  return `${base} ${t('importer.notices.daySheetWhatsappNights', { n: nights }, nights)}`
+})
+
 const plansLink = { name: 'settings', query: { tab: 'subscription' } }
 
 function onConfirm() {
@@ -546,6 +559,13 @@ function onConfirm() {
               data-test="import-notices-day-sheet"
             >
               {{ daySheet }}
+            </p>
+            <p
+              v-if="daySheetPerNight"
+              class="text-[13px] text-ink-2"
+              data-test="import-notices-day-sheet-per-night"
+            >
+              {{ daySheetPerNight }}
             </p>
           </div>
 

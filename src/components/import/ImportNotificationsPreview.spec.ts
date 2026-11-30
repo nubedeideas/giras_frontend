@@ -162,7 +162,14 @@ describe('ImportNotificationsPreview', () => {
             ],
             people: 3,
           },
-          day_sheet: { will_run: true, channels: ['email', 'whatsapp'], whatsapp_ready: true },
+          day_sheet: {
+            will_run: true,
+            channels: ['email', 'whatsapp'],
+            whatsapp_ready: true,
+            whatsapp_enabled: true,
+            per_night: { email: 3, whatsapp: 2 },
+            nights_with_activities: 6,
+          },
           warnings: ['imported_outside_type_groups', 'day_sheet_will_run'],
         })
       )
@@ -178,6 +185,12 @@ describe('ImportNotificationsPreview', () => {
     expect(w.get('[data-test="import-notices-day-sheet"]').text()).toBe(
       'Al activar la gira, cada noche se enviará un resumen del día siguiente por email y por WhatsApp, que gasta cupo.'
     )
+    // Cantidades por noche, sin importes.
+    const perNight = w.get('[data-test="import-notices-day-sheet-per-night"]').text()
+    expect(perNight).toBe(
+      'Cada noche: 3 emails y 2 WhatsApp. WhatsApp solo en las 6 noches con actividades.'
+    )
+    expect(w.text()).not.toMatch(/USD|US\$/)
   })
 
   it('sin pendientes ni avisos nuevos no se pintan; resumen solo por email; plurales', async () => {
@@ -186,7 +199,14 @@ describe('ImportNotificationsPreview', () => {
         n === 0
           ? full()
           : full({
-              day_sheet: { will_run: true, channels: ['email'], whatsapp_ready: false },
+              day_sheet: {
+                will_run: true,
+                channels: ['email'],
+                whatsapp_ready: false,
+                whatsapp_enabled: true,
+                per_night: { email: 1, whatsapp: 0 },
+                nights_with_activities: 4,
+              },
               warnings: ['day_sheet_will_run'],
             })
       )
@@ -200,6 +220,10 @@ describe('ImportNotificationsPreview', () => {
     await flushPromises()
     expect(w.get('[data-test="import-notices-day-sheet"]').text()).toBe(
       'Al activar la gira, cada noche se enviará un resumen del día siguiente por email.'
+    )
+    // Sin WhatsApp por noche: solo el email, sin la parte de las noches con actividades.
+    expect(w.get('[data-test="import-notices-day-sheet-per-night"]').text()).toBe(
+      'Cada noche: 1 email.'
     )
     const t = i18n.global.t
     expect(t('importer.notices.quotaPending', { n: 1 }, 1)).toBe('Ya hay 1 WhatsApp programado en la gira')

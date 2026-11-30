@@ -110,7 +110,9 @@ describe('DaySheetRecipientsEstimate', () => {
     })
     const box = w.get('[data-testid="dsr-over-quota"]')
     expect(box.find('[data-status="failed"]').exists()).toBe(true)
-    expect(box.text()).toContain('Con tu cupo (10 WhatsApp) alcanza para 3 noches.')
+    expect(box.text()).toContain(
+      'Con tu cupo (10 WhatsApp) alcanza para 3 noches con actividades.'
+    )
     expect(box.text()).toContain('ni siquiera el tuyo')
   })
 
@@ -119,7 +121,17 @@ describe('DaySheetRecipientsEstimate', () => {
       plan: plan(497, 500),
       estimate: estimate({ fitsQuota: false, nightsCovered: 1 }),
     })
-    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain('alcanza para 1 noche.')
+    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain(
+      'alcanza para 1 noche con actividades.'
+    )
+    i18n.global.locale.value = 'en'
+    const en = mountCard({
+      plan: plan(497, 500),
+      estimate: estimate({ fitsQuota: false, nightsCovered: 1 }),
+    })
+    expect(en.get('[data-testid="dsr-over-quota"]').text()).toContain(
+      'covers 1 night with activities.'
+    )
   })
 
   it('noQuota si no cubre ninguna noche', () => {

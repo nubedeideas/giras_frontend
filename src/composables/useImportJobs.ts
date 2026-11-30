@@ -1191,9 +1191,25 @@ export interface ImportPreviewOutsideType {
 /** Day sheet nocturno (`task_generate_day_sheets`) si la gira pasa a activa al confirmar. */
 export interface ImportPreviewDaySheet {
   will_run: boolean
-  /** Vacío si no correrá; `whatsapp` solo si `whatsapp_day_sheet` tiene SID. */
+  /**
+   * Vacío si no correrá; `whatsapp` solo si `whatsapp_day_sheet` tiene SID **y** la gira tiene
+   * `day_sheet_whatsapp_enabled`.
+   */
   channels: ('email' | 'whatsapp')[]
+  /** `whatsapp_day_sheet` tiene SID */
   whatsapp_ready: boolean
+  /** `tour.day_sheet_whatsapp_enabled` */
+  whatsapp_enabled: boolean
+  /**
+   * Lo que sale cada noche con actividades (como el selector de destinatarios); los días de
+   * descanso solo el email. `null` si `will_run` es `false`.
+   */
+  per_night: { email: number; whatsapp: number } | null
+  /**
+   * Noches que quedan con day sheet y actividades: las únicas con WhatsApp (total = `per_night.
+   * whatsapp × nights_with_activities`). `null` si `will_run` es `false`. Backend 89b9ca4.
+   */
+  nights_with_activities: number | null
 }
 
 export interface ImportPreviewShowDayAlert {

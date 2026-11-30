@@ -238,7 +238,14 @@ export function notificationsPreview(
     paused: { current: false, after_confirm: false },
     tour_will_activate: true,
     outside_type_groups: { types: [], people: 0 },
-    day_sheet: { will_run: false, channels: [], whatsapp_ready: false },
+    day_sheet: {
+      will_run: false,
+      channels: [],
+      whatsapp_ready: false,
+      whatsapp_enabled: true,
+      per_night: null,
+      nights_with_activities: null,
+    },
     warnings: [],
     ...overrides,
   }
