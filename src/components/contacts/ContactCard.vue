@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Contact } from '@/types'
+import ContactAvatar from '@/components/contacts/ContactAvatar.vue'
 
 defineProps<{ contact: Contact; selected: boolean }>()
 const emit = defineEmits<{ select: [uuid: string] }>()
@@ -22,19 +23,15 @@ const emit = defineEmits<{ select: [uuid: string] }>()
     />
 
     <div class="relative w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-line">
-      <img
-        v-if="contact.avatar"
-        :src="contact.avatar"
-        :alt="contact.full_name"
-        class="w-full h-full object-cover"
-      >
-      <div
-        v-else
-        class="w-full h-full flex items-center justify-center text-[15px] font-bold text-ink-2"
-        :style="{ background: contact.role?.color ?? 'var(--avatar-bg)' }"
-      >
-        {{ contact.first_name.charAt(0) }}{{ contact.last_name.charAt(0) }}
-      </div>
+      <ContactAvatar
+        :photo-url="contact.photo_url || contact.avatar"
+        :first-name="contact.first_name"
+        :last-name="contact.last_name"
+        :fallback-name="contact.company_name || contact.full_name"
+        :bg="contact.role?.color"
+        size-class="w-full h-full"
+        text-class="text-[15px] font-bold text-ink-2"
+      />
 
       <!-- Favorite star -->
       <div
