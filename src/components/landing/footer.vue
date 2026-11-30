@@ -7,7 +7,7 @@ const currentYear = new Date().getFullYear()
 </script>
 
 <template>
-  <footer class="py-12 mt-16 px-6 border-t border-white/5">
+  <footer class="pt-12 pb-[calc(3rem+env(safe-area-inset-bottom))] mt-16 px-6 border-t border-white/5">
     <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
       <div class="flex items-center gap-2 group cursor-pointer">
         <img

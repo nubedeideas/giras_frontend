@@ -122,3 +122,20 @@ describe('AppLayout: vuelta del OAuth al asistente', () => {
     expect(w.findComponent(WizardStub).props('initialTourId')).toBeNull()
   })
 })
+
+describe('AppLayout: safe-area en iPhone', () => {
+  it('en móvil el contenido deja sitio a la MobileNav y a los insets; en escritorio, ninguno', async () => {
+    const w = await mountLayout()
+    const content = w.get('[data-test="app-content"]')
+    expect(content.classes()).toEqual(
+      expect.arrayContaining([
+        'pb-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom))]',
+        'pl-[env(safe-area-inset-left)]',
+        'pr-[env(safe-area-inset-right)]',
+        'lg:p-0',
+      ])
+    )
+    // Alto visible real (100dvh con 100vh de respaldo, utilidad de main.css)
+    expect(w.get('div').classes()).toContain('h-viewport')
+  })
+})

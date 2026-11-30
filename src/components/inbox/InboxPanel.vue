@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
         aria-modal="true"
         aria-labelledby="inbox-panel-title"
         tabindex="-1"
-        class="fixed inset-y-0 right-0 w-full sm:w-[400px] bg-bg-2 border-l border-line z-[200] flex flex-col outline-none animate-fade-in"
+        class="fixed inset-y-0 right-0 w-full sm:w-[400px] bg-bg-2 border-l border-line z-[200] flex flex-col outline-none animate-fade-in pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] sm:pl-0 pr-[env(safe-area-inset-right)]"
       >
         <!-- Cabecera -->
         <div class="flex items-center justify-between gap-3 px-4 pt-4 pb-3">

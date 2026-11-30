@@ -26,7 +26,7 @@ onUnmounted(() => {
 
 <template>
   <section
-    class="relative flex flex-col overflow-hidden px-6 pt-24 pb-10 sm:pt-28 sm:pb-14 lg:min-h-screen lg:justify-center lg:pt-32 lg:pb-16"
+    class="relative flex flex-col overflow-hidden px-6 pt-[calc(6rem+env(safe-area-inset-top))] pb-10 sm:pt-[calc(7rem+env(safe-area-inset-top))] sm:pb-14 lg:min-h-screen lg:justify-center lg:pt-[calc(8rem+env(safe-area-inset-top))] lg:pb-16"
   >
     <div
       class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center pb-4 sm:pb-6 lg:pb-8"

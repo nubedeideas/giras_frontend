@@ -39,7 +39,7 @@ function doGoogleLogin() {
 </script>
 
 <template>
-  <div class="landing-body fixed inset-0 flex items-center justify-center p-5 grid-bg overflow-auto">
+  <div class="landing-body fixed inset-0 flex items-center justify-center pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] grid-bg overflow-auto">
     <!-- Background glow -->
     <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[rgba(192,255,0,0.04)] blur-[120px] rounded-full pointer-events-none" />
 

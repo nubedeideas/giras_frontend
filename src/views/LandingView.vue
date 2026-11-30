@@ -67,7 +67,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="landing-body">
+  <div class="landing-body pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
     <div class="min-h-screen grid-bg">
       <LandingHeader />
       <main>

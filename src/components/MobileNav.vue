@@ -42,8 +42,7 @@ const settingsActive = computed(() => route.path.startsWith('/settings'))
 
 <template>
   <nav
-    class="sidebar-dark lg:hidden fixed bottom-0 left-0 right-0 bg-bg-3 border-t border-line flex z-[100]"
-    style="padding-bottom: env(safe-area-inset-bottom)"
+    class="sidebar-dark lg:hidden fixed bottom-0 left-0 right-0 bg-bg-3 border-t border-line flex z-[100] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     data-test="mobile-nav"
   >
     <RouterLink
