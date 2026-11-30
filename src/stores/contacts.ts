@@ -52,27 +52,35 @@ export const useContactsStore = defineStore('contacts', () => {
     selectedId.value = null
   }
 
+  // Contador de petición: la última llamada manda y las respuestas obsoletas se descartan. Un
+  // `if (loading) return` perdía la recarga tras un alta o un cambio de gira con una carga en vuelo.
+  let request = 0
+
   async function fetchContacts() {
-    if (loading.value) return
+    const id = ++request
     const tourUuid = toursStore.activeTour?.uuid
     // Unlike activities/calendar, no active tour means no contacts at all —
     // the view prompts to pick one instead of aggregating across every tour.
     if (!tourUuid) {
       contacts.value = []
       loaded.value = true
+      loading.value = false
       return
     }
     loading.value = true
     error.value = false
     try {
       const api = useContacts()
-      contacts.value = await api.listContacts({ tour: tourUuid })
+      const list = await api.listContacts({ tour: tourUuid })
+      if (id !== request) return
+      contacts.value = list
       loaded.value = true
     } catch {
+      if (id !== request) return
       // keep existing list on error
       error.value = true
     } finally {
-      loading.value = false
+      if (id === request) loading.value = false
     }
   }
 

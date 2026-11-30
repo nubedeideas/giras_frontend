@@ -288,4 +288,37 @@ describe('ContactsView: pestaña «Sin gira»', () => {
     expect(w.find('[data-testid="unlinked-panel"]').exists()).toBe(false)
     expect(w.find('[data-testid="contacts-list"]').exists()).toBe(true)
   })
+
+  it('ARIA: tablist con etiqueta, aria-controls, tabpanel y flechas con tabindex itinerante', async () => {
+    stubContacts([contact('c1')])
+    setTour(true)
+    const w = await mountView()
+    const tabs = w.get('[data-testid="contacts-tabs"]')
+    expect(tabs.attributes('aria-label')).toBe('Qué contactos ver')
+    const tour = w.get('#contacts-tab-tour')
+    expect(tour.attributes('aria-controls')).toBe('contacts-tabpanel')
+    expect(tour.attributes('tabindex')).toBe('0')
+    expect(w.get('#contacts-tab-unlinked').attributes('tabindex')).toBe('-1')
+    const list = w.get('#contacts-tabpanel')
+    expect(list.attributes('role')).toBe('tabpanel')
+    expect(list.attributes('aria-labelledby')).toBe('contacts-tab-tour')
+
+    await tabs.trigger('keydown', { key: 'ArrowRight' })
+    expect(w.get('#contacts-tab-unlinked').attributes('aria-selected')).toBe('true')
+    expect(w.get('#contacts-tab-unlinked').attributes('tabindex')).toBe('0')
+    const panel = w.get('[data-testid="unlinked-panel"]')
+    expect(panel.attributes('role')).toBe('tabpanel')
+    expect(panel.attributes('id')).toBe('contacts-tabpanel')
+    expect(panel.attributes('aria-labelledby')).toBe('contacts-tab-unlinked')
+
+    await tabs.trigger('keydown', { key: 'ArrowLeft' })
+    expect(w.get('#contacts-tab-tour').attributes('aria-selected')).toBe('true')
+  })
+
+  it('miembro no admin: la lista no lleva role="tabpanel"', async () => {
+    stubContacts([contact('c1')])
+    setTour(false)
+    const w = await mountView()
+    expect(w.get('[data-testid="contacts-list"]').attributes('role')).toBeUndefined()
+  })
 })

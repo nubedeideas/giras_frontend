@@ -525,6 +525,7 @@ export default {
     filterByRole: 'Filtrar por rol',
     pickTour: 'Elige una gira para ver sus contactos',
     tabs: {
+      label: 'Qué contactos ver',
       tour: 'En esta gira',
       unlinked: 'Sin gira',
     },
@@ -532,6 +533,7 @@ export default {
       hint: 'Contactos tuyos que no están en ninguna gira. Elige los que quieras añadir a {tour}.',
       count: '{n} contacto sin gira | {n} contactos sin gira',
       search: 'Buscar por nombre, email o teléfono...',
+      searchLabel: 'Buscar contactos sin gira',
       loadMore: 'Cargar más',
       selectVisible: 'Seleccionar los visibles',
       clearSelection: 'Quitar selección',
@@ -541,7 +543,8 @@ export default {
       addToTeamHint:
         'Recibirán los recordatorios automáticos por WhatsApp, que gastan cupo de tu plan.',
       added: '{n} contacto añadido a la gira. | {n} contactos añadidos a la gira.',
-      addedTeam: '{n} también en el Equipo de la gira.',
+      addedTeam:
+        '{n} ha entrado también en el Equipo de la gira. | {n} han entrado también en el Equipo de la gira.',
       teamUnavailable:
         'Esta gira no tiene Equipo de la gira, así que no se ha añadido a nadie al equipo.',
       addError: 'No se han podido añadir los contactos. Inténtalo de nuevo.',

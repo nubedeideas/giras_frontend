@@ -89,6 +89,19 @@ function setMode(next: (typeof TABS)[number]) {
   if (next === 'unlinked') store.clearSelection()
 }
 
+// Flechas izquierda/derecha entre pestañas (tabindex itinerante: solo la activa es tabulable).
+const tabRefs: Partial<Record<(typeof TABS)[number], HTMLElement>> = {}
+function setTabRef(tab: (typeof TABS)[number], el: unknown) {
+  if (el instanceof HTMLElement) tabRefs[tab] = el
+  else delete tabRefs[tab]
+}
+function moveTab(step: 1 | -1) {
+  const i = TABS.indexOf(mode.value)
+  const next = TABS[(i + step + TABS.length) % TABS.length]
+  setMode(next)
+  tabRefs[next]?.focus()
+}
+
 function onUnlinkedLinked() {
   // Los recién añadidos ya salen en «En esta gira» sin recargar.
   store.fetchContacts()
@@ -180,15 +193,22 @@ const groupedContacts = computed(() => {
         <div
           v-if="showTabs"
           role="tablist"
+          :aria-label="t('contacts.tabs.label')"
           class="flex gap-1.5 mb-2.5"
           data-testid="contacts-tabs"
+          @keydown.left.prevent="moveTab(-1)"
+          @keydown.right.prevent="moveTab(1)"
         >
           <button
             v-for="tab in TABS"
+            :id="`contacts-tab-${tab}`"
             :key="tab"
+            :ref="(el) => setTabRef(tab, el)"
             type="button"
             role="tab"
             :aria-selected="mode === tab"
+            aria-controls="contacts-tabpanel"
+            :tabindex="mode === tab ? 0 : -1"
             class="flex-1 min-h-[44px] lg:min-h-0 px-2.5 py-1.5 rounded-sm border text-[13px] font-semibold cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
             :class="
               mode === tab
@@ -368,15 +388,21 @@ const groupedContacts = computed(() => {
       <!-- Contactos sin gira (la gira activa existe: showTabs lo exige) -->
       <UnlinkedContactsPanel
         v-else-if="unlinkedMode && toursStore.activeTour"
+        id="contacts-tabpanel"
         :key="toursStore.activeTour.uuid"
         :tour-uuid="toursStore.activeTour.uuid"
         :tour-name="toursStore.activeTour.name"
+        role="tabpanel"
+        aria-labelledby="contacts-tab-unlinked"
         @linked="onUnlinkedLinked"
       />
 
       <!-- Contact list -->
       <div
         v-else
+        :id="showTabs ? 'contacts-tabpanel' : undefined"
+        :role="showTabs ? 'tabpanel' : undefined"
+        :aria-labelledby="showTabs ? 'contacts-tab-tour' : undefined"
         class="flex-1 overflow-y-auto px-2 py-2"
         data-testid="contacts-list"
       >

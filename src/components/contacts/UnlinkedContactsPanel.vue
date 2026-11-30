@@ -4,6 +4,11 @@
  * (`GET /contacts/?no_tour=1`, paginado de 50 en 50 con «Cargar más» y búsqueda en el servidor)
  * y alta en bloque en la gira activa (`POST /contacts/bulk-add-to-tour/`, máximo 100).
  * Estado local: solo lo usa ContactsView y la lista no depende de la gira.
+ *
+ * Las cargas y el alta se excluyen entre sí: mientras hay un alta en vuelo no se pide ninguna
+ * página (la búsqueda se aplaza hasta que termine) y mientras se carga no se puede añadir. Así
+ * una página pedida antes del alta no vuelve a traer a los recién añadidos ni descuadra el
+ * desplazamiento de «Cargar más».
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -45,15 +50,31 @@ const maxReached = ref(false)
 let request = 0
 // Contactos quitados de la lista tras un alta: desplazan las páginas del servidor hacia atrás.
 let removedSinceLoad = 0
+// Recarga desde la página 1 pedida mientras había un alta en vuelo.
+let reloadAfterSubmit = false
 let debounce: ReturnType<typeof setTimeout> | null = null
 
+const busy = computed(() => loading.value || loadingMore.value || submitting.value)
+
+function append(results: Contact[]) {
+  const seen = new Set(items.value.map((c) => c.uuid))
+  items.value = [...items.value, ...results.filter((c) => !seen.has(c.uuid))]
+}
+
 async function load(reset: boolean) {
+  if (submitting.value) {
+    // Se recarga al terminar el alta (una página de antes del alta los volvería a traer).
+    if (reset) reloadAfterSubmit = true
+    return
+  }
+  if (!reset && (loading.value || loadingMore.value)) return
   const id = ++request
+  const removedAtStart = reset ? 0 : removedSinceLoad
   // Tras quitar filas, la primera fila no vista está en `page * 50 - quitadas`: se pide la
   // página que la contiene y se deduplica por uuid.
   const nextPage = reset
     ? 1
-    : Math.floor((page.value * UNLINKED_PAGE_SIZE - removedSinceLoad) / UNLINKED_PAGE_SIZE) + 1
+    : Math.floor((page.value * UNLINKED_PAGE_SIZE - removedAtStart) / UNLINKED_PAGE_SIZE) + 1
   const query = search.value.trim()
   if (reset) {
     loading.value = true
@@ -63,25 +84,41 @@ async function load(reset: boolean) {
     loadingMore.value = true
   }
   try {
-    const data = await listUnlinkedContacts({ page: nextPage, search: query })
+    let pageNo = nextPage
+    let data = await listUnlinkedContacts({ page: pageNo, search: query })
     if (id !== request) return
     if (reset) {
       items.value = data.results
+      removedSinceLoad = 0
     } else {
-      const seen = new Set(items.value.map((c) => c.uuid))
-      items.value = [...items.value, ...data.results.filter((c) => !seen.has(c.uuid))]
+      append(data.results)
+      removedSinceLoad -= removedAtStart
+      // Tras quitar filas, la página que contiene el desplazamiento solo trae unas pocas nuevas:
+      // se pide también la siguiente para que «Cargar más» siga trayendo una tanda completa.
+      if (removedAtStart > 0 && data.next) {
+        page.value = pageNo
+        pageNo += 1
+        data = await listUnlinkedContacts({ page: pageNo, search: query })
+        if (id !== request) return
+        append(data.results)
+      }
     }
     count.value = data.count
-    page.value = nextPage
+    page.value = pageNo
     hasNext.value = !!data.next
-    removedSinceLoad = 0
     loadedSearch.value = query
     error.value = false
-  } catch {
+  } catch (e) {
     if (id !== request) return
     if (reset) {
       items.value = []
+      hasNext.value = false
       error.value = true
+    } else if (e instanceof ApiError && e.status === 404) {
+      // Página fuera de rango (se vincularon contactos desde otro sitio): se empieza de nuevo.
+      loadingMore.value = false
+      load(true)
+      return
     } else {
       feedback.value = { kind: 'error', text: t('contacts.unlinked.loadError') }
     }
@@ -156,30 +193,35 @@ function missingFrom(e: unknown): string[] | null {
 }
 
 async function submit() {
-  if (submitting.value || selected.value.size === 0) return
+  if (busy.value || selected.value.size === 0) return
   const uuids = [...selected.value]
   const withTeam = addToTeam.value
   submitting.value = true
+  reloadAfterSubmit = false
   feedback.value = null
   try {
     const result = await bulkAddToTour(props.tourUuid, uuids, { addToTeam: withTeam })
     const sent = new Set(uuids)
     const before = items.value.length
     items.value = items.value.filter((c) => !sent.has(c.uuid))
-    removedSinceLoad += before - items.value.length
-    const n = result.linked + result.already_linked
-    count.value = Math.max(0, count.value - n)
+    // Solo cuentan los que estaban en la lista visible: los seleccionados en otra búsqueda no
+    // forman parte de `count`.
+    const removed = before - items.value.length
+    removedSinceLoad += removed
+    count.value = Math.max(0, count.value - removed)
     selected.value = new Set()
     maxReached.value = false
+    const n = result.linked + result.already_linked
     let text = t('contacts.unlinked.added', { n }, n)
-    if (withTeam) {
-      text +=
-        ' ' +
-        (result.team_available
-          ? t('contacts.unlinked.addedTeam', { n: result.added_to_team })
-          : t('contacts.unlinked.teamUnavailable'))
+    if (withTeam && !result.team_available) {
+      text += ' ' + t('contacts.unlinked.teamUnavailable')
+    } else if (withTeam && result.added_to_team > 0) {
+      const m = result.added_to_team
+      text += ' ' + t('contacts.unlinked.addedTeam', { n: m }, m)
     }
     feedback.value = { kind: 'ok', text }
+    // Se han añadido todas las filas cargadas y quedan más en el servidor: se sigue cargando.
+    if (items.value.length === 0 && hasNext.value) reloadAfterSubmit = true
     emit('linked', result)
   } catch (e) {
     const missing = missingFrom(e)
@@ -188,12 +230,16 @@ async function submit() {
       for (const uuid of missing) next.delete(uuid)
       selected.value = next
       feedback.value = { kind: 'error', text: t('contacts.unlinked.staleError') }
-      load(true)
+      reloadAfterSubmit = true
     } else {
       feedback.value = { kind: 'error', text: t('contacts.unlinked.addError') }
     }
   } finally {
     submitting.value = false
+  }
+  if (reloadAfterSubmit) {
+    reloadAfterSubmit = false
+    load(true)
   }
 }
 
@@ -206,6 +252,7 @@ function secondary(c: Contact): string {
 }
 
 const showFooter = computed(() => selected.value.size > 0 || !!feedback.value)
+const showEmpty = computed(() => items.value.length === 0 && !hasNext.value)
 </script>
 
 <template>
@@ -252,6 +299,7 @@ const showFooter = computed(() => selected.value.size > 0 || !!feedback.value)
           v-model="search"
           type="search"
           :placeholder="t('contacts.unlinked.search')"
+          :aria-label="t('contacts.unlinked.searchLabel')"
           class="flex-1 min-w-0 bg-transparent border-none outline-none text-ink text-[14px] placeholder:text-ink-4"
           data-testid="unlinked-search"
         >
@@ -331,7 +379,7 @@ const showFooter = computed(() => selected.value.size > 0 || !!feedback.value)
       </div>
 
       <p
-        v-else-if="items.length === 0"
+        v-else-if="showEmpty"
         class="text-center py-8 px-3 text-[14px] text-ink-2"
         data-testid="unlinked-empty"
       >
@@ -376,7 +424,7 @@ const showFooter = computed(() => selected.value.size > 0 || !!feedback.value)
           <button
             type="button"
             class="inline-flex items-center min-h-[44px] lg:min-h-0 px-3 py-1.5 text-[14px] font-semibold text-olive hover:text-olive-strong cursor-pointer border border-line rounded-sm bg-bg-3 disabled:opacity-50 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
-            :disabled="loadingMore"
+            :disabled="busy"
             data-testid="unlinked-load-more"
             @click="load(false)"
           >
@@ -419,7 +467,7 @@ const showFooter = computed(() => selected.value.size > 0 || !!feedback.value)
           type="button"
           full
           class="mt-2"
-          :disabled="submitting"
+          :disabled="busy"
           data-testid="unlinked-add"
           @click="submit"
         >

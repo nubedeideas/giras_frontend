@@ -58,6 +58,78 @@ function bulkBodies(fn: ReturnType<typeof stubApi>) {
     .map(([, init]) => JSON.parse(String(init?.body)))
 }
 
+/**
+ * Servidor con estado: `total` contactos ordenados; el alta en bloque los saca de la lista.
+ * `hold` deja colgada la siguiente petición GET (la página se calcula al llegar, como el
+ * backend) hasta llamar a la función devuelta.
+ */
+function fakeServer(total: number) {
+  const all = Array.from({ length: total }, (_, i) => `u${String(i + 1).padStart(3, '0')}`)
+  const linked = new Set<string>()
+  let holdNext = false
+  const held: Array<() => void> = []
+  let bulkGate: Promise<void> | null = null
+  function respond(url: URL) {
+    const pageNo = Number(url.searchParams.get('page'))
+    const size = Number(url.searchParams.get('page_size'))
+    const search = url.searchParams.get('search') ?? ''
+    const rest = all.filter((u) => !linked.has(u) && u.includes(search))
+    const start = (pageNo - 1) * size
+    if (pageNo > 1 && start >= rest.length) return jsonResponse({ detail: 'Página inválida.' }, 404)
+    const next = start + size < rest.length ? `http://x/api/contacts/?page=${pageNo + 1}` : null
+    return jsonResponse(page(rest.slice(start, start + size).map(contact), rest.length, next))
+  }
+  const fn = stubApi(
+    (url) => {
+      const res = respond(url)
+      if (!holdNext) return res
+      holdNext = false
+      return new Promise<Response>((resolve) => held.push(() => resolve(res)))
+    },
+    async (_url, init) => {
+      if (bulkGate) await bulkGate
+      const body = JSON.parse(String(init.body)) as { contact_uuids: string[] }
+      for (const u of body.contact_uuids) linked.add(u)
+      return jsonResponse({
+        linked: body.contact_uuids.length,
+        already_linked: 0,
+        added_to_team: 0,
+        team_available: true,
+      })
+    }
+  )
+  return {
+    fn,
+    all,
+    linked,
+    hold() {
+      holdNext = true
+      return () => held.shift()?.()
+    },
+    /** Deja colgada el alta en bloque (y sin escribir) hasta llamar a la función devuelta. */
+    holdBulk() {
+      let release: () => void = () => {}
+      bulkGate = new Promise<void>((resolve) => {
+        release = () => {
+          bulkGate = null
+          resolve()
+        }
+      })
+      return () => release()
+    },
+    /** Desvincula fuera del panel (otro admin, otra pestaña). */
+    linkElsewhere(uuids: string[]) {
+      for (const u of uuids) linked.add(u)
+    },
+  }
+}
+
+function rowNames(w: VueWrapper) {
+  return w
+    .findAll('[data-testid="unlinked-row"]')
+    .map((r) => /Persona (u\d+)/.exec(r.text())?.[1] ?? r.text())
+}
+
 async function mountPanel() {
   const w = mount(UnlinkedContactsPanel, {
     props: { tourUuid: 'T1', tourName: 'Gira 2027' },
@@ -219,7 +291,7 @@ describe('UnlinkedContactsPanel', () => {
     expect(w.findAll('[data-testid="unlinked-row"]')).toHaveLength(1)
     expect(w.get('[data-testid="unlinked-count"]').text()).toBe('1 contacto sin gira')
     expect(w.get('[data-testid="unlinked-feedback"]').text()).toBe(
-      '2 contactos añadidos a la gira. 2 también en el Equipo de la gira.'
+      '2 contactos añadidos a la gira. 2 han entrado también en el Equipo de la gira.'
     )
     expect(w.find('[data-testid="unlinked-add"]').exists()).toBe(false)
     expect(w.emitted('linked')).toEqual([[result]])
@@ -338,25 +410,6 @@ describe('UnlinkedContactsPanel', () => {
     expect(w.get('[data-testid="unlinked-add"]').text()).toBe('Añadir 100 contactos a la gira')
   })
 
-  it('tras quitar filas, "Cargar más" no se salta contactos del servidor', async () => {
-    const fn = stubApi(
-      (url) =>
-        url.searchParams.get('page') === '1'
-          ? jsonResponse(page(contacts('a', 50), 60, 'http://x/next'))
-          : jsonResponse(page(contacts('b', 10), 58)),
-      () => jsonResponse({ linked: 2, already_linked: 0, added_to_team: 0, team_available: true })
-    )
-    const w = await mountPanel()
-    await check(w, 0)
-    await check(w, 1)
-    await w.get('[data-testid="unlinked-add"]').trigger('click')
-    await flushPromises()
-    await w.get('[data-testid="unlinked-load-more"]').trigger('click')
-    await flushPromises()
-    // 50 vistas - 2 quitadas = 48: la primera no vista sigue en la página 1.
-    expect(listCalls(fn)[1].searchParams.get('page')).toBe('1')
-  })
-
   it('vacío sin búsqueda, vacío con búsqueda y error de carga con reintentar', async () => {
     vi.useFakeTimers()
     stubApi(() => jsonResponse(page([], 0)))
@@ -384,5 +437,160 @@ describe('UnlinkedContactsPanel', () => {
     await flushPromises()
     expect(listCalls(fn)).toHaveLength(2)
     expect(w2.findAll('[data-testid="unlinked-row"]')).toHaveLength(1)
+  })
+
+  it('añadir todas las filas cargadas con más en el servidor carga la siguiente tanda', async () => {
+    const server = fakeServer(120)
+    const w = await mountPanel()
+    expect(w.findAll('[data-testid="unlinked-row"]')).toHaveLength(50)
+    await w.get('[data-testid="unlinked-select-visible"]').trigger('click')
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    expect(server.linked.size).toBe(50)
+    expect(w.find('[data-testid="unlinked-empty"]').exists()).toBe(false)
+    expect(w.findAll('[data-testid="unlinked-row"]')).toHaveLength(50)
+    expect(rowNames(w)[0]).toBe('u051')
+    expect(w.get('[data-testid="unlinked-count"]').text()).toBe('70 contactos sin gira')
+    expect(w.find('[data-testid="unlinked-load-more"]').exists()).toBe(true)
+    expect(w.find('[data-testid="unlinked-select-visible"]').exists()).toBe(true)
+  })
+
+  it('con altas entre medias, "Cargar más" enseña cada contacto restante una sola vez', async () => {
+    const server = fakeServer(130)
+    const w = await mountPanel()
+    // Alta de 3 de la primera página, luego cargar más hasta el final.
+    await check(w, 0)
+    await check(w, 10)
+    await check(w, 49)
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="unlinked-load-more"]').trigger('click')
+    await flushPromises()
+    // 47 que quedaban + una tanda completa (la página 1 rehecha trae 3 y la 2 trae 50).
+    expect(w.findAll('[data-testid="unlinked-row"]')).toHaveLength(100)
+    // Otra alta, ahora con filas de la segunda tanda.
+    await check(w, 60)
+    await check(w, 61)
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    while (w.find('[data-testid="unlinked-load-more"]').exists()) {
+      await w.get('[data-testid="unlinked-load-more"]').trigger('click')
+      await flushPromises()
+    }
+    const shown = rowNames(w)
+    expect(new Set(shown).size).toBe(shown.length)
+    const expected = server.all.filter((u) => !server.linked.has(u))
+    expect([...shown].sort()).toEqual(expected)
+    expect(w.get('[data-testid="unlinked-count"]').text()).toBe('125 contactos sin gira')
+  })
+
+  it('carrera: con "Cargar más" en vuelo no se puede añadir, y no se salta ningún contacto', async () => {
+    const server = fakeServer(130)
+    const w = await mountPanel()
+    await check(w, 0)
+    await check(w, 1)
+    const release = server.hold()
+    await w.get('[data-testid="unlinked-load-more"]').trigger('click')
+    await flushPromises()
+    const add = w.get('[data-testid="unlinked-add"]')
+    expect(add.attributes('disabled')).toBeDefined()
+    await add.trigger('click')
+    await flushPromises()
+    expect(bulkBodies(server.fn)).toHaveLength(0)
+
+    release()
+    await flushPromises()
+    expect(w.get('[data-testid="unlinked-add"]').attributes('disabled')).toBeUndefined()
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    while (w.find('[data-testid="unlinked-load-more"]').exists()) {
+      await w.get('[data-testid="unlinked-load-more"]').trigger('click')
+      await flushPromises()
+    }
+    const shown = rowNames(w)
+    expect(new Set(shown).size).toBe(shown.length)
+    expect([...shown].sort()).toEqual(server.all.filter((u) => !server.linked.has(u)))
+  })
+
+  it('carrera: una búsqueda durante el alta se aplaza y no vuelve a traer a los añadidos', async () => {
+    vi.useFakeTimers()
+    const server = fakeServer(30)
+    const w = await mountPanel()
+    await check(w, 0)
+    await check(w, 1)
+    const release = server.holdBulk()
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="unlinked-search"]').setValue('u00')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    // Pedida ahora, la página aún traería u001 y u002: se aplaza.
+    expect(listCalls(server.fn)).toHaveLength(1)
+
+    release()
+    await flushPromises()
+    const calls = listCalls(server.fn)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].searchParams.get('search')).toBe('u00')
+    expect(rowNames(w)).toEqual(['u003', 'u004', 'u005', 'u006', 'u007', 'u008', 'u009'])
+  })
+
+  it('404 en "Cargar más" (página fuera de rango) recarga desde la primera página', async () => {
+    const server = fakeServer(60)
+    const w = await mountPanel()
+    server.linkElsewhere(server.all.slice(0, 15))
+    await w.get('[data-testid="unlinked-load-more"]').trigger('click')
+    await flushPromises()
+    const calls = listCalls(server.fn)
+    expect(calls.map((u) => u.searchParams.get('page'))).toEqual(['1', '2', '1'])
+    expect(w.findAll('[data-testid="unlinked-row"]')).toHaveLength(45)
+    expect(w.find('[data-testid="unlinked-feedback"]').exists()).toBe(false)
+  })
+
+  it('el contador solo resta los añadidos que estaban en la lista visible', async () => {
+    vi.useFakeTimers()
+    const server = fakeServer(30)
+    const w = await mountPanel()
+    await check(w, 0) // u001, fuera de la búsqueda siguiente
+    await w.get('[data-testid="unlinked-search"]').setValue('u02')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(w.get('[data-testid="unlinked-count"]').text()).toBe('10 contactos sin gira')
+    await check(w, 5) // u025
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    expect(bulkBodies(server.fn)[0].contact_uuids).toEqual(['u001', 'u025'])
+    expect(w.get('[data-testid="unlinked-feedback"]').text()).toBe(
+      '2 contactos añadidos a la gira.'
+    )
+    expect(w.get('[data-testid="unlinked-count"]').text()).toBe('9 contactos sin gira')
+  })
+
+  it('con added_to_team=0 no enseña la frase del equipo', async () => {
+    stubApi(
+      () => jsonResponse(page(contacts('c', 3), 3)),
+      () => jsonResponse({ linked: 1, already_linked: 0, added_to_team: 0, team_available: true })
+    )
+    const w = await mountPanel()
+    await check(w, 0)
+    await w.get('[data-testid="unlinked-add-team"]').setValue(true)
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="unlinked-feedback"]').text()).toBe('1 contacto añadido a la gira.')
+  })
+
+  it('addedTeam en singular', async () => {
+    stubApi(
+      () => jsonResponse(page(contacts('c', 3), 3)),
+      () => jsonResponse({ linked: 1, already_linked: 0, added_to_team: 1, team_available: true })
+    )
+    const w = await mountPanel()
+    await check(w, 0)
+    await w.get('[data-testid="unlinked-add-team"]').setValue(true)
+    await w.get('[data-testid="unlinked-add"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="unlinked-feedback"]').text()).toBe(
+      '1 contacto añadido a la gira. 1 ha entrado también en el Equipo de la gira.'
+    )
   })
 })
