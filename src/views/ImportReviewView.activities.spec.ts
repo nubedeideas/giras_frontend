@@ -581,6 +581,8 @@ describe('ImportReviewView · propuestas de Giras (fase 1)', () => {
     expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
   })
 
+  // Pinta 301 filas: tarda ~2,5 s solo y pasa de los 5 s por defecto con la suite completa en
+  // paralelo, lo que puede bloquear el CI del deploy. Timeout propio solo en este test.
   it('con 301 propuestas, dos PATCH en secuencia (300 + 1) y las filas en guardado hasta el final', async () => {
     const many = Array.from({ length: 301 }, (_, i) =>
       proposalRow({ client_id: `p:flight_arrival_transfer:a${i + 1}` })
@@ -611,7 +613,7 @@ describe('ImportReviewView · propuestas de Giras (fase 1)', () => {
       'p:flight_arrival_transfer:a301'
     )
     expect(w.get('[data-test="import-proposals-discard-all"]').attributes('disabled')).toBeUndefined()
-  })
+  }, 15000)
 
   it('un error pinta la alerta de propuestas y no rompe la cola; el siguiente intento la limpia', async () => {
     const rows = [activityRow(), transfer, departure]

@@ -16,6 +16,7 @@ import TourSelectPrompt from '@/components/tour/TourSelectPrompt.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import ImportDropModal from '@/components/import/ImportDropModal.vue'
+import UnlinkedContactsPanel from '@/components/contacts/UnlinkedContactsPanel.vue'
 import { useImportReturn } from '@/composables/useImportReturn'
 
 const { t } = useI18n()
@@ -70,6 +71,40 @@ useImportReturn({
 function closeTeamImport() {
   showTeamImport.value = false
   importSheets.value = false
+}
+
+// ─── Pestaña «Sin gira» ──────────────────────────────────────────────────────
+// Contactos propios que no están en ninguna gira, para añadirlos a la activa. Solo admins de la
+// gira y fuera de la demo (como importar).
+const TABS = ['tour', 'unlinked'] as const
+const mode = ref<(typeof TABS)[number]>('tour')
+const showTabs = computed(() => canImport.value && !!toursStore.activeTour?.uuid)
+watch(showTabs, (visible) => {
+  if (!visible) mode.value = 'tour'
+})
+const unlinkedMode = computed(() => showTabs.value && mode.value === 'unlinked')
+
+function setMode(next: (typeof TABS)[number]) {
+  mode.value = next
+  if (next === 'unlinked') store.clearSelection()
+}
+
+// Flechas izquierda/derecha entre pestañas (tabindex itinerante: solo la activa es tabulable).
+const tabRefs: Partial<Record<(typeof TABS)[number], HTMLElement>> = {}
+function setTabRef(tab: (typeof TABS)[number], el: unknown) {
+  if (el instanceof HTMLElement) tabRefs[tab] = el
+  else delete tabRefs[tab]
+}
+function moveTab(step: 1 | -1) {
+  const i = TABS.indexOf(mode.value)
+  const next = TABS[(i + step + TABS.length) % TABS.length]
+  setMode(next)
+  tabRefs[next]?.focus()
+}
+
+function onUnlinkedLinked() {
+  // Los recién añadidos ya salen en «En esta gira» sin recargar.
+  store.fetchContacts()
 }
 
 const tourEmpty = computed(
@@ -154,8 +189,42 @@ const groupedContacts = computed(() => {
           </BtnPrimary>
         </div>
 
+        <!-- Pestañas «En esta gira» / «Sin gira» -->
+        <div
+          v-if="showTabs"
+          role="tablist"
+          :aria-label="t('contacts.tabs.label')"
+          class="flex gap-1.5 mb-2.5"
+          data-testid="contacts-tabs"
+          @keydown.left.prevent="moveTab(-1)"
+          @keydown.right.prevent="moveTab(1)"
+        >
+          <button
+            v-for="tab in TABS"
+            :id="`contacts-tab-${tab}`"
+            :key="tab"
+            :ref="(el) => setTabRef(tab, el)"
+            type="button"
+            role="tab"
+            :aria-selected="mode === tab"
+            aria-controls="contacts-tabpanel"
+            :tabindex="mode === tab ? 0 : -1"
+            class="flex-1 min-h-[44px] lg:min-h-0 px-2.5 py-1.5 rounded-sm border text-[13px] font-semibold cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            :class="
+              mode === tab
+                ? 'bg-glass-active border-line-acid text-ink'
+                : 'bg-glass border-line text-ink-2 hover:border-line-2'
+            "
+            :data-testid="`contacts-tab-${tab}`"
+            @click="setMode(tab)"
+          >
+            {{ t(`contacts.tabs.${tab}`) }}
+          </button>
+        </div>
+
         <!-- Search -->
         <div
+          v-if="!unlinkedMode"
           class="flex items-center gap-[7px] bg-glass border border-line rounded-sm px-[11px] py-[7px]"
         >
           <svg
@@ -190,8 +259,9 @@ const groupedContacts = computed(() => {
 
         <!-- Role filter (compact dropdown) -->
         <div
-          v-if="availableRoles.length > 0"
+          v-if="!unlinkedMode && availableRoles.length > 0"
           class="relative mt-2"
+          data-testid="contacts-role-filter"
         >
           <!-- Trigger -->
           <button
@@ -219,7 +289,7 @@ const groupedContacts = computed(() => {
               <span
                 v-else
                 class="text-[13px] text-ink-4"
-              >Filtrar por rol</span>
+              >{{ t('contacts.filterByRole') }}</span>
             </div>
             <!-- Clear + chevron -->
             <div class="flex items-center gap-1.5 flex-shrink-0">
@@ -310,15 +380,31 @@ const groupedContacts = computed(() => {
           class="h-full flex items-center justify-center px-4 text-center"
         >
           <p class="text-[13px] text-ink-4">
-            Elige una gira para ver sus contactos
+            {{ t('contacts.pickTour') }}
           </p>
         </div>
       </div>
 
+      <!-- Contactos sin gira (la gira activa existe: showTabs lo exige) -->
+      <UnlinkedContactsPanel
+        v-else-if="unlinkedMode && toursStore.activeTour"
+        id="contacts-tabpanel"
+        :key="toursStore.activeTour.uuid"
+        :tour-uuid="toursStore.activeTour.uuid"
+        :tour-name="toursStore.activeTour.name"
+        role="tabpanel"
+        aria-labelledby="contacts-tab-unlinked"
+        @linked="onUnlinkedLinked"
+      />
+
       <!-- Contact list -->
       <div
         v-else
+        :id="showTabs ? 'contacts-tabpanel' : undefined"
+        :role="showTabs ? 'tabpanel' : undefined"
+        :aria-labelledby="showTabs ? 'contacts-tab-tour' : undefined"
         class="flex-1 overflow-y-auto px-2 py-2"
+        data-testid="contacts-list"
       >
         <div
           v-if="store.loading"
@@ -435,6 +521,16 @@ const groupedContacts = computed(() => {
           v-if="!toursStore.activeTourId"
           key="picker"
         />
+        <div
+          v-else-if="unlinkedMode"
+          key="unlinked"
+          class="flex-1 bg-bg-3 flex flex-col items-center justify-center gap-2.5 text-ink-3 px-6 text-center"
+          data-testid="contacts-unlinked-hint"
+        >
+          <p class="text-[14px]">
+            {{ t('contacts.unlinked.selectHint') }}
+          </p>
+        </div>
         <ContactForm
           v-else-if="store.selectedContact && editMode"
           :key="store.selectedContact.uuid + '-form'"
@@ -485,7 +581,7 @@ const groupedContacts = computed(() => {
     <!-- Detail / Edit panel (mobile only — full-screen overlay) -->
     <MobileDetailOverlay
       v-if="isMobile"
-      :show="!!store.selectedContact"
+      :show="!unlinkedMode && !!store.selectedContact"
       @close="store.clearSelection()"
     >
       <ContactForm

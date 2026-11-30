@@ -522,6 +522,38 @@ export default {
       bodyMember: 'Cuando un administrador de la gira añada al equipo, aparecerá aquí.',
       manual: 'Añadir a mano',
     },
+    filterByRole: 'Filtrar por rol',
+    pickTour: 'Elige una gira para ver sus contactos',
+    tabs: {
+      label: 'Qué contactos ver',
+      tour: 'En esta gira',
+      unlinked: 'Sin gira',
+    },
+    unlinked: {
+      hint: 'Contactos tuyos que no están en ninguna gira. Elige los que quieras añadir a {tour}.',
+      count: '{n} contacto sin gira | {n} contactos sin gira',
+      search: 'Buscar por nombre, email o teléfono...',
+      searchLabel: 'Buscar contactos sin gira',
+      loadMore: 'Cargar más',
+      selectVisible: 'Seleccionar los visibles',
+      clearSelection: 'Quitar selección',
+      maxSelection: 'Puedes añadir hasta 100 contactos a la vez.',
+      addSelected: 'Añadir {n} contacto a la gira | Añadir {n} contactos a la gira',
+      addToTeam: 'Añadir también al Equipo de la gira',
+      addToTeamHint:
+        'Recibirán los recordatorios automáticos por WhatsApp, que gastan cupo de tu plan.',
+      added: '{n} contacto añadido a la gira. | {n} contactos añadidos a la gira.',
+      addedTeam:
+        '{n} ha entrado también en el Equipo de la gira. | {n} han entrado también en el Equipo de la gira.',
+      teamUnavailable:
+        'Esta gira no tiene Equipo de la gira, así que no se ha añadido a nadie al equipo.',
+      addError: 'No se han podido añadir los contactos. Inténtalo de nuevo.',
+      staleError: 'Algunos contactos ya no están disponibles. Hemos actualizado la lista.',
+      loadError: 'No se han podido cargar los contactos sin gira.',
+      empty: 'Todos tus contactos están en alguna gira.',
+      noResults: 'Ningún contacto coincide con la búsqueda.',
+      selectHint: 'Marca contactos en la lista para añadirlos a la gira.',
+    },
   },
 
   reports: {
