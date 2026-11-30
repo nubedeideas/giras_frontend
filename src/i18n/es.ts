@@ -316,6 +316,7 @@ export default {
         noNights: 'La gira ya ha terminado.',
         asAdmin: 'Lo recibe como admin de la gira',
         noChannels: 'No recibirá nada: no tiene email y el WhatsApp no está disponible.',
+        emailAsAdmin: 'Su email ya recibe el day sheet como admin de la gira',
         receivesBy: {
           both: 'Lo recibirá por email y WhatsApp',
           email: 'Lo recibirá por email',

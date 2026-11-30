@@ -154,6 +154,111 @@ describe('DaySheetRecipientsSection', () => {
     )
   })
 
+  it('elegido cuyo email ya recibe un admin sin ficha: lo explica, sin aviso de que no recibirá', async () => {
+    stubApi(
+      recipientsPayload({
+        plan: null,
+        results: [
+          // Ficha del TM, solo email: el backend da channels=[] y will_receive=false sin bloqueo.
+          recipientRow('tm', { selected: true, channels: [] }, { has_phone: false }),
+          // Con teléfono: le llega por WhatsApp y el email ya lo cubre el admin.
+          recipientRow('tm2', { selected: true, will_receive: true, channels: ['whatsapp'] }),
+          // Sin email de verdad: no es el caso del admin.
+          recipientRow('ne', { selected: true, will_receive: true, channels: ['whatsapp'] }, {
+            has_email: false,
+          }),
+          // No elegido: `channels` son los datos del contacto, no se interpreta.
+          recipientRow('ns', { channels: [] }, { has_phone: false }),
+          // Bloqueado: manda el motivo del bloqueo.
+          recipientRow('bl', {
+            selected: true,
+            channels: [],
+            blocked_reason: 'link_revoked',
+          }, { has_phone: false }),
+        ],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    const rows = rowsOf(w)
+    const note = (i: number) => rows[i].find('[data-testid="dsr-email-as-admin"]')
+
+    expect(note(0).text()).toBe(R.emailAsAdmin)
+    expect(rows[0].find('[data-testid="dsr-blocked"]').exists()).toBe(false)
+    expect(rows[0].find('[data-testid="dsr-channels"]').exists()).toBe(false)
+    expect(w.text()).not.toContain(R.noChannels)
+
+    expect(note(1).text()).toBe(R.emailAsAdmin)
+    expect(rows[1].get('[data-testid="dsr-channels"]').text()).toBe(R.receivesBy.whatsapp)
+
+    expect(note(2).exists()).toBe(false)
+    expect(note(3).exists()).toBe(false)
+    expect(note(4).exists()).toBe(false)
+    expect(rows[4].get('[data-testid="dsr-blocked"]').text()).toContain(R.blocked.link_revoked)
+
+    // Emails: solo el del admin; WhatsApp: tm2 y ne.
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain(
+      'Cada noche: 1 email y 2 WhatsApp.'
+    )
+
+    // Con el WhatsApp apagado en local tm2 se queda sin canal, pero su email sigue cubierto.
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+    expect(rowsOf(w)[1].find('[data-testid="dsr-blocked"]').exists()).toBe(false)
+    expect(rowsOf(w)[1].get('[data-testid="dsr-email-as-admin"]').text()).toBe(R.emailAsAdmin)
+
+    // Desmarcado en local: ya no se explica nada.
+    await checks(w)[0].setValue(false)
+    expect(rowsOf(w)[0].find('[data-testid="dsr-email-as-admin"]').exists()).toBe(false)
+  })
+
+  it('en inglés también', async () => {
+    i18n.global.locale.value = 'en'
+    stubApi(
+      recipientsPayload({
+        results: [recipientRow('tm', { selected: true, channels: [] }, { has_phone: false })],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    expect(w.get('[data-testid="dsr-email-as-admin"]').text()).toBe(
+      'Their email already gets the day sheet as a tour admin'
+    )
+  })
+
+  it('filas bloqueadas con canales: ni «Lo recibirá por …» ni cuentan, tampoco con cambios locales', async () => {
+    stubApi(
+      recipientsPayload({
+        plan: null,
+        results: [
+          // Bloqueados: `channels` reflejan sus datos, no lo que recibirán.
+          recipientRow('bs', {
+            selected: true,
+            channels: ['email', 'whatsapp'],
+            blocked_reason: 'link_revoked',
+          }),
+          recipientRow('bn', { channels: ['email', 'whatsapp'], blocked_reason: 'not_crew' }),
+        ],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    const body = () => w.get('[data-testid="dsr-estimate-body"]').text()
+    expect(body()).toContain('Cada noche: 1 email y 0 WhatsApp.')
+    // Marcado en local (sin guardar) y con el interruptor cambiado: el cálculo ya no usa
+    // will_receive, pero el bloqueo sigue mandando.
+    await checks(w)[1].setValue(true)
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+    for (const row of rowsOf(w)) {
+      expect(row.find('[data-testid="dsr-channels"]').exists()).toBe(false)
+      expect(row.find('[data-testid="dsr-email-as-admin"]').exists()).toBe(false)
+      expect(row.find('[data-testid="dsr-blocked"]').exists()).toBe(true)
+    }
+    expect(rowsOf(w)[1].get('[data-testid="dsr-blocked"]').text()).toContain(R.blocked.not_crew)
+    expect(body()).toContain('Cada noche: 1 email y 0 WhatsApp.')
+  })
+
   it('fila as_admin: «Lo recibe como admin de la gira», sin canales ni aviso y sin contar doble', async () => {
     stubApi(
       recipientsPayload({

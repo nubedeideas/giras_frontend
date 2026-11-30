@@ -153,14 +153,32 @@ const channelOpts = computed(() => ({
 }))
 
 /**
+ * Elegido guardado, sin bloqueo, con email, pero sin `email` en `channels`: el backend lo quita de
+ * la audiencia porque esa dirección ya la recibe un admin sin ficha (normalmente el propio TM).
+ * Solo en filas elegidas en el backend: en el resto `channels` refleja los datos del contacto.
+ */
+function emailViaAdmin(row: DaySheetRecipientRow): boolean {
+  return (
+    !row.as_admin &&
+    row.selected &&
+    isSelected(row) &&
+    row.blocked_reason === null &&
+    row.contact.has_email &&
+    !row.channels.includes('email')
+  )
+}
+
+/**
  * Un elegido que no lo recibirá: aviso en la fila (D4/D8). Con bloqueo, su motivo; sin bloqueo
  * pero sin ningún canal (sin email y sin WhatsApp disponible), que no le llegará nada. Sin
- * teléfono ni email ya lo dice la nota de contacto.
+ * teléfono ni email ya lo dice la nota de contacto; si su email ya lo recibe un admin, lo dice
+ * `emailViaAdmin` sin aviso.
  */
 function blockedText(row: DaySheetRecipientRow): string | null {
   if (row.as_admin || !isSelected(row) || !hasContactData(row)) return null
   if (receives(row, channelOpts.value)) return null
   if (row.blocked_reason) return t(`${K}.blocked.${row.blocked_reason}`)
+  if (emailViaAdmin(row)) return null
   return t(`${K}.noChannels`)
 }
 
@@ -512,6 +530,13 @@ async function save() {
                   class="block text-[12px] text-olive"
                 >
                   {{ channelsText(row) }}
+                </span>
+                <span
+                  v-if="emailViaAdmin(row)"
+                  data-testid="dsr-email-as-admin"
+                  class="block text-[12px] text-ink-2"
+                >
+                  {{ t(`${K}.emailAsAdmin`) }}
                 </span>
                 <span
                   v-if="blockedText(row)"

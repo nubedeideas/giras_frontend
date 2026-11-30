@@ -310,6 +310,7 @@ export default {
         noNights: 'The tour has already ended.',
         asAdmin: 'Gets it as a tour admin',
         noChannels: "They won't get anything: no email and WhatsApp isn't available.",
+        emailAsAdmin: 'Their email already gets the day sheet as a tour admin',
         receivesBy: {
           both: 'Will get it by email and WhatsApp',
           email: 'Will get it by email',
