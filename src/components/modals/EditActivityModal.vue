@@ -18,13 +18,24 @@ import { useI18n } from 'vue-i18n'
 import { activitySaveErrorMessage } from '@/utils/aiReview'
 import { inputValueToIso, isoToInputValue } from '@/utils/datetime'
 import { isValidZone } from '@/utils/timezones'
+import { useAuthStore } from '@/stores/auth'
+import ActivityParticipantsField from '@/components/activities/ActivityParticipantsField.vue'
+import {
+  attendeesSaveErrorMessage,
+  type ActivityAttendee,
+} from '@/composables/useActivityAttendees'
 
 const props = defineProps<{ show: boolean; activity: Activity | null }>()
-const emit = defineEmits<{ close: []; saved: [activity: Activity] }>()
+const emit = defineEmits<{
+  close: []
+  saved: [activity: Activity]
+  attendeesSaved: [attendees: ActivityAttendee[]]
+}>()
 
 const api = useActivities()
 const store = useActivitiesStore()
 const toursStore = useToursStore()
+const auth = useAuthStore()
 // `t` ya se usa como variable de `v-for` en la plantilla.
 const { t: tr } = useI18n()
 
@@ -68,6 +79,28 @@ const activityTypes = ref<ActivityTypeListItem[]>([])
 const loadingTypes = ref(false)
 const saving = ref(false)
 const saveError = ref('')
+
+// ─── Participantes (day sheet) ───────────────────────────────────────────────
+
+/**
+ * Participantes y marca del day sheet: solo admin de la gira o staff (el PUT da 403 al resto),
+ * con el criterio de `TourView`: `current_user_is_admin` de la gira; staff y superusuarios
+ * también gestionan el crew.
+ */
+const canManageCrew = computed(() => {
+  const tourUuid = props.activity?.tour
+  if (!tourUuid) return false
+  if (auth.user?.is_staff || auth.user?.is_superuser) return true
+  const tour =
+    toursStore.tours.find((x) => x.uuid === tourUuid) ??
+    (toursStore.activeTour?.uuid === tourUuid ? toursStore.activeTour : null)
+  return !!tour?.current_user_is_admin
+})
+
+const participantsRef = ref<InstanceType<typeof ActivityParticipantsField> | null>(null)
+
+/** Última respuesta del PATCH: si el PUT falla y se reintenta, `saved` lleva esta. */
+let lastUpdated: Activity | null = null
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -183,6 +216,7 @@ function populateForm(act: Activity) {
   baseline = snapshotOf(act)
   applyForm(baseline)
   saveError.value = ''
+  lastUpdated = null
 }
 
 function toListItem(act: Activity): ActivityListItem {
@@ -314,18 +348,33 @@ async function save() {
   saveError.value = ''
   try {
     const payload = buildPayload()
-    if (Object.keys(payload).length === 0) {
-      // Nada que guardar: no se manda un PATCH vacío.
+    const participants = canManageCrew.value ? participantsRef.value : null
+    const participantsChanged = participants?.hasChanges() ?? false
+    if (Object.keys(payload).length === 0 && !participantsChanged) {
+      // Nada que guardar: ni PATCH vacío ni PUT de participantes.
       emit('close')
       return
     }
-    const updated = await api.updateActivity(props.activity.uuid, payload)
-    store.replaceActivity(toListItem(updated))
-
-    // El backend puede traducir el tipo al del owner de la gira: manda el de la respuesta.
-    activityTypeUuid.value = updated.activity_type?.uuid ?? ''
-    originalActivityTypeUuid.value = activityTypeUuid.value
-    emit('saved', updated)
+    if (Object.keys(payload).length > 0) {
+      const updated = await api.updateActivity(props.activity.uuid, payload)
+      store.replaceActivity(toListItem(updated))
+      lastUpdated = updated
+      // Lo guardado pasa a ser la base: si el PUT falla, reintentar no repite el PATCH.
+      baseline = snapshotOf(updated)
+      // El backend puede traducir el tipo al del owner de la gira: manda el de la respuesta.
+      activityTypeUuid.value = updated.activity_type?.uuid ?? ''
+      originalActivityTypeUuid.value = activityTypeUuid.value
+    }
+    if (participants && participantsChanged) {
+      try {
+        await participants.save()
+      } catch (e) {
+        // El PATCH ya aplicado se queda; el modal sigue abierto para reintentar.
+        saveError.value = attendeesSaveErrorMessage(e, tr)
+        return
+      }
+    }
+    emit('saved', lastUpdated ?? fresh.value ?? props.activity)
     emit('close')
   } catch (e) {
     saveError.value = activitySaveErrorMessage(e, tr, 'Error al guardar')
@@ -536,6 +585,20 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
           rows="3"
           placeholder="Notas adicionales…"
           style="resize: vertical;"
+        />
+      </div>
+
+      <!-- Participantes (day sheet) -->
+      <div
+        v-if="canManageCrew && activity && activity.tour"
+        data-testid="edit-activity-participants"
+      >
+        <label :class="labelClass">{{ tr('activityForm.participants.title') }}</label>
+        <ActivityParticipantsField
+          ref="participantsRef"
+          :activity-uuid="activity.uuid"
+          :tour-uuid="activity.tour"
+          @attendees-saved="(list) => emit('attendeesSaved', list)"
         />
       </div>
 

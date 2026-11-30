@@ -64,12 +64,29 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, crew: true },
   },
   {
+    // Day sheet del crew (vista móvil de un día). Mismo meta que el portal: sin sesión, sin
+    // page_view y sin prerender. Antes del catch-all de `/crew/`; una fecha que no casa con
+    // YYYY-MM-DD cae en `crew-portal-invalid`.
+    path: '/crew/:token/dia/:date(\\d{4}-\\d{2}-\\d{2})',
+    name: 'crew-day',
+    component: () => import('@/views/DaySheetView.vue'),
+    meta: { public: true, crew: true },
+  },
+  {
     // `/crew/` sin token o con sufijos: misma vista, que muestra "enlace no válido" sin llamar
     // a la API. Mismo meta: sin sesión ni page_view.
     path: '/crew/:pathMatch(.*)*',
     name: 'crew-portal-invalid',
     component: () => import('@/views/CrewPortalView.vue'),
     meta: { public: true, crew: true },
+  },
+  {
+    // Day sheet con sesión (enlace del email y del WhatsApp del TM y los admins): la misma
+    // vista que el crew, fuera de AppLayout. Va antes del catch-all de `/tours/`.
+    path: '/tours/:tourUuid/day-sheet/:date(\\d{4}-\\d{2}-\\d{2})',
+    name: 'tour-day-sheet',
+    component: () => import('@/views/DaySheetView.vue'),
+    meta: { requiresAuth: true },
   },
   {
     // Enlaces antiguos de WhatsApp/email (`tours/{uuid}/...`) que no tienen ruta propia: en vez

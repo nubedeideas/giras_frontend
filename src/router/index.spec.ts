@@ -127,3 +127,59 @@ describe('ruta tour-import (F1)', () => {
     expect(r.matched.some((m) => m.meta.requiresAuth)).toBe(true)
   })
 })
+
+describe('rutas del day sheet', () => {
+  it('/crew/<token>/dia/<fecha> resuelve crew-day sin tocar la sesión ni GTM', async () => {
+    const router = makeRouter()
+    await router.push(`/crew/${TOKEN}/dia/2026-12-04`)
+    expect(router.currentRoute.value.name).toBe('crew-day')
+    expect(router.currentRoute.value.params).toEqual({ token: TOKEN, date: '2026-12-04' })
+    expect(useAuthStore).not.toHaveBeenCalled()
+    expect(fetchMe).not.toHaveBeenCalled()
+    expect(window.dataLayer).toEqual([])
+  })
+
+  it('/crew/<token>/dia/hoy cae en crew-portal-invalid', () => {
+    expect(makeRouter().resolve(`/crew/${TOKEN}/dia/hoy`).name).toBe('crew-portal-invalid')
+  })
+
+  it('/tours/<uuid>/day-sheet/<fecha> resuelve tour-day-sheet; sin sesión, /login', async () => {
+    const router = makeRouter()
+    const r = router.resolve('/tours/T1/day-sheet/2026-12-04')
+    expect(r.name).toBe('tour-day-sheet')
+    expect(r.params).toEqual({ tourUuid: 'T1', date: '2026-12-04' })
+    expect(r.meta.requiresAuth).toBe(true)
+    await router.push('/tours/T1/day-sheet/2026-12-04')
+    expect(router.currentRoute.value.path).toBe('/login')
+  })
+
+  it('con sesión, tour-day-sheet se queda en la vista (ya no redirige a /home)', async () => {
+    const original = useAuthStore.getMockImplementation()!
+    useAuthStore.mockImplementation(() => ({
+      accessToken: 'access',
+      user: { email: 'me@x.es' } as never,
+      isDemoMode: false,
+      isLoggedIn: true,
+      fetchMe,
+    }))
+    try {
+      const router = makeRouter()
+      await router.push('/tours/T1/day-sheet/2026-12-04')
+      expect(router.currentRoute.value.name).toBe('tour-day-sheet')
+      // Los demás enlaces antiguos de /tours/ siguen yendo a /home.
+      await router.push('/tours/T1/activities/x')
+      expect(router.currentRoute.value.path).toBe('/home')
+    } finally {
+      useAuthStore.mockImplementation(original)
+    }
+  })
+
+  it('las dos rutas cargan DaySheetView', async () => {
+    const view = await import('@/views/DaySheetView.vue')
+    for (const name of ['crew-day', 'tour-day-sheet']) {
+      const route = routes.find((r) => r.name === name)
+      const loaded = await (route!.component as () => Promise<{ default: unknown }>)()
+      expect(loaded.default).toBe(view.default)
+    }
+  })
+})

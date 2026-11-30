@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createHead } from '@unhead/vue/client'
 import i18n from '@/i18n'
@@ -110,7 +110,9 @@ function portal(over: Record<string, unknown> = {}) {
 }
 
 function mountView() {
-  return mount(CrewPortalView, { global: { plugins: [i18n, createHead()] } })
+  return mount(CrewPortalView, {
+    global: { plugins: [i18n, createHead()], stubs: { RouterLink: RouterLinkStub } },
+  })
 }
 
 beforeEach(() => {
@@ -283,5 +285,20 @@ describe('CrewPortalView', () => {
     await flushPromises()
     expect(w.findAll('[data-testid="crew-day"]')).toHaveLength(2)
     expect(w.get('[data-testid="crew-refresh-error"]').text()).toBe(es.crewPortal.errors.network)
+  })
+
+  it('cada día con actividades enlaza a su vista del día; los vacíos no', async () => {
+    mockFetch(jsonResponse(portal()))
+    const w = mountView()
+    await flushPromises()
+    const days = w.findAll('[data-testid="crew-day"]')
+    const link = days[0].getComponent(RouterLinkStub)
+    expect(link.props('to')).toEqual({
+      name: 'crew-day',
+      params: { token: TOKEN, date: '2026-11-24' },
+    })
+    expect(link.text()).toContain('Ver el día')
+    expect(link.classes()).toContain('min-h-[44px]')
+    expect(days[1].findAllComponents(RouterLinkStub)).toHaveLength(0)
   })
 })
