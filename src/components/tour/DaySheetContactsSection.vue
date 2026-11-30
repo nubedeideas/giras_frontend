@@ -30,7 +30,8 @@ async function load() {
   try {
     const data = await api.list(props.tourUuid)
     if (req !== request) return
-    rows.value = data.results
+    // Siempre un array, aunque el payload no sea el esperado.
+    rows.value = Array.isArray(data?.results) ? data.results : []
   } catch {
     if (req !== request) return
     loadError.value = true

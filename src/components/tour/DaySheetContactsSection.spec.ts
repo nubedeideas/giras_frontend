@@ -136,6 +136,13 @@ describe('DaySheetContactsSection', () => {
     expect(w.text()).not.toContain('not_in_tour')
   })
 
+  it('un payload inesperado (sin results) cae en el estado vacío sin romper', async () => {
+    stub(() => jsonResponse({ uuid: 'T1', status: 'active' }))
+    const w = mountSection()
+    await flushPromises()
+    expect(w.find('[data-testid="ds-contacts-empty"]').exists()).toBe(true)
+  })
+
   it('estado vacío', async () => {
     stub(() => jsonResponse({ count: 0, results: [] }))
     const w = mountSection()
