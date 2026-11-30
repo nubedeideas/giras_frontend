@@ -128,6 +128,15 @@ describe('ruta tour-import (F1)', () => {
   })
 })
 
+describe('enlace mágico', () => {
+  it('/auth/verify (enlace del email) resuelve la misma vista que /auth/magic-link', () => {
+    const router = makeRouter()
+    const r = router.resolve('/auth/verify?token=abc')
+    expect(r.name).toBe('auth-magic-link')
+    expect(r.query.token).toBe('abc')
+  })
+})
+
 describe('rutas del day sheet', () => {
   it('/crew/<token>/dia/<fecha> resuelve crew-day sin tocar la sesión ni GTM', async () => {
     const router = makeRouter()
