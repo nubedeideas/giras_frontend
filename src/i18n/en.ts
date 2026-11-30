@@ -647,6 +647,7 @@ export default {
 
   contacts: {
     title: 'Contacts',
+    rolesCount: '{n} role | {n} roles',
     googleImport: {
       inTour: 'Already in this tour',
       unlinked: 'Imported, not in this tour yet',
@@ -971,7 +972,28 @@ export default {
     active: 'Active',
     configure: 'Configure',
     beta: 'Beta',
-    signOut: 'Sign Out',
+    signOut: 'Sign out',
+    tabs: {
+      general: 'General',
+      activities: 'Activities',
+      roles: 'Roles',
+      groups: 'Groups',
+      templates: 'Templates',
+      subscription: 'Subscription',
+      billing: 'Billing',
+    },
+    language: {
+      label: 'App language',
+      hint: 'Switch the interface language instantly, no reload needed.',
+    },
+    rolesSection: {
+      title: 'Contact roles',
+      sub: 'Organise your contacts by role within the production.',
+    },
+    groupsSection: {
+      title: 'Notification groups',
+      sub: 'Group contacts to apply them in one click when notifying an activity.',
+    },
     profile: 'Tour Manager',
     phone: 'Your phone (WhatsApp)',
     phoneHelp: 'We use it to let you know about changes to your tours.',
@@ -1079,6 +1101,7 @@ export default {
 
   common: {
     cancel: 'Cancel',
+    noServerData: 'This tour has no server data yet',
     close: 'Close',
     save: 'Save',
     loading: 'Loading...',
@@ -3936,6 +3959,19 @@ export default {
     },
   },
   activities: {
+    panel: {
+      title: 'Activities',
+      add: 'Add',
+      search: 'Search activities...',
+      filterByCategory: 'Filter by category',
+      categoriesCount: '{n} category | {n} categories',
+      tabs: {
+        all: 'All',
+        upcoming: 'Upcoming',
+        past: 'Past',
+      },
+      chooseTour: 'Choose a tour to see its activities',
+    },
     add: {
       title: 'Add activity',
       sub: 'Choose how you want to add the activity',

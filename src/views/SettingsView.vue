@@ -43,7 +43,7 @@ const auth = useAuthStore()
 const TABS = computed<{ key: SettingsTab; label: string; iconPath: string }[]>(() => [
   {
     key: 'general',
-    label: 'General',
+    label: t('settings.tabs.general'),
     iconPath: `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`,
   },
   {
@@ -53,7 +53,7 @@ const TABS = computed<{ key: SettingsTab; label: string; iconPath: string }[]>((
   },
   {
     key: 'activities',
-    label: 'Actividades',
+    label: t('settings.tabs.activities'),
     iconPath: `<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>`,
   },
   {
@@ -63,12 +63,12 @@ const TABS = computed<{ key: SettingsTab; label: string; iconPath: string }[]>((
   },
   {
     key: 'roles',
-    label: 'Roles',
+    label: t('settings.tabs.roles'),
     iconPath: `<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
   },
   {
     key: 'groups',
-    label: 'Grupos',
+    label: t('settings.tabs.groups'),
     iconPath: `<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>`,
   },
   {
@@ -78,17 +78,17 @@ const TABS = computed<{ key: SettingsTab; label: string; iconPath: string }[]>((
   },
   {
     key: 'templates',
-    label: 'Templates',
+    label: t('settings.tabs.templates'),
     iconPath: `<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>`,
   },
   {
     key: 'subscription',
-    label: 'Suscripción',
+    label: t('settings.tabs.subscription'),
     iconPath: `<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
   },
   {
     key: 'billing',
-    label: 'Facturación',
+    label: t('settings.tabs.billing'),
     iconPath: `<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>`,
   },
 ])
@@ -238,13 +238,14 @@ async function signOut() {
           </div>
         </div>
         <p class="hidden lg:block text-[15px] font-bold text-ink tracking-[-0.2px]">
-          Configuración
+          {{ t('settings.title') }}
         </p>
 
         <!-- Sign out (mobile: compact icon next to profile) -->
         <button
           class="lg:hidden w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-lg text-ink-4 hover:text-failed-fg hover:bg-glass-hover transition-colors cursor-pointer border-none bg-transparent"
-          title="Cerrar sesión"
+          :title="t('settings.signOut')"
+          :aria-label="t('settings.signOut')"
           @click="signOut"
         >
           <svg
@@ -327,7 +328,7 @@ async function signOut() {
               y2="12"
             />
           </svg>
-          <span class="text-[14px] font-medium">Cerrar sesión</span>
+          <span class="text-[14px] font-medium">{{ t('settings.signOut') }}</span>
         </button>
       </div>
     </div>
@@ -350,13 +351,13 @@ async function signOut() {
           <!-- ── General ────────────────────────────────────────────────────── -->
           <template v-if="activeTab === 'general'">
             <h2 class="text-[16px] font-bold text-ink tracking-[-0.3px] mb-6">
-              General
+              {{ t('settings.tabs.general') }}
             </h2>
 
             <!-- Language -->
             <section class="mb-8">
               <label class="block text-[12px] font-bold text-ink-2 tracking-[0.6px] uppercase mb-3">
-                Idioma de la aplicación
+                {{ t('settings.language.label') }}
               </label>
               <div class="flex gap-[3px] bg-glass border border-line rounded-lg p-0.5 w-fit">
                 <button
@@ -370,7 +371,7 @@ async function signOut() {
                 </button>
               </div>
               <p class="text-[12px] text-ink-4 mt-2">
-                Cambia el idioma de la interfaz al instante, sin necesidad de recargar.
+                {{ t('settings.language.hint') }}
               </p>
             </section>
 
@@ -519,10 +520,10 @@ async function signOut() {
           <template v-else-if="activeTab === 'roles'">
             <div class="mb-6">
               <h2 class="text-[16px] font-bold text-ink tracking-[-0.3px]">
-                Roles de contactos
+                {{ t('settings.rolesSection.title') }}
               </h2>
               <p class="text-[14px] text-ink-3 mt-1">
-                Organiza tus contactos por rol dentro de la producción.
+                {{ t('settings.rolesSection.sub') }}
               </p>
             </div>
             <RolesManager />
@@ -532,10 +533,10 @@ async function signOut() {
           <template v-else-if="activeTab === 'groups'">
             <div class="mb-6">
               <h2 class="text-[16px] font-bold text-ink tracking-[-0.3px]">
-                Grupos de notificación
+                {{ t('settings.groupsSection.title') }}
               </h2>
               <p class="text-[14px] text-ink-3 mt-1">
-                Agrupa contactos para aplicarlos con un click al notificar una actividad.
+                {{ t('settings.groupsSection.sub') }}
               </p>
             </div>
             <NotificationGroupsManager />

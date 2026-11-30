@@ -397,7 +397,7 @@ useImportReturn({
       class="h-full flex flex-col items-center justify-center gap-2 px-4 text-center"
     >
       <p class="text-[14px] text-ink-4">
-        Esta gira aún no tiene datos del servidor
+        {{ t('common.noServerData') }}
       </p>
     </div>
 

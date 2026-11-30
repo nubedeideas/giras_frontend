@@ -654,6 +654,7 @@ export default {
 
   contacts: {
     title: 'Contactos',
+    rolesCount: '{n} rol | {n} roles',
     googleImport: {
       inTour: 'Ya en esta gira',
       unlinked: 'Importado, aún no está en esta gira',
@@ -981,7 +982,28 @@ export default {
     active: 'Activo',
     configure: 'Configurar',
     beta: 'Beta',
-    signOut: 'Cerrar Sesión',
+    signOut: 'Cerrar sesión',
+    tabs: {
+      general: 'General',
+      activities: 'Actividades',
+      roles: 'Roles',
+      groups: 'Grupos',
+      templates: 'Plantillas',
+      subscription: 'Suscripción',
+      billing: 'Facturación',
+    },
+    language: {
+      label: 'Idioma de la aplicación',
+      hint: 'Cambia el idioma de la interfaz al instante, sin recargar.',
+    },
+    rolesSection: {
+      title: 'Roles de contactos',
+      sub: 'Organiza tus contactos por rol dentro de la producción.',
+    },
+    groupsSection: {
+      title: 'Grupos de notificación',
+      sub: 'Agrupa contactos para aplicarlos con un clic al notificar una actividad.',
+    },
     profile: 'Tour Manager',
     phone: 'Tu teléfono (WhatsApp)',
     phoneHelp: 'Lo usamos para avisarte de cambios en tus Giras.',
@@ -1089,6 +1111,7 @@ export default {
 
   common: {
     cancel: 'Cancelar',
+    noServerData: 'Esta gira aún no tiene datos del servidor',
     close: 'Cerrar',
     save: 'Guardar',
     loading: 'Cargando...',
@@ -3966,6 +3989,19 @@ export default {
     },
   },
   activities: {
+    panel: {
+      title: 'Actividades',
+      add: 'Añadir',
+      search: 'Buscar actividades...',
+      filterByCategory: 'Filtrar por categoría',
+      categoriesCount: '{n} categoría | {n} categorías',
+      tabs: {
+        all: 'Todas',
+        upcoming: 'Próximas',
+        past: 'Pasadas',
+      },
+      chooseTour: 'Elige una gira para ver sus actividades',
+    },
     add: {
       title: 'Añadir actividad',
       sub: 'Elige cómo quieres añadir la actividad',

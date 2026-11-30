@@ -282,7 +282,7 @@ const groupedContacts = computed(() => {
                   {{
                     store.selectedRoles.length === 1
                       ? availableRoles.find((r) => r.uuid === store.selectedRoles[0])?.name
-                      : `${store.selectedRoles.length} roles`
+                      : t('contacts.rolesCount', { n: store.selectedRoles.length }, store.selectedRoles.length)
                   }}
                 </span>
               </template>

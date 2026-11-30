@@ -157,10 +157,10 @@ describe('SettingsView › Templates solo para superusers', () => {
   const navLabels = (w: Awaited<ReturnType<typeof mountTab>>) =>
     w.findAll('nav button').map((b) => b.text())
 
-  it('usuario normal: la navegación no tiene "Templates"', async () => {
+  it('usuario normal: la navegación no tiene "Plantillas"', async () => {
     setUser({ is_superuser: false })
     const w = await mountTab('general')
-    expect(navLabels(w)).not.toContain('Templates')
+    expect(navLabels(w)).not.toContain('Plantillas')
     expect(navLabels(w)).toContain('General')
   })
 
@@ -177,7 +177,7 @@ describe('SettingsView › Templates solo para superusers', () => {
     setUser({ is_superuser: true })
     const w = await mountTab('templates')
     await flushPromises()
-    expect(navLabels(w)).toContain('Templates')
+    expect(navLabels(w)).toContain('Plantillas')
     expect(w.router.currentRoute.value.query.tab).toBe('templates')
     expect(w.findComponent({ name: 'NotificationTemplatesView' }).exists()).toBe(true)
   })
@@ -210,5 +210,41 @@ describe('SettingsView › Templates solo para superusers', () => {
     await flushPromises()
     expect(w.router.currentRoute.value.query.tab).toBe('general')
     expect(w.text()).toContain('Lo usamos para avisarte de cambios en tus Giras.')
+  })
+})
+
+describe('SettingsView › i18n de pestañas e idioma', () => {
+  const navLabels = (w: Awaited<ReturnType<typeof mountTab>>) =>
+    w.findAll('nav button').map((b) => b.text())
+
+  it('en inglés: pestañas, sección de idioma y cerrar sesión en inglés', async () => {
+    setUser({ is_superuser: true })
+    i18n.global.locale.value = 'en'
+    const w = await mountTab('general')
+    const labels = navLabels(w)
+    for (const l of ['General', 'Activities', 'Roles', 'Groups', 'Templates', 'Subscription', 'Billing']) {
+      expect(labels).toContain(l)
+    }
+    for (const es of ['Actividades', 'Grupos', 'Plantillas', 'Suscripción', 'Facturación']) {
+      expect(labels).not.toContain(es)
+    }
+    expect(w.text()).toContain('App language')
+    expect(w.text()).toContain('Switch the interface language instantly, no reload needed.')
+    expect(w.text()).toContain('Settings')
+    expect(w.text()).toContain('Sign out')
+    expect(w.text()).not.toContain('Idioma de la aplicación')
+    expect(w.text()).not.toContain('Cerrar sesión')
+  })
+
+  it('en español: pestañas y secciones de roles y grupos', async () => {
+    setUser()
+    const w = await mountTab('roles')
+    expect(navLabels(w)).toEqual(expect.arrayContaining(['Actividades', 'Grupos', 'Suscripción']))
+    expect(w.text()).toContain('Roles de contactos')
+    const g = await mountTab('groups')
+    expect(g.text()).toContain('Agrupa contactos para aplicarlos con un clic al notificar una actividad.')
+    i18n.global.locale.value = 'en'
+    const ge = await mountTab('groups')
+    expect(ge.text()).toContain('Notification groups')
   })
 })
