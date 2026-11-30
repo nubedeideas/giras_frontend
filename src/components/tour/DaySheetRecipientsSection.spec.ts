@@ -458,7 +458,8 @@ describe('DaySheetRecipientsSection', () => {
     await checks(w)[0].setValue(true)
     await checks(w)[1].setValue(true)
     expect(body()).toContain('Cada noche: 2 emails y 2 WhatsApp.')
-    expect(body()).toContain('20 WhatsApp, unos 0,50 US$')
+    expect(body()).toContain('Hasta el 10 dic 2026: 20 WhatsApp.')
+    expect(w.text()).not.toMatch(/US\$|USD/)
     await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
     expect(body()).toContain('Cada noche: 2 emails y 0 WhatsApp.')
   })
@@ -485,7 +486,7 @@ describe('DaySheetRecipientsSection', () => {
     const w = mountSection()
     await flushPromises()
     expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain(
-      'Hasta el 10 dic 2026: 30 WhatsApp, unos 0,75 US$.'
+      'Hasta el 10 dic 2026: 30 WhatsApp.'
     )
     expect(w.find('[data-testid="dsr-over-quota"]').exists()).toBe(false)
     expect(w.get('[data-testid="dsr-email-only-days"]').text()).toBe(R.estimate.emailOnlyDays)

@@ -25,7 +25,6 @@ function input(over: Partial<DaySheetEstimateInput> = {}): DaySheetEstimateInput
     whatsappEnabled: true,
     whatsappReady: true,
     schedule: { runs: true, nights: 10, whatsapp_nights: 10 },
-    costPerWhatsappUsd: 0.025,
     plan: null,
     ...over,
   }
@@ -44,7 +43,6 @@ describe('estimateDaySheet', () => {
     const e = estimateDaySheet(input({ people: people(2), admins: { with_email: 1, with_phone: 1, contact_uuids: [] } }))
     expect(e.perNight).toEqual({ email: 3, whatsapp: 3 })
     expect(e.total.whatsapp).toBe(30)
-    expect(e.costUsd).toBe(0.75)
     expect(e.fitsQuota).toBe(true)
     expect(e.nightsCovered).toBeNull()
   })
@@ -77,7 +75,7 @@ describe('estimateDaySheet', () => {
     expect(e.nightsCovered).toBe(1)
   })
 
-  it('Starter con 10 personas y 30 noches: 300 WhatsApp, 7,50 US$', () => {
+  it('Starter con 10 personas y 30 noches: 300 WhatsApp', () => {
     const e = estimateDaySheet(
       input({
         people: people(10),
@@ -86,7 +84,6 @@ describe('estimateDaySheet', () => {
       })
     )
     expect(e.total.whatsapp).toBe(300)
-    expect(e.costUsd).toBe(7.5)
     expect(e.fitsQuota).toBe(true)
     expect(e.nightsCovered).toBe(50)
   })
@@ -98,7 +95,6 @@ describe('estimateDaySheet', () => {
     const e = estimateDaySheet(input({ people: people(3), plan: plan(3), ...over }))
     expect(e.perNight).toEqual({ email: 3, whatsapp: 0 })
     expect(e.total.whatsapp).toBe(0)
-    expect(e.costUsd).toBe(0)
     expect(e.fitsQuota).toBe(true)
     expect(e.nightsCovered).toBeNull()
   })
@@ -120,7 +116,6 @@ describe('estimateDaySheet', () => {
     expect(e.total).toEqual({ email: 50, whatsapp: 30 })
     expect(e.nights).toBe(10)
     expect(e.whatsappNights).toBe(6)
-    expect(e.costUsd).toBe(0.75)
     // 30 WhatsApp caben justo en 30 de cupo (con 10 noches serían 50 y no cabría).
     expect(e.fitsQuota).toBe(true)
     expect(e.nightsCovered).toBe(6)
@@ -139,7 +134,6 @@ describe('estimateDaySheet', () => {
       })
     )
     expect(e.total).toEqual({ email: 12, whatsapp: 0 })
-    expect(e.costUsd).toBe(0)
     expect(e.fitsQuota).toBe(true)
   })
 
@@ -275,7 +269,6 @@ function estimateOf(body: DaySheetRecipients, localWhatsapp = body.channels.what
     whatsappEnabled: localWhatsapp,
     whatsappReady: body.channels.whatsapp_ready,
     schedule: body.schedule,
-    costPerWhatsappUsd: body.cost_per_whatsapp_usd,
     plan: body.plan,
   })
   return [e.perNight.email, e.perNight.whatsapp]

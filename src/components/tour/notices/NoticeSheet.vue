@@ -33,7 +33,7 @@ import NoticeComposer from './NoticeComposer.vue'
 
 /**
  * Hoja de un aviso (C2.2). Pendiente: canal, plantilla y destinatarios se guardan al momento
- * (PATCH solo del campo cambiado, para que la vista previa y el coste se recalculen); los textos
+ * (PATCH solo del campo cambiado, para que la vista previa y el cupo se recalculen); los textos
  * son borradores locales que guarda el padre por uuid (sobreviven a cerrar y reabrir) y viajan
  * con "Enviar ahora" o con "Guardar textos". Cerrar con textos sin guardar pide confirmación.
  * Antes de enviar se confirma con el recuento y el canal. Enviado, descartado o caducado: solo

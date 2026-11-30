@@ -70,7 +70,7 @@ async function load({ quiet = false }: { quiet?: boolean } = {}) {
   }
 }
 
-/** Destinatarios y coste de las tarjetas: un detalle por aviso, solo si no está en caché. */
+/** Destinatarios de las tarjetas: un detalle por aviso, solo si no está en caché. */
 async function loadDetails() {
   const missing = pending.value.filter((n) => !store.details.has(n.uuid)).slice(0, DETAIL_LIMIT)
   await Promise.all(missing.map((n) => store.ensureDetail(n.uuid)))
@@ -83,14 +83,8 @@ function cardMeta(n: Notice): string {
   if (exp) parts.push(exp)
   if (d?.preview) {
     const c = d.preview.counts.reachable
+    // Sin importes: el TM solo ve cantidades y cupo (el coste en dinero es del Super Admin).
     parts.push(t('notices.recipientsCount', { n: c }, c))
-    if (d.preview.channel === 'whatsapp' && d.preview.cost.whatsapp > 0) {
-      const cost = new Intl.NumberFormat(locale.value === 'en' ? 'en-GB' : 'es-ES', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(d.preview.cost.cost_usd)
-      parts.push(t('notices.costShort', { cost }))
-    }
   }
   return parts.join(' · ')
 }

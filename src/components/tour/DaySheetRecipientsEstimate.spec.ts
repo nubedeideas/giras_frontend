@@ -14,7 +14,6 @@ function estimate(over: Partial<DaySheetEstimate> = {}): DaySheetEstimate {
     total: { email: 40, whatsapp: 30 },
     nights: 10,
     whatsappNights: 10,
-    costUsd: 0.75,
     fitsQuota: true,
     nightsCovered: null,
     ...over,
@@ -42,11 +41,13 @@ beforeEach(() => {
 })
 
 describe('DaySheetRecipientsEstimate', () => {
-  it('cuerpo con los números, la fecha y el coste con coma', () => {
+  it('cuerpo con los números y la fecha, sin importes', () => {
     const w = mountCard({})
     expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
-      'Cada noche: 4 emails y 3 WhatsApp. Hasta el 10 dic 2026: 30 WhatsApp, unos 0,75 US$.'
+      'Cada noche: 4 emails y 3 WhatsApp. Hasta el 10 dic 2026: 30 WhatsApp.'
     )
+    // El TM no ve costes en dinero.
+    expect(w.text()).not.toMatch(/US\$|USD|\d+,\d{2}/)
     expect(w.text()).toContain(E.approx)
     expect(w.find('[data-testid="dsr-quota-bar"]').exists()).toBe(false)
     expect(w.find('[data-testid="dsr-over-quota"]').exists()).toBe(false)
@@ -77,12 +78,13 @@ describe('DaySheetRecipientsEstimate', () => {
     )
   })
 
-  it('en inglés, US$ delante y punto decimal', () => {
+  it('en inglés, sin importes', () => {
     i18n.global.locale.value = 'en'
-    const w = mountCard({ estimate: estimate({ costUsd: 7.5 }) })
+    const w = mountCard({})
     expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
-      'Each night: 4 emails and 3 WhatsApp. Until 10 Dec 2026: 30 WhatsApp, about US$7.50.'
+      'Each night: 4 emails and 3 WhatsApp. Until 10 Dec 2026: 30 WhatsApp.'
     )
+    expect(w.text()).not.toMatch(/US\$|USD|\d+\.\d{2}/)
   })
 
   it('1 email en singular', () => {

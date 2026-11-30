@@ -48,7 +48,9 @@ describe('NoticeSheet', () => {
     const w = await mountSheet()
     expect(w.get('[data-test="notice-origin"]').text()).toBe('Retraso de vuelo')
     expect(w.get('[data-test="notice-summary"]').text()).toBe('Sale con 45 min de retraso.')
-    expect(w.get('[data-test="notice-cost"]').text()).toBe('≈ 12 WhatsApp · 0,30 USD · te quedan 120')
+    expect(w.get('[data-test="notice-cost"]').text()).toBe('≈ 12 WhatsApp · te quedan 120')
+    // Sin importes aunque el preview traiga `cost_usd`.
+    expect(w.text()).not.toMatch(/USD|US\$|0,30/)
     expect(w.get('[data-test="notice-reach"]').text()).toBe('Llega a 1 de 2')
     expect(w.findAll('[data-test="notice-person"]')).toHaveLength(2)
     expect(w.get('[data-test="notice-unreachable"]').text()).toContain('1 persona sin teléfono')
@@ -232,7 +234,7 @@ describe('NoticeSheet', () => {
         )
       )
       const w = await mountSheet()
-      expect(w.get('[data-test="notice-cost"]').text()).toBe('≈ 12 WhatsApp · 0,30 USD')
+      expect(w.get('[data-test="notice-cost"]').text()).toBe('≈ 12 WhatsApp')
       w.unmount()
     }
   })

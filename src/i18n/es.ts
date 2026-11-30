@@ -335,7 +335,7 @@ export default {
         },
         estimate: {
           title: 'Qué se va a enviar',
-          body: 'Cada noche: {emails} y {whatsapp} WhatsApp. Hasta el {to}: {total} WhatsApp, unos {cost} US$.',
+          body: 'Cada noche: {emails} y {whatsapp} WhatsApp. Hasta el {to}: {total} WhatsApp.',
           emails: '{n} email | {n} emails',
           none: 'Ahora mismo no se envía ningún day sheet.',
           overQuota:
@@ -2499,7 +2499,7 @@ export default {
     },
     estimate: {
       title: 'Qué se va a enviar',
-      body: 'Con la agenda actual se enviarán unos {whatsapp} WhatsApp, {email} emails y {inApp} avisos en la app (≈ {cost} USD).',
+      body: 'Con la agenda actual se enviarán unos {whatsapp} WhatsApp, {email} emails y {inApp} avisos en la app.',
       overQuota:
         'Superas el cupo de WhatsApp del plan: cuando se acabe, los recordatorios automáticos saldrán por email y en la app.',
       approx: 'Estimación aproximada: no tiene en cuenta los ajustes de cada actividad.',
@@ -2701,7 +2701,6 @@ export default {
     },
     expiresIn: 'Caduca {when}',
     recipientsCount: '{n} destinatario | {n} destinatarios',
-    costShort: '≈ {cost} USD',
     send: 'Enviar ahora',
     sending: 'Enviando…',
     discard: 'Descartar',
@@ -2715,8 +2714,8 @@ export default {
     saveAndClose: 'Guardar y cerrar',
     closeWithoutSaving: 'Cerrar sin guardar',
     keepEditing: 'Seguir editando',
-    cost: '≈ {count} WhatsApp · {cost} USD · te quedan {remaining}',
-    costNoLimit: '≈ {count} WhatsApp · {cost} USD',
+    cost: '≈ {count} WhatsApp · te quedan {remaining}',
+    costNoLimit: '≈ {count} WhatsApp',
     overQuota: 'Sin cupo de WhatsApp: envíalo por email o en la app, o cambia de plan.',
     templateNotApproved: 'Pendiente de aprobación',
     whatsappHint:

@@ -66,7 +66,7 @@ describe('NoticesPanel', () => {
     const meta = w.get('[data-test="notice-card-meta"]').text()
     expect(meta).toContain('Caduca')
     expect(meta).toContain('1 destinatario')
-    expect(meta).toContain('0,30 USD')
+    expect(meta).not.toMatch(/USD|US\$|0,30/)
     expect(w.get('[data-test="notice-history-status"]').text()).toBe('Enviado por Oscar Ahora')
     expect(useNoticesStore().pendingCount).toBe(1)
   })

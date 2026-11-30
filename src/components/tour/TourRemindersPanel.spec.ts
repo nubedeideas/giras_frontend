@@ -61,8 +61,10 @@ describe('TourRemindersPanel', () => {
     expect(url.searchParams.get('tour')).toBe('T1')
     expect(url.searchParams.get('estimate')).toBe('1')
     expect(w.get('[data-test="estimate-body"]').text()).toBe(
-      'Con la agenda actual se enviarán unos 840 WhatsApp, 240 emails y 18 avisos en la app (≈ 21,00 USD).'
+      'Con la agenda actual se enviarán unos 840 WhatsApp, 240 emails y 18 avisos en la app.'
     )
+    // El TM no ve costes en dinero aunque el backend mande `cost_usd`.
+    expect(w.text()).not.toMatch(/USD|US\$|21,00/)
     expect(w.get('[data-test="quota-text"]').text()).toBe('WhatsApp del plan: 100 de 500')
     // 840 > 400 restantes
     expect(w.get('[data-test="estimate-over-quota"]').text()).toContain(

@@ -257,7 +257,6 @@ const estimate = computed(() => {
     whatsappEnabled: whatsappEnabled.value,
     whatsappReady: d.channels.whatsapp_ready,
     schedule: d.schedule,
-    costPerWhatsappUsd: d.cost_per_whatsapp_usd,
     plan: d.plan,
   })
 })

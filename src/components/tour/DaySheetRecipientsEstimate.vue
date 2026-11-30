@@ -6,7 +6,10 @@ import type { ReminderPlanUsage } from '@/composables/useReminderSettings'
 import type { DaySheetEstimate } from '@/utils/daySheetEstimate'
 import { longDate } from '@/utils/crewPortal'
 
-/** «Qué se va a enviar» del day sheet (spec 2026-11-30-day-sheet-destinatarios §4.3). */
+/**
+ * «Qué se va a enviar» del day sheet (spec 2026-11-30-day-sheet-destinatarios §4.3). Solo
+ * cantidades y cupo: el TM no ve importes.
+ */
 const props = defineProps<{
   estimate: DaySheetEstimate
   /** `null`: gira sin suscripción, sin barra de cupo. */
@@ -21,13 +24,6 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-
-const cost = computed(() =>
-  new Intl.NumberFormat(locale.value === 'en' ? 'en-GB' : 'es-ES', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(props.estimate.costUsd)
-)
 
 const toLabel = computed(() => (props.to ? longDate(props.to, locale.value) : ''))
 
@@ -93,7 +89,6 @@ const emailsLabel = computed(() =>
             whatsapp: estimate.perNight.whatsapp,
             to: toLabel,
             total: estimate.total.whatsapp,
-            cost,
           })
         }}
       </template>

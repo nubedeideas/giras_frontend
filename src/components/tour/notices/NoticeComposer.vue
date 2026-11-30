@@ -15,7 +15,7 @@ import NoticeRecipientsEditor from './NoticeRecipientsEditor.vue'
 
 /**
  * Cuerpo editable de un aviso, común a la hoja de un borrador (C2.2) y al aviso urgente (C2.4):
- * canal, plantilla, textos permitidos (D14), destinatarios, vista previa y coste. No llama a la
+ * canal, plantilla, textos permitidos (D14), destinatarios, vista previa y cupo. No llama a la
  * API: emite cada cambio y el padre decide.
  */
 const props = defineProps<{
@@ -39,7 +39,7 @@ const emit = defineEmits<{
   'update:selection': [NoticeSelection]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const channels = computed(() =>
   props.preview.allowed_channels.length ? props.preview.allowed_channels : [props.channel]
@@ -96,16 +96,13 @@ const unreachable = computed(() => {
   return c.no_account
 })
 
+/** Cantidad de WhatsApp y cupo, sin importes: el coste en dinero solo lo ve el Super Admin. */
 const costText = computed(() => {
   const c = props.preview.cost
-  const cost = new Intl.NumberFormat(locale.value === 'en' ? 'en-GB' : 'es-ES', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(c.cost_usd ?? 0)
   const remaining = shownRemaining(c.remaining)
   // Plan ilimitado o gira sin suscripción: no hay "te quedan".
-  if (remaining === null) return t('notices.costNoLimit', { count: c.whatsapp, cost })
-  return t('notices.cost', { count: c.whatsapp, cost, remaining })
+  if (remaining === null) return t('notices.costNoLimit', { count: c.whatsapp })
+  return t('notices.cost', { count: c.whatsapp, remaining })
 })
 
 const quotaBlocked = computed(() => whatsappQuotaBlocked(props.preview, props.channel))

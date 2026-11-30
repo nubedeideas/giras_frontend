@@ -24,7 +24,6 @@ export interface DaySheetEstimateInput {
   whatsappEnabled: boolean
   whatsappReady: boolean
   schedule: Pick<DaySheetRecipientsSchedule, 'runs' | 'nights' | 'whatsapp_nights'>
-  costPerWhatsappUsd: number
   plan: ReminderPlanUsage | null
 }
 
@@ -35,7 +34,6 @@ export interface DaySheetEstimate {
   /** Noches que se envía (todas) y, de ellas, las que llevan WhatsApp; 0 si no corre. */
   nights: number
   whatsappNights: number
-  costUsd: number
   fitsQuota: boolean
   /** Noches que cubre el cupo que queda; null sin plan, ilimitado o sin WhatsApp por noche. */
   nightsCovered: number | null
@@ -101,7 +99,8 @@ export function selectedPeople(
  * WhatsApp está activo y listo) + esos mismos con `whatsapp`.
  *
  * El email sale todas las noches (`nights`); el WhatsApp solo las que tienen alguna actividad no
- * cancelada (`whatsapp_nights`), así que el total, el coste y el cupo se calculan con estas.
+ * cancelada (`whatsapp_nights`), así que el total y el cupo se calculan con estas. Sin importes:
+ * el TM no ve costes en dinero.
  *
  * Aproximada solo en un caso: un contacto recién marcado, aún sin guardar, cuyo email ya recibe un
  * TM sin ficha cuenta un email de más hasta guardar (el backend calcula `channels` con la
@@ -125,7 +124,6 @@ export function estimateDaySheet(input: DaySheetEstimateInput): DaySheetEstimate
     ? Math.min(nights, Math.max(0, input.schedule.whatsapp_nights ?? nights))
     : 0
   const totalWhatsapp = whatsapp * whatsappNights
-  const costUsd = Math.round(totalWhatsapp * input.costPerWhatsappUsd * 100) / 100
 
   const plan = input.plan
   let fitsQuota = true
@@ -141,7 +139,6 @@ export function estimateDaySheet(input: DaySheetEstimateInput): DaySheetEstimate
     total: { email: email * nights, whatsapp: totalWhatsapp },
     nights,
     whatsappNights,
-    costUsd,
     fitsQuota,
     nightsCovered,
   }

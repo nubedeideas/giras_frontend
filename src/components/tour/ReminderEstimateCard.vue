@@ -10,14 +10,8 @@ const props = defineProps<{
   estimate?: ReminderEstimate | null
 }>()
 
-const { t, locale } = useI18n()
-
-const cost = computed(() =>
-  new Intl.NumberFormat(locale.value === 'en' ? 'en-GB' : 'es-ES', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(props.estimate?.cost_usd ?? 0)
-)
+// Sin importes (`cost_usd` no se pinta): el TM solo ve cantidades y cupo.
+const { t } = useI18n()
 
 const percentage = computed(() => {
   const plan = props.plan
@@ -62,7 +56,6 @@ const hasActivities = computed(() => !!props.estimate && props.estimate.activiti
             whatsapp: estimate.whatsapp,
             email: estimate.email,
             inApp: estimate.in_app,
-            cost,
           })
         }}
       </p>
