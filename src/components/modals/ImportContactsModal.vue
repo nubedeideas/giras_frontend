@@ -10,7 +10,9 @@ import {
   importContactStatus,
   useGoogleContactsImport,
   type CreatedContact,
+  GoogleImportScopeError,
   type GoogleContactItem,
+  type GoogleImportResult,
   type ImportRole,
 } from '@/composables/useGoogleContactsImport'
 import { useContacts } from '@/composables/useContacts'
@@ -184,7 +186,9 @@ function toggleRow(c: GoogleContactItem) {
 function initContactState(list: GoogleContactItem[]) {
   const state: Record<string, { selected: boolean; roleUuid: string }> = {}
   list.forEach((c) => {
-    state[c.resource_name] = { selected: false, roleUuid: c.role?.uuid ?? '' }
+    // Solo se precarga un rol que exista en el desplegable (si no, quedaría seleccionado sin verse).
+    const roleUuid = c.role && roles.value.some((r) => r.uuid === c.role?.uuid) ? c.role.uuid : ''
+    state[c.resource_name] = { selected: false, roleUuid }
   })
   contactState.value = state
 }
@@ -241,6 +245,8 @@ const importedOk = ref(0)
 
 async function doImport() {
   if (selectedNames.value.length === 0) return
+  // Al cerrar el modal `loadRequest` cambia: lo que acabe después no pinta nada.
+  const req = loadRequest
   step.value = 'importing'
   error.value = ''
   linkFailed.value = 0
@@ -250,11 +256,27 @@ async function doImport() {
     resource_name: name,
     role_uuid: contactState.value[name]?.roleUuid || null,
   }))
-  let result
+  let result: GoogleImportResult
+  let scopeError: unknown = null
   try {
     result = await api.importGoogleContacts(items)
   } catch (e) {
-    onGoogleError(e, 'contacts.googleImport.importError')
+    if (!(e instanceof GoogleImportScopeError)) {
+      if (req === loadRequest) onGoogleError(e, 'contacts.googleImport.importError')
+      return
+    }
+    // 403 a mitad: se vincula lo ya importado y después se pide reconectar.
+    result = e.partial
+    scopeError = e.scopeError
+  }
+  if (req !== loadRequest) return
+  if (result.results.length === 0) {
+    // Nada importado (todos los lotes fallaron o sin permiso): no hay "importados" que celebrar.
+    if (scopeError) onGoogleError(scopeError, 'contacts.googleImport.importError')
+    else {
+      error.value = t('contacts.googleImport.importError')
+      step.value = 'idle'
+    }
     return
   }
   // Sin el vínculo, el contacto no sale en el panel (filtra por gira): un fallo se cuenta y se
@@ -275,10 +297,14 @@ async function doImport() {
       })
     }
   }
+  await contactsStore.fetchContacts()
+  if (req !== loadRequest) return
+  if (scopeError) {
+    onGoogleError(scopeError, 'contacts.googleImport.importError')
+    return
+  }
   linkFailed.value = failed
   importedOk.value = Math.max(0, items.length - failed)
-
-  await contactsStore.fetchContacts()
   step.value = 'done'
 }
 
@@ -387,12 +413,13 @@ watch(
   () => props.show,
   (val) => {
     if (!val) {
+      // Invalida al momento cargas e importaciones en curso (no esperan al reset).
+      loadRequest++
       setTimeout(() => {
         step.value = 'idle'
         contacts.value = []
         truncated.value = false
         total.value = 0
-        loadRequest++
         searchFilter.value = ''
         error.value = ''
         contactState.value = {}
@@ -1043,7 +1070,8 @@ watch(
             height="18"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#000"
+            stroke="currentColor"
+            class="text-ink"
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -1145,7 +1173,7 @@ watch(
               <div
                 v-if="form.role"
                 class="absolute left-2.5 w-2 h-2 rounded-full flex-shrink-0 pointer-events-none"
-                :style="{ background: roles.find((r) => r.uuid === form.role)?.color ?? '#888' }"
+                :style="{ background: roles.find((r) => r.uuid === form.role)?.color ?? 'var(--ink-3)' }"
               />
               <select
                 v-model="form.role"

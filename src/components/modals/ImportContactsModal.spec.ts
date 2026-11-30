@@ -267,8 +267,11 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
       tourListStatus?: number
       truncated?: boolean
       list?: ReturnType<typeof gItem>[]
+      /** Respuesta propia para la llamada n-ésima (1..) al import; `null` = la normal. */
+      importReply?: (n: number) => Response | Promise<Response> | null
     } = {}
   ) {
+    let importCalls = 0
     const linked = new Set(['A'])
     const log: Call[] = []
     const list = opts.list ?? [
@@ -288,6 +291,8 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
         return jsonResponse({ results: list, total: list.length, truncated: !!opts.truncated })
       }
       if (path === '/contacts/google-contacts/import/' && method === 'POST') {
+        const custom = opts.importReply?.(++importCalls)
+        if (custom) return custom
         const items = (body?.contacts ?? []) as { resource_name: string }[]
         const nf = new Set((opts.notFound ?? []).map((k) => `people/c${k}`))
         return jsonResponse({
@@ -472,6 +477,84 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
     expect(back.attributes('aria-label')).toBe('Volver')
     await back.trigger('click')
     expect(w.find('[data-testid="contacts-start-sync"]').exists()).toBe(true)
+  })
+
+  it('si fallan todos los lotes no pasa a «importados»: vuelve al inicio con importError', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const log = setupGoogle({
+      importReply: () => jsonResponse({ code: 'google_unavailable', detail: 'x' }, 502),
+    })
+    const w = await openSelecting()
+    await row(w, 'C').trigger('click')
+    await clickImport(w)
+    expect(w.text()).not.toContain('¡Contactos importados!')
+    expect(w.get('[data-test="google-error"]').text()).toBe(
+      'No hemos podido importar los contactos. Inténtalo de nuevo.'
+    )
+    expect(w.find('[data-testid="contacts-start-sync"]').exists()).toBe(true)
+    expect(log.some((c) => c.path.endsWith('/add_to_tour/'))).toBe(false)
+  })
+
+  it('403 en un lote posterior: vincula lo ya importado y después muestra el CTA de conectar', async () => {
+    const list = Array.from({ length: 201 }, (_, i) => gItem(`N${i}`, null))
+    const log = setupGoogle({
+      list,
+      importReply: (n) => (n === 2 ? jsonResponse(SCOPE_MISSING, 403) : null),
+    })
+    const w = await openSelecting()
+    await w.get('[data-test="google-select-all"]').trigger('click')
+    await clickImport(w)
+    expect(log.filter((c) => c.path === '/contacts/google-contacts/import/')).toHaveLength(2)
+    expect(log.filter((c) => c.path.endsWith('/add_to_tour/'))).toHaveLength(200)
+    expect(w.find('[data-testid="google-connect-contacts"]').exists()).toBe(true)
+    expect(w.text()).not.toContain('¡Contactos importados!')
+  })
+
+  it('si se cierra el modal durante la importación, no queda en «importados» al reabrir', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      setupGoogle({
+        importReply: async () => {
+          await gate
+          return jsonResponse({ results: [{ resource_name: 'people/cC', contact_uuid: 'C', status: 'created' }], failed: [] })
+        },
+      })
+      const w = await openSelecting()
+      await row(w, 'C').trigger('click')
+      await w.get('[data-test="google-import"]').trigger('click')
+      await flushPromises()
+      await w.setProps({ show: false })
+      vi.advanceTimersByTime(400)
+      release()
+      await flushPromises()
+      await w.setProps({ show: true })
+      await flushPromises()
+      expect(w.text()).not.toContain('¡Contactos importados!')
+      expect(w.find('[data-testid="contacts-start-sync"]').exists()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('solo precarga el rol del contacto si existe en el desplegable', async () => {
+    const role = (uuid: string) => ({ uuid, name: 'X', slug: 'x', color: '#000', is_system: false })
+    const log = setupGoogle({
+      list: [gItem('K', 'K', { role: role('R1') }), gItem('L', 'L', { role: role('GONE') })],
+    })
+    const w = await openSelecting()
+    expect((row(w, 'K').get('select').element as HTMLSelectElement).value).toBe('R1')
+    expect((row(w, 'L').get('select').element as HTMLSelectElement).value).toBe('')
+    await row(w, 'K').trigger('click')
+    await row(w, 'L').trigger('click')
+    await clickImport(w)
+    expect(log.find((c) => c.path === '/contacts/google-contacts/import/')?.body).toEqual({
+      contacts: [
+        { resource_name: 'people/cK', role_uuid: 'R1' },
+        { resource_name: 'people/cL', role_uuid: null },
+      ],
+    })
   })
 
   it('en inglés no queda texto en español en las pestañas Google y Manual', async () => {

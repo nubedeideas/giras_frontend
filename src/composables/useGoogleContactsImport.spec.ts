@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { jsonResponse } from '@/test/http'
+import { isGoogleScopeMissing } from '@/composables/useGoogleIntegration'
 import {
+  GoogleImportScopeError,
   createdContactName,
   importContactStatus,
   useGoogleContactsImport,
@@ -119,15 +121,24 @@ describe('importGoogleContacts', () => {
     expect(res.results).toHaveLength(49)
   })
 
-  it('403 google_scope_missing se propaga (sin permiso no tiene sentido seguir)', async () => {
-    const fn = vi.fn<typeof fetch>(async () =>
-      jsonResponse({ code: 'google_scope_missing', purpose: 'contacts', detail: 'x' }, 403)
-    )
-    vi.stubGlobal('fetch', fn)
-    await expect(useGoogleContactsImport().importGoogleContacts(items(300))).rejects.toMatchObject({
-      status: 403,
+  it('403 google_scope_missing en un lote posterior: corta y propaga con lo ya importado', async () => {
+    let call = 0
+    const fn = vi.fn<typeof fetch>(async (_input, init) => {
+      call++
+      if (call === 2) {
+        return jsonResponse({ code: 'google_scope_missing', purpose: 'contacts', detail: 'x' }, 403)
+      }
+      return okFor(JSON.parse(String(init?.body)))
     })
-    expect(fn).toHaveBeenCalledTimes(1)
+    vi.stubGlobal('fetch', fn)
+    const err = await useGoogleContactsImport()
+      .importGoogleContacts(items(450))
+      .catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(GoogleImportScopeError)
+    const e = err as GoogleImportScopeError
+    expect(isGoogleScopeMissing(e.scopeError)).toBe(true)
+    expect(e.partial.results).toHaveLength(200)
+    expect(fn).toHaveBeenCalledTimes(2)
   })
 })
 

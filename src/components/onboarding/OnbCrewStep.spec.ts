@@ -52,9 +52,12 @@ function setupFetch(
     inTour?: string[]
     photos?: Record<string, string>
     googleStatus?: number
+    roles?: Record<string, string>
+    importReply?: (n: number) => Response | null
   } = {}
 ) {
   const log: Call[] = []
+  let importCalls = 0
   const fn = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input))
     const path = url.pathname.replace(/^\/api/, '')
@@ -67,11 +70,16 @@ function setupFetch(
         return jsonResponse({ code: 'google_unavailable', detail: 'x' }, opts.googleStatus)
       }
       const results = (opts.googleContacts ?? []).map((k) =>
-        gItem(k, opts.confirmed?.includes(k) ?? false, { photo_url: opts.photos?.[k] ?? '' })
+        gItem(k, opts.confirmed?.includes(k) ?? false, {
+          photo_url: opts.photos?.[k] ?? '',
+          role: opts.roles?.[k] ? { ...ROLE, uuid: opts.roles[k] } : null,
+        })
       )
       return jsonResponse({ results, total: results.length, truncated: false })
     }
     if (path === '/contacts/google-contacts/import/' && method === 'POST') {
+      const custom = opts.importReply?.(++importCalls)
+      if (custom) return custom
       const items = ((init?.body && JSON.parse(String(init.body)).contacts) ?? []) as {
         resource_name: string
       }[]
@@ -243,6 +251,58 @@ describe('OnbCrewStep: vincular contactos a la gira (F0 A4)', () => {
     expect(img.attributes('referrerpolicy')).toBe('no-referrer')
     expect(img.attributes('loading')).toBe('lazy')
     expect(w.get('[data-test="import-row-people/cG"] [data-test="contact-avatar-initials"]').text()).toBe('PG')
+  })
+
+  it('Google: si fallan todos los lotes vuelve al inicio con importError (sin «Crew importado»)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const log = setupFetch({
+      googleContacts: ['A'],
+      importReply: () => jsonResponse({ code: 'google_unavailable', detail: 'x' }, 502),
+    })
+    const w = await mountStep()
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="crew-select-all"]').trigger('click')
+    await w.get('[data-testid="crew-import"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain(i18n.global.t('contacts.googleImport.importError'))
+    expect(w.text()).not.toContain(i18n.global.t('onboarding.crew.importedTitle'))
+    expect(w.find('[data-testid="crew-sync"]').exists()).toBe(true)
+    expect(log.some((c) => c.path.endsWith('/add_to_tour/'))).toBe(false)
+  })
+
+  it('Google: 403 en el segundo lote vincula lo ya importado y muestra el CTA', async () => {
+    const keys = Array.from({ length: 201 }, (_, i) => `N${i}`)
+    const log = setupFetch({
+      googleContacts: keys,
+      importReply: (n) =>
+        n === 2
+          ? jsonResponse(
+              { code: 'google_scope_missing', purpose: 'contacts', detail: 'x', connected: true },
+              403
+            )
+          : null,
+    })
+    const w = await mountStep()
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="crew-select-all"]').trigger('click')
+    await w.get('[data-testid="crew-import"]').trigger('click')
+    await flushPromises()
+    expect(log.filter((c) => c.path.endsWith('/add_to_tour/'))).toHaveLength(200)
+    expect(w.find('[data-testid="google-connect-contacts"]').exists()).toBe(true)
+    expect(w.text()).not.toContain(i18n.global.t('onboarding.crew.importedTitle'))
+  })
+
+  it('Google: solo precarga roles que existen', async () => {
+    setupFetch({ googleContacts: ['K', 'L'], confirmed: ['K', 'L'], roles: { K: 'R1', L: 'GONE' } })
+    const w = await mountStep()
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    const val = (k: string) =>
+      (w.get(`[data-test="import-row-people/c${k}"] select`).element as HTMLSelectElement).value
+    expect(val('K')).toBe('R1')
+    expect(val('L')).toBe('')
   })
 
   it('Google en inglés: sin texto en español', async () => {

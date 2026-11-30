@@ -10,7 +10,9 @@ import {
   importContactStatus,
   useGoogleContactsImport,
   type CreatedContact,
+  GoogleImportScopeError,
   type GoogleContactItem,
+  type GoogleImportResult,
   type ImportRole,
 } from '@/composables/useGoogleContactsImport'
 import { useGoogleStore } from '@/stores/google'
@@ -171,7 +173,9 @@ function toggleRow(c: GoogleContactItem) {
 function initContactState(list: GoogleContactItem[]) {
   const state: Record<string, { selected: boolean; roleUuid: string }> = {}
   list.forEach((c) => {
-    state[c.resource_name] = { selected: false, roleUuid: c.role?.uuid ?? '' }
+    // Solo se precarga un rol que exista en el desplegable (si no, quedaría seleccionado sin verse).
+    const roleUuid = c.role && roles.value.some((r) => r.uuid === c.role?.uuid) ? c.role.uuid : ''
+    state[c.resource_name] = { selected: false, roleUuid }
   })
   contactState.value = state
 }
@@ -237,11 +241,25 @@ async function doImport() {
     role_uuid: contactState.value[name]?.roleUuid || null,
   }))
   const roleOf = new Map(items.map((i) => [i.resource_name, i.role_uuid]))
-  let result
+  let result: GoogleImportResult
+  let scopeError: unknown = null
   try {
     result = await api.importGoogleContacts(items)
   } catch (e) {
-    onGoogleError(e, 'contacts.googleImport.importError')
+    if (!(e instanceof GoogleImportScopeError)) {
+      onGoogleError(e, 'contacts.googleImport.importError')
+      return
+    }
+    // 403 a mitad: se vincula lo ya importado y después se pide reconectar.
+    result = e.partial
+    scopeError = e.scopeError
+  }
+  if (result.results.length === 0) {
+    if (scopeError) onGoogleError(scopeError, 'contacts.googleImport.importError')
+    else {
+      gError.value = t('contacts.googleImport.importError')
+      gStep.value = 'idle'
+    }
     return
   }
   let failed = result.failed.length
@@ -258,9 +276,13 @@ async function doImport() {
       }
     })
   }
+  await contactsStore.fetchContacts()
+  if (scopeError) {
+    onGoogleError(scopeError, 'contacts.googleImport.importError')
+    return
+  }
   linkFailed.value = failed
   importedOk.value = Math.max(0, items.length - failed)
-  await contactsStore.fetchContacts()
   gStep.value = 'done'
 }
 
@@ -1160,7 +1182,8 @@ async function confirmFileImport() {
             height="18"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#000"
+            stroke="currentColor"
+            class="text-ink"
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -1270,7 +1293,7 @@ async function confirmFileImport() {
               <div
                 v-if="form.role"
                 class="absolute left-2.5 w-2 h-2 rounded-full pointer-events-none"
-                :style="{ background: roles.find((r) => r.uuid === form.role)?.color ?? '#888' }"
+                :style="{ background: roles.find((r) => r.uuid === form.role)?.color ?? 'var(--ink-3)' }"
               />
               <select
                 v-model="form.role"

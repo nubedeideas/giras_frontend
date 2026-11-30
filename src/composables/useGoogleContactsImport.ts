@@ -79,6 +79,23 @@ export interface CreatedContact {
   company_name: string
 }
 
+/**
+ * 403 `google_scope_missing` a mitad de la importación: lleva lo ya importado en lotes anteriores
+ * (`partial`) para que quien llama lo vincule a la gira antes de pedir reconectar. `scopeError` es
+ * el `ApiError` original (pasa `isGoogleScopeMissing`).
+ */
+export class GoogleImportScopeError extends Error {
+  readonly scopeError: unknown
+  readonly partial: GoogleImportResult
+
+  constructor(scopeError: unknown, partial: GoogleImportResult) {
+    super('google_scope_missing')
+    this.name = 'GoogleImportScopeError'
+    this.scopeError = scopeError
+    this.partial = partial
+  }
+}
+
 /** Máximo de contactos por petición de importación (`GOOGLE_CONTACTS_IMPORT_MAX`). */
 export const IMPORT_CHUNK = 200
 
@@ -120,7 +137,8 @@ export function useGoogleContactsImport() {
   /**
    * Importa los elegidos en lotes de `IMPORT_CHUNK`, uno detrás de otro. Si un lote falla entero
    * (red, 502...), sus ítems pasan a `failed` con `request_failed` y se sigue con el resto.
-   * El 403 `google_scope_missing` sí se propaga: sin permiso, ningún lote va a funcionar.
+   * El 403 `google_scope_missing` corta la importación (sin permiso ningún lote va a funcionar) y
+   * se propaga como `GoogleImportScopeError` con lo importado hasta entonces.
    */
   async function importGoogleContacts(items: GoogleImportItem[]): Promise<GoogleImportResult> {
     const out: GoogleImportResult = { results: [], failed: [] }
@@ -134,7 +152,7 @@ export function useGoogleContactsImport() {
         out.results.push(...(res.results ?? []))
         out.failed.push(...(res.failed ?? []))
       } catch (e) {
-        if (isGoogleScopeMissing(e)) throw e
+        if (isGoogleScopeMissing(e)) throw new GoogleImportScopeError(e, out)
         console.error('[useGoogleContactsImport] importGoogleContacts', e)
         out.failed.push(
           ...chunk.map((c) => ({ resource_name: c.resource_name, code: 'request_failed' as const }))
