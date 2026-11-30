@@ -81,9 +81,10 @@
   --wa-fg: #0b6b34;
   --priority-high: #9a3412;
 
-  /* Alto de la MobileNav sin el inset inferior (min-h 56px + borde superior 1px). AppLayout
-     reserva este hueco más env(safe-area-inset-bottom) para que la barra no tape el contenido. */
-  --mobile-nav-h: 57px;
+  /* Alto real de la MobileNav sin el inset inferior: pestaña py-2 (16) + icono h-7 (28) + gap-1 (4)
+     + texto 12px leading-tight (15) = 63, + borde superior 1px. AppLayout reserva este hueco más
+     env(safe-area-inset-bottom) para que la barra no tape el contenido. */
+  --mobile-nav-h: 64px;
 }
 
 /* ─── Night (sidebar, MobileNav, TourMenuPanel, ConsentBanner) ─────────────── */

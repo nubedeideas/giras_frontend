@@ -78,6 +78,15 @@ describe('router guards', () => {
     expect(JSON.stringify(window.dataLayer)).not.toMatch(/SECRET_CODE|SECRET_STATE/)
   })
 
+  it('el page_view del enlace mágico no incluye el token (también vía /auth/verify)', async () => {
+    const router = makeRouter()
+    await router.push('/auth/verify?token=SECRET_TOKEN')
+    const views = window.dataLayer.filter((e) => (e as { event?: string }).event === 'page_view')
+    expect(views).toHaveLength(1)
+    expect((views[0] as { page_path: string }).page_path).toBe('/auth/verify')
+    expect(JSON.stringify(window.dataLayer)).not.toMatch(/SECRET_TOKEN/)
+  })
+
   it('las demás rutas conservan la query en page_path', async () => {
     const router = makeRouter()
     await router.push('/soporte?utm_source=x')

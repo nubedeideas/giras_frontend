@@ -16,7 +16,7 @@ const ITEMS: { id: DaySectionId; labelKey: string }[] = [
   <nav
     data-testid="day-bottom-bar"
     :aria-label="t('daySheet.nav.label')"
-    class="fixed bottom-0 inset-x-0 z-20 bg-bg-3 border-t border-line pb-[env(safe-area-inset-bottom)]"
+    class="fixed bottom-0 inset-x-0 z-20 bg-bg-3 border-t border-line pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
   >
     <div class="max-w-md mx-auto grid grid-cols-2">
       <button
