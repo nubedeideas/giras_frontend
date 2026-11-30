@@ -11,7 +11,18 @@ import { useToursStore } from '@/stores/tours'
 import type { Tour } from '@/types'
 import ContactsView from './ContactsView.vue'
 
+let panelMounts = 0
+
 const stubs = {
+  UnlinkedContactsPanel: {
+    props: ['tourUuid', 'tourName'],
+    emits: ['linked'],
+    mounted() {
+      panelMounts++
+    },
+    template:
+      '<button data-testid="unlinked-panel" :data-tour="tourUuid" :data-name="tourName" @click="$emit(\'linked\', {})" />',
+  },
   ContactCard: { props: ['contact'], template: '<div data-testid="contact-card" />' },
   ContactDetail: true,
   ContactForm: true,
@@ -72,6 +83,7 @@ async function mountView() {
 }
 
 beforeEach(() => {
+  panelMounts = 0
   localStorage.clear()
   localStorage.setItem('gs_access_token', 'access')
   setActivePinia(createPinia())
@@ -180,5 +192,100 @@ describe('ContactsView: estado vacío de la gira (F1, lote 3)', () => {
     const w = await mountView()
     expect(w.findAll('[data-testid="contact-card"]')).toHaveLength(1)
     expect(w.find('[data-testid="contacts-empty-tour"]').exists()).toBe(false)
+  })
+})
+
+describe('ContactsView: pestaña «Sin gira»', () => {
+  it('admin: ve las pestañas y «Sin gira» monta el panel y oculta filtro de rol y lista', async () => {
+    stubContacts([contact('c1')])
+    setTour(true)
+    const w = await mountView()
+    const tabs = w.get('[data-testid="contacts-tabs"]')
+    expect(tabs.attributes('role')).toBe('tablist')
+    expect(tabs.text()).toContain('En esta gira')
+    expect(tabs.text()).toContain('Sin gira')
+    expect(w.get('[data-testid="contacts-tab-tour"]').attributes('aria-selected')).toBe('true')
+    expect(w.find('[data-testid="contacts-role-filter"]').exists()).toBe(true)
+    expect(w.text()).toContain('Filtrar por rol')
+    expect(w.find('[data-testid="unlinked-panel"]').exists()).toBe(false)
+
+    await w.get('[data-testid="contacts-tab-unlinked"]').trigger('click')
+    expect(w.get('[data-testid="contacts-tab-unlinked"]').attributes('aria-selected')).toBe('true')
+    const panel = w.get('[data-testid="unlinked-panel"]')
+    expect(panel.attributes('data-tour')).toBe('T1')
+    expect(panel.attributes('data-name')).toBe('Gira')
+    expect(w.find('[data-testid="contacts-role-filter"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contacts-list"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contact-card"]').exists()).toBe(false)
+    expect(w.get('[data-testid="contacts-unlinked-hint"]').text()).toBe(
+      'Marca contactos en la lista para añadirlos a la gira.'
+    )
+
+    await w.get('[data-testid="contacts-tab-tour"]').trigger('click')
+    expect(w.find('[data-testid="unlinked-panel"]').exists()).toBe(false)
+    expect(w.findAll('[data-testid="contact-card"]')).toHaveLength(1)
+  })
+
+  it('no admin: sin pestañas', async () => {
+    stubContacts([contact('c1')])
+    setTour(false)
+    const w = await mountView()
+    expect(w.find('[data-testid="contacts-tabs"]').exists()).toBe(false)
+  })
+
+  it('demo: sin pestañas', async () => {
+    stubContacts([contact('c1')])
+    setTour(true)
+    useAuthStore().isDemoMode = true
+    const w = await mountView()
+    expect(w.find('[data-testid="contacts-tabs"]').exists()).toBe(false)
+  })
+
+  it('el evento linked del panel vuelve a pedir los contactos de la gira', async () => {
+    const fn = stubContacts([contact('c1')])
+    setTour(true)
+    const w = await mountView()
+    await w.get('[data-testid="contacts-tab-unlinked"]').trigger('click')
+    const before = fn.mock.calls.length
+    await w.get('[data-testid="unlinked-panel"]').trigger('click')
+    await flushPromises()
+    const calls = fn.mock.calls.slice(before).map(([u]) => new URL(String(u)))
+    expect(calls).toHaveLength(1)
+    expect(calls[0].searchParams.get('tour')).toBe('T1')
+  })
+
+  it('cambiar de gira remonta el panel', async () => {
+    stubContacts([contact('c1')])
+    const tours = useToursStore()
+    tours.tours = [
+      { id: 1, uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour,
+      { id: 2, uuid: 'T2', name: 'Otra', current_user_is_admin: true } as Tour,
+    ]
+    tours.setActiveTour(1)
+    const w = await mountView()
+    await w.get('[data-testid="contacts-tab-unlinked"]').trigger('click')
+    expect(panelMounts).toBe(1)
+
+    tours.setActiveTour(2)
+    await flushPromises()
+    expect(panelMounts).toBe(2)
+    expect(w.get('[data-testid="unlinked-panel"]').attributes('data-tour')).toBe('T2')
+  })
+
+  it('si la nueva gira no es admin, vuelve a «En esta gira»', async () => {
+    stubContacts([contact('c1')])
+    const tours = useToursStore()
+    tours.tours = [
+      { id: 1, uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour,
+      { id: 2, uuid: 'T2', name: 'Otra', current_user_is_admin: false } as Tour,
+    ]
+    tours.setActiveTour(1)
+    const w = await mountView()
+    await w.get('[data-testid="contacts-tab-unlinked"]').trigger('click')
+    tours.setActiveTour(2)
+    await flushPromises()
+    expect(w.find('[data-testid="contacts-tabs"]').exists()).toBe(false)
+    expect(w.find('[data-testid="unlinked-panel"]').exists()).toBe(false)
+    expect(w.find('[data-testid="contacts-list"]').exists()).toBe(true)
   })
 })
