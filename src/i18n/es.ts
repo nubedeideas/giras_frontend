@@ -280,6 +280,77 @@ export default {
         not_crew: 'Fuera del crew',
         none: 'Sin enlace',
       },
+      daySheetRecipients: {
+        title: 'Quién recibe el day sheet',
+        help: 'Cada noche, a las 23:30, enviamos el plan de mañana a las personas que marques, con el enlace a su día. No necesitan cuenta.',
+        admins: {
+          both: 'Tú y los admins de la gira también lo recibís, por email y WhatsApp, las noches en que se envía.',
+          email: 'Tú y los admins de la gira también lo recibís por email las noches en que se envía.',
+          whatsapp: 'Tú y los admins de la gira también lo recibís por WhatsApp las noches en que se envía.',
+          none: 'Tú y los admins de la gira no lo recibiréis: no tenéis email ni WhatsApp activo.',
+        },
+        selectTeam: 'Seleccionar todo el Equipo',
+        clear: 'Quitar todos',
+        count: '{n} seleccionado | {n} seleccionados',
+        team: 'Equipo',
+        noPhone: 'Sin teléfono',
+        noEmail: 'Sin email',
+        noContact: 'Sin teléfono ni email',
+        notInTour: 'Ya no está en la gira',
+        selectAria: 'Enviar el day sheet a {name}',
+        whatsappToggle: 'Enviar también por WhatsApp',
+        whatsappPending:
+          'La plantilla de WhatsApp aún no está aprobada: de momento solo sale el email.',
+        wontReceive: 'No lo recibirá',
+        portalBadge: 'Sin envío al equipo',
+        blocked: {
+          portal_disabled:
+            'El portal del crew está apagado: el equipo no recibirá el day sheet hasta que lo actives.',
+          portal_unavailable:
+            'El portal del crew no está disponible en esta gira: el equipo no recibirá el day sheet.',
+          link_revoked: 'Su enlace está revocado: no lo recibirá hasta que lo regeneres.',
+          not_crew: 'Está desactivado como miembro de la gira: no lo recibirá.',
+        },
+        notRunning:
+          'La gira no está activa o tiene los avisos pausados: no se envía ningún day sheet.',
+        noNights: 'La gira ya ha terminado.',
+        asAdmin: 'Lo recibe como admin de la gira',
+        noChannels: 'No recibirá nada: no tiene email y el WhatsApp no está disponible.',
+        receivesBy: {
+          both: 'Lo recibirá por email y WhatsApp',
+          email: 'Lo recibirá por email',
+          whatsapp: 'Lo recibirá por WhatsApp',
+        },
+        mustUncheck: 'Desmarca a quien ya no está en la gira para poder guardar.',
+        save: 'Guardar destinatarios',
+        saved: 'Guardado',
+        empty: 'Añade contactos a la gira para elegir quién recibe el day sheet.',
+        loadError: 'No se pudieron cargar los destinatarios',
+        retry: 'Reintentar',
+        errors: {
+          contact_not_in_tour: 'Desmarca a quien ya no está en la gira.',
+          duplicate_contact: 'Hay contactos repetidos.',
+          generic: 'No se pudo guardar. Inténtalo de nuevo.',
+        },
+        estimate: {
+          title: 'Qué se va a enviar',
+          body: 'Cada noche: {emails} y {whatsapp} WhatsApp. Hasta el {to}: {total} WhatsApp, unos {cost} US$.',
+          emails: '{n} email | {n} emails',
+          none: 'Ahora mismo no se envía ningún day sheet.',
+          overQuota:
+            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios.',
+          overQuotaNoAdmin:
+            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios.',
+          noQuota:
+            'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; solo el email.',
+          noQuotaNoAdmin:
+            'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet; solo el email.',
+          approx: 'Aproximado. Cuenta una persona por mensaje y noche.',
+          quotaBadge: 'Cupo insuficiente',
+          quota: 'WhatsApp del plan: {used} de {limit}',
+          unlimited: 'Tu plan no tiene límite de WhatsApp.',
+        },
+      },
       daySheetContacts: {
         title: 'Contactos del day sheet',
         help: 'El crew verá el nombre y un botón de WhatsApp de los contactos que marques, solo en los días en que participan.',

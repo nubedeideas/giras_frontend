@@ -7,6 +7,7 @@ import AppModal from '@/components/ui/AppModal.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import DaySheetContactsSection from '@/components/tour/DaySheetContactsSection.vue'
+import DaySheetRecipientsSection from '@/components/tour/DaySheetRecipientsSection.vue'
 import { useTours } from '@/composables/useTours'
 import {
   useCrewLinks,
@@ -36,6 +37,12 @@ const linksApi = useCrewLinks()
 
 const settingsLoaded = ref(false)
 const enabled = ref(true)
+/**
+ * Se incrementa cuando el backend ya ha aplicado algo que cambia el estado de los enlaces
+ * (PATCH del portal o de sus días, revocar, regenerar): «Quién recibe el day sheet» recarga.
+ * No cambia al cargar los ajustes, así que la sección no hace un segundo GET al montar.
+ */
+const recipientsRefresh = ref(0)
 const days = ref(7)
 const savingSettings = ref(false)
 const settingsError = ref('')
@@ -90,6 +97,7 @@ async function saveSettings(patch: { crew_portal_enabled?: boolean; crew_portal_
     if (tourUuid !== props.tourUuid) return
     enabled.value = updated.crew_portal_enabled ?? enabled.value
     days.value = updated.crew_portal_days ?? days.value
+    recipientsRefresh.value++
     // El estado de cada enlace depende de si el portal está encendido.
     if (patch.crew_portal_enabled !== undefined) await loadLinks()
   } catch (e) {
@@ -264,14 +272,19 @@ async function confirmPending() {
   const uuid = p.row.contact.uuid
   if (p.action === 'rotate') {
     // Se copia el enlace nuevo con la promesa en el mismo gesto del botón "Confirmar".
-    await copy(p.row, linksApi.rotateCrewLink(props.tourUuid, uuid).then(urlFrom(props.tourUuid)))
+    const tourUuid = props.tourUuid
+    await copy(p.row, linksApi.rotateCrewLink(tourUuid, uuid).then(urlFrom(tourUuid)))
+    if (tourUuid === props.tourUuid) recipientsRefresh.value++
     return
   }
   busyUuid.value = uuid
   const tourUuid = props.tourUuid
   try {
     const updated = await linksApi.revokeCrewLink(tourUuid, uuid)
-    if (tourUuid === props.tourUuid) replaceRow(updated)
+    if (tourUuid === props.tourUuid) {
+      replaceRow(updated)
+      recipientsRefresh.value++
+    }
   } catch (e) {
     showFeedback(uuid, 'error', e instanceof Error ? e.message : t('tourHub.crew.loadError'))
   } finally {
@@ -525,6 +538,12 @@ async function confirmPending() {
       </div>
     </div>
 
+    <DaySheetRecipientsSection
+      :tour-uuid="tourUuid"
+      :refresh-key="recipientsRefresh"
+      :can-import="canImport"
+      @import-team="emit('importTeam')"
+    />
     <DaySheetContactsSection :tour-uuid="tourUuid" />
 
     <AppModal

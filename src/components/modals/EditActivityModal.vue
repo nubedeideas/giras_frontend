@@ -102,6 +102,23 @@ const participantsRef = ref<InstanceType<typeof ActivityParticipantsField> | nul
 /** Última respuesta del PATCH: si el PUT falla y se reintenta, `saved` lleva esta. */
 let lastUpdated: Activity | null = null
 
+/**
+ * Última actividad emitida en `saved` (`uuid` + `updated_at`). El padre la devuelve como
+ * `activity` (ActivityDetail → `store.applyDetail`), sea el mismo objeto o una copia; si el modal
+ * sigue abierto (falló el PUT), el formulario ya está alineado con ella: ni se repuebla (borraría
+ * el error) ni se pide otra vez el detalle.
+ */
+let echoed: { uuid: string; updatedAt: string | undefined } | null = null
+
+function emitSaved(act: Activity) {
+  echoed = { uuid: act.uuid, updatedAt: act.updated_at }
+  emit('saved', act)
+}
+
+function isEcho(act: Activity): boolean {
+  return !!echoed && act.uuid === echoed.uuid && act.updated_at === echoed.updatedAt
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
@@ -217,6 +234,7 @@ function populateForm(act: Activity) {
   applyForm(baseline)
   saveError.value = ''
   lastUpdated = null
+  echoed = null
 }
 
 function toListItem(act: Activity): ActivityListItem {
@@ -282,6 +300,7 @@ watch(() => props.show, async (v) => {
 })
 
 watch(() => props.activity, (act) => {
+  if (act && isEcho(act)) return
   if (act && props.show) {
     populateForm(act)
     void refreshActivity(act.uuid)
@@ -368,19 +387,21 @@ async function save() {
       // El backend puede traducir el tipo al del owner de la gira: manda el de la respuesta.
       activityTypeUuid.value = updated.activity_type?.uuid ?? ''
       originalActivityTypeUuid.value = activityTypeUuid.value
-      // El detalle se actualiza ya, aunque luego falle el PUT. `saved` no cierra el modal.
-      emit('saved', updated)
     }
+    // `saved` se emite después del PUT: el padre sustituye `activity` y, con el modal abierto,
+    // eso repoblaría el formulario y pediría otra vez el detalle a mitad del guardado.
     if (participants && participantsChanged) {
       try {
         await participants.save()
       } catch (e) {
-        // El PATCH ya aplicado se queda; el modal sigue abierto para reintentar.
+        // El PATCH ya aplicado se queda (el detalle se actualiza igual); el modal sigue abierto
+        // para reintentar.
+        if (patched && lastUpdated) emitSaved(lastUpdated)
         saveError.value = attendeesSaveErrorMessage(e, tr, patched || !!lastUpdated)
         return
       }
     }
-    if (!patched) emit('saved', lastUpdated ?? fresh.value ?? props.activity)
+    emitSaved(lastUpdated ?? fresh.value ?? props.activity)
     emit('close')
   } catch (e) {
     saveError.value = activitySaveErrorMessage(e, tr, 'Error al guardar')

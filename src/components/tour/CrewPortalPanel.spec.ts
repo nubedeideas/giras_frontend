@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
+import { recipientRow, recipientsPayload } from '@/test/daySheetRecipients'
 import CrewPortalPanel from './CrewPortalPanel.vue'
 
 const URL_A = 'https://giras.pro/crew/aaa-1.sig'
@@ -50,6 +51,7 @@ function setupFetch(
     const custom = extra(url, init)
     if (custom) return custom
     if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
+    if (url.includes('/day-sheet-recipients/')) return jsonResponse(recipientsPayload())
     if (url.endsWith('/tours/T1/') && init?.method === 'PATCH') {
       Object.assign(tour, JSON.parse(String(init.body)))
       return jsonResponse(tour)
@@ -259,11 +261,91 @@ describe('CrewPortalPanel', () => {
     expect(w.get('[data-testid="crew-feedback"]').text()).toBe('Caducado')
   })
 
+  it('monta «Quién recibe el day sheet» antes de los contactos y la recarga con el portal', async () => {
+    const fn = setupFetch([row('c1', 'active', link(URL_A))], (url) =>
+      url.includes('/day-sheet-recipients/')
+        ? jsonResponse(recipientsPayload({ results: [recipientRow('r1')] }))
+        : undefined
+    )
+    const w = mountPanel({ canImport: true })
+    await flushPromises()
+    const html = w.html()
+    expect(html.indexOf('data-testid="dsr"')).toBeGreaterThan(-1)
+    expect(html.indexOf('data-testid="dsr"')).toBeLessThan(html.indexOf('data-testid="ds-contacts"'))
+    expect(w.findAll('[data-testid="dsr-row"]')).toHaveLength(1)
+    const recipientsGets = () =>
+      calls(fn).filter((c) => c === 'GET http://api.test/api/tours/T1/day-sheet-recipients/')
+        .length
+    expect(recipientsGets()).toBe(1)
+
+    // Apagar el portal cambia el estado de los enlaces: la sección se recarga después del
+    // PATCH, no con el cambio optimista del interruptor (leería el estado viejo).
+    await w.get('[data-testid="crew-enabled"]').trigger('click')
+    await flushPromises()
+    const all = calls(fn)
+    const patchAt = all.indexOf('PATCH http://api.test/api/tours/T1/')
+    const reloadAt = all.lastIndexOf('GET http://api.test/api/tours/T1/day-sheet-recipients/')
+    expect(recipientsGets()).toBe(2)
+    expect(reloadAt).toBeGreaterThan(patchAt)
+  })
+
+  it('portal apagado al montar: un solo GET de destinatarios', async () => {
+    const fn = setupFetch([row('c1', 'disabled', link(null))], undefined, {
+      crew_portal_enabled: false,
+    })
+    mountPanel()
+    await flushPromises()
+    expect(
+      calls(fn).filter((c) => c === 'GET http://api.test/api/tours/T1/day-sheet-recipients/')
+    ).toHaveLength(1)
+  })
+
+  it('revocar, regenerar y cambiar los días recargan «Quién recibe el day sheet»', async () => {
+    const fn = setupFetch([row('c1', 'active', link(URL_A))], (url, init) => {
+      if (init?.method === 'POST' && url.endsWith('/crew-links/c1/revoke/')) {
+        return jsonResponse(row('c1', 'revoked', link(null)))
+      }
+      if (init?.method === 'POST' && url.endsWith('/crew-links/c1/rotate/')) {
+        return jsonResponse(row('c1', 'active', link(URL_B, 2)))
+      }
+      return undefined
+    })
+    const w = mountPanel()
+    await flushPromises()
+    const gets = () =>
+      calls(fn).filter((c) => c === 'GET http://api.test/api/tours/T1/day-sheet-recipients/')
+        .length
+    expect(gets()).toBe(1)
+
+    await w.get('[data-testid="crew-rotate"]').trigger('click')
+    await w.get('[data-testid="crew-confirm"]').trigger('click')
+    await flushPromises()
+    expect(gets()).toBe(2)
+
+    await w.get('[data-testid="crew-revoke"]').trigger('click')
+    await w.get('[data-testid="crew-confirm"]').trigger('click')
+    await flushPromises()
+    expect(gets()).toBe(3)
+
+    await w.get('[data-testid="crew-days"]').setValue('14')
+    await flushPromises()
+    expect(gets()).toBe(4)
+  })
+
+  it('el vacío de la sección reemite importTeam', async () => {
+    setupFetch([row('c1', 'active', link(URL_A))])
+    const w = mountPanel({ canImport: true })
+    await flushPromises()
+    await w.get('[data-testid="dsr-empty-import"]').trigger('click')
+    expect(w.emitted('importTeam')).toHaveLength(1)
+  })
+
   it('al cambiar de gira vacía la lista y descarta la respuesta tardía de la anterior', async () => {
     let resolveT1: (r: Response) => void = () => {}
     const fn = vi.fn<typeof fetch>(async (input) => {
       const url = String(input)
       if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
+      if (url.includes('/day-sheet-recipients/')) return jsonResponse(recipientsPayload())
       if (url.includes('/tours/T1/crew-links/')) return new Promise<Response>((r) => (resolveT1 = r))
       if (url.includes('/tours/T2/crew-links/')) {
         return jsonResponse({ count: 1, next: null, previous: null, results: [row('x2', 'none', null)] })
@@ -288,6 +370,7 @@ describe('CrewPortalPanel', () => {
     const fn = vi.fn<typeof fetch>(async (input) => {
       const url = String(input)
       if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
+      if (url.includes('/day-sheet-recipients/')) return jsonResponse(recipientsPayload())
       if (url.includes('/tours/T2/crew-links/')) return new Promise<Response>(() => {})
       if (url.includes('/crew-links/')) {
         return jsonResponse({ count: 1, next: null, previous: null, results: [row('x1', 'active', link(URL_A))] })

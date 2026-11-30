@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
@@ -87,15 +87,21 @@ const BOTTOM_SLACK = 4
 
 /**
  * Pestaña activa según la posición real del scroll (se recalcula en cada `scroll`, también al
- * subir): «Contactos» si su sección ya ha entrado en el 40 % superior del contenedor o si se ha
- * llegado al final (una sección corta nunca alcanza esa franja); si no, «Horario».
+ * subir, al cargar el día y al redimensionar): «Contactos» si su sección ya ha entrado en el 40 %
+ * superior del contenedor o si se ha llegado al final (una sección corta nunca alcanza esa
+ * franja); si no, «Horario». Un día que cabe entero sin scroll se queda en «Horario»: ningún
+ * `scroll` lo corregiría después.
  */
 function updateActive() {
   const root = scrollEl.value
   const contacts = contactsEl.value
   if (!root || !contacts) return
   const scrollable = root.scrollHeight > root.clientHeight + BOTTOM_SLACK
-  if (scrollable && root.scrollTop + root.clientHeight >= root.scrollHeight - BOTTOM_SLACK) {
+  if (!scrollable) {
+    activeSection.value = 'horario'
+    return
+  }
+  if (root.scrollTop + root.clientHeight >= root.scrollHeight - BOTTOM_SLACK) {
     activeSection.value = 'contactos'
     return
   }
@@ -109,7 +115,14 @@ function go(section: DaySectionId) {
   el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
-onMounted(refresh)
+onMounted(() => {
+  refresh()
+  window.addEventListener('resize', updateActive, { passive: true })
+})
+onBeforeUnmount(() => window.removeEventListener('resize', updateActive))
+
+// Al pintar (o recargar) el día, la pestaña se ajusta a la geometría nueva sin esperar a un scroll.
+watch(sheet, updateActive, { flush: 'post' })
 
 // Cambio de día o de enlace sin desmontar la vista: nada del día anterior a la vista.
 watch(
@@ -182,6 +195,15 @@ watch(
         >
           {{ t('daySheet.fullAgenda') }}
         </RouterLink>
+        <div v-if="mode === 'tour'">
+          <RouterLink
+            data-testid="day-back-to-app"
+            :to="{ name: 'home' }"
+            class="mt-3 inline-flex items-center min-h-[44px] text-[14px] text-olive font-medium no-underline"
+          >
+            ← {{ t('daySheet.backToApp') }}
+          </RouterLink>
+        </div>
       </div>
 
       <template v-else-if="sheet">
