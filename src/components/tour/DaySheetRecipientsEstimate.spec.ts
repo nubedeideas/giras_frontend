@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import i18n from '@/i18n'
+import es from '@/i18n/es'
+import type { ReminderPlanUsage } from '@/composables/useReminderSettings'
+import type { DaySheetEstimate } from '@/utils/daySheetEstimate'
+import DaySheetRecipientsEstimate from './DaySheetRecipientsEstimate.vue'
+
+const E = es.tourHub.crew.daySheetRecipients.estimate
+
+function estimate(over: Partial<DaySheetEstimate> = {}): DaySheetEstimate {
+  return {
+    perNight: { email: 4, whatsapp: 3 },
+    total: { whatsapp: 30 },
+    costUsd: 0.75,
+    fitsQuota: true,
+    nightsCovered: null,
+    ...over,
+  }
+}
+
+function plan(used: number, limit: number): ReminderPlanUsage {
+  return { limit, used, remaining: limit - used, percentage: 0, is_unlimited: false }
+}
+
+function mountCard(props: {
+  estimate?: DaySheetEstimate
+  plan?: ReminderPlanUsage | null
+  to?: string | null
+}) {
+  return mount(DaySheetRecipientsEstimate, {
+    props: { estimate: estimate(), plan: null, to: '2026-12-10', ...props },
+    global: { plugins: [i18n] },
+  })
+}
+
+beforeEach(() => {
+  i18n.global.locale.value = 'es'
+})
+
+describe('DaySheetRecipientsEstimate', () => {
+  it('cuerpo con los números, la fecha y el coste con coma', () => {
+    const w = mountCard({})
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
+      'Cada noche: 4 emails y 3 WhatsApp. Hasta el 10 dic 2026: 30 WhatsApp, unos 0,75 US$.'
+    )
+    expect(w.text()).toContain(E.approx)
+    expect(w.find('[data-testid="dsr-quota-bar"]').exists()).toBe(false)
+    expect(w.find('[data-testid="dsr-over-quota"]').exists()).toBe(false)
+  })
+
+  it('en inglés, US$ delante y punto decimal', () => {
+    i18n.global.locale.value = 'en'
+    const w = mountCard({ estimate: estimate({ costUsd: 7.5 }) })
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
+      'Each night: 4 emails and 3 WhatsApp. Until 10 Dec 2026: 30 WhatsApp, about US$7.50.'
+    )
+  })
+
+  it('sin noches: solo la línea por noche', () => {
+    const w = mountCard({ to: null })
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
+      'Cada noche: 4 emails y 3 WhatsApp.'
+    )
+  })
+
+  it('overQuota con las noches que cubre (plural)', () => {
+    const w = mountCard({
+      plan: plan(490, 500),
+      estimate: estimate({ fitsQuota: false, nightsCovered: 3 }),
+    })
+    const box = w.get('[data-testid="dsr-over-quota"]')
+    expect(box.find('[data-status="failed"]').exists()).toBe(true)
+    expect(box.text()).toContain('Con tu cupo (10 WhatsApp) alcanza para 3 noches.')
+    expect(box.text()).toContain('ni siquiera el tuyo')
+  })
+
+  it('overQuota en singular con 1 noche', () => {
+    const w = mountCard({
+      plan: plan(497, 500),
+      estimate: estimate({ fitsQuota: false, nightsCovered: 1 }),
+    })
+    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain('alcanza para 1 noche.')
+  })
+
+  it('noQuota si no cubre ninguna noche', () => {
+    const w = mountCard({
+      plan: plan(0, 3),
+      estimate: estimate({ fitsQuota: false, nightsCovered: 0 }),
+    })
+    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain(E.noQuota)
+  })
+
+  it.each([
+    [10, 100, 'bg-acid', ['bg-pending-fg', 'bg-failed-fg']],
+    [85, 100, 'bg-pending-fg', ['bg-acid', 'bg-failed-fg']],
+    [100, 100, 'bg-failed-fg', ['bg-acid', 'bg-pending-fg']],
+  ])('barra de cupo %i/%i → %s', (used, limit, cls, others) => {
+    const w = mountCard({ plan: plan(used, limit) })
+    const bar = w.get('[data-testid="dsr-quota-bar"]')
+    expect(bar.classes()).toContain(cls)
+    for (const o of others) expect(bar.classes()).not.toContain(o)
+    expect(w.get('[data-testid="dsr-quota-text"]').text()).toBe(
+      `WhatsApp del plan: ${used} de ${limit}`
+    )
+  })
+
+  it('plan ilimitado: sin barra ni aviso', () => {
+    const w = mountCard({
+      plan: { ...plan(0, 0), is_unlimited: true },
+      estimate: estimate({ fitsQuota: true }),
+    })
+    expect(w.find('[data-testid="dsr-quota-bar"]').exists()).toBe(false)
+    expect(w.get('[data-testid="dsr-quota-unlimited"]').text()).toBe(E.unlimited)
+  })
+})

@@ -437,6 +437,75 @@ describe('EditActivityModal: participantes del day sheet', () => {
     expect(w.emitted('close')).toBeUndefined()
   })
 
+  /**
+   * Monta como ActivityDetail: `saved` sustituye `activity` (`store.applyDetail`) y `close` cierra.
+   * `copy`: el padre devuelve un objeto nuevo en vez del mismo.
+   */
+  async function mountWithParent(log: string[], copy: boolean) {
+    // Los listeners usan `w`, que aún no existe al montar: se asigna después.
+    let w: ReturnType<typeof mount<typeof EditActivityModal>>
+    // eslint-disable-next-line prefer-const
+    w = mount(EditActivityModal, {
+      props: {
+        show: false,
+        activity: activity(),
+        onSaved: (a: Activity) => {
+          log.push('saved')
+          void w.setProps({ activity: copy ? { ...a } : a })
+        },
+        onClose: () => {
+          log.push('close')
+          void w.setProps({ show: false })
+        },
+      },
+      global: { plugins: [i18n] },
+    })
+    await w.setProps({ show: true })
+    await flushPromises()
+    return w
+  }
+
+  function detailGets(fn: ReturnType<typeof setupWithAttendees>['fn']) {
+    return fn.mock.calls.filter(
+      ([u, init]) =>
+        new URL(String(u)).pathname === '/api/events/activities/A1/' &&
+        (init?.method ?? 'GET') === 'GET'
+    ).length
+  }
+
+  it('PATCH + PUT: saved después del PUT, sin otro GET ni repoblar a mitad del guardado', async () => {
+    adminTour()
+    const { fn, log } = setupWithAttendees()
+    const w = await mountWithParent(log, true)
+    const gets = detailGets(fn)
+    expect(gets).toBe(1)
+    await titleInput(w).setValue('Concierto Madrid')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'saved', 'close'])
+    expect(detailGets(fn)).toBe(gets)
+    expect(w.emitted('saved')![0][0]).toMatchObject({ title: 'Concierto Madrid' })
+  })
+
+  it('PATCH + PUT fallido: saved con el PATCH, el error se queda y no hay otro GET', async () => {
+    adminTour()
+    const { fn, log } = setupWithAttendees([400])
+    const w = await mountWithParent(log, false)
+    const gets = detailGets(fn)
+    await titleInput(w).setValue('Concierto Madrid')
+    await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'saved'])
+    expect(detailGets(fn)).toBe(gets)
+    const p = es.activityForm.participants
+    expect(w.text()).toContain(`${p.saveError} ${p.notInTour}`)
+    expect(titleInput(w).element.value).toBe('Concierto Madrid')
+
+    // Reintento: solo el PUT; `saved` otra vez y se cierra.
+    await save(w)
+    expect(log).toEqual(['PATCH', 'PUT', 'saved', 'PUT', 'saved', 'close'])
+  })
+
   it('canManageCrew: is_staff sí, solo is_superuser no (IsTourAdminOrStaff)', async () => {
     adminTour(false)
     setupWithAttendees()

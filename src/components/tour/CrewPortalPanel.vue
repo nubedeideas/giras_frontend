@@ -7,6 +7,7 @@ import AppModal from '@/components/ui/AppModal.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import DaySheetContactsSection from '@/components/tour/DaySheetContactsSection.vue'
+import DaySheetRecipientsSection from '@/components/tour/DaySheetRecipientsSection.vue'
 import { useTours } from '@/composables/useTours'
 import {
   useCrewLinks,
@@ -36,6 +37,11 @@ const linksApi = useCrewLinks()
 
 const settingsLoaded = ref(false)
 const enabled = ref(true)
+/**
+ * `enabled` ya guardado en el backend (el interruptor cambia `enabled` antes del PATCH): la
+ * sección de destinatarios recarga con él, cuando el estado de los enlaces ya ha cambiado.
+ */
+const savedEnabled = ref(true)
 const days = ref(7)
 const savingSettings = ref(false)
 const settingsError = ref('')
@@ -57,6 +63,7 @@ async function loadSettings() {
     const tour = await toursApi.getTour(props.tourUuid)
     if (req !== settingsRequest) return
     enabled.value = tour.crew_portal_enabled ?? true
+    savedEnabled.value = enabled.value
     days.value = tour.crew_portal_days ?? 7
     tourStatus.value = tour.status
     expiresOn.value = tour.crew_portal_expires_on ?? null
@@ -89,6 +96,7 @@ async function saveSettings(patch: { crew_portal_enabled?: boolean; crew_portal_
     const updated = await toursApi.updateTour(tourUuid, patch)
     if (tourUuid !== props.tourUuid) return
     enabled.value = updated.crew_portal_enabled ?? enabled.value
+    savedEnabled.value = enabled.value
     days.value = updated.crew_portal_days ?? days.value
     // El estado de cada enlace depende de si el portal está encendido.
     if (patch.crew_portal_enabled !== undefined) await loadLinks()
@@ -525,6 +533,12 @@ async function confirmPending() {
       </div>
     </div>
 
+    <DaySheetRecipientsSection
+      :tour-uuid="tourUuid"
+      :portal-enabled="savedEnabled"
+      :can-import="canImport"
+      @import-team="emit('importTeam')"
+    />
     <DaySheetContactsSection :tour-uuid="tourUuid" />
 
     <AppModal

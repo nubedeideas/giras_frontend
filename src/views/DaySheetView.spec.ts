@@ -212,6 +212,51 @@ describe('DaySheetView: modo crew', () => {
     expect(active()).toBe('horario')
   })
 
+  it('la pestaña se ajusta al cargar y al redimensionar; sin scroll, Horario', async () => {
+    // jsdom no maqueta: geometría por prototipo para que valga desde el primer pintado.
+    const geo = { scrollHeight: 2000, clientHeight: 700, contactsTop: 100 }
+    const proto = HTMLElement.prototype
+    const saved = {
+      scrollHeight: Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight'),
+      clientHeight: Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight'),
+      rect: Element.prototype.getBoundingClientRect,
+    }
+    Object.defineProperty(proto, 'scrollHeight', { configurable: true, get: () => geo.scrollHeight })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => geo.clientHeight })
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return { top: this.id === 'contactos' ? geo.contactsTop : 0 } as DOMRect
+    }
+    try {
+      stubApi({ [CREW_PATH]: () => jsonResponse(daySheet()) })
+      const w = mountView()
+      await flushPromises()
+      const active = () =>
+        ['horario', 'contactos'].find(
+          (id) => w.get(`[data-testid="day-nav-${id}"]`).attributes('aria-current') === 'true'
+        )
+      // Al cargar, sin ningún scroll: Contactos ya está en la franja superior.
+      expect(active()).toBe('contactos')
+
+      // Al girar el móvil cabe todo: sin scroll posible, Horario.
+      geo.scrollHeight = 700
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(active()).toBe('horario')
+
+      // Al desmontar se quita el listener.
+      w.unmount()
+      geo.scrollHeight = 2000
+      expect(() => window.dispatchEvent(new Event('resize'))).not.toThrow()
+    } finally {
+      delete (proto as unknown as Record<string, unknown>).scrollHeight
+      delete (proto as unknown as Record<string, unknown>).clientHeight
+      Element.prototype.getBoundingClientRect = saved.rect
+      expect(Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')).toEqual(
+        saved.scrollHeight
+      )
+    }
+  })
+
   it('día libre: tarjeta propia, sin tarjetas de horas ni barra', async () => {
     stubApi({
       [CREW_PATH]: () =>
@@ -360,6 +405,21 @@ describe('DaySheetView: modo tour', () => {
     const w = mountView()
     await flushPromises()
     expect(w.get('[data-testid="day-error"]').text()).toContain(es.daySheet.errors.tour_not_found)
+  })
+
+  it.each([
+    ['tour_not_found', () => jsonResponse({ detail: 'x' }, 404)],
+    ['network', () => new Response('x', { status: 503 })],
+  ])('error %s en modo tour: la tarjeta lleva «Volver a Giras»', async (_code, res) => {
+    stubApi({ [TOUR_PATH]: res })
+    const w = mountView()
+    await flushPromises()
+    const box = w.get('[data-testid="day-error"]')
+    const back = box.findComponent(RouterLinkStub)
+    expect(back.exists()).toBe(true)
+    expect(back.props('to')).toEqual({ name: 'home' })
+    expect(back.text()).toContain(es.daySheet.backToApp)
+    expect(back.classes()).toContain('min-h-[44px]')
   })
 })
 
