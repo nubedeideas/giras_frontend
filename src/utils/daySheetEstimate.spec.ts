@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { recipientRow } from '@/test/daySheetRecipients'
 import {
   canReceive,
+  effectiveChannels,
   estimateDaySheet,
+  receives,
   type DaySheetEstimateInput,
   type DaySheetEstimatePerson,
 } from './daySheetEstimate'
 
-function people(n: number, over: Partial<DaySheetEstimatePerson> = {}): DaySheetEstimatePerson[] {
-  return Array.from({ length: n }, (_, i) => ({
-    uuid: `c${i}`,
-    has_phone: true,
-    has_email: true,
-    ...over,
-  }))
+function people(
+  n: number,
+  channels: DaySheetEstimatePerson['channels'] = ['email', 'whatsapp']
+): DaySheetEstimatePerson[] {
+  return Array.from({ length: n }, (_, i) => ({ uuid: `c${i}`, channels }))
 }
 
 function input(over: Partial<DaySheetEstimateInput> = {}): DaySheetEstimateInput {
@@ -116,8 +116,8 @@ describe('estimateDaySheet', () => {
     const e = estimateDaySheet(
       input({
         people: [
-          { uuid: 'a', has_phone: true, has_email: false },
-          { uuid: 'b', has_phone: false, has_email: true },
+          { uuid: 'a', channels: ['whatsapp'] },
+          { uuid: 'b', channels: ['email'] },
         ],
       })
     )
@@ -125,20 +125,45 @@ describe('estimateDaySheet', () => {
   })
 })
 
-describe('canReceive', () => {
-  it('sin bloqueo, con enlace activo o por crear y con algún dato', () => {
+describe('canReceive (paridad con will_receive)', () => {
+  it('sin bloqueo y con algún canal guardado', () => {
     expect(canReceive(recipientRow('a'))).toBe(true)
-    expect(canReceive(recipientRow('a', { link_state: 'active' }))).toBe(true)
-    expect(canReceive(recipientRow('a', {}, { has_phone: false }))).toBe(true)
+    expect(canReceive(recipientRow('a', { channels: ['email'] }))).toBe(true)
   })
 
-  it('bloqueado, con enlace revocado o sin teléfono ni email: no', () => {
+  it('sin canales (solo teléfono y WhatsApp sin plantilla) o bloqueado: no', () => {
+    expect(canReceive(recipientRow('a', { channels: [] }, { has_email: false }))).toBe(false)
     expect(
       canReceive(recipientRow('a', { link_state: 'revoked', blocked_reason: 'link_revoked' }))
     ).toBe(false)
     expect(
       canReceive(recipientRow('a', { link_state: 'disabled', blocked_reason: 'portal_disabled' }))
     ).toBe(false)
-    expect(canReceive(recipientRow('a', {}, { has_phone: false, has_email: false }))).toBe(false)
+  })
+})
+
+describe('effectiveChannels / receives (interruptor local)', () => {
+  const on = { whatsappEnabled: true, whatsappReady: true }
+
+  it('el WhatsApp se recalcula con el interruptor local, no con el guardado', () => {
+    // Guardado apagado: el backend no lista whatsapp; encendido local → sí.
+    const row = recipientRow('a', { channels: ['email'] })
+    expect(effectiveChannels(row, on)).toEqual(['email', 'whatsapp'])
+    // Guardado encendido; apagado local → solo email.
+    expect(effectiveChannels(recipientRow('b'), { ...on, whatsappEnabled: false })).toEqual([
+      'email',
+    ])
+  })
+
+  it('sin plantilla lista no hay WhatsApp aunque esté encendido', () => {
+    const phoneOnly = recipientRow('a', { channels: [] }, { has_email: false })
+    expect(effectiveChannels(phoneOnly, { ...on, whatsappReady: false })).toEqual([])
+    expect(receives(phoneOnly, { ...on, whatsappReady: false })).toBe(false)
+    expect(receives(phoneOnly, on)).toBe(true)
+  })
+
+  it('bloqueado: no recibe aunque tenga canales', () => {
+    const row = recipientRow('a', { blocked_reason: 'not_crew', link_state: 'not_crew' })
+    expect(receives(row, on)).toBe(false)
   })
 })

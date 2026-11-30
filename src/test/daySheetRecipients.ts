@@ -9,15 +9,21 @@ export function recipientRow(
   over: Partial<DaySheetRecipientRow> = {},
   contact: Partial<DaySheetRecipientRow['contact']> = {}
 ): DaySheetRecipientRow {
+  const c = {
+    uuid,
+    display_name: `Persona ${uuid}`,
+    role_label: 'Producción',
+    has_phone: true,
+    has_email: true,
+    ...contact,
+  }
+  // Como el backend con WhatsApp activo y listo; `over.channels` lo sustituye.
+  const channels: DaySheetRecipientRow['channels'] = []
+  if (c.has_email) channels.push('email')
+  if (c.has_phone) channels.push('whatsapp')
   return {
-    contact: {
-      uuid,
-      display_name: `Persona ${uuid}`,
-      role_label: 'Producción',
-      has_phone: true,
-      has_email: true,
-      ...contact,
-    },
+    contact: c,
+    channels,
     selected: false,
     in_tour: true,
     in_team: false,

@@ -8,24 +8,29 @@ import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import DaySheetRecipientsEstimate from '@/components/tour/DaySheetRecipientsEstimate.vue'
 import {
   recipientsErrorCode,
+  recipientsErrorUuids,
   useDaySheetRecipients,
   type DaySheetRecipientRow,
   type DaySheetRecipients,
   type DaySheetRecipientsErrorCode,
 } from '@/composables/useDaySheetRecipients'
-import { canReceive, estimateDaySheet } from '@/utils/daySheetEstimate'
+import { effectiveChannels, estimateDaySheet, receives } from '@/utils/daySheetEstimate'
 
 // Mi Gira › Crew: quién recibe el day sheet cada noche (spec 2026-11-30-day-sheet-destinatarios
 // §4.2). Solo para quien gestiona el portal; el backend da 403 al resto. Estado local: sin store.
 const props = withDefaults(
   defineProps<{
     tourUuid: string
-    /** `enabled` local del panel: el estado de cada enlace depende de él. */
-    portalEnabled: boolean
+    /**
+     * El panel lo incrementa cuando cambia algo que afecta al estado de los enlaces ya guardado
+     * (portal encendido o apagado, días del portal, revocar o regenerar): la sección recarga sin
+     * perder los cambios sin guardar. Al montar no hace falta: ya se carga una vez.
+     */
+    refreshKey?: number
     /** Admin fuera de la demo: puede importar el equipo desde el estado vacío. */
     canImport?: boolean
   }>(),
-  { canImport: false }
+  { refreshKey: 0, canImport: false }
 )
 const emit = defineEmits<{ importTeam: [] }>()
 const { t } = useI18n()
@@ -44,6 +49,8 @@ const loadError = ref(false)
 const saving = ref(false)
 const saveError = ref<DaySheetRecipientsErrorCode | null>(null)
 const justSaved = ref(false)
+/** UUID rechazados por el último PUT (`contact_not_in_tour`): se resaltan en la lista. */
+const invalidUuids = ref<Set<string>>(new Set())
 
 // Guard de respuesta vieja: al cambiar de gira (o de portal) se descartan las anteriores.
 let request = 0
@@ -67,28 +74,54 @@ function apply(payload: DaySheetRecipients) {
   whatsappEnabled.value = whatsapp
 }
 
-async function load() {
+/**
+ * Carga completa (montaje, cambio de gira, Reintentar) o, con `keep`, recarga sobre la que ya
+ * hay: sigue a la vista mientras llega y, si había cambios sin guardar, la selección local se
+ * fusiona con las filas nuevas (se quedan los elegidos que siguen en la lista) y el canal local
+ * se conserva. Si la recarga falla, se queda lo que había.
+ */
+async function load(opts: { keep?: boolean } = {}) {
   const req = ++request
+  const keep = !!opts.keep && !!data.value
   loading.value = true
   loadError.value = false
-  saveError.value = null
-  justSaved.value = false
-  data.value = null
+  if (!keep) {
+    saveError.value = null
+    justSaved.value = false
+    invalidUuids.value = new Set()
+    data.value = null
+  }
   try {
     const payload = await api.get(props.tourUuid)
     if (req !== request) return
     if (!isPayload(payload)) throw new Error('unexpected payload')
+    // Lo local se lee al llegar la respuesta: incluye lo que se marcó mientras cargaba.
+    const local = keep && dirty.value
+      ? { uuids: new Set(selected.value), whatsapp: whatsappEnabled.value }
+      : null
     apply(payload)
+    if (local) {
+      const present = new Set(payload.results.map((r) => r.contact.uuid))
+      selected.value = new Set([...local.uuids].filter((u) => present.has(u)))
+      whatsappEnabled.value = local.whatsapp
+    }
   } catch {
     if (req !== request) return
-    loadError.value = true
+    if (!keep) loadError.value = true
   } finally {
     if (req === request) loading.value = false
   }
 }
 
-onMounted(load)
-watch(() => [props.tourUuid, props.portalEnabled], load)
+onMounted(() => load())
+watch(
+  () => props.tourUuid,
+  () => load()
+)
+watch(
+  () => props.refreshKey,
+  () => load({ keep: true })
+)
 
 // ─── Derivados ───────────────────────────────────────────────────────────────
 
@@ -107,10 +140,30 @@ function locked(row: DaySheetRecipientRow): boolean {
   return !isSelected(row) && (!row.in_tour || !hasContactData(row))
 }
 
-/** Un elegido que no lo recibirá: aviso en la fila (D4/D8). */
+/** Configuración de WhatsApp local (el interruptor puede no estar guardado). */
+const channelOpts = computed(() => ({
+  whatsappEnabled: whatsappEnabled.value,
+  whatsappReady: data.value?.channels.whatsapp_ready ?? false,
+}))
+
+/**
+ * Un elegido que no lo recibirá: aviso en la fila (D4/D8). Con bloqueo, su motivo; sin bloqueo
+ * pero sin ningún canal (sin email y sin WhatsApp disponible), que no le llegará nada. Sin
+ * teléfono ni email ya lo dice la nota de contacto.
+ */
 function blockedText(row: DaySheetRecipientRow): string | null {
-  if (!isSelected(row) || canReceive(row) || !hasContactData(row)) return null
-  return t(`${K}.blocked.${row.blocked_reason ?? 'portal_unavailable'}`)
+  if (!isSelected(row) || !hasContactData(row) || receives(row, channelOpts.value)) return null
+  if (row.blocked_reason) return t(`${K}.blocked.${row.blocked_reason}`)
+  return t(`${K}.noChannels`)
+}
+
+/** «Lo recibirá por …» de un elegido que sí lo recibirá. */
+function channelsText(row: DaySheetRecipientRow): string | null {
+  if (!isSelected(row) || !receives(row, channelOpts.value)) return null
+  const ch = effectiveChannels(row, channelOpts.value)
+  const key =
+    ch.includes('email') && ch.includes('whatsapp') ? 'both' : ch.includes('email') ? 'email' : 'whatsapp'
+  return t(`${K}.receivesBy.${key}`)
 }
 
 function contactNote(row: DaySheetRecipientRow): string | null {
@@ -123,6 +176,17 @@ function contactNote(row: DaySheetRecipientRow): string | null {
 
 const teamRows = computed(() => rows.value.filter((r) => r.in_team && r.in_tour))
 
+/** Rechazado por el último PUT y aún marcado. */
+function isInvalid(row: DaySheetRecipientRow): boolean {
+  return invalidUuids.value.has(row.contact.uuid) && isSelected(row)
+}
+
+/**
+ * Elegidos que ya no están en la gira (D2): el PUT los rechaza con `contact_not_in_tour` aunque
+ * solo cambie el canal, así que hay que desmarcarlos antes de guardar.
+ */
+const staleSelected = computed(() => rows.value.filter((r) => !r.in_tour && isSelected(r)))
+
 const dirty = computed(() => {
   if (whatsappEnabled.value !== saved.value.whatsapp) return true
   if (selected.value.size !== saved.value.uuids.size) return true
@@ -130,11 +194,26 @@ const dirty = computed(() => {
   return false
 })
 
+/** Algún admin recibe el WhatsApp: tiene teléfono, el canal está encendido y la plantilla lista. */
+const adminsGetWhatsapp = computed(() => {
+  const d = data.value
+  return !!d && d.admins.with_phone > 0 && whatsappEnabled.value && d.channels.whatsapp_ready
+})
+
+/** Por qué canales lo reciben el TM y los admins (D1), según sus datos; null si no hay admins. */
 const adminsNote = computed(() => {
   const d = data.value
-  const whatsapp =
-    !!d && d.admins.with_phone > 0 && whatsappEnabled.value && d.channels.whatsapp_ready
-  return t(whatsapp ? `${K}.adminsNoteWhatsapp` : `${K}.adminsNote`)
+  if (!d || d.admins.count <= 0) return null
+  const email = d.admins.with_email > 0
+  const whatsapp = adminsGetWhatsapp.value
+  const key = email && whatsapp ? 'both' : email ? 'email' : whatsapp ? 'whatsapp' : 'none'
+  return t(`${K}.admins.${key}`)
+})
+
+/** Última noche para la estimación; null si ahora no se envía (no corre o no quedan noches). */
+const estimateTo = computed(() => {
+  const s = data.value?.schedule
+  return s && s.runs && s.nights > 0 ? s.to : null
 })
 
 const portalBlockText = computed(() => {
@@ -147,8 +226,8 @@ const estimate = computed(() => {
   const d = data.value
   if (!d) return null
   const people = rows.value
-    .filter((r) => isSelected(r) && canReceive(r))
-    .map((r) => ({ uuid: r.contact.uuid, has_phone: r.contact.has_phone, has_email: r.contact.has_email }))
+    .filter((r) => isSelected(r) && receives(r, channelOpts.value))
+    .map((r) => ({ uuid: r.contact.uuid, channels: effectiveChannels(r, channelOpts.value) }))
   return estimateDaySheet({
     people,
     admins: d.admins,
@@ -194,8 +273,10 @@ function toggleWhatsapp() {
   touched()
 }
 
+const canSave = computed(() => dirty.value && !saving.value && !staleSelected.value.length)
+
 async function save() {
-  if (!dirty.value || saving.value) return
+  if (!canSave.value) return
   const tourUuid = props.tourUuid
   const req = request
   saving.value = true
@@ -211,13 +292,15 @@ async function save() {
       whatsapp_enabled: whatsappEnabled.value,
     })
     if (req !== request || tourUuid !== props.tourUuid) return
+    invalidUuids.value = new Set()
     if (isPayload(payload)) apply(payload)
     else await load()
     justSaved.value = true
   } catch (e) {
     if (req !== request || tourUuid !== props.tourUuid) return
-    // La selección local se conserva para reintentar.
+    // La selección local se conserva para reintentar; los rechazados se resaltan.
     saveError.value = recipientsErrorCode(e)
+    invalidUuids.value = new Set(recipientsErrorUuids(e))
   } finally {
     saving.value = false
   }
@@ -259,7 +342,7 @@ async function save() {
         type="button"
         data-testid="dsr-retry"
         class="min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 hover:text-ink cursor-pointer border-none bg-transparent underline"
-        @click="load"
+        @click="load()"
       >
         {{ t(`${K}.retry`) }}
       </button>
@@ -267,6 +350,7 @@ async function save() {
 
     <template v-else-if="data">
       <p
+        v-if="adminsNote"
         data-testid="dsr-admins-note"
         class="text-[13px] text-ink-2 leading-relaxed mt-1"
       >
@@ -358,6 +442,8 @@ async function save() {
             v-for="row in rows"
             :key="row.contact.uuid"
             data-testid="dsr-row"
+            :data-invalid="isInvalid(row) ? 'true' : undefined"
+            :class="isInvalid(row) ? 'bg-failed-bg' : 'bg-transparent'"
           >
             <label
               class="min-h-[44px] py-2 flex items-start gap-3"
@@ -401,11 +487,19 @@ async function save() {
                   {{ contactNote(row) }}
                 </span>
                 <span
-                  v-if="!row.in_tour"
+                  v-if="!row.in_tour || isInvalid(row)"
                   data-testid="dsr-not-in-tour"
-                  class="block text-[12px] text-pending-fg"
+                  class="block text-[12px]"
+                  :class="isInvalid(row) ? 'text-failed-fg' : 'text-pending-fg'"
                 >
                   {{ t(`${K}.notInTour`) }}
+                </span>
+                <span
+                  v-if="channelsText(row)"
+                  data-testid="dsr-channels"
+                  class="block text-[12px] text-olive"
+                >
+                  {{ channelsText(row) }}
                 </span>
                 <span
                   v-if="blockedText(row)"
@@ -462,7 +556,8 @@ async function save() {
         class="mt-4"
         :estimate="estimate"
         :plan="data.plan"
-        :to="data.schedule.nights > 0 ? data.schedule.to : null"
+        :to="estimateTo"
+        :admins-get-whatsapp="adminsGetWhatsapp"
       />
 
       <!-- Guardar -->
@@ -470,12 +565,17 @@ async function save() {
         <BtnPrimary
           type="button"
           data-testid="dsr-save"
-          :disabled="!dirty || saving"
+          :disabled="!canSave"
           class="disabled:opacity-50 disabled:cursor-not-allowed"
           @click="save"
         >
           {{ t(`${K}.save`) }}
         </BtnPrimary>
+        <span
+          v-if="staleSelected.length && !saveError"
+          data-testid="dsr-must-uncheck"
+          class="text-[13px] text-pending-fg"
+        >{{ t(`${K}.mustUncheck`) }}</span>
         <span
           v-if="justSaved"
           data-testid="dsr-saved"

@@ -58,9 +58,9 @@ function stubApi(payload: DaySheetRecipients, putStatus: number[] = []) {
   return { fn, puts }
 }
 
-function mountSection(props: Partial<{ tourUuid: string; portalEnabled: boolean; canImport: boolean }> = {}) {
+function mountSection(props: Partial<{ tourUuid: string; refreshKey: number; canImport: boolean }> = {}) {
   return mount(DaySheetRecipientsSection, {
-    props: { tourUuid: 'T1', portalEnabled: true, ...props },
+    props: { tourUuid: 'T1', ...props },
     global: { plugins: [i18n] },
   })
 }
@@ -120,8 +120,64 @@ describe('DaySheetRecipientsSection', () => {
     expect(rows[5].get('[data-testid="dsr-not-in-tour"]').text()).toBe(R.notInTour)
     expect(checks(w)[5].attributes('disabled')).toBeUndefined()
     expect(checks(w)[0].attributes('aria-label')).toBe('Enviar el day sheet a Persona a')
-    expect(w.get('[data-testid="dsr-admins-note"]').text()).toBe(R.adminsNote)
+    expect(w.get('[data-testid="dsr-admins-note"]').text()).toBe(R.admins.email)
     expect(w.text()).not.toContain('link_revoked')
+  })
+
+  it('cada elegido muestra sus canales; sin ninguno, aviso de que no recibirá nada', async () => {
+    stubApi(
+      recipientsPayload({
+        channels: { whatsapp_enabled: true, whatsapp_ready: false },
+        results: [
+          recipientRow('a', { selected: true, will_receive: true, channels: ['email'] }),
+          // Solo teléfono y plantilla sin SID: el backend da channels=[] y will_receive=false.
+          recipientRow('b', { selected: true, channels: [] }, { has_email: false }),
+          recipientRow('c', { channels: ['email'] }),
+        ],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    const rows = rowsOf(w)
+    expect(rows[0].get('[data-testid="dsr-channels"]').text()).toBe(R.receivesBy.email)
+    expect(rows[0].find('[data-testid="dsr-blocked"]').exists()).toBe(false)
+    const none = rows[1].get('[data-testid="dsr-blocked"]')
+    expect(none.find('[data-status="failed"]').text()).toBe(R.wontReceive)
+    expect(none.text()).toContain(R.noChannels)
+    expect(rows[1].find('[data-testid="dsr-channels"]').exists()).toBe(false)
+    // No elegido: ni canales ni aviso.
+    expect(rows[2].find('[data-testid="dsr-channels"]').exists()).toBe(false)
+    expect(rows[2].find('[data-testid="dsr-blocked"]').exists()).toBe(false)
+    // La estimación no lo cuenta: 1 email (a) + 1 del admin, 0 WhatsApp.
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain(
+      'Cada noche: 2 emails y 0 WhatsApp.'
+    )
+  })
+
+  it('el interruptor local recalcula canales y estimación sin esperar a guardar', async () => {
+    // Guardado: WhatsApp apagado → el backend no lista whatsapp en ninguna fila.
+    stubApi(
+      recipientsPayload({
+        channels: { whatsapp_enabled: false, whatsapp_ready: true },
+        admins: { count: 1, with_email: 1, with_phone: 1, contact_uuids: [] },
+        plan: null,
+        results: [
+          recipientRow('a', { selected: true, will_receive: true, channels: ['email'] }),
+          recipientRow('b', { selected: true, channels: [] }, { has_email: false }),
+        ],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    const body = () => w.get('[data-testid="dsr-estimate-body"]').text()
+    expect(body()).toContain('Cada noche: 2 emails y 0 WhatsApp.')
+    expect(rowsOf(w)[1].get('[data-testid="dsr-blocked"]').text()).toContain(R.noChannels)
+
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+    expect(body()).toContain('Cada noche: 2 emails y 3 WhatsApp.')
+    expect(rowsOf(w)[0].get('[data-testid="dsr-channels"]').text()).toBe(R.receivesBy.both)
+    expect(rowsOf(w)[1].get('[data-testid="dsr-channels"]').text()).toBe(R.receivesBy.whatsapp)
+    expect(rowsOf(w)[1].find('[data-testid="dsr-blocked"]').exists()).toBe(false)
   })
 
   it('fuera de la gira y sin marcar: no se puede marcar', async () => {
@@ -193,7 +249,7 @@ describe('DaySheetRecipientsSection', () => {
     expect(checked(w)).toEqual([true, false, true])
   })
 
-  it('si el PUT falla, conserva la selección y muestra el error mapeado', async () => {
+  it('si el PUT falla, conserva la selección, resalta los rechazados y muestra el error mapeado', async () => {
     const { puts } = stubApi(recipientsPayload({ results: [recipientRow('a'), recipientRow('b')] }), [
       400,
     ])
@@ -205,8 +261,46 @@ describe('DaySheetRecipientsSection', () => {
     expect(puts).toHaveLength(1)
     expect(checked(w)).toEqual([false, true])
     expect(w.get('[data-testid="dsr-save-error"]').text()).toBe(R.errors.contact_not_in_tour)
+    expect(w.get('[data-testid="dsr-save-error"]').text()).toBe(
+      'Desmarca a quien ya no está en la gira.'
+    )
     expect(w.text()).not.toContain('contact_not_in_tour')
+    // El mock rechaza los UUID enviados: la fila b se resalta, la a no.
+    const rows = rowsOf(w)
+    expect(rows[1].attributes('data-invalid')).toBe('true')
+    expect(rows[1].classes()).toContain('bg-failed-bg')
+    expect(rows[1].get('[data-testid="dsr-not-in-tour"]').text()).toBe(R.notInTour)
+    expect(rows[0].attributes('data-invalid')).toBeUndefined()
+    expect(rows[0].classes()).toContain('bg-transparent')
+    // Al desmarcarla deja de resaltarse.
+    await checks(w)[1].setValue(false)
+    expect(rowsOf(w)[1].attributes('data-invalid')).toBeUndefined()
+  })
+
+  it('un elegido fuera de la gira bloquea Guardar con aviso, también si solo cambia el canal', async () => {
+    const { puts } = stubApi(
+      recipientsPayload({
+        results: [
+          recipientRow('a', { selected: true, will_receive: true }),
+          recipientRow('f', { selected: true, in_tour: false, will_receive: true }),
+        ],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+    expect(saveBtn(w).attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="dsr-must-uncheck"]').text()).toBe(R.mustUncheck)
+    await saveBtn(w).trigger('click')
+    await flushPromises()
+    expect(puts).toEqual([])
+
+    await checks(w)[1].setValue(false)
+    expect(w.find('[data-testid="dsr-must-uncheck"]').exists()).toBe(false)
     expect(saveBtn(w).attributes('disabled')).toBeUndefined()
+    await saveBtn(w).trigger('click')
+    await flushPromises()
+    expect(puts).toEqual([{ contact_uuids: ['a'], whatsapp_enabled: false }])
   })
 
   it('un 500 al guardar da el error genérico', async () => {
@@ -230,7 +324,7 @@ describe('DaySheetRecipientsSection', () => {
     const w = mountSection()
     await flushPromises()
     const body = () => w.get('[data-testid="dsr-estimate-body"]').text()
-    expect(body()).toContain('Cada noche: 1 emails y 0 WhatsApp.')
+    expect(body()).toContain('Cada noche: 1 email y 0 WhatsApp.')
     await checks(w)[0].setValue(true)
     await checks(w)[1].setValue(true)
     expect(body()).toContain('Cada noche: 2 emails y 2 WhatsApp.')
@@ -250,7 +344,8 @@ describe('DaySheetRecipientsSection', () => {
     await flushPromises()
     expect(w.find('[data-testid="dsr-over-quota"]').exists()).toBe(false)
     await w.get('[data-testid="dsr-select-team"]').trigger('click')
-    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain(R.estimate.noQuota)
+    // Los admins del payload no tienen teléfono: sin «ni siquiera el tuyo».
+    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain(R.estimate.noQuotaNoAdmin)
   })
 
   it('aviso de portal apagado en cabecera', async () => {
@@ -260,7 +355,7 @@ describe('DaySheetRecipientsSection', () => {
         portal: { enabled: false, block_code: 'disabled' },
       })
     )
-    const w = mountSection({ portalEnabled: false })
+    const w = mountSection()
     await flushPromises()
     const box = w.get('[data-testid="dsr-portal-blocked"]')
     expect(box.find('[data-status="pending"]').exists()).toBe(true)
@@ -276,6 +371,44 @@ describe('DaySheetRecipientsSection', () => {
     )
   })
 
+  it('runs=false: la estimación dice que no se envía', async () => {
+    stubApi(
+      recipientsPayload({
+        results: [recipientRow('a', { selected: true, will_receive: true })],
+        schedule: { runs: false, from: '2026-12-01', to: '2026-12-10', nights: 10 },
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(R.estimate.none)
+  })
+
+  it.each([
+    [{ count: 1, with_email: 1, with_phone: 1 }, true, 'both'],
+    [{ count: 1, with_email: 1, with_phone: 0 }, true, 'email'],
+    [{ count: 1, with_email: 0, with_phone: 1 }, true, 'whatsapp'],
+    [{ count: 1, with_email: 0, with_phone: 1 }, false, 'none'],
+  ] as const)('nota de admins %o (plantilla lista: %s) → %s', async (admins, ready, key) => {
+    stubApi(
+      recipientsPayload({
+        admins: { ...admins, contact_uuids: [] },
+        channels: { whatsapp_enabled: true, whatsapp_ready: ready },
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    const note = w.get('[data-testid="dsr-admins-note"]').text()
+    expect(note).toBe(R.admins[key])
+    expect(note).not.toContain('siempre')
+  })
+
+  it('sin admins: sin nota', async () => {
+    stubApi(recipientsPayload({ admins: { count: 0, with_email: 0, with_phone: 0, contact_uuids: [] } }))
+    const w = mountSection()
+    await flushPromises()
+    expect(w.find('[data-testid="dsr-admins-note"]').exists()).toBe(false)
+  })
+
   it('plantilla sin aprobar: aviso whatsappPending y nota de admins solo por email', async () => {
     stubApi(
       recipientsPayload({
@@ -287,7 +420,7 @@ describe('DaySheetRecipientsSection', () => {
     const w = mountSection()
     await flushPromises()
     expect(w.get('[data-testid="dsr-whatsapp-pending"]').text()).toBe(R.whatsappPending)
-    expect(w.get('[data-testid="dsr-admins-note"]').text()).toBe(R.adminsNote)
+    expect(w.get('[data-testid="dsr-admins-note"]').text()).toBe(R.admins.email)
   })
 
   it('admins con teléfono y WhatsApp listo: nota con WhatsApp', async () => {
@@ -297,7 +430,7 @@ describe('DaySheetRecipientsSection', () => {
     const w = mountSection()
     await flushPromises()
     expect(w.find('[data-testid="dsr-whatsapp-pending"]').exists()).toBe(false)
-    expect(w.get('[data-testid="dsr-admins-note"]').text()).toBe(R.adminsNoteWhatsapp)
+    expect(w.get('[data-testid="dsr-admins-note"]').text()).toBe(R.admins.both)
   })
 
   it.each([
@@ -341,14 +474,48 @@ describe('DaySheetRecipientsSection', () => {
     expect(rows[0].text()).toContain('Persona t2')
   })
 
-  it('recarga al cambiar portalEnabled', async () => {
-    const { fn } = stubApi(recipientsPayload({ results: [recipientRow('a')] }))
+  it('recarga al cambiar refreshKey, sin esqueleto ni perder lo que no se ha guardado', async () => {
+    let payload = recipientsPayload({
+      results: [recipientRow('a', { selected: true, will_receive: true }), recipientRow('b'), recipientRow('c')],
+    })
+    const fn = stub(() => jsonResponse(payload))
     const w = mountSection()
     await flushPromises()
     expect(fn).toHaveBeenCalledTimes(1)
-    await w.setProps({ portalEnabled: false })
+    // Cambios sin guardar: marca b y apaga el WhatsApp.
+    await checks(w)[1].setValue(true)
+    await w.get('[data-testid="dsr-whatsapp"]').trigger('click')
+
+    // El backend ya no lista a c y a revoca su enlace.
+    payload = recipientsPayload({
+      results: [
+        recipientRow('a', { selected: true, link_state: 'revoked', blocked_reason: 'link_revoked' }),
+        recipientRow('b'),
+      ],
+    })
+    await w.setProps({ refreshKey: 1 })
+    expect(w.find('[data-testid="dsr-loading"]').exists()).toBe(false)
     await flushPromises()
     expect(fn).toHaveBeenCalledTimes(2)
+    expect(rowsOf(w)).toHaveLength(2)
+    expect(checked(w)).toEqual([true, true])
+    expect(w.get('[data-testid="dsr-whatsapp"]').attributes('aria-checked')).toBe('false')
+    expect(rowsOf(w)[0].find('[data-testid="dsr-blocked"]').text()).toContain(R.blocked.link_revoked)
+    expect(saveBtn(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('recarga sin cambios locales: toma la selección del backend', async () => {
+    let payload = recipientsPayload({ results: [recipientRow('a'), recipientRow('b')] })
+    stub(() => jsonResponse(payload))
+    const w = mountSection()
+    await flushPromises()
+    payload = recipientsPayload({
+      results: [recipientRow('a'), recipientRow('b', { selected: true, will_receive: true })],
+    })
+    await w.setProps({ refreshKey: 1 })
+    await flushPromises()
+    expect(checked(w)).toEqual([false, true])
+    expect(saveBtn(w).attributes('disabled')).toBeDefined()
   })
 
   it('un payload inesperado cae en el error de carga sin romper', async () => {

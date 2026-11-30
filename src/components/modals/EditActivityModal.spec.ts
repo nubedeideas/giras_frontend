@@ -487,10 +487,16 @@ describe('EditActivityModal: participantes del day sheet', () => {
     expect(w.emitted('saved')![0][0]).toMatchObject({ title: 'Concierto Madrid' })
   })
 
-  it('PATCH + PUT fallido: saved con el PATCH, el error se queda y no hay otro GET', async () => {
+  it.each([
+    ['el mismo objeto', false],
+    ['una copia', true],
+  ])('PATCH + PUT fallido (el padre devuelve %s): saved con el PATCH, el error se queda y no hay otro GET', async (_name, copy) => {
     adminTour()
-    const { fn, log } = setupWithAttendees([400])
-    const w = await mountWithParent(log, false)
+    const { fn, log } = setupWithAttendees([400], activity({ updated_at: '2026-11-30T10:00:00Z' }), (b) => ({
+      ...b,
+      updated_at: '2026-11-30T10:05:00Z',
+    }))
+    const w = await mountWithParent(log, copy)
     const gets = detailGets(fn)
     await titleInput(w).setValue('Concierto Madrid')
     await w.get<HTMLInputElement>('[data-testid="participant-flag"]').setValue(true)

@@ -38,10 +38,11 @@ const linksApi = useCrewLinks()
 const settingsLoaded = ref(false)
 const enabled = ref(true)
 /**
- * `enabled` ya guardado en el backend (el interruptor cambia `enabled` antes del PATCH): la
- * sección de destinatarios recarga con él, cuando el estado de los enlaces ya ha cambiado.
+ * Se incrementa cuando el backend ya ha aplicado algo que cambia el estado de los enlaces
+ * (PATCH del portal o de sus días, revocar, regenerar): «Quién recibe el day sheet» recarga.
+ * No cambia al cargar los ajustes, así que la sección no hace un segundo GET al montar.
  */
-const savedEnabled = ref(true)
+const recipientsRefresh = ref(0)
 const days = ref(7)
 const savingSettings = ref(false)
 const settingsError = ref('')
@@ -63,7 +64,6 @@ async function loadSettings() {
     const tour = await toursApi.getTour(props.tourUuid)
     if (req !== settingsRequest) return
     enabled.value = tour.crew_portal_enabled ?? true
-    savedEnabled.value = enabled.value
     days.value = tour.crew_portal_days ?? 7
     tourStatus.value = tour.status
     expiresOn.value = tour.crew_portal_expires_on ?? null
@@ -96,8 +96,8 @@ async function saveSettings(patch: { crew_portal_enabled?: boolean; crew_portal_
     const updated = await toursApi.updateTour(tourUuid, patch)
     if (tourUuid !== props.tourUuid) return
     enabled.value = updated.crew_portal_enabled ?? enabled.value
-    savedEnabled.value = enabled.value
     days.value = updated.crew_portal_days ?? days.value
+    recipientsRefresh.value++
     // El estado de cada enlace depende de si el portal está encendido.
     if (patch.crew_portal_enabled !== undefined) await loadLinks()
   } catch (e) {
@@ -272,14 +272,19 @@ async function confirmPending() {
   const uuid = p.row.contact.uuid
   if (p.action === 'rotate') {
     // Se copia el enlace nuevo con la promesa en el mismo gesto del botón "Confirmar".
-    await copy(p.row, linksApi.rotateCrewLink(props.tourUuid, uuid).then(urlFrom(props.tourUuid)))
+    const tourUuid = props.tourUuid
+    await copy(p.row, linksApi.rotateCrewLink(tourUuid, uuid).then(urlFrom(tourUuid)))
+    if (tourUuid === props.tourUuid) recipientsRefresh.value++
     return
   }
   busyUuid.value = uuid
   const tourUuid = props.tourUuid
   try {
     const updated = await linksApi.revokeCrewLink(tourUuid, uuid)
-    if (tourUuid === props.tourUuid) replaceRow(updated)
+    if (tourUuid === props.tourUuid) {
+      replaceRow(updated)
+      recipientsRefresh.value++
+    }
   } catch (e) {
     showFeedback(uuid, 'error', e instanceof Error ? e.message : t('tourHub.crew.loadError'))
   } finally {
@@ -535,7 +540,7 @@ async function confirmPending() {
 
     <DaySheetRecipientsSection
       :tour-uuid="tourUuid"
-      :portal-enabled="savedEnabled"
+      :refresh-key="recipientsRefresh"
       :can-import="canImport"
       @import-team="emit('importTeam')"
     />

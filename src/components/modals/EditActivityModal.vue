@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, toRaw, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import {
   useActivities,
@@ -103,15 +103,20 @@ const participantsRef = ref<InstanceType<typeof ActivityParticipantsField> | nul
 let lastUpdated: Activity | null = null
 
 /**
- * Última actividad emitida en `saved`. El padre la devuelve como `activity` (ActivityDetail →
- * `store.applyDetail`); si el modal sigue abierto (falló el PUT), el formulario ya está alineado
- * con ella: ni se repuebla (borraría el error) ni se pide otra vez el detalle.
+ * Última actividad emitida en `saved` (`uuid` + `updated_at`). El padre la devuelve como
+ * `activity` (ActivityDetail → `store.applyDetail`), sea el mismo objeto o una copia; si el modal
+ * sigue abierto (falló el PUT), el formulario ya está alineado con ella: ni se repuebla (borraría
+ * el error) ni se pide otra vez el detalle.
  */
-let echoed: Activity | null = null
+let echoed: { uuid: string; updatedAt: string | undefined } | null = null
 
 function emitSaved(act: Activity) {
-  echoed = act
+  echoed = { uuid: act.uuid, updatedAt: act.updated_at }
   emit('saved', act)
+}
+
+function isEcho(act: Activity): boolean {
+  return !!echoed && act.uuid === echoed.uuid && act.updated_at === echoed.updatedAt
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -295,7 +300,7 @@ watch(() => props.show, async (v) => {
 })
 
 watch(() => props.activity, (act) => {
-  if (act && echoed && toRaw(act) === toRaw(echoed)) return
+  if (act && isEcho(act)) return
   if (act && props.show) {
     populateForm(act)
     void refreshActivity(act.uuid)

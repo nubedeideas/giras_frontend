@@ -283,8 +283,12 @@ export default {
       daySheetRecipients: {
         title: 'Quién recibe el day sheet',
         help: 'Cada noche, a las 23:30, enviamos el plan de mañana a las personas que marques, con el enlace a su día. No necesitan cuenta.',
-        adminsNote: 'Tú y los admins de la gira lo recibís siempre por email.',
-        adminsNoteWhatsapp: 'Tú y los admins de la gira lo recibís siempre por email y WhatsApp.',
+        admins: {
+          both: 'Tú y los admins de la gira también lo recibís, por email y WhatsApp, las noches en que se envía.',
+          email: 'Tú y los admins de la gira también lo recibís por email las noches en que se envía.',
+          whatsapp: 'Tú y los admins de la gira también lo recibís por WhatsApp las noches en que se envía.',
+          none: 'Tú y los admins de la gira no lo recibiréis: no tenéis email ni WhatsApp activo.',
+        },
         selectTeam: 'Seleccionar todo el Equipo',
         clear: 'Quitar todos',
         count: '{n} seleccionado | {n} seleccionados',
@@ -310,23 +314,36 @@ export default {
         notRunning:
           'La gira no está activa o tiene los avisos pausados: no se envía ningún day sheet.',
         noNights: 'La gira ya ha terminado.',
+        noChannels: 'No recibirá nada: no tiene email y el WhatsApp no está disponible.',
+        receivesBy: {
+          both: 'Lo recibirá por email y WhatsApp',
+          email: 'Lo recibirá por email',
+          whatsapp: 'Lo recibirá por WhatsApp',
+        },
+        mustUncheck: 'Desmarca a quien ya no está en la gira para poder guardar.',
         save: 'Guardar destinatarios',
         saved: 'Guardado',
         empty: 'Añade contactos a la gira para elegir quién recibe el day sheet.',
         loadError: 'No se pudieron cargar los destinatarios',
         retry: 'Reintentar',
         errors: {
-          contact_not_in_tour: 'Algún contacto ya no está en la gira. Recarga y vuelve a intentarlo.',
+          contact_not_in_tour: 'Desmarca a quien ya no está en la gira.',
           duplicate_contact: 'Hay contactos repetidos.',
           generic: 'No se pudo guardar. Inténtalo de nuevo.',
         },
         estimate: {
           title: 'Qué se va a enviar',
-          body: 'Cada noche: {email} emails y {whatsapp} WhatsApp. Hasta el {to}: {total} WhatsApp, unos {cost} US$.',
-          perNight: 'Cada noche: {email} emails y {whatsapp} WhatsApp.',
+          body: 'Cada noche: {emails} y {whatsapp} WhatsApp. Hasta el {to}: {total} WhatsApp, unos {cost} US$.',
+          emails: '{n} email | {n} emails',
+          none: 'Ahora mismo no se envía ningún day sheet.',
           overQuota:
             'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; el email sí. Además, gastará el cupo de tus recordatorios.',
-          noQuota: 'No te queda cupo de WhatsApp para enviarlo a todos: solo saldrá el email.',
+          overQuotaNoAdmin:
+            'Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noche. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios. | Con tu cupo ({remaining} WhatsApp) alcanza para {nights} noches. Cuando no quede cupo para todos, esa noche no saldrá ningún WhatsApp del day sheet; el email sí. Además, gastará el cupo de tus recordatorios.',
+          noQuota:
+            'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; solo el email.',
+          noQuotaNoAdmin:
+            'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet; solo el email.',
           approx: 'Aproximado. Cuenta una persona por mensaje y noche.',
           quotaBadge: 'Cupo insuficiente',
           quota: 'WhatsApp del plan: {used} de {limit}',

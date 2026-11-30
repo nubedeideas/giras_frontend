@@ -5,18 +5,19 @@
  */
 import type { ReminderPlanUsage } from '@/composables/useReminderSettings'
 import type {
+  DaySheetRecipientChannel,
   DaySheetRecipientRow,
   DaySheetRecipientsAdmins,
 } from '@/composables/useDaySheetRecipients'
 
 export interface DaySheetEstimatePerson {
   uuid: string
-  has_phone: boolean
-  has_email: boolean
+  /** Canales efectivos con el interruptor local (`effectiveChannels`). */
+  channels: DaySheetRecipientChannel[]
 }
 
 export interface DaySheetEstimateInput {
-  /** Elegidos que lo recibirán (ver `canReceive`), con la selección local sin guardar. */
+  /** Elegidos que lo recibirán (ver `receives`), con la selección local sin guardar. */
   people: DaySheetEstimatePerson[]
   admins: Pick<DaySheetRecipientsAdmins, 'with_email' | 'with_phone' | 'contact_uuids'>
   whatsappEnabled: boolean
@@ -36,22 +37,51 @@ export interface DaySheetEstimate {
 }
 
 /**
- * Si el contacto recibiría el day sheet al elegirlo: el `will_receive` del backend sin la
- * condición de estar elegido (sin `blocked_reason` y con teléfono o email). Para los ya guardados
- * coincide con `will_receive`; para los recién marcados, el backend aún no lo ha calculado.
+ * Igual que `will_receive` del backend sin la condición de estar elegido: sin `blocked_reason` y
+ * con algún canal efectivo **guardado** (`row.channels`).
  */
 export function canReceive(row: DaySheetRecipientRow): boolean {
-  return row.blocked_reason === null && (row.contact.has_phone || row.contact.has_email)
+  return row.blocked_reason === null && row.channels.length > 0
 }
 
+/**
+ * Canales con el interruptor de WhatsApp **local** (puede no estar guardado): `row.channels` se
+ * calculó con el valor guardado, así que el WhatsApp se recalcula con `has_phone`, el interruptor
+ * local y `whatsapp_ready`. El email no depende del interruptor.
+ */
+export function effectiveChannels(
+  row: DaySheetRecipientRow,
+  opts: { whatsappEnabled: boolean; whatsappReady: boolean }
+): DaySheetRecipientChannel[] {
+  const out: DaySheetRecipientChannel[] = []
+  if (row.channels.includes('email')) out.push('email')
+  if (row.contact.has_phone && opts.whatsappEnabled && opts.whatsappReady) out.push('whatsapp')
+  return out
+}
+
+/** Lo recibiría con la configuración local: sin bloqueo y con algún canal efectivo. */
+export function receives(
+  row: DaySheetRecipientRow,
+  opts: { whatsappEnabled: boolean; whatsappReady: boolean }
+): boolean {
+  return row.blocked_reason === null && effectiveChannels(row, opts).length > 0
+}
+
+/**
+ * Aproximada: el motor deduplica por `contact_id` y, sin contacto, por email en minúsculas (D1).
+ * Aquí solo se descuentan los admins con `Contact` (`admins.contact_uuids`); un TM sin ficha cuyo
+ * email coincide con el de un elegido cuenta dos veces (una persona de más). No pasa en dev hoy.
+ */
 export function estimateDaySheet(input: DaySheetEstimateInput): DaySheetEstimate {
   // Un admin con `Contact` que además está elegido ya cuenta en `admins` (D1 deduplica).
   const adminContacts = new Set(input.admins.contact_uuids)
   const crew = input.people.filter((p) => !adminContacts.has(p.uuid))
 
-  const email = crew.filter((p) => p.has_email).length + input.admins.with_email
+  const email = crew.filter((p) => p.channels.includes('email')).length + input.admins.with_email
   const whatsappOn = input.whatsappEnabled && input.whatsappReady
-  const whatsapp = whatsappOn ? crew.filter((p) => p.has_phone).length + input.admins.with_phone : 0
+  const whatsapp = whatsappOn
+    ? crew.filter((p) => p.channels.includes('whatsapp')).length + input.admins.with_phone
+    : 0
 
   const nights = input.schedule.runs ? Math.max(0, input.schedule.nights) : 0
   const totalWhatsapp = whatsapp * nights

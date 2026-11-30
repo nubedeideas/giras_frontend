@@ -281,8 +281,12 @@ export default {
       daySheetRecipients: {
         title: 'Who gets the day sheet',
         help: "Every night at 23:30 we send tomorrow's plan to the people you mark, with a link to their day. They don't need an account.",
-        adminsNote: 'You and the tour admins always get it by email.',
-        adminsNoteWhatsapp: 'You and the tour admins always get it by email and WhatsApp.',
+        admins: {
+          both: 'You and the tour admins also get it, by email and WhatsApp, on the nights it goes out.',
+          email: 'You and the tour admins also get it by email on the nights it goes out.',
+          whatsapp: 'You and the tour admins also get it by WhatsApp on the nights it goes out.',
+          none: "You and the tour admins won't get it: no email and no active WhatsApp.",
+        },
         selectTeam: 'Select the whole Team',
         clear: 'Clear all',
         count: '{n} selected | {n} selected',
@@ -304,23 +308,36 @@ export default {
         },
         notRunning: "The tour isn't active or its notifications are paused: no day sheet is sent.",
         noNights: 'The tour has already ended.',
+        noChannels: "They won't get anything: no email and WhatsApp isn't available.",
+        receivesBy: {
+          both: 'Will get it by email and WhatsApp',
+          email: 'Will get it by email',
+          whatsapp: 'Will get it by WhatsApp',
+        },
+        mustUncheck: "Untick anyone who's no longer in the tour to save.",
         save: 'Save recipients',
         saved: 'Saved',
         empty: 'Add contacts to the tour to choose who gets the day sheet.',
         loadError: "Couldn't load recipients",
         retry: 'Try again',
         errors: {
-          contact_not_in_tour: 'Some contact is no longer in this tour. Reload and try again.',
+          contact_not_in_tour: "Untick anyone who's no longer in the tour.",
           duplicate_contact: 'There are duplicate contacts.',
           generic: "Couldn't save. Try again.",
         },
         estimate: {
           title: 'What will be sent',
-          body: 'Each night: {email} emails and {whatsapp} WhatsApp. Until {to}: {total} WhatsApp, about US${cost}.',
-          perNight: 'Each night: {email} emails and {whatsapp} WhatsApp.',
+          body: 'Each night: {emails} and {whatsapp} WhatsApp. Until {to}: {total} WhatsApp, about US${cost}.',
+          emails: '{n} email | {n} emails',
+          none: 'No day sheet is being sent right now.',
           overQuota:
             "Your quota ({remaining} WhatsApp) covers {nights} night. When there isn't enough for everyone, no day sheet WhatsApp goes out that night, not even yours; the email still does. It also uses up your reminders' quota. | Your quota ({remaining} WhatsApp) covers {nights} nights. When there isn't enough for everyone, no day sheet WhatsApp goes out that night, not even yours; the email still does. It also uses up your reminders' quota.",
-          noQuota: "You don't have enough WhatsApp quota to send it to everyone: only the email will go out.",
+          overQuotaNoAdmin:
+            "Your quota ({remaining} WhatsApp) covers {nights} night. When there isn't enough for everyone, no day sheet WhatsApp goes out that night; the email still does. It also uses up your reminders' quota. | Your quota ({remaining} WhatsApp) covers {nights} nights. When there isn't enough for everyone, no day sheet WhatsApp goes out that night; the email still does. It also uses up your reminders' quota.",
+          noQuota:
+            "Your quota doesn't cover a single night: no day sheet WhatsApp will go out, not even yours; only the email.",
+          noQuotaNoAdmin:
+            "Your quota doesn't cover a single night: no day sheet WhatsApp will go out; only the email.",
           approx: 'Approximate. One message per person per night.',
           quotaBadge: 'Not enough quota',
           quota: 'Plan WhatsApp: {used} of {limit}',

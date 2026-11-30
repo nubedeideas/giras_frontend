@@ -27,9 +27,10 @@ function mountCard(props: {
   estimate?: DaySheetEstimate
   plan?: ReminderPlanUsage | null
   to?: string | null
+  adminsGetWhatsapp?: boolean
 }) {
   return mount(DaySheetRecipientsEstimate, {
-    props: { estimate: estimate(), plan: null, to: '2026-12-10', ...props },
+    props: { estimate: estimate(), plan: null, to: '2026-12-10', adminsGetWhatsapp: true, ...props },
     global: { plugins: [i18n] },
   })
 }
@@ -57,11 +58,20 @@ describe('DaySheetRecipientsEstimate', () => {
     )
   })
 
-  it('sin noches: solo la línea por noche', () => {
+  it('1 email en singular', () => {
+    const w = mountCard({ estimate: estimate({ perNight: { email: 1, whatsapp: 0 } }) })
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain('Cada noche: 1 email y 0')
+    i18n.global.locale.value = 'en'
+    const en = mountCard({ estimate: estimate({ perNight: { email: 1, whatsapp: 0 } }) })
+    expect(en.get('[data-testid="dsr-estimate-body"]').text()).toContain('Each night: 1 email and')
+  })
+
+  it('sin envío ahora (to=null): ni «Cada noche» ni «Hasta el»', () => {
     const w = mountCard({ to: null })
-    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toBe(
-      'Cada noche: 4 emails y 3 WhatsApp.'
-    )
+    const body = w.get('[data-testid="dsr-estimate-body"]').text()
+    expect(body).toBe(E.none)
+    expect(w.text()).not.toContain('Cada noche')
+    expect(w.text()).not.toContain(E.approx)
   })
 
   it('overQuota con las noches que cubre (plural)', () => {
@@ -88,7 +98,25 @@ describe('DaySheetRecipientsEstimate', () => {
       plan: plan(0, 3),
       estimate: estimate({ fitsQuota: false, nightsCovered: 0 }),
     })
-    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain(E.noQuota)
+    expect(w.get('[data-testid="dsr-over-quota"]').text()).toContain(
+      'Tu cupo no alcanza para una noche: no saldrá ningún WhatsApp del day sheet, ni siquiera el tuyo; solo el email.'
+    )
+  })
+
+  it('sin WhatsApp para los admins: no dice «ni siquiera el tuyo»', () => {
+    const over = mountCard({
+      plan: plan(490, 500),
+      estimate: estimate({ fitsQuota: false, nightsCovered: 3 }),
+      adminsGetWhatsapp: false,
+    })
+    expect(over.get('[data-testid="dsr-over-quota"]').text()).toContain('alcanza para 3 noches')
+    expect(over.text()).not.toContain('ni siquiera')
+    const none = mountCard({
+      plan: plan(0, 3),
+      estimate: estimate({ fitsQuota: false, nightsCovered: 0 }),
+      adminsGetWhatsapp: false,
+    })
+    expect(none.get('[data-testid="dsr-over-quota"]').text()).toContain(E.noQuotaNoAdmin)
   })
 
   it.each([

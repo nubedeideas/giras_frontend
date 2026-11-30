@@ -24,6 +24,9 @@ export type DaySheetRecipientLinkState =
   | 'unavailable'
   | 'not_crew'
 
+/** Canal por el que le llegaría de verdad. */
+export type DaySheetRecipientChannel = 'email' | 'whatsapp'
+
 export interface DaySheetRecipientRow {
   contact: {
     uuid: string
@@ -40,7 +43,13 @@ export interface DaySheetRecipientRow {
   in_team: boolean
   link_state: DaySheetRecipientLinkState
   blocked_reason: DaySheetRecipientBlock | null
-  /** D8: elegido, con enlace activo o por crear, sin bloqueo y con teléfono o email */
+  /**
+   * Canales efectivos, también en las filas no elegidas: `email` si tiene email; `whatsapp` si
+   * tiene teléfono y el WhatsApp del day sheet está activo **guardado** (`whatsapp_enabled`) y
+   * listo (`whatsapp_ready`). Backend 82b65bb.
+   */
+  channels: DaySheetRecipientChannel[]
+  /** `selected && blocked_reason === null && channels.length > 0` */
   will_receive: boolean
 }
 
@@ -123,6 +132,18 @@ function findCode(data: unknown, depth = 0): DaySheetRecipientsErrorCode | null 
 export function recipientsErrorCode(e: unknown): DaySheetRecipientsErrorCode {
   if (e instanceof ApiError && e.status === 400) return findCode(e.data) ?? 'generic'
   return 'generic'
+}
+
+/**
+ * UUID que el backend rechazó en un 400 `contact_not_in_tour` (`{code, detail, contact_uuids}`,
+ * plano); `[]` en cualquier otro caso.
+ */
+export function recipientsErrorUuids(e: unknown): string[] {
+  if (!(e instanceof ApiError) || e.status !== 400) return []
+  const data = e.data
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return []
+  const uuids = (data as { contact_uuids?: unknown }).contact_uuids
+  return Array.isArray(uuids) ? uuids.filter((u): u is string => typeof u === 'string') : []
 }
 
 export function useDaySheetRecipients() {

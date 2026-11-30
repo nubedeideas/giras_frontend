@@ -11,8 +11,13 @@ const props = defineProps<{
   estimate: DaySheetEstimate
   /** `null`: gira sin suscripción, sin barra de cupo. */
   plan: ReminderPlanUsage | null
-  /** Última noche (YYYY-MM-DD) o null si ya no quedan. */
+  /**
+   * Última noche (YYYY-MM-DD). `null` si ahora no se envía nada (gira sin noches restantes o
+   * `schedule.runs=false`): en vez de «Cada noche…» se dice que no se envía.
+   */
   to: string | null
+  /** Algún admin recibe WhatsApp: el aviso de cupo dice «ni siquiera el tuyo». */
+  adminsGetWhatsapp: boolean
 }>()
 
 const { t, locale } = useI18n()
@@ -43,13 +48,22 @@ const barClass = computed(() => {
 
 const overQuotaText = computed(() => {
   const nights = props.estimate.nightsCovered ?? 0
-  if (nights === 0) return t('tourHub.crew.daySheetRecipients.estimate.noQuota')
+  const suffix = props.adminsGetWhatsapp ? '' : 'NoAdmin'
+  if (nights === 0) return t(`tourHub.crew.daySheetRecipients.estimate.noQuota${suffix}`)
   return t(
-    'tourHub.crew.daySheetRecipients.estimate.overQuota',
+    `tourHub.crew.daySheetRecipients.estimate.overQuota${suffix}`,
     { remaining: props.plan?.remaining ?? 0, nights },
     nights
   )
 })
+
+const emailsLabel = computed(() =>
+  t(
+    'tourHub.crew.daySheetRecipients.estimate.emails',
+    { n: props.estimate.perNight.email },
+    props.estimate.perNight.email
+  )
+)
 </script>
 
 <template>
@@ -67,7 +81,7 @@ const overQuotaText = computed(() => {
       <template v-if="to">
         {{
           t('tourHub.crew.daySheetRecipients.estimate.body', {
-            email: estimate.perNight.email,
+            emails: emailsLabel,
             whatsapp: estimate.perNight.whatsapp,
             to: toLabel,
             total: estimate.total.whatsapp,
@@ -76,15 +90,13 @@ const overQuotaText = computed(() => {
         }}
       </template>
       <template v-else>
-        {{
-          t('tourHub.crew.daySheetRecipients.estimate.perNight', {
-            email: estimate.perNight.email,
-            whatsapp: estimate.perNight.whatsapp,
-          })
-        }}
+        {{ t('tourHub.crew.daySheetRecipients.estimate.none') }}
       </template>
     </p>
-    <p class="text-[12px] text-ink-2 mt-1">
+    <p
+      v-if="to"
+      class="text-[12px] text-ink-2 mt-1"
+    >
       {{ t('tourHub.crew.daySheetRecipients.estimate.approx') }}
     </p>
 

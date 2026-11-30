@@ -289,6 +289,49 @@ describe('CrewPortalPanel', () => {
     expect(reloadAt).toBeGreaterThan(patchAt)
   })
 
+  it('portal apagado al montar: un solo GET de destinatarios', async () => {
+    const fn = setupFetch([row('c1', 'disabled', link(null))], undefined, {
+      crew_portal_enabled: false,
+    })
+    mountPanel()
+    await flushPromises()
+    expect(
+      calls(fn).filter((c) => c === 'GET http://api.test/api/tours/T1/day-sheet-recipients/')
+    ).toHaveLength(1)
+  })
+
+  it('revocar, regenerar y cambiar los días recargan «Quién recibe el day sheet»', async () => {
+    const fn = setupFetch([row('c1', 'active', link(URL_A))], (url, init) => {
+      if (init?.method === 'POST' && url.endsWith('/crew-links/c1/revoke/')) {
+        return jsonResponse(row('c1', 'revoked', link(null)))
+      }
+      if (init?.method === 'POST' && url.endsWith('/crew-links/c1/rotate/')) {
+        return jsonResponse(row('c1', 'active', link(URL_B, 2)))
+      }
+      return undefined
+    })
+    const w = mountPanel()
+    await flushPromises()
+    const gets = () =>
+      calls(fn).filter((c) => c === 'GET http://api.test/api/tours/T1/day-sheet-recipients/')
+        .length
+    expect(gets()).toBe(1)
+
+    await w.get('[data-testid="crew-rotate"]').trigger('click')
+    await w.get('[data-testid="crew-confirm"]').trigger('click')
+    await flushPromises()
+    expect(gets()).toBe(2)
+
+    await w.get('[data-testid="crew-revoke"]').trigger('click')
+    await w.get('[data-testid="crew-confirm"]').trigger('click')
+    await flushPromises()
+    expect(gets()).toBe(3)
+
+    await w.get('[data-testid="crew-days"]').setValue('14')
+    await flushPromises()
+    expect(gets()).toBe(4)
+  })
+
   it('el vacío de la sección reemite importTeam', async () => {
     setupFetch([row('c1', 'active', link(URL_A))])
     const w = mountPanel({ canImport: true })

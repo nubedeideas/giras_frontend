@@ -3,7 +3,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { callAt, jsonResponse, mockFetch } from '@/test/http'
 import { recipientRow, recipientsPayload } from '@/test/daySheetRecipients'
 import { ApiError } from '@/utils/apiClient'
-import { recipientsErrorCode, useDaySheetRecipients } from './useDaySheetRecipients'
+import {
+  recipientsErrorCode,
+  recipientsErrorUuids,
+  useDaySheetRecipients,
+} from './useDaySheetRecipients'
 
 beforeEach(() => {
   localStorage.clear()
@@ -64,5 +68,15 @@ describe('recipientsErrorCode', () => {
     expect(recipientsErrorCode(new ApiError(403, { code: 'contact_not_in_tour' }))).toBe('generic')
     expect(recipientsErrorCode(new ApiError(500, null))).toBe('generic')
     expect(recipientsErrorCode(new Error('x'))).toBe('generic')
+  })
+})
+
+describe('recipientsErrorUuids', () => {
+  it('lee contact_uuids del 400 plano; nada en otro caso', () => {
+    const body = { code: 'contact_not_in_tour', detail: 'x', contact_uuids: ['u1', 'u2'] }
+    expect(recipientsErrorUuids(new ApiError(400, body))).toEqual(['u1', 'u2'])
+    expect(recipientsErrorUuids(new ApiError(400, { code: 'duplicate_contact' }))).toEqual([])
+    expect(recipientsErrorUuids(new ApiError(500, body))).toEqual([])
+    expect(recipientsErrorUuids(new Error('x'))).toEqual([])
   })
 })
