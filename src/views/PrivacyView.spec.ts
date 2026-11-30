@@ -74,9 +74,13 @@ describe('privacy i18n', () => {
     expect(enText).toContain('Calendars and sheets → Disconnect Google')
     expect(esText).toContain('Esa lista se lee en el momento y no se guarda')
     expect(enText).toContain('That list is read on the spot and not stored')
-    // Foto: solo dentro de Giras para el usuario y los admins de la gira, nunca al crew.
-    expect(esText).toContain('nunca al crew')
-    expect(enText).toContain('never to the crew')
+    // Foto: solo dentro de la app, para ti y los miembros con cuenta; nunca portal del crew ni day sheet.
+    expect(esText).toContain('a ti y a los miembros de la gira con cuenta en Giras; nunca en el portal del crew ni en el day sheet')
+    expect(enText).toContain('to you and to the tour members who have a Giras account; never on the crew portal or the day sheet')
+    for (const t of [esText, enText]) expect(t).not.toMatch(/administradores de la gira|tour's admins/)
+    // Desconexión: la purga conserva los que ya están en el historial de avisos.
+    expect(esText).toContain('salvo los que ya figuren en el historial de avisos de una gira')
+    expect(enText).toContain("except those that already appear in a tour's notification history")
     // Nombres de menú tal y como salen en la UI.
     expect(esText).toContain('Mi Gira → Crew → Contactos del day sheet')
     expect(enText).toContain('My Tour → Crew → Day sheet contacts')
