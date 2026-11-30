@@ -25,6 +25,7 @@ export function recipientRow(
     contact: c,
     channels,
     selected: false,
+    as_admin: false,
     in_tour: true,
     in_team: false,
     link_state: 'none',

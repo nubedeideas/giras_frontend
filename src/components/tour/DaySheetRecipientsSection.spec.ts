@@ -154,6 +154,31 @@ describe('DaySheetRecipientsSection', () => {
     )
   })
 
+  it('fila as_admin: «Lo recibe como admin de la gira», sin canales ni aviso y sin contar doble', async () => {
+    stubApi(
+      recipientsPayload({
+        admins: { count: 1, with_email: 1, with_phone: 1, contact_uuids: ['adm'] },
+        plan: null,
+        results: [
+          recipientRow('adm', { selected: true, as_admin: true, will_receive: true }),
+          recipientRow('adm2', { as_admin: true }),
+        ],
+      })
+    )
+    const w = mountSection()
+    await flushPromises()
+    const rows = rowsOf(w)
+    expect(rows[0].get('[data-testid="dsr-as-admin"]').text()).toBe(R.asAdmin)
+    expect(rows[0].find('[data-testid="dsr-channels"]').exists()).toBe(false)
+    expect(rows[0].find('[data-testid="dsr-blocked"]').exists()).toBe(false)
+    expect(rows[1].get('[data-testid="dsr-as-admin"]').text()).toBe(R.asAdmin)
+    // Marcar la otra ficha de admin tampoco suma: ya cuenta en `admins`.
+    await checks(w)[1].setValue(true)
+    expect(w.get('[data-testid="dsr-estimate-body"]').text()).toContain(
+      'Cada noche: 1 email y 1 WhatsApp.'
+    )
+  })
+
   it('el interruptor local recalcula canales y estimación sin esperar a guardar', async () => {
     // Guardado: WhatsApp apagado → el backend no lista whatsapp en ninguna fila.
     stubApi(

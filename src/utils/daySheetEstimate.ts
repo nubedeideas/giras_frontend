@@ -36,6 +36,14 @@ export interface DaySheetEstimate {
   nightsCovered: number | null
 }
 
+export interface ChannelOpts {
+  /** Interruptor local (puede no estar guardado). */
+  whatsappEnabled: boolean
+  whatsappReady: boolean
+  /** `channels.whatsapp_enabled` guardado: con él se calcularon `channels` y `will_receive`. */
+  savedWhatsappEnabled: boolean
+}
+
 /**
  * Igual que `will_receive` del backend sin la condición de estar elegido: sin `blocked_reason` y
  * con algún canal efectivo **guardado** (`row.channels`).
@@ -45,13 +53,14 @@ export function canReceive(row: DaySheetRecipientRow): boolean {
 }
 
 /**
- * Canales con el interruptor de WhatsApp **local** (puede no estar guardado): `row.channels` se
- * calculó con el valor guardado, así que el WhatsApp se recalcula con `has_phone`, el interruptor
- * local y `whatsapp_ready`. El email no depende del interruptor.
+ * Canales con el interruptor de WhatsApp **local**. `row.channels` se calculó con el valor
+ * guardado (y, en las filas elegidas, con la audiencia del motor: sin `email` si esa dirección ya
+ * la recibe un TM sin ficha), así que el email se toma de ahí y el WhatsApp se recalcula con
+ * `has_phone`, el interruptor local y `whatsapp_ready`.
  */
 export function effectiveChannels(
   row: DaySheetRecipientRow,
-  opts: { whatsappEnabled: boolean; whatsappReady: boolean }
+  opts: Pick<ChannelOpts, 'whatsappEnabled' | 'whatsappReady'>
 ): DaySheetRecipientChannel[] {
   const out: DaySheetRecipientChannel[] = []
   if (row.channels.includes('email')) out.push('email')
@@ -59,21 +68,39 @@ export function effectiveChannels(
   return out
 }
 
-/** Lo recibiría con la configuración local: sin bloqueo y con algún canal efectivo. */
-export function receives(
-  row: DaySheetRecipientRow,
-  opts: { whatsappEnabled: boolean; whatsappReady: boolean }
-): boolean {
+/**
+ * Lo recibiría como elegido (no como admin) con la configuración local. Una fila ya elegida en el
+ * backend y con el interruptor sin tocar usa `will_receive` tal cual (audiencia del motor); si no,
+ * sin bloqueo y con algún canal efectivo. Las filas `as_admin` ya cuentan en `admins`.
+ */
+export function receives(row: DaySheetRecipientRow, opts: ChannelOpts): boolean {
+  if (row.as_admin) return false
+  if (row.selected && opts.whatsappEnabled === opts.savedWhatsappEnabled) return row.will_receive
   return row.blocked_reason === null && effectiveChannels(row, opts).length > 0
 }
 
+/** Elegidos (selección local) que lo recibirán, con sus canales efectivos, para `estimateDaySheet`. */
+export function selectedPeople(
+  rows: DaySheetRecipientRow[],
+  isSelected: (row: DaySheetRecipientRow) => boolean,
+  opts: ChannelOpts
+): DaySheetEstimatePerson[] {
+  return rows
+    .filter((r) => isSelected(r) && receives(r, opts))
+    .map((r) => ({ uuid: r.contact.uuid, channels: effectiveChannels(r, opts) }))
+}
+
 /**
- * Aproximada: el motor deduplica por `contact_id` y, sin contacto, por email en minúsculas (D1).
- * Aquí solo se descuentan los admins con `Contact` (`admins.contact_uuids`); un TM sin ficha cuyo
- * email coincide con el de un elegido cuenta dos veces (una persona de más). No pasa en dev hoy.
+ * Regla del backend (`test_get_estimate_matches_engine_recipients`): emails = `admins.with_email`
+ * + elegidos que lo reciben, no `as_admin`, con `email`; WhatsApp = `admins.with_phone` (si el
+ * WhatsApp está activo y listo) + esos mismos con `whatsapp`.
+ *
+ * Aproximada solo en un caso: un contacto recién marcado, aún sin guardar, cuyo email ya recibe un
+ * TM sin ficha cuenta un email de más hasta guardar (el backend calcula `channels` con la
+ * audiencia del motor solo para los elegidos guardados).
  */
 export function estimateDaySheet(input: DaySheetEstimateInput): DaySheetEstimate {
-  // Un admin con `Contact` que además está elegido ya cuenta en `admins` (D1 deduplica).
+  // Un admin con ficha ya cuenta en `admins` (`as_admin`, que coincide con `contact_uuids`).
   const adminContacts = new Set(input.admins.contact_uuids)
   const crew = input.people.filter((p) => !adminContacts.has(p.uuid))
 

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { recipientRow } from '@/test/daySheetRecipients'
+import { recipientRow, recipientsPayload } from '@/test/daySheetRecipients'
+import type { DaySheetRecipients } from '@/composables/useDaySheetRecipients'
 import {
   canReceive,
   effectiveChannels,
   estimateDaySheet,
   receives,
+  selectedPeople,
   type DaySheetEstimateInput,
   type DaySheetEstimatePerson,
 } from './daySheetEstimate'
@@ -143,7 +145,7 @@ describe('canReceive (paridad con will_receive)', () => {
 })
 
 describe('effectiveChannels / receives (interruptor local)', () => {
-  const on = { whatsappEnabled: true, whatsappReady: true }
+  const on = { whatsappEnabled: true, whatsappReady: true, savedWhatsappEnabled: true }
 
   it('el WhatsApp se recalcula con el interruptor local, no con el guardado', () => {
     // Guardado apagado: el backend no lista whatsapp; encendido local → sí.
@@ -165,5 +167,95 @@ describe('effectiveChannels / receives (interruptor local)', () => {
   it('bloqueado: no recibe aunque tenga canales', () => {
     const row = recipientRow('a', { blocked_reason: 'not_crew', link_state: 'not_crew' })
     expect(receives(row, on)).toBe(false)
+  })
+})
+
+/**
+ * Escenario mixto de `test_get_estimate_matches_engine_recipients` (backend c6f6236): owner, TM
+ * sin ficha (tm.same@…) y un admin con ficha elegido; elegidos «both», «phone_only»,
+ * «email_only», «nothing», «shared» (mismo email que el TM) y «revoked». Las filas reproducen lo
+ * que devuelve el GET con el WhatsApp guardado encendido o apagado.
+ */
+function mixedScenario(whatsappEnabled: boolean): DaySheetRecipients {
+  const wa = whatsappEnabled
+  const ch = (email: boolean, phone: boolean) =>
+    [...(email ? ['email' as const] : []), ...(phone && wa ? ['whatsapp' as const] : [])]
+  const sel = { selected: true }
+  return recipientsPayload({
+    channels: { whatsapp_enabled: wa, whatsapp_ready: true },
+    // owner + TM sin ficha + admin con ficha con email; solo el admin con ficha tiene teléfono.
+    admins: { count: 3, with_email: 3, with_phone: 1, contact_uuids: ['admin_contact'] },
+    results: [
+      recipientRow('admin_contact', {
+        ...sel,
+        as_admin: true,
+        channels: ch(true, true),
+        will_receive: true,
+      }),
+      recipientRow('both', { ...sel, channels: ch(true, true), will_receive: true }),
+      recipientRow(
+        'phone_only',
+        { ...sel, channels: ch(false, true), will_receive: wa },
+        { has_email: false }
+      ),
+      recipientRow(
+        'email_only',
+        { ...sel, channels: ch(true, false), will_receive: true },
+        { has_phone: false }
+      ),
+      recipientRow(
+        'nothing',
+        { ...sel, channels: [], will_receive: false },
+        { has_phone: false, has_email: false }
+      ),
+      // Comparte email con el TM sin ficha: el motor le quita el email.
+      recipientRow('shared', { ...sel, channels: ch(false, true), will_receive: wa }),
+      recipientRow('revoked', {
+        ...sel,
+        link_state: 'revoked',
+        blocked_reason: 'link_revoked',
+        channels: ch(true, true),
+        will_receive: false,
+      }),
+    ],
+  })
+}
+
+function estimateOf(body: DaySheetRecipients, localWhatsapp = body.channels.whatsapp_enabled) {
+  const opts = {
+    whatsappEnabled: localWhatsapp,
+    whatsappReady: body.channels.whatsapp_ready,
+    savedWhatsappEnabled: body.channels.whatsapp_enabled,
+  }
+  const e = estimateDaySheet({
+    people: selectedPeople(body.results, (r) => r.selected, opts),
+    admins: body.admins,
+    whatsappEnabled: localWhatsapp,
+    whatsappReady: body.channels.whatsapp_ready,
+    schedule: body.schedule,
+    costPerWhatsappUsd: body.cost_per_whatsapp_usd,
+    plan: body.plan,
+  })
+  return [e.perNight.email, e.perNight.whatsapp]
+}
+
+describe('estimateDaySheet: escenario mixto del motor (test_get_estimate_matches_engine_recipients)', () => {
+  it('WhatsApp encendido: 5 emails y 4 WhatsApp', () => {
+    expect(estimateOf(mixedScenario(true))).toEqual([5, 4])
+  })
+
+  it('WhatsApp apagado: 5 emails y 0 WhatsApp', () => {
+    expect(estimateOf(mixedScenario(false))).toEqual([5, 0])
+  })
+
+  it('interruptor local distinto del guardado: lo mismo que daría el backend al guardarlo', () => {
+    expect(estimateOf(mixedScenario(false), true)).toEqual([5, 4])
+    expect(estimateOf(mixedScenario(true), false)).toEqual([5, 0])
+  })
+
+  it('la fila as_admin no cuenta doble aunque no se descontara por contact_uuids', () => {
+    const body = mixedScenario(true)
+    body.admins = { ...body.admins, contact_uuids: [] }
+    expect(estimateOf(body)).toEqual([5, 4])
   })
 })

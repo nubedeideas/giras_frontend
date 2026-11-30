@@ -14,7 +14,12 @@ import {
   type DaySheetRecipients,
   type DaySheetRecipientsErrorCode,
 } from '@/composables/useDaySheetRecipients'
-import { effectiveChannels, estimateDaySheet, receives } from '@/utils/daySheetEstimate'
+import {
+  effectiveChannels,
+  estimateDaySheet,
+  receives,
+  selectedPeople,
+} from '@/utils/daySheetEstimate'
 
 // Mi Gira › Crew: quién recibe el day sheet cada noche (spec 2026-11-30-day-sheet-destinatarios
 // §4.2). Solo para quien gestiona el portal; el backend da 403 al resto. Estado local: sin store.
@@ -144,6 +149,7 @@ function locked(row: DaySheetRecipientRow): boolean {
 const channelOpts = computed(() => ({
   whatsappEnabled: whatsappEnabled.value,
   whatsappReady: data.value?.channels.whatsapp_ready ?? false,
+  savedWhatsappEnabled: saved.value.whatsapp,
 }))
 
 /**
@@ -152,7 +158,8 @@ const channelOpts = computed(() => ({
  * teléfono ni email ya lo dice la nota de contacto.
  */
 function blockedText(row: DaySheetRecipientRow): string | null {
-  if (!isSelected(row) || !hasContactData(row) || receives(row, channelOpts.value)) return null
+  if (row.as_admin || !isSelected(row) || !hasContactData(row)) return null
+  if (receives(row, channelOpts.value)) return null
   if (row.blocked_reason) return t(`${K}.blocked.${row.blocked_reason}`)
   return t(`${K}.noChannels`)
 }
@@ -225,9 +232,7 @@ const portalBlockText = computed(() => {
 const estimate = computed(() => {
   const d = data.value
   if (!d) return null
-  const people = rows.value
-    .filter((r) => isSelected(r) && receives(r, channelOpts.value))
-    .map((r) => ({ uuid: r.contact.uuid, channels: effectiveChannels(r, channelOpts.value) }))
+  const people = selectedPeople(rows.value, isSelected, channelOpts.value)
   return estimateDaySheet({
     people,
     admins: d.admins,
@@ -495,7 +500,14 @@ async function save() {
                   {{ t(`${K}.notInTour`) }}
                 </span>
                 <span
-                  v-if="channelsText(row)"
+                  v-if="row.as_admin"
+                  data-testid="dsr-as-admin"
+                  class="block text-[12px] text-ink-2"
+                >
+                  {{ t(`${K}.asAdmin`) }}
+                </span>
+                <span
+                  v-else-if="channelsText(row)"
                   data-testid="dsr-channels"
                   class="block text-[12px] text-olive"
                 >

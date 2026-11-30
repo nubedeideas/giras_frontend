@@ -314,6 +314,7 @@ export default {
         notRunning:
           'La gira no está activa o tiene los avisos pausados: no se envía ningún day sheet.',
         noNights: 'La gira ya ha terminado.',
+        asAdmin: 'Lo recibe como admin de la gira',
         noChannels: 'No recibirá nada: no tiene email y el WhatsApp no está disponible.',
         receivesBy: {
           both: 'Lo recibirá por email y WhatsApp',

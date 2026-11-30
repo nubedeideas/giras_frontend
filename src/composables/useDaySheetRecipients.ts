@@ -46,10 +46,15 @@ export interface DaySheetRecipientRow {
   /**
    * Canales efectivos, también en las filas no elegidas: `email` si tiene email; `whatsapp` si
    * tiene teléfono y el WhatsApp del day sheet está activo **guardado** (`whatsapp_enabled`) y
-   * listo (`whatsapp_ready`). Backend 82b65bb.
+   * listo (`whatsapp_ready`). En las elegidas salen de la audiencia del motor: sin `email` si esa
+   * dirección ya la recibe un TM sin ficha. Backend 82b65bb y c6f6236.
    */
   channels: DaySheetRecipientChannel[]
-  /** `selected && blocked_reason === null && channels.length > 0` */
+  /** La ficha ya recibe el day sheet como admin de la gira (backend c6f6236) */
+  as_admin: boolean
+  /**
+   * Audiencia del motor: elegido, sin bloqueo y con algún canal; `true` también si `as_admin`
+   */
   will_receive: boolean
 }
 

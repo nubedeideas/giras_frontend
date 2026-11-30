@@ -308,6 +308,7 @@ export default {
         },
         notRunning: "The tour isn't active or its notifications are paused: no day sheet is sent.",
         noNights: 'The tour has already ended.',
+        asAdmin: 'Gets it as a tour admin',
         noChannels: "They won't get anything: no email and WhatsApp isn't available.",
         receivesBy: {
           both: 'Will get it by email and WhatsApp',
