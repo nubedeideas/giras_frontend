@@ -27,10 +27,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="landing-body">
+  <div class="landing-body pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
     <div class="min-h-screen grid-bg">
       <LandingHeader />
-      <main class="px-6 pb-24 pt-40">
+      <main class="px-6 pb-24 pt-[calc(10rem+env(safe-area-inset-top))]">
         <slot />
       </main>
       <LandingFooter />

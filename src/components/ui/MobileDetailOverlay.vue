@@ -24,7 +24,8 @@ onUnmounted(() => {
     <Transition name="detail-slide-up">
       <div
         v-if="show"
-        class="fixed inset-0 z-[110] bg-bg-3 flex flex-col"
+        class="fixed inset-0 z-[110] bg-bg-3 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        data-testid="mobile-detail-overlay"
       >
         <div class="flex items-center px-3.5 py-3 border-b border-line flex-shrink-0">
           <button

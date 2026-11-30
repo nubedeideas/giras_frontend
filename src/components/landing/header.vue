@@ -12,7 +12,9 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div class="fixed top-6 left-0 w-full z-50 px-4 pointer-events-none">
+  <div
+    class="fixed top-[calc(1.5rem+env(safe-area-inset-top))] left-0 w-full z-50 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pointer-events-none"
+  >
     <header
       class="max-w-5xl mx-auto glass rounded-full border border-white/10 px-6 py-2 flex justify-between items-center pointer-events-auto shadow-2xl"
     >

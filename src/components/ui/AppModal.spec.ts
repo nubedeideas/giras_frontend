@@ -39,4 +39,16 @@ describe('AppModal', () => {
     expect(w.find('div.fixed').exists()).toBe(false)
     expect(w.text()).toBe('')
   })
+
+  it('el fondo deja el margen de los insets del iPhone (como mínimo p-5)', () => {
+    const w = mount(AppModal, { props: { show: true }, slots: { default: '<p>Hola</p>' } })
+    expect(w.get('div.fixed').classes()).toEqual(
+      expect.arrayContaining([
+        'pt-[max(1.25rem,env(safe-area-inset-top))]',
+        'pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+        'pl-[max(1.25rem,env(safe-area-inset-left))]',
+        'pr-[max(1.25rem,env(safe-area-inset-right))]',
+      ])
+    )
+  })
 })

@@ -2,7 +2,10 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: la página ocupa toda la pantalla del iPhone (muesca, Dynamic Island,
+         barra de inicio) y env(safe-area-inset-*) deja de valer 0. Cada barra fija o pantalla
+         completa reserva su inset con clases pt/pb/pl/pr-[env(safe-area-inset-*)]. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <!-- ── Consent Mode (debe declararse antes de que cargue GTM) ── -->
     <script>

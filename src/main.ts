@@ -25,7 +25,12 @@ export const createApp = ViteSSG(
     app.use(pinia)
     app.use(i18n)
 
-    const head = import.meta.env.SSR ? createServerHead() : createClientHead()
+    // disableDefaults: el head de servidor de unhead añade por defecto lang="en", charset y un
+    // meta viewport propio que pisan los de index.html al prerenderizar (se perdía
+    // viewport-fit=cover, y dist/index.html es también el fallback SPA de toda la app).
+    const head = import.meta.env.SSR
+      ? createServerHead({ disableDefaults: true })
+      : createClientHead()
     app.use(head)
     // Exposed on the shared SSG context so vite.config.ts's onPageRendered hook can read the
     // collected tags back out and inject them into the prerendered HTML — vite-ssg doesn't do

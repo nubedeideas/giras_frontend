@@ -80,7 +80,10 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="flex flex-col lg:flex-row h-screen overflow-hidden bg-bg">
+  <div
+    class="flex flex-col lg:flex-row h-viewport overflow-hidden bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+    data-test="admin-root"
+  >
     <!-- ── Left sidebar / mobile top bar ───────────────────────────────────── -->
     <div class="flex-shrink-0 bg-bg-2 border-b lg:border-b-0 lg:border-r border-line flex flex-col overflow-hidden lg:w-56">
       <!-- Header -->

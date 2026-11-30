@@ -76,7 +76,7 @@ onMounted(async () => {
 <template>
   <!-- Marco exterior negro (escritorio); la tarjeta papel lleva el borde lima con brillo
        (.app-frame). El overflow-hidden va en la tarjeta para no cortar el halo. -->
-  <div class="h-screen bg-black lg:p-6 xl:p-8">
+  <div class="h-viewport bg-black lg:p-6 xl:p-8">
     <div class="app-frame flex h-full overflow-hidden bg-bg lg:max-w-[1800px] lg:mx-auto lg:rounded-3xl">
       <AppSidebar @open-settings="openSettings('general')" />
 
@@ -84,7 +84,12 @@ onMounted(async () => {
         <DashboardHeader />
         <!-- En /home el dashboard ya enseña el aviso de cupo -->
         <SubscriptionUsageBanner v-if="route.name !== 'home'" />
-        <div class="flex-1 overflow-hidden">
+        <!-- Móvil: hueco para la MobileNav fija (más el inset de la barra de inicio) y los insets
+             laterales en horizontal; el gutter propio de cada vista va encima. -->
+        <div
+          class="flex-1 overflow-hidden pb-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:p-0"
+          data-test="app-content"
+        >
           <RouterView />
         </div>
       </div>

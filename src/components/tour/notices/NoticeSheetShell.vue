@@ -25,7 +25,7 @@ const { isMobile } = useIsMobile()
     </div>
     <div
       v-if="$slots.footer"
-      class="flex-shrink-0 border-t border-line bg-bg-3 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+      class="flex-shrink-0 border-t border-line bg-bg-3 px-4 py-3"
     >
       <slot name="footer" />
     </div>
