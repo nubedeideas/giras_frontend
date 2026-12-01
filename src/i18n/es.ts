@@ -1120,25 +1120,41 @@ export default {
 
   landing: {
     meta: {
-      title: 'Giras — Automatiza la logística de tu gira musical',
-      description: 'Giras sincroniza tu Google Calendar y notifica automáticamente a todo el crew por WhatsApp. Sin lobby calls manuales, sin caos de backstage.',
+      title: 'Giras — Tu gira en piloto automático',
+      description:
+        'Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.',
     },
     header: {
-      cta: 'Empezar',
+      cta: 'Entrar',
+      plans: 'Planes',
       // Deliberately identical (or near-identical) in es.ts/en.ts: it's the label of the
       // control that changes the language, so it must read in both languages at once.
       langSwitcher: { label: 'Idioma / Language' },
     },
     hero: {
-      headlinePart1: 'El Caos del ',
-      headlineHighlight: 'Backstage',
-      headlineLine2: 'Se Acabó.',
-      subheadLine1: 'Automatiza tus Lobby Calls',
-      subheadLine2: 'Sincroniza tu Google Calendar',
-      subheadLine3: 'Giras notifica a todo el crew vía WhatsApp',
-      ctaPrimary: 'Automatizar Mi Crew',
-      ctaSecondary: 'Ver Demo Live',
-      whatsapp: { online: 'En línea' },
+      headlinePart1: 'Tu Gira, ',
+      headlineHighlight: 'En Piloto',
+      headlineLine2: 'Automático.',
+      subheadLine1: 'Importa tu itinerario en minutos.',
+      subheadLine2: 'Giras monta la agenda y cada cambio avisa al equipo correcto.',
+      subheadLine3: 'WhatsApp, email y day sheet. Sin perseguir a nadie.',
+      ctaPrimary: 'Empezar mi gira',
+      ctaSecondary: 'Ver cómo funciona',
+      marquee:
+        'GIRA LISTA — ITINERARIO EN MINUTOS — WHATSAPP AUTOMÁTICO — DAY SHEET CADA NOCHE — NADIE SE PIERDE EL LOBBY CALL — ',
+      whatsapp: {
+        name: 'Giras',
+        online: 'En línea',
+        daySheetTitle: 'Day sheet · Jue 4 dic',
+        tour: 'Gira Europa 2026',
+        keys: { departure: 'Salida', flight: 'Vuelo', show: 'Show' },
+        daySheetLine: 'Prueba de sonido 17:00 · Hotel Ritz · 3 contactos del día',
+        cta: 'Ver mi día',
+        urgentTitle: 'Cambio de horario',
+        urgentBody: 'La prueba de sonido se adelanta a las',
+        quickReply: '✅ Leído',
+        reply: 'Leído',
+      },
       trafficControl: { title: 'Control de Tráfico', checkin: 'Check-in en Hotel' },
     },
     narrative: {
@@ -1149,7 +1165,7 @@ export default {
       step1Highlight: 'Es esclavitud técnica.',
       step2Eyebrow: '02 / El Método',
       step2Part1: 'Tu calendario manda. Giras escucha.',
-      step2Part2: 'Cada evento en Google Calendar activa una',
+      step2Part2: 'Cada actividad de tu agenda activa una',
       step2Quote: 'notificación programada',
       step2Part3: 'para el equipo correcto.',
       beforeTitle: 'Antes: El Caos',
@@ -1161,10 +1177,10 @@ export default {
       ],
       afterTitle: 'Ahora: Giras',
       afterItems: [
-        'Sincronización instantánea GCal.',
+        'Itinerario importado en minutos.',
         'Confirmación de lectura automática.',
-        'Reglas de equipo inteligentes.',
-        'Paz mental absoluta.',
+        'Grupos por rol y reglas por actividad.',
+        'Day sheet cada noche. Paz mental.',
       ],
     },
     showcase: {
@@ -1188,27 +1204,31 @@ export default {
       steps: {
         notification: {
           title: 'Notificación Automática',
-          desc: 'Envío automático por WhatsApp Business (API) en el momento exacto, con confirmación de entrega en tiempo real.',
+          desc: 'Envío por WhatsApp Business API en el momento exacto, con confirmación de lectura y recordatorio a quien no ha confirmado.',
           mobileHint: 'Notificación',
         },
         calendar: {
-          title: 'Lectura de Calendario',
-          desc: 'Giras detecta tus eventos de Google Calendar automáticamente. Sin importar el huso horario.',
-          mobileHint: 'Calendario',
+          title: 'Tu agenda, de cualquier fuente',
+          desc: 'Importa Excel, PDF, fotos, iCal, hojas de cálculo o tu calendario. Giras lo convierte en actividades y te las enseña para revisar antes de crear nada.',
+          mobileHint: 'Agenda',
         },
         rules: {
-          title: 'Procesamiento de Reglas',
-          desc: 'El motor de IA formatea el mensaje perfecto basado en el tipo de actividad y el crew asignado.',
+          title: 'Reglas y grupos',
+          desc: 'Recordatorios por tipo de actividad, grupos por rol sugeridos por IA y avisos bajo demanda. Cada mensaje llega a quien tiene que llegar.',
           mobileHint: 'Reglas',
         },
       },
-      calendarCard: { syncStatus: 'Sincronizacion: Activa (G-Suite)' },
+      calendarCard: { syncStatus: 'Sincronización: activa' },
     },
     socialProof: {
-      stat1Label: 'Tours Gestionados',
-      stat2Label: 'Lobby Calls Enviados',
-      stat3Label: 'Uptime del Bot',
-      stat4Label: 'Vuelos Perdidos',
+      stat1Value: '3 min',
+      stat1Label: 'De un PDF a la gira montada',
+      stat2Value: '100%',
+      stat2Label: 'WhatsApp Business API oficial',
+      stat3Value: '1 toque',
+      stat3Label: 'Confirmación de lectura',
+      stat4Value: '23:30',
+      stat4Label: 'Day sheet cada noche',
       testimonial:
         'Giras es el miembro del crew que nunca duerme, nunca se equivoca y nunca se queja. Transforma completamente la forma en que manejas la logística.',
     },
@@ -1216,7 +1236,7 @@ export default {
       heading: 'Un Plan Para',
       headingHighlight: 'Cada Tamaño De Gira',
       subhead:
-        'Todos los planes incluyen sincronización con Google Calendar, envío por WhatsApp Business API y el motor AI de notificación.',
+        'Todos los planes incluyen importación del itinerario, envío por WhatsApp Business API, day sheet y el motor de notificaciones.',
       featuredBadge: 'Más elegido',
       perTourSuffix: '/gira',
       plans: {
@@ -1225,7 +1245,7 @@ export default {
           limit: 'Hasta 10 shows por gira',
           notifications: '500 notificaciones incluidas',
           features: [
-            'Sincronización automática con Google Calendar',
+            'Importa desde calendario, hojas de cálculo, Excel, PDF o foto',
             'Envío por WhatsApp Business (API oficial)',
             'Motor de reglas de notificación',
             'Gestión de contactos y crew',
@@ -1270,8 +1290,8 @@ export default {
       heading: 'Diferenciadores',
       headingHighlight: 'Técnicos',
       deepSync: {
-        title: 'Sincronización Profunda',
-        desc: 'No solo leemos el calendario. Analizamos con nuestro motor de AI descripciones, ubicaciones y notas para automatizar el contenido del mensaje.',
+        title: 'Importación inteligente',
+        desc: 'Lee tu itinerario desde Excel, PDF, fotos, iCal, hojas de cálculo o el calendario, propone los traslados y check-ins que faltan y detecta conflictos de agenda.',
       },
       whatsappApi: {
         title: 'WhatsApp Business API',
@@ -1283,14 +1303,14 @@ export default {
       },
       rulesEngine: {
         title: 'Reglas de Notificación',
-        desc: "Programación flexible: 'X horas antes del evento', 'A la hora exacta', 'Recordatorio 10 mins después si no hay OK'.",
+        desc: "Programación flexible: 'X horas antes de la actividad', 'a la hora exacta', grupos por rol y recordatorio a quien no ha confirmado.",
       },
     },
     cta: {
       heading: '¿Listo Para El',
       headingHighlight: 'Lobby Call?',
       subheadLine1: 'Empieza con tu primer tour.',
-      subheadLine2: 'Solo tú, tu calendario y tu equipo conectado.',
+      subheadLine2: 'Solo tú, tu itinerario y tu equipo conectado.',
       successTitle: '¡Estás dentro!',
       successSub: 'Te avisamos cuando tu acceso esté listo.',
       emailPlaceholder: 'TU-EMAIL',
@@ -1534,55 +1554,141 @@ export default {
     eyebrow: '// README.md',
     title: 'Centro de',
     titleHighlight: 'Soporte',
-    intro:
-      'Todo lo que necesitas para sacarle el máximo provecho a Giras, directo del manual del equipo.',
+    intro: 'Todo lo que necesitas para sacarle partido a Giras, directo del manual del equipo.',
     tocHeading: 'Índice',
     toc: {
       'primeros-pasos': 'Primeros pasos',
+      agenda: 'Montar la agenda',
+      notificaciones: 'Notificaciones',
+      'day-sheet': 'Day sheet y crew',
       integraciones: 'Integraciones',
+      planes: 'Planes y cupo',
       faq: 'Preguntas frecuentes',
       contacto: 'Contacto',
     },
     gettingStarted: {
       heading: '01 / Primeros Pasos',
-      body: 'Al iniciar sesión por primera vez, el asistente te guía en 3 pasos: crear tu primera gira, armar el crew (manual o importado desde Google Contacts) y conectar tu Google Calendar. Puedes reabrir el asistente en cualquier momento desde el botón "+" del menú lateral.',
+      body: 'Al entrar por primera vez, el asistente te guía en cuatro pasos: crea tu gira (con el artista y las fechas), monta el crew (a mano o importando tus contactos), conecta tu calendario si quieres y revisa cómo se avisará a cada uno. Puedes reabrir el asistente cuando quieras desde el selector de giras del encabezado.',
     },
-    integrations: {
-      heading: '02 / Integraciones',
-      items: {
-        googleCalendar: 'sincronización de eventos en tiempo real.',
-        whatsapp: 'notificaciones automáticas al crew.',
-        googleContacts: 'importación masiva de contactos.',
-        spotify: 'búsqueda de artistas al crear una gira.',
-      },
-    },
-    faq: {
-      heading: '03 / Preguntas Frecuentes',
+    schedule: {
+      heading: '02 / Montar la Agenda',
+      body: 'Giras monta la agenda a partir de lo que ya tienes. Cada importación pasa por una pantalla de revisión: ves las actividades propuestas, corriges lo que haga falta, descartas lo que sobra y confirmas. Hasta que confirmas no se crea nada ni se envía nada.',
       items: [
         {
-          q: '¿Cómo conecto mi Google Calendar?',
-          a: 'Desde el asistente de configuración inicial o en Ajustes → Calendarios → Conectar Google Calendar, autoriza el acceso a tus calendarios de Google. Giras sincroniza automáticamente los eventos de la gira que elijas. Puedes desconectarlo cuando quieras desde la misma pantalla.',
+          name: 'Excel, PDF y fotos',
+          desc: 'sube el itinerario tal cual te lo mandan, incluso una foto del day sheet en papel.',
+        },
+        {
+          name: 'Calendario',
+          desc: 'vincula un calendario a la gira: los eventos nuevos, cambiados o borrados te llegan a revisar.',
+        },
+        {
+          name: 'Hojas de cálculo e iCal',
+          desc: 'vincula una hoja o una suscripción iCal y Giras la relee periódicamente.',
+        },
+        {
+          name: 'Propuestas automáticas',
+          desc: 'a partir de vuelos y shows, Giras sugiere los traslados y check-ins que faltan.',
+        },
+        {
+          name: 'Conflictos y datos de vuelo',
+          desc: 'detecta solapes de horario, completa los datos del vuelo y calcula distancias y tiempos entre hotel, aeropuerto y venue.',
+        },
+      ],
+    },
+    notifications: {
+      heading: '03 / Notificaciones',
+      body: 'Cada tipo de actividad tiene sus recordatorios: cuánto antes, por qué canal y a quién. Los mensajes de WhatsApp salen por la API oficial de WhatsApp Business; el email y el inbox de la app llegan siempre.',
+      items: [
+        {
+          name: 'Recordatorios por tipo',
+          desc: 'vuelos, hoteles, traslados, pruebas de sonido y shows, cada uno con su antelación.',
+        },
+        {
+          name: 'Grupos por rol',
+          desc: 'backline, producción, músicos… Giras sugiere los grupos a partir de tu crew y tú los ajustas.',
+        },
+        {
+          name: 'Confirmación de lectura',
+          desc: 'cada mensaje lleva un botón para confirmar; ves quién lo ha leído y puedes recordárselo a quien no.',
+        },
+        {
+          name: 'Avisos bajo demanda',
+          desc: 'escribe un aviso urgente a toda la gira o a un grupo y Giras lo envía al momento.',
+        },
+        {
+          name: 'Alerta del día de show',
+          desc: 'la mañana del show, la agenda del día a todo el equipo.',
+        },
+      ],
+    },
+    daySheet: {
+      heading: '04 / Day Sheet y Crew',
+      body: 'Cada noche a las 23:30, hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde su enlace personal, sin cuenta ni contraseña, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
+    },
+    integrations: {
+      heading: '05 / Integraciones',
+      items: [
+        {
+          name: 'Calendario',
+          desc: 'vincula un calendario a cada gira; solo lectura, nunca escribimos en tu calendario.',
+        },
+        {
+          name: 'Contactos',
+          desc: 'elige qué contactos importar al crew; solo se guardan los que importas.',
+        },
+        {
+          name: 'Hojas de cálculo',
+          desc: 'vincula una hoja de itinerario y Giras la relee cada pocas horas.',
+        },
+        { name: 'WhatsApp Business API', desc: 'canal oficial, sin bloqueos de cuenta.' },
+        { name: 'Email', desc: 'recordatorios, avisos y day sheet también por correo.' },
+        {
+          name: 'Datos de vuelo',
+          desc: 'estado y horarios en tiempo real a partir del número de vuelo.',
+        },
+        { name: 'Spotify', desc: 'búsqueda del artista al crear la gira.' },
+      ],
+    },
+    plans: {
+      heading: '06 / Planes y Cupo',
+      body: 'Cada gira tiene su plan, con un número de shows y de mensajes de WhatsApp incluidos. Ves el consumo en la portada y en Ajustes › Suscripción. Si se agota el cupo de WhatsApp, los recordatorios siguen saliendo por email y por el inbox de la app hasta que amplíes el plan: nunca se envía nada que no esté incluido.',
+    },
+    faq: {
+      heading: '07 / Preguntas Frecuentes',
+      items: [
+        {
+          q: '¿Cómo monto una gira rápido?',
+          a: 'Crea la gira con sus fechas y sube el itinerario que tengas: Excel, PDF, foto, iCal o una hoja de cálculo, o vincula tu calendario. Revisa las actividades propuestas y confirma. En unos minutos tienes la agenda y los recordatorios programados.',
+        },
+        {
+          q: '¿Qué pasa si cambia un horario?',
+          a: 'Edita la actividad en Giras o cambia el evento en tu calendario o tu hoja vinculada: el cambio te llega a revisar y, al confirmarlo, Giras reprograma los recordatorios y, si quieres, avisa al equipo del cambio.',
         },
         {
           q: '¿Por qué no llegan las notificaciones por WhatsApp?',
-          a: 'Verifica que el número de WhatsApp Business esté activo en Ajustes y que los contactos del crew tengan su número cargado correctamente. Los envíos usan canales oficiales de WhatsApp Business API, por lo que pueden tardar unos segundos en confirmarse.',
+          a: 'Comprueba que el contacto tiene el número con prefijo internacional, que está en el grupo o la actividad que se notifica y que la gira tiene cupo de WhatsApp. En Informes ves el estado de cada envío y el motivo si ha fallado.',
         },
         {
-          q: '¿Puedo importar mis contactos existentes?',
-          a: 'Sí. Durante el onboarding o desde la sección Contactos puedes importar tu lista desde Google Contacts en un solo paso.',
+          q: '¿El crew necesita instalarse algo?',
+          a: 'No. Recibe los mensajes por WhatsApp o email y abre su agenda y el day sheet desde un enlace personal, sin cuenta ni contraseña.',
         },
         {
-          q: '¿Cómo busco artistas al crear una gira?',
-          a: 'El buscador de artistas usa la API de Spotify a través de nuestro backend, así que no necesitas credenciales propias: solo escribe el nombre y elige el resultado correcto.',
+          q: '¿Puedo importar mis contactos?',
+          a: 'Sí. Desde Contactos › Añadir o en el asistente, conecta tus contactos, busca y elige quién entra en el crew y con qué rol. Solo se guardan los que importas.',
         },
         {
-          q: '¿Qué pasa si cambio un evento en Google Calendar?',
-          a: 'Los cambios se sincronizan automáticamente y se reflejan en Giras. Si una notificación ya fue enviada, puedes reenviar una actualización manualmente desde el detalle del evento.',
+          q: '¿Qué datos de mi calendario y mis contactos usa Giras?',
+          a: 'Solo lee el calendario que vinculas y los contactos que eliges importar. Nunca escribe en tu calendario ni modifica tus contactos, y puedes desconectarlo cuando quieras desde Ajustes. Lo explica la política de privacidad.',
+        },
+        {
+          q: '¿Cómo funciona la confirmación de lectura?',
+          a: 'Cada WhatsApp lleva un botón de confirmar. En la actividad ves quién ha confirmado y, con un clic, mandas un recordatorio solo a quienes no lo han hecho.',
         },
       ],
     },
     contact: {
-      heading: '04 / Contacto',
+      heading: '08 / Contacto',
       body: '¿No has encontrado lo que buscabas? Escríbenos y te respondemos en menos de 24 horas.',
       emailLabel: 'email:',
       hoursLabel: 'horario:',

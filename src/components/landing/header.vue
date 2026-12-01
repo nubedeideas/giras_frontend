@@ -16,7 +16,7 @@ const { t } = useI18n()
     class="fixed top-[calc(1.5rem+env(safe-area-inset-top))] left-0 w-full z-50 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pointer-events-none"
   >
     <header
-      class="max-w-5xl mx-auto glass rounded-full border border-white/10 px-6 py-2 flex justify-between items-center pointer-events-auto shadow-2xl"
+      class="max-w-5xl mx-auto glass rounded-full border border-white/10 px-4 sm:px-6 py-2 flex justify-between items-center pointer-events-auto shadow-2xl"
     >
       <RouterLink
         to="/"
@@ -37,7 +37,7 @@ const { t } = useI18n()
       </nav>
       -->
 
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 sm:gap-4">
         <!--
         <RouterLink
           to="/login"
@@ -49,8 +49,15 @@ const { t } = useI18n()
         <LanguageSwitcher />
 
         <RouterLink
+          :to="{ path: '/', hash: '#precios' }"
+          class="text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors px-2"
+        >
+          {{ t('landing.header.plans') }}
+        </RouterLink>
+
+        <RouterLink
           to="/login"
-          class="border-2 border-acid-green text-acid-green bg-transparent px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest hover:scale-105 hover:bg-acid-green hover:text-black transition-all shadow-lg active:scale-95"
+          class="border-2 border-acid-green text-acid-green bg-transparent px-4 sm:px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest hover:scale-105 hover:bg-acid-green hover:text-black transition-all shadow-lg active:scale-95"
         >
           {{ t('landing.header.cta') }}
         </RouterLink>

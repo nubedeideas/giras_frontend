@@ -105,9 +105,7 @@ onUnmounted(() => {
       class="absolute bottom-0 left-0 w-full overflow-hidden whitespace-nowrap border-y border-white/5 py-2"
     >
       <div class="inline-block animate-marquee uppercase text-[10px] tracking-[0.4em] opacity-30">
-        TOUR READY — CALENDAR SYNC — WHATSAPP AUTOMATION — NO MORE MISSED CALLS — SCALE YOUR
-        LOGISTICS — TOUR READY — CALENDAR SYNC — WHATSAPP AUTOMATION — NO MORE MISSED CALLS — SCALE
-        YOUR LOGISTICS —
+        {{ t('landing.hero.marquee') }}{{ t('landing.hero.marquee') }}
       </div>
     </div>
   </section>

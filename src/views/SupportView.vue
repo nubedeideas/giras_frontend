@@ -13,7 +13,16 @@ usePageMeta({
   path: '/soporte',
 })
 
-const TOC_IDS = ['primeros-pasos', 'integraciones', 'faq', 'contacto'] as const
+const TOC_IDS = [
+  'primeros-pasos',
+  'agenda',
+  'notificaciones',
+  'day-sheet',
+  'integraciones',
+  'planes',
+  'faq',
+  'contacto',
+] as const
 
 const toc = computed(() =>
   TOC_IDS.map((id) => ({ id, label: t(`support.toc.${id}`) }))
@@ -23,6 +32,16 @@ const toc = computed(() =>
 // and returns the key itself unresolved when it points at an array.
 const faqs = computed(
   () => tm('support.faq.items') as unknown as { q: string; a: string }[]
+)
+
+type SupportItem = { name: string; desc: string }
+
+const scheduleItems = computed(() => tm('support.schedule.items') as unknown as SupportItem[])
+const notificationItems = computed(
+  () => tm('support.notifications.items') as unknown as SupportItem[]
+)
+const integrationItems = computed(
+  () => tm('support.integrations.items') as unknown as SupportItem[]
 )
 
 useJsonLd(faqPageSchema(faqs.value))
@@ -77,6 +96,62 @@ useJsonLd(faqPageSchema(faqs.value))
           </section>
 
           <section
+            id="agenda"
+            class="scroll-mt-32 glass space-y-4 border-white/10 p-8"
+          >
+            <h3 class="acid-green font-header text-3xl uppercase">
+              {{ t('support.schedule.heading') }}
+            </h3>
+            <p class="font-mono text-sm leading-relaxed text-white/60">
+              {{ t('support.schedule.body') }}
+            </p>
+            <ul
+              class="list-inside list-disc space-y-3 font-mono text-sm leading-relaxed text-white/60"
+            >
+              <li
+                v-for="item in scheduleItems"
+                :key="item.name"
+              >
+                <b class="text-white">{{ item.name }}</b> — {{ item.desc }}
+              </li>
+            </ul>
+          </section>
+
+          <section
+            id="notificaciones"
+            class="scroll-mt-32 glass space-y-4 border-white/10 p-8"
+          >
+            <h3 class="acid-green font-header text-3xl uppercase">
+              {{ t('support.notifications.heading') }}
+            </h3>
+            <p class="font-mono text-sm leading-relaxed text-white/60">
+              {{ t('support.notifications.body') }}
+            </p>
+            <ul
+              class="list-inside list-disc space-y-3 font-mono text-sm leading-relaxed text-white/60"
+            >
+              <li
+                v-for="item in notificationItems"
+                :key="item.name"
+              >
+                <b class="text-white">{{ item.name }}</b> — {{ item.desc }}
+              </li>
+            </ul>
+          </section>
+
+          <section
+            id="day-sheet"
+            class="scroll-mt-32 glass space-y-4 border-white/10 p-8"
+          >
+            <h3 class="acid-green font-header text-3xl uppercase">
+              {{ t('support.daySheet.heading') }}
+            </h3>
+            <p class="font-mono text-sm leading-relaxed text-white/60">
+              {{ t('support.daySheet.body') }}
+            </p>
+          </section>
+
+          <section
             id="integraciones"
             class="scroll-mt-32 glass space-y-4 border-white/10 p-8"
           >
@@ -86,22 +161,25 @@ useJsonLd(faqPageSchema(faqs.value))
             <ul
               class="list-inside list-disc space-y-3 font-mono text-sm leading-relaxed text-white/60"
             >
-              <li>
-                <b class="text-white">Google Calendar</b> —
-                {{ t('support.integrations.items.googleCalendar') }}
-              </li>
-              <li>
-                <b class="text-white">WhatsApp Business API</b> —
-                {{ t('support.integrations.items.whatsapp') }}
-              </li>
-              <li>
-                <b class="text-white">Google Contacts</b> —
-                {{ t('support.integrations.items.googleContacts') }}
-              </li>
-              <li>
-                <b class="text-white">Spotify</b> — {{ t('support.integrations.items.spotify') }}
+              <li
+                v-for="item in integrationItems"
+                :key="item.name"
+              >
+                <b class="text-white">{{ item.name }}</b> — {{ item.desc }}
               </li>
             </ul>
+          </section>
+
+          <section
+            id="planes"
+            class="scroll-mt-32 glass space-y-4 border-white/10 p-8"
+          >
+            <h3 class="acid-green font-header text-3xl uppercase">
+              {{ t('support.plans.heading') }}
+            </h3>
+            <p class="font-mono text-sm leading-relaxed text-white/60">
+              {{ t('support.plans.body') }}
+            </p>
           </section>
 
           <section

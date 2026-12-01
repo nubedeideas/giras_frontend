@@ -37,6 +37,21 @@ describe('i18n', () => {
     expect(offenders).toEqual([])
   })
 
+  it('landing y soporte no mencionan a Google, GCal ni G-Suite', () => {
+    const strings = (v: unknown): string[] => {
+      if (typeof v === 'string') return [v]
+      if (Array.isArray(v)) return v.flatMap(strings)
+      if (v && typeof v === 'object') return Object.values(v).flatMap(strings)
+      return []
+    }
+    for (const msgs of [es, en]) {
+      const offenders = [...strings(msgs.landing), ...strings(msgs.support)].filter((s) =>
+        /google|gcal|g-suite/i.test(s)
+      )
+      expect(offenders).toEqual([])
+    }
+  })
+
   it('privacidad: el ítem de Google es una sola entrada de la enumeración (sin punto en medio)', () => {
     for (const msgs of [es, en]) {
       const sections = (msgs.privacy as unknown as { sections: { items?: string[] }[] }).sections
