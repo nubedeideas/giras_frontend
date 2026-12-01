@@ -3046,7 +3046,8 @@ export default {
       token_failed: "We couldn't prepare access to Google. Please try again.",
       spreadsheet_mismatch: "That's not the linked sheet: choose {name}.",
       no_access: "Your Google account can't access that sheet. Ask for it to be shared with you and choose it again.",
-      sheet_not_found: "We couldn't find that sheet. It may have been deleted or moved.",
+      sheet_not_found:
+        "We can't read that sheet: Google hasn't granted Giras access to it (or it was deleted). Choose it again in the Google Drive picker.",
       google_unavailable: "We couldn't reach Google. Please try again.",
       too_many_subscriptions: 'This tour already has {max} linked sheets.',
       tour_closed: 'The tour is finished or cancelled.',

@@ -3073,7 +3073,8 @@ export default {
       token_failed: 'No hemos podido preparar el acceso a Google. Inténtalo de nuevo.',
       spreadsheet_mismatch: 'Esa no es la hoja vinculada: elige {name}.',
       no_access: 'Tu cuenta de Google no tiene acceso a esa hoja. Pide que te la compartan y vuelve a elegirla.',
-      sheet_not_found: 'No encontramos esa hoja. Puede que se haya borrado o movido.',
+      sheet_not_found:
+        'No podemos leer esa hoja: Google no ha dado acceso a Giras (o se ha borrado). Vuelve a elegirla en el selector de Google Drive.',
       google_unavailable: 'No hemos podido hablar con Google. Inténtalo de nuevo.',
       too_many_subscriptions: 'Esta gira ya tiene {max} hojas vinculadas.',
       tour_closed: 'La gira está finalizada o cancelada.',
