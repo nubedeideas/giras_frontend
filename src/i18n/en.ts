@@ -1135,7 +1135,7 @@ export default {
       whatsapp: {
         name: 'Giras',
         online: 'Online',
-        daySheetTitle: 'Day sheet · Thu 4 Dec',
+        daySheetTitle: 'Day sheet · Fri 4 Dec',
         tour: 'Europe Tour 2026',
         keys: { departure: 'Departure', flight: 'Flight', show: 'Show' },
         daySheetLine: 'Soundcheck 17:00 · Hotel Ritz · 3 day contacts',

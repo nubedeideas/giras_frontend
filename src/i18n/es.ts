@@ -1145,7 +1145,7 @@ export default {
       whatsapp: {
         name: 'Giras',
         online: 'En línea',
-        daySheetTitle: 'Day sheet · Jue 4 dic',
+        daySheetTitle: 'Day sheet · Vie 4 dic',
         tour: 'Gira Europa 2026',
         keys: { departure: 'Salida', flight: 'Vuelo', show: 'Show' },
         daySheetLine: 'Prueba de sonido 17:00 · Hotel Ritz · 3 contactos del día',
@@ -1652,7 +1652,7 @@ export default {
     },
     plans: {
       heading: '06 / Planes y Cupo',
-      body: 'Cada gira tiene su plan, con un número de shows y de mensajes de WhatsApp incluidos. Ves el consumo en la portada y en Ajustes › Suscripción. Si se agota el cupo de WhatsApp, los recordatorios siguen saliendo por email y por el inbox de la app hasta que amplíes el plan: nunca se envía nada que no esté incluido.',
+      body: 'Cada gira tiene su plan, con un número de shows y de mensajes de WhatsApp incluidos. Ves el consumo en Inicio y en Configuración › Suscripción. Si se agota el cupo de WhatsApp, los recordatorios siguen saliendo por email y por el inbox de la app hasta que amplíes el plan: nunca se envía nada que no esté incluido.',
     },
     faq: {
       heading: '07 / Preguntas Frecuentes',

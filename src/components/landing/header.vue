@@ -48,11 +48,20 @@ const { t } = useI18n()
         -->
         <LanguageSwitcher />
 
+        <!-- `custom`: en la portada el RouterLink sería exact-active (el router no compara el hash)
+             y pondría aria-current="page" en «Planes». -->
         <RouterLink
+          v-slot="{ href, navigate }"
           :to="{ path: '/', hash: '#precios' }"
-          class="text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors px-2"
+          custom
         >
-          {{ t('landing.header.plans') }}
+          <a
+            :href="href"
+            class="py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+            @click="navigate"
+          >
+            {{ t('landing.header.plans') }}
+          </a>
         </RouterLink>
 
         <RouterLink

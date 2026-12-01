@@ -75,7 +75,7 @@ onUnmounted(() => {
           </div>
 
           <div
-            class="glass relative z-20 w-full max-w-[300px] translate-x-20 translate-y-40 border-white/20 p-5 reveal-up shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
+            class="glass relative z-20 w-full max-w-[300px] left-20 top-40 border-white/20 p-5 reveal-up shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
           >
             <TrafficControlPanel />
           </div>

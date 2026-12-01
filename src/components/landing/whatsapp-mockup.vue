@@ -40,7 +40,7 @@
               :key="key.id"
               class="rounded bg-white/70 p-1.5"
             >
-              <div class="text-[8px] uppercase opacity-80">
+              <div class="text-[9px] uppercase opacity-80">
                 {{ t(`landing.hero.whatsapp.keys.${key.id}`) }}
               </div>
               <div class="font-time tnum text-[13px] font-bold leading-tight">
@@ -66,7 +66,7 @@
             <span>🚨</span> {{ t('landing.hero.whatsapp.urgentTitle') }}
           </div>
           <p class="leading-snug opacity-80">
-            {{ t('landing.hero.whatsapp.urgentBody') }} <b>16:15</b>.
+            {{ t('landing.hero.whatsapp.urgentBody') }} <b class="font-time tnum">16:15</b>.
           </p>
         </div>
         <div class="border-t border-black/10 py-1.5 text-center text-[10px] font-bold text-[#027eb5]">
