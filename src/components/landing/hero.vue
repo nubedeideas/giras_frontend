@@ -88,7 +88,8 @@ onUnmounted(() => {
               {{ t(`landing.hero.sources.${source.id}`) }}
             </span>
           </span>
-          <br>{{ t('landing.hero.subheadLine2') }} <br>
+          <!-- en móvil los chips ya son un bloque: el <br> añadiría una línea vacía -->
+          <br class="hidden sm:inline">{{ t('landing.hero.subheadLine2') }} <br>
           {{ t('landing.hero.subheadLine3') }} <br>
         </p>
         <div class="flex flex-col sm:flex-row gap-4 pt-4">

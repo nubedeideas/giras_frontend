@@ -92,13 +92,15 @@
                   </button>
                 </div>
 
+                <!-- fade-panel, no fade-step: fade-step posiciona en absoluto el elemento que sale
+                     (pensado para el TransitionGroup de escritorio) y aquí hacía saltar el bloque -->
                 <Transition
-                  name="fade-step"
+                  name="fade-panel"
                   mode="out-in"
                 >
                   <div
                     :key="activeStep"
-                    class="border-l-2 border-acid-green bg-acid-green/5 py-4 pl-4"
+                    class="min-h-[10rem] border-l-2 border-acid-green bg-acid-green/5 py-4 pl-4"
                   >
                     <h3 class="font-header text-3xl uppercase italic mb-1.5">
                       {{ steps[activeStep].title }}
@@ -448,6 +450,15 @@ onUnmounted(() => {
   position: absolute;
 }
 
+.fade-panel-enter-active,
+.fade-panel-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-panel-enter-from,
+.fade-panel-leave-to {
+  opacity: 0;
+}
+
 .card-fade-enter-active,
 .card-fade-leave-active {
   transition:
@@ -465,6 +476,8 @@ onUnmounted(() => {
   .showcase-shell *,
   .fade-step-enter-active,
   .fade-step-leave-active,
+  .fade-panel-enter-active,
+  .fade-panel-leave-active,
   .card-fade-enter-active,
   .card-fade-leave-active {
     animation-duration: 0.01ms !important;
