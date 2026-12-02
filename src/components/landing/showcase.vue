@@ -7,7 +7,9 @@
       <div class="w-full space-y-8 md:space-y-10">
         <div class="reveal-up text-center">
           <h2 class="font-header text-5xl leading-none uppercase sm:text-6xl md:text-8xl">
-            De la Grilla al <br><span class="acid-green italic">Bolsillo del Crew</span>
+            {{ t('landing.showcase.headingPart1') }} <br><span class="acid-green italic">{{
+              t('landing.showcase.headingHighlight')
+            }}</span>
           </h2>
         </div>
 
