@@ -1,13 +1,40 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCtaSource } from '@/composables/useCtaSource'
 import type { CtaSource } from '@/composables/useCtaSource'
+import { useBilling } from '@/composables/useBilling'
+import { formatMoney } from '@/utils/money'
 
 defineOptions({ name: 'LandingPricing' })
 
-const { t, tm } = useI18n()
+const { t, tm, locale } = useI18n()
 const { setCtaSource } = useCtaSource()
+const { listPlans } = useBilling()
+
+// Precio y moneda reales del catálogo (GET /api/subscriptions/plans/, público). Hasta que
+// llegue la respuesta (y en el HTML prerenderizado) se muestra el valor fijo de abajo.
+const livePrices = ref<Record<string, { price: string; currency: string }>>({})
+
+const formatPlanPrice = (price: string, currency: string): string => {
+  const value = Number(price)
+  const digits = Number.isInteger(value) ? 0 : 2
+  return formatMoney(value, currency, locale.value, digits)
+}
+
+onMounted(async () => {
+  try {
+    const response = await listPlans()
+    const items = Array.isArray(response) ? response : response.results
+    const prices: Record<string, { price: string; currency: string }> = {}
+    for (const plan of items) {
+      if (Number(plan.price) > 0) prices[plan.code] = { price: plan.price, currency: plan.currency }
+    }
+    livePrices.value = prices
+  } catch {
+    // Sin catálogo (API caída): se mantienen los precios fijos.
+  }
+})
 
 type PlanId = 'starter' | 'premium' | 'custom'
 
@@ -44,7 +71,12 @@ const plans = computed<Plan[]>(() =>
     ...base,
     // "Custom" has no fixed number — its price slot is display text, so unlike the
     // literal 179€/300€ amounts (currency, locale-independent) it must be translated.
-    price: base.id === 'custom' ? t('landing.pricing.plans.custom.priceLabel') : base.price,
+    price:
+      base.id === 'custom'
+        ? t('landing.pricing.plans.custom.priceLabel')
+        : livePrices.value[base.id]
+          ? formatPlanPrice(livePrices.value[base.id].price, livePrices.value[base.id].currency)
+          : base.price,
     // "/gira" is Spanish prose ("per tour"), not part of the currency amount — translate it.
     priceSuffix: base.id === 'custom' ? '' : t('landing.pricing.perTourSuffix'),
     tagline: t(`landing.pricing.plans.${base.id}.tagline`),

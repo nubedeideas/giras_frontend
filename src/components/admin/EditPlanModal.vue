@@ -19,6 +19,8 @@ const notificationLimit = ref(0)
 const maxShows = ref(0)
 const price = ref('')
 const currency = ref('EUR')
+// Monedas que admiten los procesadores (Viva solo EUR; Stripe EUR y USD).
+const CURRENCIES = ['EUR', 'USD'] as const
 const isActive = ref(true)
 const isDefault = ref(false)
 const displayOrder = ref(0)
@@ -163,10 +165,18 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
         </div>
         <div>
           <label :class="labelClass">{{ t('admin.planForm.currency') }}</label>
-          <input
+          <select
             v-model="currency"
             :class="inputClass"
           >
+            <option
+              v-for="c in CURRENCIES"
+              :key="c"
+              :value="c"
+            >
+              {{ c }}
+            </option>
+          </select>
         </div>
       </div>
       <div>

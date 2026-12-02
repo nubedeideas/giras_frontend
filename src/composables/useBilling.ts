@@ -60,7 +60,10 @@ export function useBilling() {
   }
 
   function listPlans(): Promise<Paginated<PublicPlan> | PublicPlan[]> {
-    return apiClient.get('/subscriptions/plans/', { fallback: 'Error al cargar los planes' })
+    return apiClient.get('/subscriptions/plans/', {
+      auth: false,
+      fallback: 'Error al cargar los planes',
+    })
   }
 
   return { myBilling, listPlans, paymentReturn }
