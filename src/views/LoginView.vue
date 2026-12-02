@@ -1,12 +1,32 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import { useCtaSource } from '@/composables/useCtaSource'
+import { PLAN_INTENT_NAMES, peekPlanIntent, type PlanIntentCode } from '@/utils/planIntent'
 import logoIcon from '@/assets/logo-icon.svg'
 import '@/assets/landing.css'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+const { setCtaSource } = useCtaSource()
+
+// ─── Intención de plan (F7) ───────────────────────────────────────────────────
+
+// Se lee al montar (localStorage solo existe en cliente; el prerender no lo toca).
+const intent = ref<PlanIntentCode | null>(null)
+onMounted(() => {
+  intent.value = peekPlanIntent()
+})
+
+/** Gate de acceso con intención: se ofrece el formulario de la landing con la fuente del plan. */
+const showRequestAccess = computed(
+  () => intent.value !== null && auth.errorCode === 'access_pending' && !auth.loading
+)
+
+function goToLeadForm() {
+  if (intent.value) setCtaSource(`pricing_${intent.value}`)
+}
 
 // ─── Magic Link ───────────────────────────────────────────────────────────────
 
@@ -34,6 +54,7 @@ function resetMagicLink() {
 
 function doGoogleLogin() {
   auth.error = null
+  auth.errorCode = null
   auth.startGoogleLogin()
 }
 </script>
@@ -82,6 +103,15 @@ function doGoogleLogin() {
           {{ t('loginTagline') }}
         </p>
       </div>
+
+      <!-- Plan elegido en la landing -->
+      <p
+        v-if="intent"
+        class="mb-4 border border-acid-green/30 bg-acid-green/5 px-4 py-3 text-left text-[12px] leading-relaxed text-white/80"
+        data-test="plan-intent-notice"
+      >
+        {{ t('auth.login.planIntent', { plan: PLAN_INTENT_NAMES[intent] }) }}
+      </p>
 
       <!-- Google OAuth -->
       <button
@@ -216,6 +246,16 @@ function doGoogleLogin() {
           {{ magicError }}
         </p>
       </div>
+
+      <RouterLink
+        v-if="showRequestAccess"
+        :to="{ path: '/', hash: '#cta' }"
+        class="mt-4 inline-flex min-h-[44px] items-center text-[12px] font-bold text-acid-green underline underline-offset-4 hover:text-white transition-colors"
+        data-test="request-access"
+        @click="goToLeadForm"
+      >
+        {{ t('auth.login.requestAccess') }}
+      </RouterLink>
 
       <!-- Lang toggle -->
       <div class="flex justify-center mt-6">

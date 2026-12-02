@@ -8,6 +8,8 @@ export default {
   auth: {
     login: {
       back: 'Inicio',
+      planIntent: 'Inicia sesión o crea tu cuenta para contratar {plan}. Después eliges la gira.',
+      requestAccess: '¿Aún no tienes acceso? Déjanos tus datos y te lo damos',
       emailRequired: 'Introduce tu email',
       sentTitle: 'Revisa tu email',
       sentTo: 'Te hemos enviado un enlace a',
@@ -1297,6 +1299,7 @@ export default {
         'Todos los planes incluyen importación del itinerario, envío por WhatsApp Business API, day sheet y el motor de notificaciones.',
       featuredBadge: 'Más elegido',
       perTourSuffix: '/gira',
+      perYearSuffix: '/año',
       plans: {
         starter: {
           tagline: 'Para artistas y promotores que arrancan su primera gira',
@@ -1329,6 +1332,7 @@ export default {
         },
         custom: {
           priceLabel: 'A Medida',
+          ctaHire: 'Contratar Custom',
           tagline: 'Para agencias con varias giras en simultáneo',
           limit: 'Más de 20 shows por gira',
           notifications: 'Volumen de notificaciones a medida',
@@ -3145,6 +3149,9 @@ export default {
     },
     choose: {
       title: 'Elegir plan',
+      tourLabel: 'Gira',
+      preselected: 'Elegido en la web',
+      continueWith: 'Continuar con {plan}',
       loadError: 'Error al cargar los planes',
       changeError: 'Error al cambiar el plan',
       alreadyActive: 'Ya tenías este plan activo.',

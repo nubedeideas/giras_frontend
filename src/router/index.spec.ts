@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes, setupRouterGuards } from './index'
+import { peekPlanIntent } from '@/utils/planIntent'
 
 const fetchMe = vi.hoisted(() => vi.fn())
 const useAuthStore = vi.hoisted(() =>
@@ -198,6 +199,77 @@ describe('rutas del day sheet', () => {
       const route = routes.find((r) => r.name === name)
       const loaded = await (route!.component as () => Promise<{ default: unknown }>)()
       expect(loaded.default).toBe(view.default)
+    }
+  })
+})
+
+describe('intención de plan desde la landing (F7)', () => {
+  function withAuth(state: { isLoggedIn: boolean; isDemoMode?: boolean }) {
+    const original = useAuthStore.getMockImplementation()!
+    useAuthStore.mockImplementation(() => ({
+      accessToken: 'access',
+      user: state.isLoggedIn ? ({ email: 'me@x.es' } as never) : null,
+      isDemoMode: state.isDemoMode ?? false,
+      isLoggedIn: state.isLoggedIn,
+      fetchMe,
+    }))
+    return () => useAuthStore.mockImplementation(original)
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('sin sesión: guarda el plan y deja /login sin query', async () => {
+    const restore = withAuth({ isLoggedIn: false })
+    try {
+      const router = makeRouter()
+      await router.push('/login?plan=premium')
+      expect(router.currentRoute.value.fullPath).toBe('/login')
+      expect(peekPlanIntent()).toBe('premium')
+      const views = window.dataLayer.filter((e) => (e as { event?: string }).event === 'page_view')
+      expect(JSON.stringify(views)).not.toContain('plan=')
+    } finally {
+      restore()
+    }
+  })
+
+  it('con sesión: guarda el plan y va a /home', async () => {
+    const restore = withAuth({ isLoggedIn: true })
+    try {
+      const router = makeRouter()
+      await router.push('/login?plan=starter')
+      expect(router.currentRoute.value.fullPath).toBe('/home')
+      expect(peekPlanIntent()).toBe('starter')
+    } finally {
+      restore()
+    }
+  })
+
+  it.each(['/login?plan=foo', '/login?plan=free', '/login?plan=a&plan=b', '/login?plan='])(
+    '%s no guarda nada y limpia la URL',
+    async (path) => {
+      const restore = withAuth({ isLoggedIn: false })
+      try {
+        const router = makeRouter()
+        await router.push(path)
+        expect(router.currentRoute.value.fullPath).toBe('/login')
+        expect(peekPlanIntent()).toBeNull()
+      } finally {
+        restore()
+      }
+    }
+  )
+
+  it('en modo demo no guarda la intención', async () => {
+    const restore = withAuth({ isLoggedIn: true, isDemoMode: true })
+    try {
+      const router = makeRouter()
+      await router.push('/login?plan=premium')
+      expect(router.currentRoute.value.fullPath).toBe('/home')
+      expect(peekPlanIntent()).toBeNull()
+    } finally {
+      restore()
     }
   })
 })

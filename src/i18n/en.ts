@@ -8,6 +8,8 @@ export default {
   auth: {
     login: {
       back: 'Home',
+      planIntent: "Sign in or create your account to get {plan}. You'll choose the tour next.",
+      requestAccess: "No access yet? Leave us your details and we'll set you up",
       emailRequired: 'Enter your email',
       sentTitle: 'Check your email',
       sentTo: 'We sent a sign-in link to',
@@ -1287,6 +1289,7 @@ export default {
         'Every plan includes itinerary import, WhatsApp Business API delivery, the day sheet and the notification engine.',
       featuredBadge: 'Most Popular',
       perTourSuffix: '/tour',
+      perYearSuffix: '/year',
       plans: {
         starter: {
           tagline: 'For artists and promoters starting their first tour',
@@ -1319,6 +1322,7 @@ export default {
         },
         custom: {
           priceLabel: 'Custom Pricing',
+          ctaHire: 'Get Custom',
           tagline: 'For agencies running several tours at once',
           limit: 'More than 20 shows per tour',
           notifications: 'Custom notification volume',
@@ -3123,6 +3127,9 @@ export default {
     },
     choose: {
       title: 'Choose a plan',
+      tourLabel: 'Tour',
+      preselected: 'Chosen on the website',
+      continueWith: 'Continue with {plan}',
       loadError: 'Error loading the plans',
       changeError: 'Error changing the plan',
       alreadyActive: 'You already had this plan active.',

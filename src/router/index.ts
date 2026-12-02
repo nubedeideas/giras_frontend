@@ -1,5 +1,6 @@
 import type { RouteRecordRaw, Router } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { parsePlanIntent, savePlanIntent } from '@/utils/planIntent'
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -148,6 +149,17 @@ export function setupRouterGuards(router: Router) {
       await auth.fetchMe()
     }
 
+    // F7: intención de plan desde la landing (`/login?plan=premium`). Se guarda (si el código es
+    // válido) y la URL queda siempre sin query, para que «atrás» o recargar no la vuelvan a guardar.
+    if (to.name === 'login' && 'plan' in to.query) {
+      const code = auth.isDemoMode ? null : parsePlanIntent(to.query.plan)
+      if (code) savePlanIntent(code)
+      return auth.isLoggedIn ? '/home' : { path: '/login', replace: true }
+    }
+
+    // Sin sesión se va a /login sin query: el enlace del aviso de pago al Super Admin
+    // (`/admin?tab=payments&search=…`) pierde la búsqueda. Comportamiento previo a F7 (no hay
+    // `redirect` tras login); se deja para una fase posterior.
     if (to.meta.requiresAuth && !auth.isLoggedIn) return '/login'
     if (to.meta.requiresSuperuser && !auth.user?.is_superuser) return '/home'
     if ((to.name === 'login' || to.name === 'landing') && auth.isLoggedIn) return '/home'

@@ -5,6 +5,7 @@ import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { codedError } from '@/test/paymentProviders'
 import type { AdminPaymentListItem } from '@/composables/useAdminPayments'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import PaymentsTab from './PaymentsTab.vue'
 import PaymentCard from './PaymentCard.vue'
 import RefundPaymentModal from './RefundPaymentModal.vue'
@@ -60,6 +61,45 @@ describe('PaymentsTab', () => {
     expect(String(fn.mock.calls[fn.mock.calls.length - 1][0])).toBe(
       'http://api.test/api/admin/payments/?page_size=20&provider=viva_wallet&is_test=true'
     )
+  })
+})
+
+describe('PaymentsTab: ?search= desde el aviso de pago (F7)', () => {
+  async function mountAt(path: string) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/admin', component: { template: '<div />' } }],
+    })
+    await router.push(path)
+    await router.isReady()
+    return mount(PaymentsTab, { global: { plugins: [i18n, router] } })
+  }
+
+  it('inicializa el filtro y la primera carga lo envía', async () => {
+    const fn = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ count: 0, next: null, previous: null, results: [] })
+    )
+    vi.stubGlobal('fetch', fn)
+    const w = await mountAt('/admin?tab=payments&search=tm%2Bx%40giras.pro')
+    await flushPromises()
+    expect(fn).toHaveBeenCalledTimes(1)
+    const url = new URL(String(fn.mock.calls[0][0]))
+    expect(url.searchParams.get('search')).toBe('tm+x@giras.pro')
+    expect((w.get('input').element as HTMLInputElement).value).toBe('tm+x@giras.pro')
+  })
+
+  it('recorta a 200 caracteres e ignora un search repetido (array)', async () => {
+    const fn = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ count: 0, next: null, previous: null, results: [] })
+    )
+    vi.stubGlobal('fetch', fn)
+    await mountAt(`/admin?search=${'a'.repeat(250)}`)
+    await flushPromises()
+    expect(new URL(String(fn.mock.calls[0][0])).searchParams.get('search')).toHaveLength(200)
+    fn.mockClear()
+    await mountAt('/admin?search=a&search=b')
+    await flushPromises()
+    expect(new URL(String(fn.mock.calls[0][0])).searchParams.get('search')).toBeNull()
   })
 })
 

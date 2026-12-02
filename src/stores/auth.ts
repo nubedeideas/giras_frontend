@@ -5,6 +5,7 @@ import { redirectTo } from '@/utils/navigation'
 import { oauthRedirectUri, randomLoginState, savePending } from '@/utils/googleOAuth'
 import { useGoogleStore } from '@/stores/google'
 import { useInboxStore } from '@/stores/inbox'
+import { clearPlanIntent } from '@/utils/planIntent'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -36,8 +37,18 @@ interface LoginResponse {
 
 // ─── Errores de login (texto traducido, nunca el código crudo del backend) ─────
 
+/** Código de error de login que la UI necesita distinguir (además del texto traducido). */
+export type AuthErrorCode = 'access_pending'
+
 /** Error ya traducido; el resto (red, JSON roto) cae al genérico de cada acción. */
-class AuthMessageError extends Error {}
+class AuthMessageError extends Error {
+  constructor(
+    message: string,
+    readonly code: AuthErrorCode | null = null
+  ) {
+    super(message)
+  }
+}
 
 /**
  * Mensaje del fallo de un endpoint de login. `access_pending` (gate de acceso, 403) tiene texto
@@ -45,8 +56,13 @@ class AuthMessageError extends Error {}
  * acción para que la pantalla salga entera en el idioma elegido.
  */
 function authFailure(data: { error?: unknown } | null, fallbackKey: string): AuthMessageError {
-  const key = data?.error === 'access_pending' ? 'auth.errors.accessPending' : fallbackKey
-  return new AuthMessageError(i18n.global.t(key))
+  const pending = data?.error === 'access_pending'
+  const key = pending ? 'auth.errors.accessPending' : fallbackKey
+  return new AuthMessageError(i18n.global.t(key), pending ? 'access_pending' : null)
+}
+
+function authErrorCode(e: unknown): AuthErrorCode | null {
+  return e instanceof AuthMessageError ? e.code : null
 }
 
 function authErrorMessage(e: unknown, fallbackKey: string): string {
@@ -68,6 +84,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = ref(!!localStorage.getItem(TOKEN_KEY))
   const loading = ref(false)
   const error = ref<string | null>(null)
+  /** Código del último fallo de login (`access_pending` → la pantalla ofrece el formulario). */
+  const errorCode = ref<AuthErrorCode | null>(null)
   const isDemoMode = ref(false)
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -98,6 +116,8 @@ export const useAuthStore = defineStore('auth', () => {
     isDemoMode.value = false
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(REFRESH_KEY)
+    // La intención de plan (F7) es de quien la eligió: no puede heredarla otra sesión.
+    clearPlanIntent()
   }
 
   function applyLoginResponse(data: LoginResponse) {
@@ -168,6 +188,7 @@ export const useAuthStore = defineStore('auth', () => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
     if (!clientId) {
       error.value = i18n.global.t('auth.errors.googleNotConfigured')
+      errorCode.value = null
       return
     }
     const state = randomLoginState()
@@ -186,6 +207,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loginWithGoogle(code: string, redirectUri: string): Promise<void> {
     loading.value = true
     error.value = null
+    errorCode.value = null
     try {
       const res = await fetch(`${API_BASE}/auth/google/`, {
         method: 'POST',
@@ -198,6 +220,7 @@ export const useAuthStore = defineStore('auth', () => {
       trackLogin('google', (data as LoginResponse).user.uuid)
     } catch (e) {
       error.value = authErrorMessage(e, 'auth.errors.unknown')
+      errorCode.value = authErrorCode(e)
       throw e
     } finally {
       loading.value = false
@@ -209,6 +232,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function requestMagicLink(email: string): Promise<void> {
     loading.value = true
     error.value = null
+    errorCode.value = null
     try {
       const res = await fetch(`${API_BASE}/auth/magic-link/request/`, {
         method: 'POST',
@@ -230,6 +254,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
     } catch (e) {
       error.value = authErrorMessage(e, 'auth.errors.unknown')
+      errorCode.value = authErrorCode(e)
       throw e
     } finally {
       loading.value = false
@@ -239,6 +264,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function verifyMagicLink(token: string): Promise<void> {
     loading.value = true
     error.value = null
+    errorCode.value = null
     try {
       const res = await fetch(`${API_BASE}/auth/magic-link/verify/`, {
         method: 'POST',
@@ -251,6 +277,7 @@ export const useAuthStore = defineStore('auth', () => {
       trackLogin('magic_link', (data as LoginResponse).user.uuid)
     } catch (e) {
       error.value = authErrorMessage(e, 'auth.errors.unknown')
+      errorCode.value = authErrorCode(e)
       throw e
     } finally {
       loading.value = false
@@ -325,6 +352,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoggedIn,
     loading,
     error,
+    errorCode,
     accessToken,
     isDemoMode,
     startGoogleLogin,

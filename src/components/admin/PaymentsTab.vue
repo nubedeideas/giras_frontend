@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   useAdminPayments,
   type AdminPaymentListItem,
@@ -19,7 +20,10 @@ const next = ref<string | null>(null)
 const previous = ref<string | null>(null)
 const loading = ref(false)
 const loadError = ref('')
-const search = ref('')
+// `?search=` (enlace del aviso de pago al Super Admin, F7): abre Pagos filtrado por el email.
+const route = useRoute()
+const querySearch = route?.query.search
+const search = ref(typeof querySearch === 'string' ? querySearch.trim().slice(0, 200) : '')
 const status = ref('')
 const currency = ref('')
 const provider = ref<PaymentProviderCode | ''>('')

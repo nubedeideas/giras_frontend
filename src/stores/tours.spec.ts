@@ -230,6 +230,26 @@ describe('tours store: settings y ciudades (spec artista y editar gira)', () => 
     expect(store.tours[0].base_city).toBeNull()
   })
 
+  it('createTour: la gira creada es del usuario aunque la respuesta no traiga owner_email (F7)', async () => {
+    const created = { ...listItem('T1') } as Record<string, unknown>
+    delete created.owner_email
+    delete created.current_user_is_admin
+    mockFetch(jsonResponse(created))
+    const { useAuthStore } = await import('@/stores/auth')
+    useAuthStore().user = { email: 'creador@x.es' } as never
+    const store = useToursStore()
+    store.tours = []
+    const tour = await store.createTour({
+      name: 'T1',
+      artist_name: 'A',
+      start_date: '2026-11-01',
+      end_date: '2026-12-01',
+    })
+    expect(tour.current_user_is_admin).toBe(true)
+    expect(tour.owner_email).toBe('creador@x.es')
+    expect(store.tours[0].current_user_is_admin).toBe(true)
+  })
+
   it('applyTourResponse sustituye la gira del store', async () => {
     mockFetch(page([listItem('T1')]))
     const store = useToursStore()

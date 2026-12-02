@@ -203,3 +203,173 @@ describe('ChoosePlanModal', () => {
     })
   })
 })
+
+describe('ChoosePlanModal: preselección y selector de gira (F7)', () => {
+  const STARTER = { ...PLAN, uuid: 's', code: 'starter', name: 'Starter', price: '179.00' }
+  const PREMIUM = { ...PLAN, uuid: 'p', code: 'premium', name: 'Premium', price: '350.00' }
+  const CUSTOM0 = { ...PLAN, uuid: 'c', code: 'custom', name: 'Custom', price: '0.00' }
+
+  function usageOf(plan: string, isActive = true) {
+    return { plan_code: plan, plan_name: plan, is_active: isActive }
+  }
+
+  /** Mock por URL: catálogo, usage por gira y change-plan. */
+  function stubApi(usageByTour: Record<string, unknown>, plans: unknown[] = [STARTER, PREMIUM]) {
+    const fn = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input)
+      if (url.includes('change-plan')) return jsonResponse({ status: 'success', subscription: {} })
+      const m = url.match(/tours\/([^/]+)\/subscription\/usage/)
+      if (m) return jsonResponse(usageByTour[m[1]] ?? usageOf('free'))
+      return jsonResponse(plans)
+    })
+    vi.stubGlobal('fetch', fn)
+    return fn
+  }
+
+  const calls = (fn: ReturnType<typeof stubApi>, part: string) =>
+    fn.mock.calls.filter((c) => String(c[0]).includes(part))
+
+  function mountF7(props: Record<string, unknown>) {
+    return mount(ChoosePlanModal, {
+      props: { show: true, tourUuid: 'T1', ...props },
+      global: { plugins: [i18n] },
+    })
+  }
+
+  it('resalta el plan, insignia y «Continuar con Premium»; change-plan solo al pulsar', async () => {
+    const fn = stubApi({ T1: usageOf('free') })
+    const w = mountF7({ preselectedPlanCode: 'premium' })
+    await flushPromises()
+    expect(calls(fn, '/tours/T1/subscription/usage/')).toHaveLength(1)
+    expect(calls(fn, 'change-plan')).toHaveLength(0)
+    const card = w.get('[data-test="plan-card-premium"]')
+    expect(card.classes()).toContain('border-line-acid')
+    expect(card.get('[data-test="plan-preselected-badge"]').text()).toBe('Elegido en la web')
+    expect(w.get('[data-test="plan-card-starter"]').classes()).toContain('border-line')
+    const btn = w.get('[data-test="plan-continue"]')
+    expect(btn.text()).toBe('Continuar con Premium')
+    await btn.trigger('click')
+    await flushPromises()
+    const change = calls(fn, 'change-plan')
+    expect(change).toHaveLength(1)
+    expect(String(change[0][0])).toContain('/tours/T1/subscription/change-plan/')
+    expect(JSON.parse(String(change[0][1]?.body))).toEqual({ plan_code: 'premium' })
+  })
+
+  it('preselección igual al plan actual y activo: «Plan actual» y sin botón', async () => {
+    stubApi({ T1: usageOf('premium') })
+    const w = mountF7({ preselectedPlanCode: 'premium' })
+    await flushPromises()
+    expect(w.find('[data-test="plan-continue"]').exists()).toBe(false)
+    expect(w.get('[data-test="plan-card-premium"] [data-test="plan-current-badge"]').text()).toBe(
+      'Plan actual'
+    )
+  })
+
+  it('mismo plan pero pendiente de pago: ofrece continuar', async () => {
+    stubApi({ T1: usageOf('premium', false) })
+    const w = mountF7({ preselectedPlanCode: 'premium' })
+    await flushPromises()
+    expect(w.find('[data-test="plan-continue"]').exists()).toBe(true)
+  })
+
+  it('custom con precio 0: sin preselección', async () => {
+    stubApi({ T1: usageOf('free') }, [STARTER, PREMIUM, CUSTOM0])
+    const w = mountF7({ preselectedPlanCode: 'custom' })
+    await flushPromises()
+    expect(w.find('[data-test="plan-continue"]').exists()).toBe(false)
+    expect(w.find('[data-test="plan-preselected-badge"]').exists()).toBe(false)
+  })
+
+  it('plan que no está en el catálogo: sin preselección y sin error', async () => {
+    stubApi({ T1: usageOf('free') }, [STARTER])
+    const w = mountF7({ preselectedPlanCode: 'premium' })
+    await flushPromises()
+    expect(w.find('[data-test="plan-continue"]').exists()).toBe(false)
+    expect(w.text()).toContain('Starter')
+  })
+
+  it('selector de gira: cambia el uuid de change-plan y vuelve a pedir usage', async () => {
+    const fn = stubApi({ T1: usageOf('free'), T2: usageOf('starter') })
+    const w = mountF7({
+      preselectedPlanCode: 'premium',
+      tourOptions: [
+        { uuid: 'T1', name: 'Gira uno' },
+        { uuid: 'T2', name: 'Gira dos' },
+      ],
+    })
+    await flushPromises()
+    const select = w.get('[data-test="choose-plan-tour"]')
+    expect(w.text()).toContain('Gira')
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['Gira uno', 'Gira dos'])
+    await select.setValue('T2')
+    await flushPromises()
+    expect(calls(fn, '/tours/T2/subscription/usage/')).toHaveLength(1)
+    expect(w.find('[data-test="plan-card-starter"] [data-test="plan-current-badge"]').exists()).toBe(
+      true
+    )
+    await w.get('[data-test="plan-continue"]').trigger('click')
+    await flushPromises()
+    expect(String(calls(fn, 'change-plan')[0][0])).toContain('/tours/T2/subscription/change-plan/')
+  })
+
+  it('respuesta de usage obsoleta no pinta la gira anterior', async () => {
+    let releaseT1: (r: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input)
+        if (url.includes('/tours/T1/')) return new Promise<Response>((r) => (releaseT1 = r))
+        if (url.includes('/tours/T2/')) return jsonResponse(usageOf('starter'))
+        return jsonResponse([STARTER, PREMIUM])
+      })
+    )
+    const w = mountF7({
+      tourOptions: [
+        { uuid: 'T1', name: 'Uno' },
+        { uuid: 'T2', name: 'Dos' },
+      ],
+    })
+    await flushPromises()
+    // T1 sigue cargando: el selector sigue visible y el spinner sale debajo, sin catálogo.
+    expect(w.find('[data-test="choose-plan-usage-loading"]').exists()).toBe(true)
+    expect(w.find('[data-test="plan-card-starter"]').exists()).toBe(false)
+    await w.get('[data-test="choose-plan-tour"]').setValue('T2')
+    await flushPromises()
+    releaseT1(jsonResponse(usageOf('premium')))
+    await flushPromises()
+    expect(w.find('[data-test="plan-card-starter"] [data-test="plan-current-badge"]').exists()).toBe(
+      true
+    )
+    expect(w.find('[data-test="plan-card-premium"] [data-test="plan-current-badge"]').exists()).toBe(
+      false
+    )
+  })
+
+  it('sin tourOptions no hay selector; con currentPlanCode (SubscriptionManager) no pide usage', async () => {
+    const fn = stubApi({})
+    const w = mountF7({ currentPlanCode: 'starter' })
+    await flushPromises()
+    expect(w.find('[data-test="choose-plan-tour"]').exists()).toBe(false)
+    expect(calls(fn, 'usage')).toHaveLength(0)
+    expect(w.find('[data-test="plan-continue"]').exists()).toBe(false)
+    expect(w.find('[data-test="plan-card-starter"] [data-test="plan-current-badge"]').exists()).toBe(
+      true
+    )
+  })
+
+  it('error de usage: sin plan actual, el catálogo funciona', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) =>
+        String(input).includes('usage')
+          ? jsonResponse({ detail: 'x' }, 500)
+          : jsonResponse([STARTER, PREMIUM])
+      )
+    )
+    const w = mountF7({ preselectedPlanCode: 'starter' })
+    await flushPromises()
+    expect(w.find('[data-test="plan-current-badge"]').exists()).toBe(false)
+    expect(w.get('[data-test="plan-continue"]').text()).toBe('Continuar con Starter')
+  })
+})

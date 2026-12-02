@@ -53,6 +53,8 @@ type PlanBase = {
 }
 
 type Plan = PlanBase & {
+  /** Starter/Premium siempre; Custom solo con precio en el catálogo. Si no, formulario (#cta). */
+  hireable: boolean
   tagline: string
   limit: string
   notifications: string
@@ -66,26 +68,36 @@ const planBases: PlanBase[] = [
   { id: 'custom', name: 'Custom', price: '', priceSuffix: '' },
 ]
 
+function planPrice(base: PlanBase): string {
+  const live = livePrices.value[base.id]
+  if (live) return formatPlanPrice(live.price, live.currency)
+  // "Custom" sin precio de catálogo: su hueco de precio es texto («A Medida»), así que a
+  // diferencia de los importes fijos 179€/300€ se traduce.
+  return base.id === 'custom' ? t('landing.pricing.plans.custom.priceLabel') : base.price
+}
+
+function planSuffix(base: PlanBase): string {
+  // "/gira" y "/año" son prosa, no parte del importe: se traducen. Custom es anual.
+  if (base.id !== 'custom') return t('landing.pricing.perTourSuffix')
+  return livePrices.value.custom ? t('landing.pricing.perYearSuffix') : ''
+}
+
 const plans = computed<Plan[]>(() =>
   planBases.map((base) => ({
     ...base,
-    // "Custom" has no fixed number — its price slot is display text, so unlike the
-    // literal 179€/300€ amounts (currency, locale-independent) it must be translated.
-    price:
-      base.id === 'custom'
-        ? t('landing.pricing.plans.custom.priceLabel')
-        : livePrices.value[base.id]
-          ? formatPlanPrice(livePrices.value[base.id].price, livePrices.value[base.id].currency)
-          : base.price,
-    // "/gira" is Spanish prose ("per tour"), not part of the currency amount — translate it.
-    priceSuffix: base.id === 'custom' ? '' : t('landing.pricing.perTourSuffix'),
+    hireable: base.id !== 'custom' || Boolean(livePrices.value.custom),
+    price: planPrice(base),
+    priceSuffix: planSuffix(base),
     tagline: t(`landing.pricing.plans.${base.id}.tagline`),
     limit: t(`landing.pricing.plans.${base.id}.limit`),
     notifications: t(`landing.pricing.plans.${base.id}.notifications`),
     // tm() (not t()) is required here — t() only resolves compiled string leaves
     // and returns the key itself unresolved when it points at an array.
     features: tm(`landing.pricing.plans.${base.id}.features`) as unknown as string[],
-    cta: t(`landing.pricing.plans.${base.id}.cta`),
+    cta:
+      base.id === 'custom' && livePrices.value.custom
+        ? t('landing.pricing.plans.custom.ctaHire')
+        : t(`landing.pricing.plans.${base.id}.cta`),
   }))
 )
 </script>
@@ -179,8 +191,24 @@ const plans = computed<Plan[]>(() =>
             </li>
           </ul>
 
+          <!-- Contratar: al login con la intención de plan (F7); el guard la guarda y limpia la URL. -->
+          <RouterLink
+            v-if="plan.hireable"
+            :to="{ path: '/login', query: { plan: plan.id } }"
+            :class="[
+              'inline-flex w-full items-center justify-center px-6 py-4 text-xs font-bold uppercase tracking-tighter transition-all duration-200 hover:scale-105',
+              plan.featured
+                ? 'bg-acid-green text-black shadow-hard'
+                : 'border border-white/20 text-white hover:border-acid-green hover:text-acid-green',
+            ]"
+            :data-test="`pricing-cta-${plan.id}`"
+          >
+            {{ plan.cta }}
+          </RouterLink>
           <a
+            v-else
             href="#cta"
+            :data-test="`pricing-cta-${plan.id}`"
             :class="[
               'inline-flex w-full items-center justify-center px-6 py-4 text-xs font-bold uppercase tracking-tighter transition-all duration-200 hover:scale-105',
               plan.featured

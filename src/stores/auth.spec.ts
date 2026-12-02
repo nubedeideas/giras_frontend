@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { PENDING_KEY } from '@/utils/googleOAuth'
+import { peekPlanIntent, savePlanIntent } from '@/utils/planIntent'
 import { useAuthStore } from './auth'
 import { useGoogleStore } from './google'
 
@@ -80,5 +81,42 @@ describe('startGoogleLogin', () => {
     const s1 = new URL(redirectTo.mock.calls[0][0] as string).searchParams.get('state')
     const s2 = new URL(redirectTo.mock.calls[1][0] as string).searchParams.get('state')
     expect(s1).not.toBe(s2)
+  })
+})
+
+describe('intención de plan y errorCode (F7)', () => {
+  it('logout borra la intención de plan', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    savePlanIntent('premium')
+    const auth = useAuthStore()
+    auth.accessToken = 'a'
+    await auth.logout()
+    expect(peekPlanIntent()).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('access_pending fija errorCode; el siguiente intento lo limpia', async () => {
+    const responses = [
+      new Response(JSON.stringify({ error: 'access_pending' }), { status: 403 }),
+      new Response(JSON.stringify({ message: 'ok' }), { status: 200 }),
+    ]
+    vi.stubGlobal('fetch', vi.fn(async () => responses.shift()!))
+    const auth = useAuthStore()
+    await expect(auth.requestMagicLink('x@y.z')).rejects.toThrow()
+    expect(auth.errorCode).toBe('access_pending')
+    await auth.requestMagicLink('x@y.z')
+    expect(auth.errorCode).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('otro error deja errorCode a null', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'x' }), { status: 400 }))
+    )
+    const auth = useAuthStore()
+    await expect(auth.verifyMagicLink('t')).rejects.toThrow()
+    expect(auth.errorCode).toBeNull()
+    vi.unstubAllGlobals()
   })
 })

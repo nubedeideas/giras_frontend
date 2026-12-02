@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { RouterLinkStub, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { jsonResponse, mockFetch } from '@/test/http'
+import { useCtaSource } from '@/composables/useCtaSource'
+import { savePlanIntent } from '@/utils/planIntent'
 import LoginView from './LoginView.vue'
 
 beforeEach(() => {
@@ -17,7 +19,7 @@ afterEach(() => {
 })
 
 function mountLogin() {
-  return mount(LoginView, { global: { plugins: [i18n] } })
+  return mount(LoginView, { global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } } })
 }
 
 describe('LoginView', () => {
@@ -100,5 +102,56 @@ describe('LoginView', () => {
     await w.get('input[type="email"]').trigger('keydown.enter')
     await flushPromises()
     expect(w.text()).toContain('Too many attempts')
+  })
+})
+
+describe('LoginView: intención de plan (F7)', () => {
+  const PENDING = () => jsonResponse(
+    { error: 'access_pending', message: 'Tu acceso está pendiente', email: 'x@y.z' },
+    403
+  )
+
+  async function requestLink(w: ReturnType<typeof mountLogin>) {
+    await w.get('input[type="email"]').setValue('x@y.z')
+    await w.get('input[type="email"]').trigger('keydown.enter')
+    await flushPromises()
+  }
+
+  it('con intención: aviso del plan y, con access_pending, «Déjanos tus datos» al formulario', async () => {
+    i18n.global.locale.value = 'es'
+    useCtaSource().lastSource.value = null
+    savePlanIntent('premium')
+    mockFetch(PENDING())
+    const w = mountLogin()
+    await flushPromises()
+    expect(w.get('[data-test="plan-intent-notice"]').text()).toBe(
+      'Inicia sesión o crea tu cuenta para contratar Premium. Después eliges la gira.'
+    )
+    expect(w.find('[data-test="request-access"]').exists()).toBe(false)
+    await requestLink(w)
+    const link = w.getComponent(RouterLinkStub)
+    expect(link.props('to')).toEqual({ path: '/', hash: '#cta' })
+    expect(link.text()).toBe('¿Aún no tienes acceso? Déjanos tus datos y te lo damos')
+    await link.trigger('click')
+    expect(useCtaSource().lastSource.value).toBe('pricing_premium')
+  })
+
+  it('sin intención: ni aviso ni enlace, aunque el acceso esté pendiente', async () => {
+    mockFetch(PENDING())
+    const w = mountLogin()
+    await flushPromises()
+    expect(w.find('[data-test="plan-intent-notice"]').exists()).toBe(false)
+    await requestLink(w)
+    expect(w.text()).toContain('pendiente de aprobación')
+    expect(w.find('[data-test="request-access"]').exists()).toBe(false)
+  })
+
+  it('con intención y otro error (no access_pending): sin enlace', async () => {
+    savePlanIntent('starter')
+    mockFetch(jsonResponse({ error: 'boom' }, 500))
+    const w = mountLogin()
+    await flushPromises()
+    await requestLink(w)
+    expect(w.find('[data-test="request-access"]').exists()).toBe(false)
   })
 })

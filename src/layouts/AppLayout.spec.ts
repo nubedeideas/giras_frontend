@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { stubMatchMedia } from '@/test/reminders'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore } from '@/stores/auth'
 import { useUIState } from '@/composables/useUIState'
 import { RESUME_KEY } from '@/utils/googleOAuth'
+import { peekPlanIntent, savePlanIntent } from '@/utils/planIntent'
 import AppLayout from './AppLayout.vue'
+
+enableAutoUnmount(afterEach)
 
 vi.mock('@/composables/usePageMeta', () => ({ useNoIndex: () => {} }))
 vi.mock('@/composables/useInboxPolling', () => ({ useInboxPolling: () => {} }))
@@ -41,7 +45,23 @@ const WizardStub = {
   template: '<div data-testid="wizard" />',
 }
 
-async function mountLayout() {
+const ModalStub = {
+  name: 'ChoosePlanModal',
+  props: ['show', 'tourUuid', 'tourOptions', 'preselectedPlanCode'],
+  template: '<div data-test="choose-plan-modal" />',
+}
+
+const openForTour = vi.fn()
+const HostStub = {
+  name: 'PlanIntentHost',
+  props: ['toursLoaded', 'wizardVisible'],
+  setup(_: unknown, { expose }: { expose: (e: Record<string, unknown>) => void }) {
+    expose({ openForTour })
+  },
+  template: '<div data-testid="plan-intent-host" />',
+}
+
+async function mountLayout(opts: { realHost?: boolean } = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:p(.*)*', name: 'home', component: { template: '<div />' } }],
@@ -57,6 +77,7 @@ async function mountLayout() {
         DashboardHeader: true,
         SubscriptionUsageBanner: true,
         OnboardingWizard: WizardStub,
+        ...(opts.realHost ? { ChoosePlanModal: ModalStub } : { PlanIntentHost: HostStub }),
       },
     },
   })
@@ -137,5 +158,140 @@ describe('AppLayout: safe-area en iPhone', () => {
     )
     // Alto visible real (100dvh con 100vh de respaldo, utilidad de main.css)
     expect(w.get('div').classes()).toContain('h-viewport')
+  })
+})
+
+describe('AppLayout: intención de plan y asistente (F7)', () => {
+  function stubTours(results: unknown[]) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => jsonResponse({ count: results.length, next: null, previous: null, results }))
+    )
+  }
+
+  beforeEach(() => {
+    openForTour.mockReset()
+    // `dismissWizard` es de módulo: se deshace para que el asistente vuelva a salir.
+    const ui = useUIState()
+    ui.openWizard()
+    ui.closeWizard()
+  })
+
+  it('el host recibe giras cargadas y visibilidad del asistente', async () => {
+    stubTours([])
+    const w = await mountLayout()
+    const host = w.findComponent(HostStub)
+    expect(host.props('toursLoaded')).toBe(true)
+    expect(host.props('wizardVisible')).toBe(true)
+  })
+
+  it('descartar el asistente borra la intención', async () => {
+    stubTours([])
+    savePlanIntent('premium')
+    const w = await mountLayout()
+    w.findComponent(WizardStub).vm.$emit('close')
+    await flushPromises()
+    expect(peekPlanIntent()).toBeNull()
+    expect(openForTour).not.toHaveBeenCalled()
+  })
+
+  it('completar el asistente con gira llama a openForTour con su uuid', async () => {
+    stubTours([])
+    savePlanIntent('starter')
+    const w = await mountLayout()
+    // La gira se crea dentro del asistente: el store ya la tiene cuando emite `complete`.
+    const wizard = w.findComponent(WizardStub)
+    const store = useToursStore()
+    store.tours = [{ ...tour('NUEVA'), id: 777 } as never]
+    wizard.vm.$emit('complete', 777)
+    await flushPromises()
+    expect(openForTour).toHaveBeenCalledWith('NUEVA')
+    expect(store.activeTourId).toBe(777)
+  })
+
+  it('completar sin intención no abre nada', async () => {
+    stubTours([])
+    const w = await mountLayout()
+    const wizard = w.findComponent(WizardStub)
+    useToursStore().tours = [{ ...tour('NUEVA'), id: 778 } as never]
+    wizard.vm.$emit('complete', 778)
+    await flushPromises()
+    expect(openForTour).not.toHaveBeenCalled()
+  })
+})
+
+describe('AppLayout: 0 giras → asistente → gira creada → modal de planes (F7)', () => {
+  beforeEach(() => {
+    const ui = useUIState()
+    ui.openWizard()
+    ui.closeWizard()
+  })
+
+  /** GET /tours/ vacío; POST /tours/ como `TourCreateSerializer`: sin owner_email ni admin. */
+  function stubCreate() {
+    const created: Partial<ReturnType<typeof tour>> = tour('NUEVA')
+    delete created.owner_email
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (_input, init) =>
+        init?.method === 'POST'
+          ? jsonResponse(created)
+          : jsonResponse({ count: 0, next: null, previous: null, results: [] })
+      )
+    )
+  }
+
+  async function createInWizard() {
+    useAuthStore().user = { email: 'me@x.es' } as never
+    const created = await useToursStore().createTour({
+      name: 'Gira NUEVA',
+      artist_name: 'A',
+      start_date: '2026-12-01',
+      end_date: '2026-12-31',
+    })
+    await flushPromises()
+    return created
+  }
+
+  it('el asistente sigue abierto tras crear la gira y al completarlo abre el modal con el plan', async () => {
+    stubCreate()
+    savePlanIntent('premium')
+    const w = await mountLayout({ realHost: true })
+    expect(w.findComponent(WizardStub).exists()).toBe(true)
+    const created = await createInWizard()
+    // Ni se desmonta el asistente ni el host abre el modal por su cuenta.
+    expect(w.findComponent(WizardStub).exists()).toBe(true)
+    expect(w.findComponent(ModalStub).exists()).toBe(false)
+    expect(peekPlanIntent()).toBe('premium')
+
+    w.findComponent(WizardStub).vm.$emit('complete', created.id)
+    await flushPromises()
+    expect(w.findComponent(WizardStub).exists()).toBe(false)
+    const modal = w.getComponent(ModalStub)
+    expect(modal.props('tourUuid')).toBe('NUEVA')
+    expect(modal.props('preselectedPlanCode')).toBe('premium')
+    expect(peekPlanIntent()).toBeNull()
+  })
+
+  it('X del asistente con la gira ya creada: conserva la intención y abre el modal', async () => {
+    stubCreate()
+    savePlanIntent('starter')
+    const w = await mountLayout({ realHost: true })
+    await createInWizard()
+    w.findComponent(WizardStub).vm.$emit('close')
+    await flushPromises()
+    expect(w.findComponent(WizardStub).exists()).toBe(false)
+    expect(w.getComponent(ModalStub).props('preselectedPlanCode')).toBe('starter')
+    expect(peekPlanIntent()).toBeNull()
+  })
+
+  it('X del asistente sin gira: borra la intención y no abre nada', async () => {
+    stubCreate()
+    savePlanIntent('starter')
+    const w = await mountLayout({ realHost: true })
+    w.findComponent(WizardStub).vm.$emit('close')
+    await flushPromises()
+    expect(peekPlanIntent()).toBeNull()
+    expect(w.findComponent(ModalStub).exists()).toBe(false)
   })
 })

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref, computed } from 'vue'
+import { onMounted, ref, computed, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import MobileNav from '@/components/MobileNav.vue'
 import SubscriptionUsageBanner from '@/components/SubscriptionUsageBanner.vue'
 import DashboardHeader from '@/components/DashboardHeader.vue'
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard.vue'
+import PlanIntentHost from '@/components/billing/PlanIntentHost.vue'
 import { useToursStore } from '@/stores/tours'
 import { useAuthStore } from '@/stores/auth'
 import { useUIState } from '@/composables/useUIState'
@@ -13,6 +14,7 @@ import { useUIStore } from '@/stores/ui'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { useInboxPolling } from '@/composables/useInboxPolling'
 import { takeOnboardingResume } from '@/utils/googleOAuth'
+import { clearPlanIntent, peekPlanIntent } from '@/utils/planIntent'
 
 useNoIndex()
 const route = useRoute()
@@ -48,13 +50,30 @@ const autoShowWizard = computed(
 
 const showWizard = computed(() => autoShowWizard.value || wizardOpen.value)
 
+// El asistente que sale solo (0 giras) depende de `tours.length === 0`: al crear la gira en el
+// primer paso dejaría de cumplirse y se desmontaría a mitad. Se fija como abierto para que llegue
+// a `complete` (y desde ahí, con intención de plan, al modal de planes). Si ya está abierto (vuelta
+// del OAuth con su paso y gira), no se toca.
+watch(autoShowWizard, (show) => {
+  if (show && !wizardOpen.value) openWizard()
+})
+
+const planIntentHost = ref<InstanceType<typeof PlanIntentHost> | null>(null)
+
 function onOnboardingComplete(tourId: number | null) {
   closeWizard()
-  if (tourId !== null) toursStore.setActiveTour(tourId)
+  if (tourId === null) return
+  toursStore.setActiveTour(tourId)
+  // F7: plan elegido en la landing → «Elegir plan» para la gira recién creada.
+  const tour = toursStore.tours.find((t) => t.id === tourId)
+  if (tour && peekPlanIntent()) planIntentHost.value?.openForTour(tour.uuid)
 }
 
 function onWizardClose() {
   dismissWizard()
+  // Descartar sin gira: la intención de plan ya no tiene gira a la que ir. Con gira (X en Equipo
+  // o Agenda), se conserva y PlanIntentHost abre el modal al desaparecer el asistente.
+  if (toursStore.tours.length === 0) clearPlanIntent()
 }
 
 onMounted(async () => {
@@ -103,6 +122,12 @@ onMounted(async () => {
         :initial-tour-id="wizardResume?.tourId ?? null"
         @complete="onOnboardingComplete"
         @close="onWizardClose"
+      />
+
+      <PlanIntentHost
+        ref="planIntentHost"
+        :tours-loaded="toursLoaded"
+        :wizard-visible="showWizard"
       />
     </div>
   </div>

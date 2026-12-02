@@ -168,7 +168,14 @@ export const useToursStore = defineStore('tours', () => {
       ...payload,
       settings: { ...(payload.settings ?? {}), color },
     })
-    const tour = toTour(full)
+    // `TourCreateSerializer` no devuelve `owner_email` ni `current_user_is_admin`, pero el
+    // backend hace propietario (y admin) al creador: sin esto la gira nueva no sería elegible
+    // para el modal de planes (F7) ni para nada que mire esos campos.
+    const tour: Tour = {
+      ...toTour(full),
+      current_user_is_admin: true,
+      owner_email: full.owner_email || auth.user?.email || '',
+    }
     tours.value.push(tour)
     return tour
   }
