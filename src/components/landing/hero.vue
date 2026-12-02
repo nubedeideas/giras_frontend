@@ -62,8 +62,8 @@ onUnmounted(() => {
           {{ t('landing.hero.headlineLine2') }}
         </h1>
         <p class="max-w-lg text-white/60 text-sm md:text-base leading-relaxed">
-          <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            {{ t('landing.hero.subheadLine1') }}
+          {{ t('landing.hero.subheadLine1') }}
+          <span class="mt-1.5 flex flex-wrap items-center gap-1.5 sm:ml-1.5 sm:mt-0 sm:inline-flex">
             <span
               v-for="source in sources"
               :key="source.id"
@@ -136,7 +136,7 @@ onUnmounted(() => {
         <template v-else>
           <!-- no reveal-up here: this branch mounts async (after isMobile flips), missing the
                one-time IntersectionObserver pass in LandingView.vue and staying opacity:0 forever -->
-          <div class="relative mx-auto w-full max-w-[320px]">
+          <div class="relative mx-auto w-full max-w-[260px]">
             <div
               class="pointer-events-none absolute inset-x-[-10%] top-1/2 -z-10 aspect-square -translate-y-1/2 rounded-full bg-[rgba(192,255,0,0.32)] blur-[110px]"
               aria-hidden="true"
@@ -145,7 +145,7 @@ onUnmounted(() => {
               <WhatsappMockup />
             </div>
             <div
-              class="glass absolute left-1/2 top-1/2 z-20 w-[72%] max-w-[260px] -translate-x-1/4 border-white/20 p-3 shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
+              class="glass absolute left-1/2 top-[55%] z-20 w-[92%] max-w-[250px] -translate-x-[42%] border-white/20 p-3 shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
             >
               <TrafficControlPanel compact />
             </div>

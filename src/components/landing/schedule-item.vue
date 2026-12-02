@@ -7,10 +7,10 @@
     ]"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <span :class="['shrink-0 font-mono opacity-50', compact ? 'text-[10px]' : 'text-xs']">{{
+      <span :class="['shrink-0 font-mono opacity-50', compact ? 'text-[9px]' : 'text-xs']">{{
         time
       }}</span>
-      <span :class="['truncate font-bold uppercase', compact ? 'text-[10px]' : 'text-xs']">{{
+      <span :class="['truncate font-bold uppercase', compact ? 'text-[9px]' : 'text-xs']">{{
         label
       }}</span>
     </div>

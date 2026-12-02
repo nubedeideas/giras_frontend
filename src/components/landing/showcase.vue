@@ -21,7 +21,7 @@
           <div
             class="grid items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(320px,1.1fr)] lg:gap-12"
           >
-            <div class="order-2 space-y-4 md:space-y-5 lg:order-1">
+            <div class="order-1 space-y-4 md:space-y-5">
               <div class="text-[10px] uppercase tracking-[0.35em] text-white/40">
                 {{ t('landing.showcase.activeStepLabel') }}
               </div>
@@ -113,7 +113,7 @@
 
             <!-- min-h tuned per breakpoint so the tallest card (calendar / whatsapp) never gets clipped by contain:paint -->
             <div
-              class="order-1 relative flex min-h-[36rem] items-center justify-center sm:min-h-[36rem] md:min-h-[38rem] lg:order-2 lg:min-h-[35rem]"
+              class="order-2 relative flex min-h-[34rem] items-center justify-center sm:min-h-[36rem] md:min-h-[38rem] lg:min-h-[35rem]"
             >
               <!-- bg-acid-green/18 → bg-[rgba(192,255,0,0.18)] | bg-white/6 → bg-white/[0.06] -->
               <div
@@ -124,7 +124,7 @@
 
               <!-- min-h matches the parent so contain:paint never crops card content -->
               <div
-                class="showcase-stage relative min-h-[36rem] w-full max-w-[19rem] sm:min-h-[36rem] sm:max-w-sm md:min-h-[38rem] md:max-w-md lg:min-h-[36rem] lg:max-w-xl"
+                class="showcase-stage relative min-h-[34rem] w-full max-w-[17rem] sm:min-h-[36rem] sm:max-w-sm md:min-h-[38rem] md:max-w-md lg:min-h-[36rem] lg:max-w-xl"
                 aria-hidden="true"
               >
                 <Transition
@@ -331,7 +331,7 @@
                     <!-- Card 0: el mismo mockup de WhatsApp del hero -->
                     <div
                       v-else
-                      class="w-full max-w-[260px] shadow-[0_60px_150px_rgba(192,255,0,0.15)]"
+                      class="w-full max-w-[230px] shadow-[0_60px_150px_rgba(192,255,0,0.15)] sm:max-w-[260px]"
                     >
                       <WhatsappMockup />
                     </div>
