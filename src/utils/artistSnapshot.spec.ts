@@ -15,6 +15,7 @@ import {
   momentDelta,
   momentState,
   nextRefreshFromError,
+  todayIn,
   visibleMetrics,
 } from './artistSnapshot'
 
@@ -235,6 +236,57 @@ describe('momentState: «al empezar» en reintento', () => {
     expect(momentState(start, TODAY, [start, preEnd])).toBe('skipped')
   })
 })
+
+describe('momentState: «antes de terminar» hasta end_date', () => {
+  const preEnd = { ...point('pre_end', null, false), expected_on: '2026-12-01' }
+  it('pendiente hasta end_date inclusive; omitido después', () => {
+    expect(momentState(preEnd, TODAY, [preEnd], { endDate: '2026-12-02' })).toBe('pending')
+    expect(momentState(preEnd, TODAY, [preEnd], { endDate: '2026-12-03' })).toBe('pending')
+    expect(momentState(preEnd, TODAY, [preEnd], { endDate: '2026-12-01' })).toBe('skipped')
+    expect(momentState(preEnd, TODAY, [preEnd])).toBe('skipped')
+  })
+})
+
+describe('todayIn y la zona de la gira', () => {
+  // 2026-12-02 11:30 UTC: ya es 3 dic en Auckland (UTC+13) y aún 2 dic en Los Ángeles.
+  const NOW = DateTime.fromISO('2026-12-02T11:30:00Z')
+  it('fecha en la zona dada; zona inválida o vacía → local', () => {
+    expect(todayIn('Pacific/Auckland', NOW)).toBe('2026-12-03')
+    expect(todayIn('America/Los_Angeles', NOW)).toBe('2026-12-02')
+    expect(todayIn('Mars/Olympus', NOW)).toBe(NOW.toLocal().toISODate())
+    expect(todayIn(null, NOW)).toBe(NOW.toLocal().toISODate())
+  })
+  it('momentState usa el «hoy» de la gira', () => {
+    const created = { ...point('created', null, false), expected_on: '2026-12-02' }
+    expect(momentState(created, NOW, [], { timeZone: 'America/Los_Angeles' })).toBe('pending')
+    expect(momentState(created, NOW, [], { timeZone: 'Pacific/Auckland' })).toBe('skipped')
+    const preEnd = { ...point('pre_end', null, false), expected_on: '2026-12-01' }
+    expect(
+      momentState(preEnd, NOW, [], { timeZone: 'Pacific/Auckland', endDate: '2026-12-02' })
+    ).toBe('skipped')
+    expect(
+      momentState(preEnd, NOW, [], { timeZone: 'America/Los_Angeles', endDate: '2026-12-02' })
+    ).toBe('pending')
+  })
+  it('fansTable: próxima consulta en la zona de la gira', () => {
+    const snap = readySnapshot({
+      moments: [
+        { ...point('start', null, false), expected_on: '2026-11-30' },
+        preEndIn('2026-12-05'),
+      ],
+    })
+    expect(fansTable(snap, null, NOW, { timeZone: 'Pacific/Auckland' }).nextExpectedOn).toBe(
+      '2026-12-03'
+    )
+    expect(fansTable(snap, null, NOW, { timeZone: 'America/Los_Angeles' }).nextExpectedOn).toBe(
+      '2026-12-02'
+    )
+  })
+})
+
+function preEndIn(expected: string): ArtistMomentPoint {
+  return { ...point('pre_end', null, false), expected_on: expected }
+}
 
 describe('formatShortDate', () => {
   it('ISO con hora y fecha sola', () => {

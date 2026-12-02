@@ -533,6 +533,28 @@ describe('TourArtistCard: fans en la gira', () => {
     expect(w.find('[data-testid="artist-next-moment"]').exists()).toBe(false)
   })
 
+  it('«antes de terminar» atrasado: pendiente hasta end_date en la zona de la gira', () => {
+    const snap = readySnapshot()
+    snap.moments![2] = { ...snap.moments![2], expected_on: '2026-12-01' }
+    // Ahora: 2026-12-02 12:00 UTC → 2 dic en Madrid, 3 dic en Auckland.
+    const madrid = mountCard({
+      tour: tour({ artist_snapshot: snap, timezone: 'Europe/Madrid', end_date: '2026-12-02' }),
+    })
+    const head = madrid.get('thead th[data-moment="pre_end"]')
+    expect(head.attributes('data-state')).toBe('pending')
+    expect(head.findAll('span').map(txt)).toEqual(['Antes de terminar', 'el 1 dic'])
+    expect(txt(madrid.get('[data-testid="artist-next-moment"]'))).toBe(
+      'próxima consulta el 2 dic'
+    )
+
+    const auckland = mountCard({
+      tour: tour({ artist_snapshot: snap, timezone: 'Pacific/Auckland', end_date: '2026-12-02' }),
+    })
+    const late = auckland.get('thead th[data-moment="pre_end"]')
+    expect(late.attributes('data-state')).toBe('skipped')
+    expect(late.findAll('span').map(txt)).toEqual(['Antes de terminar', '—'])
+  })
+
   it('variación que redondea a 0,0 % → badge off, no ámbar', () => {
     const snap = readySnapshot()
     // 58,6 M × (1 − 0,0004) → −0,04 %

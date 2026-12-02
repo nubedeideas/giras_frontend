@@ -167,7 +167,10 @@ const agencyLine = computed(() => {
 // Sin puntos capturados, columna «Hoy» con el snapshot; si Chartmetric no trae `sp_followers`,
 // vale el de la gira (el alta lo saca de `/stat/spotify`).
 const fans = computed(() =>
-  fansTable(snapshot.value, props.tour.spotify_followers, DateTime.fromMillis(now.value))
+  fansTable(snapshot.value, props.tour.spotify_followers, DateTime.fromMillis(now.value), {
+    timeZone: props.tour.timezone,
+    endDate: props.tour.end_date,
+  })
 )
 
 function columnLabel(col: FansColumn): string {

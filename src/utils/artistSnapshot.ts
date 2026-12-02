@@ -193,26 +193,61 @@ function isoDay(iso: string | null | undefined): string | null {
   return d.isValid ? d.toISODate() : null
 }
 
+/** Zona y fin de la gira: el «hoy» de los momentos es el de la gira, no el del navegador. */
+export interface MomentTourContext {
+  /** `Tour.timezone` (IANA). Inválida o ausente → zona local. */
+  timeZone?: string | null
+  /** `Tour.end_date` ('YYYY-MM-DD'): `pre_end` se intenta hasta ese día inclusive. */
+  endDate?: string | null
+}
+
+/** 'YYYY-MM-DD' de `now` en `timeZone`; con zona inválida o ausente, en la zona local. */
+export function todayIn(
+  timeZone: string | null | undefined,
+  now: DateTime = DateTime.now()
+): string {
+  if (timeZone) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(now.toJSDate())
+    } catch {
+      // Zona inválida: cae a la local.
+    }
+  }
+  return now.toLocal().toISODate()!
+}
+
 /**
- * Estado de un momento: capturado (hay `captured_at`), pendiente u omitido. `created` y `pre_end`
- * están pendientes con `expected_on` hoy o después (fecha local). `start` no se da por omitido al
- * pasar su fecha: el backend lo sigue intentando hasta el día de `pre_end`, así que con `points`
- * se mantiene pendiente mientras `pre_end` no esté capturado y no haya llegado su `expected_on`.
+ * Estado de un momento: capturado (hay `captured_at`), pendiente u omitido, con «hoy» en la zona
+ * de la gira. Reglas del backend (`artist_moments.due_moments`):
+ * - `created`: pendiente con `expected_on` hoy o después.
+ * - `start`: además, sigue pendiente tras su fecha mientras `pre_end` no esté capturado y no haya
+ *   llegado su `expected_on` (ese día el backend lo omite).
+ * - `pre_end`: pendiente hasta `end_date` inclusive (sin `endDate`, hasta su `expected_on`).
  */
 export function momentState(
   p: ArtistMomentPoint,
   now: DateTime = DateTime.now(),
-  points: ArtistMomentPoint[] = []
+  points: ArtistMomentPoint[] = [],
+  tour: MomentTourContext = {}
 ): MomentState {
   if (p.captured_at) return 'captured'
   const expected = isoDay(p.expected_on)
   if (!expected) return 'skipped'
-  const today = now.toISODate()!
+  const today = todayIn(tour.timeZone, now)
   if (expected >= today) return 'pending'
   if (p.moment === 'start') {
     const preEnd = points.find((x) => x.moment === 'pre_end')
     const deadline = isoDay(preEnd?.expected_on)
     if (preEnd && !preEnd.captured_at && deadline && today < deadline) return 'pending'
+  }
+  if (p.moment === 'pre_end') {
+    const end = isoDay(tour.endDate)
+    if (end && today <= end) return 'pending'
   }
   return 'skipped'
 }
@@ -324,17 +359,18 @@ export interface FansTable {
 export function fansTable(
   snapshot: ArtistSnapshot | null | undefined,
   fallbackSpotifyFollowers?: number | null,
-  now: DateTime = DateTime.now()
+  now: DateTime = DateTime.now(),
+  tour: MomentTourContext = {}
 ): FansTable {
   if (!snapshot?.data) return { columns: [], rows: [], currentIndex: -1, nextExpectedOn: null }
   const points = Array.isArray(snapshot.moments) ? snapshot.moments : []
-  const states = points.map((p) => momentState(p, now, points))
+  const states = points.map((p) => momentState(p, now, points, tour))
 
   // Próxima consulta: el primer momento pendiente; si su fecha ya pasó (`start` en reintento),
   // la próxima pasada es hoy. Se calcula igual en modo momentos y en modo «Hoy».
   const nextIdx = states.indexOf('pending')
   const nextDay = nextIdx >= 0 ? isoDay(points[nextIdx].expected_on) : null
-  const today = now.toISODate()!
+  const today = todayIn(tour.timeZone, now)
   const nextExpectedOn = nextDay ? (nextDay < today ? today : nextDay) : null
 
   function buildRows(
