@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useAdminPlans, type Plan } from '@/composables/useAdminPlans'
 import type { PlanCode } from '@/composables/useAdminSubscriptions'
+import { customPoolErrorMessage } from '@/utils/customPoolErrors'
 
 const { t } = useI18n()
 const props = defineProps<{ show: boolean; plan: Plan | null }>()
@@ -28,6 +29,13 @@ const saving = ref(false)
 const error = ref('')
 
 const isEdit = computed(() => !!props.plan)
+/** Custom: pago anual por cliente; cupo de catálogo = valor por defecto de cada cliente. */
+const isCustom = computed(() => (props.plan?.code ?? code.value) === 'custom')
+const billingPeriod = computed(() => (isCustom.value ? 'year' : 'tour'))
+/** Con precio, Custom necesita cupo (P2: nunca ilimitado); el backend responde `custom_limit_required`. */
+const customLimitMissing = computed(
+  () => isCustom.value && Number(price.value) > 0 && notificationLimit.value < 1
+)
 
 watch(
   () => [props.show, props.plan] as const,
@@ -49,6 +57,10 @@ watch(
 )
 
 async function submit() {
+  if (customLimitMissing.value) {
+    error.value = t('admin.plans.errors.customLimitRequired')
+    return
+  }
   saving.value = true
   error.value = ''
   try {
@@ -71,7 +83,7 @@ async function submit() {
     emit('saved')
     emit('close')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('admin.common.saveError')
+    error.value = customPoolErrorMessage(e, t, t('admin.common.saveError'))
   } finally {
     saving.value = false
   }
@@ -135,9 +147,25 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
           style="resize: vertical"
         />
       </div>
+      <p
+        class="text-[13px] text-ink-2"
+        data-test="plan-form-billing-period"
+      >
+        {{ t(`admin.plans.billingPeriod.${billingPeriod}`) }}
+      </p>
+      <p
+        v-if="isCustom"
+        class="text-[13px] text-ink-2 bg-glass border border-line rounded-lg px-3 py-2"
+        data-test="plan-form-custom-help"
+      >
+        {{ t('admin.plans.custom.help') }}
+      </p>
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label :class="labelClass">{{ t('admin.planForm.notificationLimit') }}</label>
+          <label
+            :class="labelClass"
+            data-test="plan-form-limit-label"
+          >{{ isCustom ? t('admin.plans.custom.limitLabel') : t('admin.planForm.notificationLimit') }}</label>
           <input
             v-model.number="notificationLimit"
             type="number"
@@ -146,7 +174,10 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
           >
         </div>
         <div>
-          <label :class="labelClass">{{ t('admin.planForm.showsLimit') }}</label>
+          <label
+            :class="labelClass"
+            data-test="plan-form-shows-label"
+          >{{ isCustom ? t('admin.plans.custom.showsLabel') : t('admin.planForm.showsLimit') }}</label>
           <input
             v-model.number="maxShows"
             type="number"
@@ -157,7 +188,10 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label :class="labelClass">{{ t('admin.planForm.price') }}</label>
+          <label
+            :class="labelClass"
+            data-test="plan-form-price-label"
+          >{{ isCustom ? t('admin.plans.custom.priceLabel') : t('admin.planForm.price') }}</label>
           <input
             v-model="price"
             :class="inputClass"

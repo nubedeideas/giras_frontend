@@ -12,6 +12,8 @@ import RefundPaymentModal from './RefundPaymentModal.vue'
 function payment(overrides: Partial<AdminPaymentListItem> = {}): AdminPaymentListItem {
   return {
     uuid: 'P1',
+    kind: 'tour_plan',
+    custom_pool_uuid: null,
     user_email: 'tm@x.es',
     tour_name: 'Gira 2027',
     tour_uuid: 'T1',
@@ -140,5 +142,28 @@ describe('RefundPaymentModal', () => {
     expect(w.text()).toContain('Ya hay un reembolso solicitado para este pago')
     expect(w.text()).not.toContain('refund_in_progress')
     expect(w.emitted('refunded')).toBeUndefined()
+  })
+
+  it('filtro kind en la query y pago de plan Custom sin gira', async () => {
+    vi.useFakeTimers()
+    const fn = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [payment({ kind: 'custom_pool', custom_pool_uuid: 'POOL1', tour_name: null, tour_uuid: null })],
+      })
+    )
+    vi.stubGlobal('fetch', fn)
+    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    await flushPromises()
+    expect(w.get('[data-test="payment-kind"]').text()).toBe('Plan Custom anual')
+    expect(w.text()).not.toContain('null')
+    await w.get('[data-test="filter-kind"]').setValue('custom_pool')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(String(fn.mock.calls[fn.mock.calls.length - 1][0])).toBe(
+      'http://api.test/api/admin/payments/?page_size=20&kind=custom_pool'
+    )
   })
 })

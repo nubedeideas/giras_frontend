@@ -1,90 +1,77 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppModal from '@/components/ui/AppModal.vue'
-import { useAdminSubscriptions, type Subscription, type PlanCode } from '@/composables/useAdminSubscriptions'
-import { useAdminCustomPools, type CustomPool } from '@/composables/useAdminCustomPools'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import {
+  useAdminSubscriptions,
+  type Subscription,
+  type PlanCode,
+} from '@/composables/useAdminSubscriptions'
+import type { PoolSummary } from '@/composables/useAdminCustomPools'
+import { customPoolBadge } from '@/utils/statusBadge'
+import { formatPoolDate } from '@/utils/customPool'
+import { customPoolErrorMessage } from '@/utils/customPoolErrors'
 
-const { t } = useI18n()
+/**
+ * Cambio de plan de una gira desde el panel. Con Custom ya no hay reparto por gira (F6): se
+ * enseña el plan anual del cliente (`custom_pool`), que comparten todas sus giras Custom.
+ */
+const { t, locale } = useI18n()
 const props = defineProps<{ show: boolean; subscription: Subscription | null }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 
 const subsApi = useAdminSubscriptions()
-const poolsApi = useAdminCustomPools()
 
 const PLAN_CODES: PlanCode[] = ['free', 'starter', 'premium', 'custom']
 
 const selectedPlan = ref<PlanCode>('free')
 const saving = ref(false)
 const error = ref('')
-
-// Allocate (only relevant once the subscription is on the Custom plan)
-const pools = ref<CustomPool[]>([])
-const poolsLoading = ref(false)
-const selectedPool = ref('')
-const allocatedNotifications = ref(0)
-const allocatedShows = ref(0)
-const allocateSaving = ref(false)
-const allocateError = ref('')
+/** Suscripción tras el último cambio (su `custom_pool` es el resumen actualizado). */
+const updated = ref<Subscription | null>(null)
 
 watch(
   () => [props.show, props.subscription] as const,
-  async ([show, sub]) => {
+  ([show, sub]) => {
     if (!show || !sub) return
     selectedPlan.value = sub.plan.code
     error.value = ''
-    allocateError.value = ''
-    selectedPool.value = sub.custom_pool ?? ''
-    allocatedNotifications.value = sub.allocated_notifications ?? 0
-    allocatedShows.value = sub.allocated_shows ?? 0
-    if (sub.plan.code === 'custom') {
-      poolsLoading.value = true
-      try {
-        const data = await poolsApi.list({ search: sub.user_email })
-        pools.value = data.results
-      } catch (e) {
-        console.error('[ChangeSubscriptionPlanModal] cupos del cliente', e)
-        allocateError.value = e instanceof Error ? e.message : String(e)
-        pools.value = []
-      } finally {
-        poolsLoading.value = false
-      }
-    }
+    updated.value = null
   },
-  { immediate: true },
+  { immediate: true }
 )
+
+const current = computed(() => updated.value ?? props.subscription)
+const isCustom = computed(() => current.value?.plan.code === 'custom')
+const pool = computed<PoolSummary | null>(() => current.value?.custom_pool ?? null)
+
+const poolText = computed(() => {
+  const p = pool.value
+  if (!p) return ''
+  const named = { used: p.notifications_used, total: p.total_notifications }
+  return p.valid_until
+    ? t('admin.changePlan.customSummary', {
+        ...named,
+        date: formatPoolDate(p.valid_until, locale.value),
+      })
+    : t('admin.changePlan.customSummaryNoExpiry', named)
+})
 
 async function submitChangePlan() {
   if (!props.subscription) return
   saving.value = true
   error.value = ''
   try {
-    await subsApi.changePlan(props.subscription.uuid, selectedPlan.value)
+    const r = await subsApi.changePlan(props.subscription.uuid, selectedPlan.value)
+    updated.value = r.subscription ?? null
     emit('saved')
+    // Con Custom se queda abierto para ver el plan anual del cliente.
     if (selectedPlan.value !== 'custom') emit('close')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : t('admin.changePlan.error')
+    error.value = customPoolErrorMessage(e, t, t('admin.changePlan.error'))
   } finally {
     saving.value = false
-  }
-}
-
-async function submitAllocate() {
-  if (!props.subscription || !selectedPool.value) return
-  allocateSaving.value = true
-  allocateError.value = ''
-  try {
-    await subsApi.allocate(props.subscription.uuid, {
-      custom_pool: selectedPool.value,
-      allocated_notifications: allocatedNotifications.value,
-      allocated_shows: allocatedShows.value,
-    })
-    emit('saved')
-    emit('close')
-  } catch (e) {
-    allocateError.value = e instanceof Error ? e.message : t('admin.changePlan.allocateError')
-  } finally {
-    allocateSaving.value = false
   }
 }
 
@@ -146,91 +133,39 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
           </button>
         </div>
 
-        <!-- Allocate: solo aplica una vez que la suscripción está en el plan Custom -->
-        <template v-if="selectedPlan === 'custom'">
+        <!-- Plan Custom: cupo anual compartido del cliente (sin reparto por gira) -->
+        <template v-if="isCustom && selectedPlan === 'custom'">
           <div class="h-px bg-line my-1" />
-          <p class="text-[13px] font-semibold text-ink-2">
-            {{ t('admin.changePlan.allocateTitle') }}
-          </p>
-
           <div
-            v-if="poolsLoading"
-            class="text-[13px] text-ink-4"
+            v-if="pool"
+            class="flex flex-wrap items-center gap-2"
+            data-test="change-plan-custom-pool"
           >
-            {{ t('admin.changePlan.loadingPools') }}
-          </div>
-          <p
-            v-else-if="pools.length === 0"
-            class="text-[13px] text-ink-4"
-          >
-            {{ t('admin.changePlan.noPools') }}
-          </p>
-          <template v-else>
-            <div>
-              <label :class="labelClass">{{ t('admin.changePlan.pool') }}</label>
-              <select
-                v-model="selectedPool"
-                :class="inputClass"
-              >
-                <option
-                  value=""
-                  disabled
-                >
-                  {{ t('admin.changePlan.pickPool') }}
-                </option>
-                <option
-                  v-for="p in pools"
-                  :key="p.uuid"
-                  :value="p.uuid"
-                >
-                  {{
-                    t('admin.changePlan.poolOption', {
-                      email: p.user_email,
-                      notifications: p.remaining_notifications,
-                      shows: p.remaining_shows,
-                    })
-                  }}
-                </option>
-              </select>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label :class="labelClass">{{ t('admin.changePlan.allocatedNotifications') }}</label>
-                <input
-                  v-model.number="allocatedNotifications"
-                  type="number"
-                  min="0"
-                  :class="inputClass"
-                >
-              </div>
-              <div>
-                <label :class="labelClass">{{ t('admin.changePlan.allocatedShows') }}</label>
-                <input
-                  v-model.number="allocatedShows"
-                  type="number"
-                  min="0"
-                  :class="inputClass"
-                >
-              </div>
-            </div>
-
-            <p
-              v-if="allocateError"
-              class="text-[13px] text-failed-fg"
-            >
-              {{ allocateError }}
+            <StatusBadge
+              :status="customPoolBadge(pool.state)"
+              :label="t(`customPlan.state.${pool.state}`)"
+              size="sm"
+            />
+            <p class="text-[13px] text-ink-2 font-time tnum">
+              {{ poolText }}
             </p>
-
-            <div class="flex justify-end">
-              <button
-                class="px-3.5 py-[7px] rounded-sm text-[13px] font-bold bg-acid text-ink cursor-pointer disabled:opacity-50"
-                :disabled="allocateSaving || !selectedPool"
-                @click="submitAllocate"
-              >
-                {{ allocateSaving ? t('admin.changePlan.allocating') : t('admin.changePlan.allocate') }}
-              </button>
-            </div>
-          </template>
+          </div>
+          <div
+            v-else
+            class="space-y-1"
+            data-test="change-plan-no-pool"
+          >
+            <p class="text-[13px] text-ink-2">
+              {{ t('admin.changePlan.noCustomPool') }}
+            </p>
+            <RouterLink
+              :to="{ path: '/admin', query: { tab: 'pools' } }"
+              class="inline-flex items-center min-h-[44px] lg:min-h-0 text-[13px] text-olive hover:text-olive-strong font-medium"
+              @click="emit('close')"
+            >
+              {{ t('admin.changePlan.goToPools') }}
+            </RouterLink>
+          </div>
         </template>
       </div>
     </template>

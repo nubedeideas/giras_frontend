@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBilling } from '@/composables/useBilling'
 import type { PaymentListItem } from '@/composables/useAdminPayments'
 import { toArray } from '@/utils/pagination'
 
+const { t } = useI18n()
 const api = useBilling()
 const payments = ref<PaymentListItem[]>([])
 const loading = ref(false)
@@ -84,7 +86,7 @@ function formatDate(iso: string | null) {
         >
           <div class="min-w-0">
             <p class="text-[14px] text-ink truncate">
-              {{ p.tour_name }}
+              {{ p.kind === 'custom_pool' ? t('admin.payments.kind.custom_pool') : p.tour_name }}
             </p>
             <p class="text-[12px] text-ink-4">
               <span class="font-time tnum">{{ formatDate(p.payment_date ?? p.created_at) }}</span>

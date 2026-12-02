@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { ref, onMounted, watch } from 'vue'
-import { useAdminPayments, type AdminPaymentListItem } from '@/composables/useAdminPayments'
+import {
+  useAdminPayments,
+  type AdminPaymentListItem,
+  type PaymentKind,
+} from '@/composables/useAdminPayments'
 import { PROVIDER_CODES, type PaymentProviderCode } from '@/composables/useAdminPaymentProviders'
 import PaymentCard from '@/components/admin/PaymentCard.vue'
 import RefundPaymentModal from '@/components/admin/RefundPaymentModal.vue'
@@ -21,6 +25,9 @@ const currency = ref('')
 const provider = ref<PaymentProviderCode | ''>('')
 /** '' = todos, 'true' = solo de prueba, 'false' = solo reales. */
 const isTest = ref<'' | 'true' | 'false'>('')
+/** '' = todos; `tour_plan` = plan de gira; `custom_pool` = plan Custom anual. */
+const kind = ref<PaymentKind | ''>('')
+const KINDS: PaymentKind[] = ['tour_plan', 'custom_pool']
 const refunding = ref<AdminPaymentListItem | null>(null)
 
 async function load(url?: string) {
@@ -34,6 +41,7 @@ async function load(url?: string) {
         currency: currency.value || undefined,
         provider: provider.value || undefined,
         is_test: isTest.value === '' ? undefined : isTest.value === 'true',
+        kind: kind.value || undefined,
       }
     )
     items.value = data.results
@@ -49,7 +57,7 @@ async function load(url?: string) {
 }
 
 let debounce: ReturnType<typeof setTimeout>
-watch([search, status, currency, provider, isTest], () => {
+watch([search, status, currency, provider, isTest, kind], () => {
   clearTimeout(debounce)
   debounce = setTimeout(() => load(), 300)
 })
@@ -145,6 +153,23 @@ onMounted(() => load())
           </option>
           <option value="true">
             {{ t('admin.payments.onlyTest') }}
+          </option>
+        </select>
+        <select
+          v-model="kind"
+          :aria-label="t('admin.payments.filterKind')"
+          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          data-test="filter-kind"
+        >
+          <option value="">
+            {{ t('admin.payments.allKinds') }}
+          </option>
+          <option
+            v-for="k in KINDS"
+            :key="k"
+            :value="k"
+          >
+            {{ t(`admin.payments.kind.${k}`) }}
           </option>
         </select>
       </div>

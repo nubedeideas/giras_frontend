@@ -701,3 +701,94 @@ describe('Google Calendar vinculado (F5b-1)', () => {
     )
   })
 })
+
+describe('plan_limit del plan Custom anual', () => {
+  it('custom_renewal_due sin gira: días y fecha', () => {
+    const item = fmt({
+      kind: 'plan_limit',
+      tour: null,
+      params: {
+        reason: 'custom_renewal_due',
+        scope: 'custom_pool',
+        days_left: 7,
+        valid_until: '2027-12-02T12:00:00Z',
+      },
+    })
+    expect(item).toEqual({
+      title: 'Tu plan Custom vence en 7 días',
+      body: 'Renuévalo antes del 2 de diciembre de 2027 para seguir enviando WhatsApp en tus giras.',
+    })
+    i18n.global.locale.value = 'en'
+    expect(
+      formatInboxItem(
+        inboxItem({
+          kind: 'plan_limit',
+          tour: null,
+          params: { reason: 'custom_renewal_due', days_left: 30, valid_until: '2027-12-02T12:00:00Z' },
+        }),
+        t,
+        'en'
+      )
+    ).toEqual({
+      title: 'Your Custom plan expires in 30 days',
+      body: 'Renew it before 2 December 2027 to keep sending WhatsApp messages on your tours.',
+    })
+  })
+
+  it('custom_expired sin gira y sin fecha', () => {
+    const item = fmt({
+      kind: 'plan_limit',
+      tour: null,
+      params: { reason: 'custom_expired', valid_until: '2027-12-02T12:00:00Z' },
+    })
+    expect(item.title).toBe('Tu plan Custom ha vencido')
+    expect(item.body).toBe(
+      'Desde el 2 de diciembre de 2027 tus giras Custom no envían WhatsApp. Los recordatorios siguen por email y por la app. Renuévalo en Configuración › Suscripción.'
+    )
+    expect(
+      fmt({ kind: 'plan_limit', tour: null, params: { reason: 'custom_expired' } }).body
+    ).not.toContain('{date}')
+  })
+
+  it('custom_no_pool: pendiente de pago con la gira', () => {
+    const item = fmt({
+      kind: 'plan_limit',
+      params: { reason: 'custom_no_pool', pool_state: 'pending_payment' },
+    })
+    expect(item.title).toBe('Tu plan Custom está pendiente de pago')
+    expect(item.body).toContain('La gira Gira Norte usa el plan Custom')
+  })
+
+  it('cupo del periodo (scope=custom_pool): aviso y agotado', () => {
+    const params = {
+      scope: 'custom_pool',
+      used: 800,
+      limit: 1000,
+      plan_name: 'Custom',
+      valid_until: '2027-12-02T12:00:00Z',
+      tour_name: 'Gira Sur',
+    }
+    expect(fmt({ kind: 'plan_limit', tour: null, params: { ...params, percentage: 80 } })).toEqual({
+      title: 'Has usado el 80 % del cupo de tu plan Custom',
+      body: 'Tus giras Custom llevan 800 de 1000 WhatsApp del periodo. El cupo es compartido entre todas ellas. El periodo vence el 2 de diciembre de 2027.',
+    })
+    const reached = fmt({
+      kind: 'plan_limit',
+      tour: null,
+      params: { ...params, percentage: 100, used: 1000, automatic_degraded: true },
+    })
+    expect(reached.title).toBe('Has agotado el cupo de WhatsApp de tu plan Custom')
+    expect(reached.body).toContain('hasta que amplíes el cupo o empiece el siguiente periodo')
+    expect(reached.body).not.toContain('cambies de plan')
+  })
+
+  it('target plan lleva a Configuración aunque no haya gira', () => {
+    const item = inboxItem({
+      kind: 'plan_limit',
+      tour: null,
+      params: { reason: 'custom_expired' },
+      target: { type: 'plan', tour_uuid: null, activity_uuid: null, conflict_uuid: null },
+    })
+    expect(inboxTargetLocation(item)).toEqual({ path: '/settings', query: { tab: 'subscription' } })
+  })
+})

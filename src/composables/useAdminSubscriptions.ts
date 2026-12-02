@@ -1,8 +1,10 @@
 import { apiClient, buildQuery } from '@/utils/apiClient'
 import type { Paginated } from '@/types'
+import type { PoolSummary } from './useAdminCustomPools'
 
 export type PlanCode = 'free' | 'starter' | 'premium' | 'custom'
 export type SubscriptionStatus = 'pending' | 'active' | 'cancelled'
+export type BillingPeriod = 'tour' | 'year'
 
 export interface SubscriptionPlanRef {
   uuid: string
@@ -12,6 +14,8 @@ export interface SubscriptionPlanRef {
   max_shows: number
   price: string
   currency: string
+  /** `year` para Custom (pago anual por cliente), `tour` para el resto. */
+  billing_period: BillingPeriod
 }
 
 export interface Subscription {
@@ -31,9 +35,8 @@ export interface Subscription {
   is_active: boolean
   payments_count: number
   total_paid: string
-  custom_pool: string | null
-  allocated_notifications: number | null
-  allocated_shows: number | null
+  /** Plan Custom: resumen del plan anual del cliente (vigente o el más relevante); `null` en el resto. */
+  custom_pool: PoolSummary | null
 }
 
 export interface SubscriptionStats {
@@ -51,10 +54,10 @@ export interface SubscriptionFilters {
   search?: string
 }
 
-export interface AllocatePayload {
-  custom_pool: string
-  allocated_notifications: number
-  allocated_shows: number
+/** Respuesta de las acciones de admin sobre una suscripción (`change-plan`, `activate`, `cancel`). */
+export interface AdminSubscriptionActionResponse {
+  message: string
+  subscription: Subscription
 }
 
 export function useAdminSubscriptions() {
@@ -80,8 +83,8 @@ export function useAdminSubscriptions() {
     })
   }
 
-  function changePlan(uuid: string, planCode: PlanCode): Promise<Subscription> {
-    return apiClient.post<Subscription>(
+  function changePlan(uuid: string, planCode: PlanCode): Promise<AdminSubscriptionActionResponse> {
+    return apiClient.post<AdminSubscriptionActionResponse>(
       `/admin/subscriptions/${uuid}/change-plan/`,
       { plan_code: planCode },
       { fallback: 'Error al cambiar el plan' }
@@ -102,11 +105,5 @@ export function useAdminSubscriptions() {
     )
   }
 
-  function allocate(uuid: string, payload: AllocatePayload): Promise<Subscription> {
-    return apiClient.post<Subscription>(`/admin/subscriptions/${uuid}/allocate/`, payload, {
-      fallback: 'Error al asignar cupo',
-    })
-  }
-
-  return { list, get, stats, changePlan, activate, cancel, allocate }
+  return { list, get, stats, changePlan, activate, cancel }
 }

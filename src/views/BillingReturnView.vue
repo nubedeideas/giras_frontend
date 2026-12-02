@@ -6,9 +6,11 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import { useToursStore } from '@/stores/tours'
+import { usePlanUsageStore } from '@/stores/planUsage'
 import { usePaymentReturn, type PaymentReturnPhase } from '@/composables/usePaymentReturn'
 import type { PaymentReturnParams, PaymentReturnProvider } from '@/composables/useBilling'
 import type { BadgeStatus } from '@/utils/statusBadge'
+import { formatPoolDate } from '@/utils/customPool'
 
 /**
  * Vuelta del checkout de la pasarela (spec 2026-12-02 pagos, §4.4):
@@ -16,10 +18,11 @@ import type { BadgeStatus } from '@/utils/statusBadge'
  * (Viva Wallet). Confirma el pago sin mostrar importes; en `success` sondea mientras siga
  * pendiente (el backend reconcilia con la pasarela como mucho una vez cada 10 s).
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const toursStore = useToursStore()
+const planUsage = usePlanUsageStore()
 
 const provider = computed(() => route.params.provider as PaymentReturnProvider)
 const outcome = computed<'success' | 'cancel'>(() =>
@@ -51,6 +54,11 @@ const { result, phase, polling, start } = usePaymentReturn({
 })
 
 onMounted(() => void start())
+// Pago confirmado: el cupo de la gira (o del plan Custom) ha cambiado; banner y dashboard lo
+// vuelven a pedir.
+watch(phase, (p) => {
+  if (p === 'completed' || p === 'received') planUsage.invalidate()
+})
 // Otra vuelta del pago con la vista ya montada; al salir de la ruta no se vuelve a consultar.
 watch(
   () => route.fullPath,
@@ -73,12 +81,25 @@ const badge = computed(() => {
   return status ? { status, label: t(`billingReturn.status.${phase.value}`) } : null
 })
 
+/** Pago del plan Custom anual (del cliente, sin gira): anexo de pagos 2026-12-02, §4.3. */
+const isCustomPool = computed(() => result.value?.kind === 'custom_pool')
+
+function customCompletedMessage(): string {
+  const r = result.value
+  const date = formatPoolDate(r?.valid_until, locale.value)
+  if (!date) return t('billingReturn.customCompletedNoDate')
+  // Renovación pagada por adelantado: el periodo nuevo empieza al acabar el vigente.
+  if (r?.subscription_status === 'scheduled') return t('billingReturn.customScheduled', { date })
+  return t('billingReturn.customCompleted', { date })
+}
+
 const message = computed(() => {
   const r = result.value
   switch (phase.value) {
     case 'checking':
       return t('billingReturn.checking')
     case 'completed':
+      if (isCustomPool.value) return customCompletedMessage()
       return t('billingReturn.completed', { plan: r?.plan_name ?? '', tour: r?.tour_name ?? '' })
     case 'received':
       return t('billingReturn.received')
@@ -152,15 +173,17 @@ async function goToPlan() {
         v-if="result"
         class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]"
       >
-        <dt class="text-ink-2">
-          {{ t('billingReturn.tour') }}
-        </dt>
-        <dd
-          class="text-ink font-medium min-w-0 truncate"
-          data-test="billing-return-tour"
-        >
-          {{ result.tour_name }}
-        </dd>
+        <template v-if="result.tour_name">
+          <dt class="text-ink-2">
+            {{ t('billingReturn.tour') }}
+          </dt>
+          <dd
+            class="text-ink font-medium min-w-0 truncate"
+            data-test="billing-return-tour"
+          >
+            {{ result.tour_name }}
+          </dd>
+        </template>
         <dt class="text-ink-2">
           {{ t('billingReturn.plan') }}
         </dt>
@@ -168,7 +191,7 @@ async function goToPlan() {
           class="text-ink font-medium"
           data-test="billing-return-plan"
         >
-          {{ result.plan_name }}
+          {{ isCustomPool ? t('customPlan.title') : result.plan_name }}
         </dd>
       </dl>
 

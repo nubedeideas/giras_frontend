@@ -19,6 +19,7 @@ import NotificationsPauseToggle from '@/components/tour/NotificationsPauseToggle
 import { useToursStore } from '@/stores/tours'
 import { useAuthStore } from '@/stores/auth'
 import { useActivitiesStore } from '@/stores/activities'
+import { usePlanUsageStore } from '@/stores/planUsage'
 import { useSubscription, type SubscriptionUsage } from '@/composables/useSubscription'
 import { isForbidden } from '@/utils/reminders'
 import { browserZone } from '@/utils/datetime'
@@ -33,6 +34,7 @@ const { t, locale } = useI18n()
 const tours = useToursStore()
 const auth = useAuthStore()
 const activities = useActivitiesStore()
+const planUsage = usePlanUsageStore()
 const subscriptionApi = useSubscription()
 
 const tour = computed(() => tours.activeTour)
@@ -95,6 +97,11 @@ async function loadUsage(uuid: string | null) {
 }
 
 watch(tourUuid, (uuid) => void loadUsage(uuid), { immediate: true })
+// Cambio de plan, renovación o pago (Configuración, vuelta del checkout): se vuelve a pedir.
+watch(
+  () => planUsage.version,
+  () => void loadUsage(tourUuid.value)
+)
 
 // ── Estados de la vista ───────────────────────────────────────────────────────
 const tourIsEmpty = computed(

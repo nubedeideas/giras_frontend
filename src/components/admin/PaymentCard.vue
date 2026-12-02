@@ -91,7 +91,15 @@ watch(expanded, (val) => {
           {{ payment.user_email }}
         </p>
         <p class="text-[12px] text-ink-4 truncate">
-          {{ payment.tour_name }} · <span class="font-time tnum">{{ formatDate(payment.payment_date ?? payment.created_at) }}</span>
+          <span
+            v-if="payment.kind === 'custom_pool'"
+            class="text-ink-2"
+            data-test="payment-kind"
+          >{{ t('admin.payments.kind.custom_pool') }}</span>
+          <template v-else>
+            {{ payment.tour_name }}
+          </template>
+          · <span class="font-time tnum">{{ formatDate(payment.payment_date ?? payment.created_at) }}</span>
           · <span
             class="text-ink-2"
             data-test="payment-provider"

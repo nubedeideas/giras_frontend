@@ -2,8 +2,9 @@
 import { useI18n } from 'vue-i18n'
 import { ref } from 'vue'
 import { useAdminPlans, type Plan } from '@/composables/useAdminPlans'
+import { formatMoney } from '@/utils/money'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const props = defineProps<{ plan: Plan }>()
 const emit = defineEmits<{ edit: []; deleted: [] }>()
 
@@ -59,7 +60,19 @@ async function doDelete() {
               : t('admin.plans.shows', { n: plan.max_shows })
           }}
           ·
-          {{ plan.price }} {{ plan.currency }}
+          <span
+            class="tnum"
+            data-test="plan-card-price"
+          >{{ formatMoney(plan.price, plan.currency, locale) }}{{
+            t(`plan.billingPeriod.${plan.billing_period === 'year' ? 'year' : 'tour'}`)
+          }}</span>
+        </p>
+        <p
+          v-if="plan.code === 'custom'"
+          class="text-[12px] text-ink-2 mt-0.5"
+          data-test="plan-card-custom-hint"
+        >
+          {{ t('admin.plans.custom.cardHint') }}
         </p>
       </div>
       <button

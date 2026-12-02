@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import type { InboxItem } from '@/composables/useInbox'
 import { calendarCountsText, icalErrorKey } from '@/utils/icalSubscriptions'
 import { sheetCountsText, sheetErrorKey } from '@/utils/sheetSubscriptions'
+import { formatPoolDate } from '@/utils/customPool'
 
 /** Subconjunto de `t` de vue-i18n que usan estas funciones (puras, testeables sin montar). */
 export type InboxTranslate = (
@@ -48,6 +49,74 @@ function shortDateTime(iso: string, locale: string, zone?: string): string {
   return d
     .setLocale(locale === 'en' ? 'en-GB' : 'es-ES')
     .toLocaleString({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * `plan_limit` del plan Custom anual por cliente (anexo de pagos 2026-12-02, §3.7 y §10):
+ * - `reason=custom_renewal_due` (`days_left`, `valid_until`): vence pronto, sin gira.
+ * - `reason=custom_expired` (`valid_until`): vencido; sin gira o con la gira que intentó enviar.
+ * - `reason=custom_no_pool` (`pool_state`): gira Custom activa sin periodo vigente.
+ * - `scope=custom_pool` con `percentage` (80/90/100), `used`, `limit`, `valid_until`: cupo del
+ *   periodo, compartido entre todas las giras Custom del cliente.
+ * `null` si el ítem no es de Custom (lo pinta la rama general).
+ */
+function formatCustomPlanLimit(
+  p: Record<string, unknown>,
+  itemTour: string,
+  t: InboxTranslate,
+  locale: string
+): InboxText | null {
+  const reason = str(p.reason)
+  const date = formatPoolDate(str(p.valid_until), locale)
+  const tour = itemTour || str(p.tour_name)
+  if (reason === 'custom_renewal_due') {
+    const days = num(p.days_left)
+    return {
+      title: Number.isNaN(days)
+        ? t('inbox.kinds.plan_limit.titleCustomRenewalDueSoon')
+        : t('inbox.kinds.plan_limit.titleCustomRenewalDue', { days }, days),
+      body: date
+        ? t('inbox.kinds.plan_limit.bodyCustomRenewalDue', { date })
+        : t('inbox.kinds.plan_limit.bodyCustomRenewalDueNoDate'),
+    }
+  }
+  if (reason === 'custom_expired') {
+    return {
+      title: t('inbox.kinds.plan_limit.titleCustomExpired'),
+      body: date
+        ? t('inbox.kinds.plan_limit.bodyCustomExpired', { date })
+        : t('inbox.kinds.plan_limit.bodyCustomExpiredNoDate'),
+    }
+  }
+  if (reason === 'custom_no_pool') {
+    const pending = str(p.pool_state) === 'pending_payment'
+    const key = pending ? 'bodyCustomNoPoolPending' : 'bodyCustomNoPool'
+    return {
+      title: pending
+        ? t('inbox.kinds.plan_limit.titleCustomNoPoolPending')
+        : t('inbox.kinds.plan_limit.titleCustomNoPool'),
+      body: tour
+        ? t(`inbox.kinds.plan_limit.${key}`, { tour })
+        : t(`inbox.kinds.plan_limit.${key}NoTour`),
+    }
+  }
+  if (str(p.scope) !== 'custom_pool') return null
+  const percentage = num(p.percentage)
+  if (Number.isNaN(percentage)) return null
+  const named = { percentage, used: str(p.used), limit: str(p.limit) }
+  const ends = date ? ` ${t('inbox.kinds.plan_limit.customPeriodEnds', { date })}` : ''
+  if (percentage >= 100) {
+    return {
+      title: t('inbox.kinds.plan_limit.titleCustomReached'),
+      body: `${t('inbox.kinds.plan_limit.bodyCustomReached', named)}${ends} ${t(
+        'inbox.kinds.plan_limit.customDegraded'
+      )}`,
+    }
+  }
+  return {
+    title: t('inbox.kinds.plan_limit.titleCustomWarning', named),
+    body: `${t('inbox.kinds.plan_limit.bodyCustomWarning', named)}${ends}`,
+  }
 }
 
 /**
@@ -118,6 +187,9 @@ export function formatInboxItem(
     }
 
     case 'plan_limit': {
+      // Plan Custom anual (F6): avisos de la cuenta (a menudo sin gira) con textos propios.
+      const custom = formatCustomPlanLimit(p, tour, t, locale)
+      if (custom) return custom
       // Sin porcentaje: el limitador no responde, o un aviso bajo demanda se cerró por cupo.
       // Los ítems de aviso llevan `notice_uuid` y el backend los enlaza al aviso (target notice).
       const special = PLAN_LIMIT_REASON_KEYS[str(p.reason)]

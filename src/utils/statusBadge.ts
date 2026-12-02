@@ -132,3 +132,23 @@ export function crewLinkBadge(state: string): BadgeStatus {
   if (state === 'revoked') return 'failed'
   return 'off'
 }
+
+/**
+ * Plan Custom anual (anexo de pagos 2026-12-02, §4.2): estado del pool del cliente. Activo →
+ * `sent`; renovación pagada por adelantado → `scheduled`; pendiente de pago → `pending`; vencido →
+ * `failed`; cancelado (o desconocido) → `off`.
+ */
+export function customPoolBadge(state: string): BadgeStatus {
+  switch (state) {
+    case 'active':
+      return 'sent'
+    case 'scheduled':
+      return 'scheduled'
+    case 'pending_payment':
+      return 'pending'
+    case 'expired':
+      return 'failed'
+    default:
+      return 'off'
+  }
+}

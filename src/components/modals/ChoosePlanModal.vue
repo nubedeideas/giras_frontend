@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useBilling, type PublicPlan } from '@/composables/useBilling'
@@ -8,6 +8,8 @@ import { toArray } from '@/utils/pagination'
 import type { PlanCode } from '@/composables/useAdminSubscriptions'
 import { ApiError } from '@/utils/apiClient'
 import { formatMoney } from '@/utils/money'
+import { formatPoolDate } from '@/utils/customPool'
+import { customPoolErrorMessage } from '@/utils/customPoolErrors'
 
 const props = defineProps<{ show: boolean; tourUuid: string; currentPlanCode: PlanCode | null }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
@@ -33,7 +35,7 @@ watch(
       const data = await billingApi.listPlans()
       plans.value = toArray(data)
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Error al cargar los planes'
+      error.value = e instanceof Error ? e.message : t('plan.choose.loadError')
     } finally {
       loading.value = false
     }
@@ -57,8 +59,29 @@ function changePlanError(e: unknown): string {
     const key = typeof data?.error === 'string' ? CHANGE_PLAN_502[data.error] : undefined
     return t(key ?? 'plan.paymentLinkError')
   }
-  return e instanceof Error ? e.message : 'Error al cambiar el plan'
+  return customPoolErrorMessage(e, t, t('plan.choose.changeError'))
 }
+
+/** Custom se contrata desde la app solo con precio de catálogo; sin precio, «A medida». */
+function hasPrice(plan: PublicPlan): boolean {
+  return Number(plan.price) > 0
+}
+
+function isYearly(plan: PublicPlan): boolean {
+  return plan.billing_period === 'year' || plan.code === 'custom'
+}
+
+/** Resultado Custom: «Esta gira usa tu plan Custom hasta el {fecha}». */
+const attachedText = computed(() => {
+  const r = result.value
+  if (!r || !r.custom_pool) return ''
+  const date = formatPoolDate(r.custom_pool.valid_until, locale.value)
+  return date ? t('plan.custom.attached', { date }) : t('plan.custom.attachedNoExpiry')
+})
+
+const isYearPayment = computed(
+  () => result.value?.status === 'payment_required' && result.value.billing_period === 'year'
+)
 
 async function choose(code: PlanCode) {
   submittingCode.value = code
@@ -83,7 +106,7 @@ async function choose(code: PlanCode) {
     <!-- Cabecera: la X cierra en cualquier estado (cargando, catálogo o resultado). -->
     <div class="flex items-start justify-between gap-3 mb-4">
       <p class="text-base font-bold text-ink tracking-[-0.2px]">
-        Elegir plan
+        {{ t('plan.choose.title') }}
       </p>
       <button
         type="button"
@@ -150,16 +173,22 @@ async function choose(code: PlanCode) {
         v-if="result.status === 'no_change'"
         class="bg-glass border border-line rounded-lg px-3 py-2.5"
       >
-        <p class="text-[14px] text-ink-2">
-          Ya tenías este plan activo.
+        <p
+          class="text-[14px] text-ink-2"
+          data-test="plan-result"
+        >
+          {{ attachedText || t('plan.choose.alreadyActive') }}
         </p>
       </div>
       <div
         v-else-if="result.status === 'admin_setup_required'"
         class="bg-glass border border-line-acid rounded-lg px-3 py-2.5"
       >
-        <p class="text-[14px] text-ink-2">
-          El plan Custom no se cobra directamente — un administrador te va a asignar el cupo correspondiente. Nos pondremos en contacto.
+        <p
+          class="text-[14px] text-ink-2"
+          data-test="plan-result"
+        >
+          {{ t('plan.custom.adminSetup') }}
         </p>
       </div>
       <div
@@ -170,7 +199,7 @@ async function choose(code: PlanCode) {
           class="text-[14px] text-ink-2"
           data-test="payment-link-sent"
         >
-          {{ t('plan.paymentLinkSent') }}
+          {{ isYearPayment ? t('plan.custom.paymentRequired') : t('plan.paymentLinkSent') }}
         </p>
         <a
           :href="result.payment_url"
@@ -185,8 +214,11 @@ async function choose(code: PlanCode) {
         v-else
         class="bg-glass border border-line-acid rounded-lg px-3 py-2.5"
       >
-        <p class="text-[14px] text-ink-2">
-          Listo, tu plan se actualizó.
+        <p
+          class="text-[14px] text-ink-2"
+          data-test="plan-result"
+        >
+          {{ attachedText || t('plan.choose.updated') }}
         </p>
       </div>
 
@@ -195,7 +227,7 @@ async function choose(code: PlanCode) {
           class="px-3.5 py-[7px] rounded-sm text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer"
           @click="emit('close')"
         >
-          Cerrar
+          {{ t('common.close') }}
         </button>
       </div>
     </div>
@@ -213,35 +245,83 @@ async function choose(code: PlanCode) {
         :disabled="!!submittingCode"
         @click="choose(plan.code)"
       >
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <p class="text-[15px] font-semibold text-ink">
             {{ plan.name }}
           </p>
-          <p
-            class="text-[14px] font-bold text-ink tnum"
-            data-test="plan-price"
-          >
-            {{ formatMoney(plan.price, plan.currency, locale) }}
+          <p class="text-[14px] text-ink flex-shrink-0">
+            <span
+              v-if="plan.code === 'custom' && !hasPrice(plan)"
+              class="font-bold"
+              data-test="plan-price"
+            >{{ t('plan.custom.priceOnRequest') }}</span>
+            <template v-else>
+              <span
+                class="font-bold tnum"
+                data-test="plan-price"
+              >{{ formatMoney(plan.price, plan.currency, locale) }}</span><span
+                v-if="hasPrice(plan)"
+                class="text-ink-2"
+                data-test="plan-period"
+              >{{ t(`plan.billingPeriod.${isYearly(plan) ? 'year' : 'tour'}`) }}</span>
+            </template>
           </p>
         </div>
-        <p class="text-[13px] text-ink-3 mt-0.5">
+        <p class="text-[13px] text-ink-2 mt-0.5">
           {{ plan.description }}
         </p>
-        <p class="text-[12px] text-ink-4 mt-1">
-          {{ plan.is_unlimited_notifications ? 'Notifs. ilimitadas' : `${plan.notification_limit} notifs.` }}
+        <p
+          v-if="plan.code === 'custom'"
+          class="text-[12px] text-ink-2 mt-1"
+          data-test="plan-limits"
+        >
+          <template v-if="plan.notification_limit > 0">
+            {{ t('plan.custom.limitPerYear', { limit: plan.notification_limit }) }}
+          </template>
+          <template v-else>
+            {{ t('plan.custom.volumeOnRequest') }}
+          </template>
           ·
-          {{ plan.is_unlimited_shows ? 'shows ilimitados' : `${plan.max_shows} shows` }}
+          {{
+            plan.is_unlimited_shows
+              ? t('plan.choose.unlimitedShows')
+              : t('plan.choose.showsPerTour', { n: plan.max_shows })
+          }}
+        </p>
+        <p
+          v-else
+          class="text-[12px] text-ink-2 mt-1"
+          data-test="plan-limits"
+        >
+          {{
+            plan.is_unlimited_notifications
+              ? t('plan.choose.unlimitedNotifications')
+              : t('plan.choose.notifications', { n: plan.notification_limit })
+          }}
+          ·
+          {{
+            plan.is_unlimited_shows
+              ? t('plan.choose.unlimitedShows')
+              : t('plan.choose.shows', { n: plan.max_shows })
+          }}
         </p>
         <span
           v-if="plan.code === currentPlanCode"
-          class="inline-block mt-1.5 text-[12px] font-bold px-1.5 py-0.5 rounded-full bg-acid-dim text-acid-muted"
+          class="inline-block mt-1.5 text-[12px] font-bold px-1.5 py-0.5 rounded-full bg-acid-dim text-olive"
         >
-          Plan actual
+          {{ t('plan.choose.current') }}
+        </span>
+        <span
+          v-else-if="plan.code === 'custom'"
+          class="inline-block mt-1.5 text-[13px] font-semibold text-olive"
+          data-test="plan-custom-cta"
+        >
+          {{ hasPrice(plan) ? t('plan.custom.hire') : t('plan.custom.ask') }}
         </span>
         <span
           v-if="submittingCode === plan.code"
           class="inline-block mt-1.5 text-[12px] text-ink-4"
-        >Procesando…</span>
+        >{{ t('plan.choose.processing') }}</span>
       </button>
 
       <p

@@ -5,16 +5,24 @@ import DashboardBlock from './DashboardBlock.vue'
 import type { SubscriptionUsage } from '@/composables/useSubscription'
 import { useUIState } from '@/composables/useUIState'
 import { planBarWidth, planLevel } from '@/utils/dashboard'
+import { customPoolProblem, formatPoolDate } from '@/utils/customPool'
 
 /** "Cupo del plan": el consumo lo carga la vista (una llamada) y lo comparte con "Por resolver". */
 const props = defineProps<{ usage: SubscriptionUsage | null; loading: boolean; error: boolean }>()
 const emit = defineEmits<{ retry: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { openSettings } = useUIState()
 
 const level = computed(() => planLevel(props.usage))
 const width = computed(() => (props.usage ? planBarWidth(props.usage) : 0))
+
+/** Plan Custom: el cupo es el anual del cliente, compartido entre sus giras Custom. */
+const isCustom = computed(() => props.usage?.plan_code === 'custom')
+const customProblem = computed(() => (props.usage ? customPoolProblem(props.usage) : null))
+const customDate = computed(() =>
+  formatPoolDate(props.usage?.custom_pool?.valid_until, locale.value)
+)
 
 const BAR: Record<string, string> = {
   ok: 'bg-olive',
@@ -43,7 +51,18 @@ const BAR: Record<string, string> = {
       class="flex flex-col gap-3"
     >
       <p
-        v-if="level === 'unlimited'"
+        v-if="customProblem"
+        class="text-[15px] bg-failed-bg text-failed-fg rounded-sm px-3 py-2"
+        data-testid="plan-custom-problem"
+      >
+        {{
+          customProblem === 'expired' && customDate
+            ? t('dashboard.plan.customProblem.expired', { date: customDate })
+            : t(`dashboard.plan.customProblem.${customProblem === 'expired' ? 'no_pool' : customProblem}`)
+        }}
+      </p>
+      <p
+        v-else-if="level === 'unlimited'"
         class="text-[15px] text-ink"
         data-testid="plan-unlimited"
       >
@@ -60,7 +79,9 @@ const BAR: Record<string, string> = {
             <span class="font-time tnum">{{ usage.notification_limit }}</span>
             {{ t('dashboard.plan.whatsapp') }}
           </p>
-          <span class="text-[13px] text-ink-2 truncate">{{ usage.plan_name }}</span>
+          <span class="text-[13px] text-ink-2 truncate">{{
+            isCustom ? t('dashboard.plan.customShared') : usage.plan_name
+          }}</span>
         </div>
         <div
           class="h-2 rounded-full bg-bg-4 overflow-hidden"
@@ -77,6 +98,15 @@ const BAR: Record<string, string> = {
             :style="{ width: `${width}%` }"
           />
         </div>
+        <p
+          v-if="isCustom"
+          class="text-[13px] text-ink-2"
+          data-testid="plan-custom-until"
+        >
+          <span class="font-time tnum">{{
+            customDate ? t('customPlan.validUntil', { date: customDate }) : t('customPlan.noExpiry')
+          }}</span>
+        </p>
       </template>
       <p
         v-if="usage.shows_limit"

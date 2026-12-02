@@ -1,6 +1,6 @@
 import { apiClient, buildQuery } from '@/utils/apiClient'
 import type { Paginated } from '@/types'
-import type { PlanCode } from './useAdminSubscriptions'
+import type { BillingPeriod, PlanCode } from './useAdminSubscriptions'
 
 export interface Plan {
   uuid: string
@@ -17,6 +17,8 @@ export interface Plan {
   display_order: number
   is_unlimited_notifications: boolean
   is_unlimited_shows: boolean
+  /** Solo lectura, deducido del código: `year` para Custom, `tour` para el resto. */
+  billing_period: BillingPeriod
   created_at: string
   updated_at: string
 }

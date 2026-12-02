@@ -12,6 +12,8 @@ import BillingReturnView from './BillingReturnView.vue'
 function status(overrides: Partial<PaymentReturnStatus> = {}): PaymentReturnStatus {
   return {
     payment_uuid: 'P1',
+    kind: 'tour_plan',
+    valid_until: null,
     tour_uuid: 'T1',
     tour_name: 'Gira 2027',
     plan_name: 'Starter',
@@ -221,5 +223,33 @@ describe('BillingReturnView', () => {
     expect(fn.mock.calls.some((c) => String(c[0]).includes('/tours/'))).toBe(true)
     expect(tours.activeTour?.uuid).toBe('T1')
     expect(router.currentRoute.value.fullPath).toBe('/settings?tab=subscription')
+  })
+
+  describe('pago del plan Custom anual (kind=custom_pool)', () => {
+    const POOL = {
+      kind: 'custom_pool' as const,
+      tour_uuid: null,
+      tour_name: null,
+      valid_until: '2027-12-02T12:00:00Z',
+      plan_name: 'Custom',
+    }
+
+    it('sin gira: vigencia hasta valid_until y «Ver plan» a Configuración', async () => {
+      stubFetch(() => jsonResponse(status(POOL)))
+      const { w, router } = await mountAt('/billing/return/stripe/success?payment=P1')
+      expect(message(w)).toBe('Pago confirmado. Tu plan Custom está activo hasta el 2 de diciembre de 2027')
+      expect(w.find('[data-test="billing-return-tour"]').exists()).toBe(false)
+      expect(w.get('[data-test="billing-return-plan"]').text()).toBe('Plan Custom anual')
+      expect(w.text()).not.toMatch(/€|EUR/)
+      await w.get('[data-test="billing-return-plan-link"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/settings?tab=subscription')
+    })
+
+    it('renovación pagada por adelantado (scheduled)', async () => {
+      stubFetch(() => jsonResponse(status({ ...POOL, subscription_status: 'scheduled' })))
+      const { w } = await mountAt('/billing/return/stripe/success?payment=P1')
+      expect(message(w)).toBe('Pago confirmado. Tu plan Custom queda renovado hasta el 2 de diciembre de 2027')
+    })
   })
 })

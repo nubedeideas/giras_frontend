@@ -5,12 +5,19 @@ import type { PaymentProviderCode } from './useAdminPaymentProviders'
 /** Not enumerated exactly by the backend spec — treated as an open string, only 'completed' is load-bearing (refund eligibility). */
 export type PaymentStatus = string
 
+/** `tour_plan`: plan de una gira; `custom_pool`: plan Custom anual del cliente (sin gira). */
+export type PaymentKind = 'tour_plan' | 'custom_pool'
+
 /** `PaymentListSerializer` (TM: my-billing, subscription/payments). */
 export interface PaymentListItem {
   uuid: string
+  kind: PaymentKind
+  /** Solo en pagos del plan Custom anual. */
+  custom_pool_uuid: string | null
   user_email: string
-  tour_name: string
-  tour_uuid: string
+  /** `null` en pagos del plan Custom anual. */
+  tour_name: string | null
+  tour_uuid: string | null
   amount: string
   currency: string
   status: PaymentStatus
@@ -41,6 +48,7 @@ export interface PaymentFilters {
   search?: string
   provider?: PaymentProviderCode
   is_test?: boolean
+  kind?: PaymentKind
 }
 
 /** POST /api/admin/payments/{uuid}/refund/ */

@@ -1,7 +1,8 @@
 import { apiClient, buildQuery } from '@/utils/apiClient'
 import type { Paginated } from '@/types'
-import type { PlanCode } from './useAdminSubscriptions'
-import type { PaymentListItem } from './useAdminPayments'
+import type { BillingPeriod, PlanCode } from './useAdminSubscriptions'
+import type { PaymentKind, PaymentListItem } from './useAdminPayments'
+import type { PoolState } from './useAdminCustomPools'
 
 /** GET /api/subscriptions/plans/ — public catalog */
 export interface PublicPlan {
@@ -15,6 +16,8 @@ export interface PublicPlan {
   currency: string
   is_unlimited_notifications: boolean
   is_unlimited_shows: boolean
+  /** `year`: Custom, pago anual por cliente; `tour`: compra por gira. */
+  billing_period: BillingPeriod
 }
 
 /** Slug del procesador en la URL de retorno (`viva-wallet` con guion, no el código interno). */
@@ -32,13 +35,21 @@ export interface PaymentReturnParams {
 /** GET /api/subscriptions/payments/return/ — `PaymentReturnStatusSerializer` (sin importes). */
 export interface PaymentReturnStatus {
   payment_uuid: string
-  tour_uuid: string
-  tour_name: string
+  kind: PaymentKind
+  /** `null` en pagos del plan Custom anual (sin gira). */
+  tour_uuid: string | null
+  tour_name: string | null
+  /** Fin del periodo Custom pagado; `null` en planes de gira o si aún no se ha activado. */
+  valid_until: string | null
   /** Plan pagado (no necesariamente el actual de la gira). */
   plan_name: string
   status: 'pending' | 'completed' | 'failed' | 'refunded'
-  subscription_status: 'pending' | 'active' | 'cancelled'
-  /** `true` solo si la suscripción está activa en el plan pagado (un pago tardío no la activa, D9). */
+  /** Estado de la suscripción de la gira o, en pagos `custom_pool`, el estado del pool. */
+  subscription_status: 'pending' | 'active' | 'cancelled' | PoolState | ''
+  /**
+   * `true` solo si la suscripción está activa en el plan pagado (un pago tardío no la activa, D9)
+   * o, en `custom_pool`, si este pago activó el periodo.
+   */
   plan_activated: boolean
   is_test: boolean
 }
