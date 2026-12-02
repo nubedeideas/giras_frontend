@@ -231,7 +231,6 @@ function ddClass(filled: unknown, extra = ''): string {
         <!-- Artista (datos de Chartmetric si hay snapshot) -->
         <TourArtistCard
           :tour="tour"
-          :is-admin="isAdmin"
           @refreshed="(uuid, snapshot) => emit('artistRefreshed', uuid, snapshot)"
         />
 

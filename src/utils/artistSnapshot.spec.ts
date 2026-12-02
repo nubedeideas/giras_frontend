@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { DateTime } from 'luxon'
 import { ApiError } from '@/utils/apiClient'
-import { readySnapshot } from '@/test/artistSnapshot'
+import { momentsFixture, readySnapshot, tourAudienceFixture } from '@/test/artistSnapshot'
+import type { ArtistMomentPoint } from '@/composables/useTours'
 import {
   artistRefreshErrorKey,
+  careerLabelKey,
   countryName,
+  fansTable,
   formatNextRefresh,
+  formatShortDate,
+  formatSignedPct,
+  groupAudience,
+  momentDelta,
+  momentState,
   nextRefreshFromError,
-  safeLinks,
   visibleMetrics,
 } from './artistSnapshot'
 
@@ -42,25 +49,6 @@ describe('visibleMetrics', () => {
   it('sin datos → lista vacía', () => {
     expect(visibleMetrics(null)).toEqual([])
     expect(visibleMetrics(readySnapshot({ status: 'pending', data: null }))).toEqual([])
-  })
-})
-
-describe('safeLinks', () => {
-  it('filtra dominios y esquemas, en el orden fijo', () => {
-    const links = safeLinks({
-      website: 'https://shakira.com',
-      youtube: 'http://youtube.com/s',
-      facebook: 'https://facebook.com/s',
-      instagram: 'javascript:alert(1)',
-      spotify: 'https://open.spotify.com/artist/x',
-      tiktok: '',
-    })
-    expect(links.map((l) => l.domain)).toEqual(['spotify', 'youtube', 'website'])
-    expect(links[0].labelKey).toBe('artistData.links.spotify')
-  })
-
-  it('null → vacío', () => {
-    expect(safeLinks(null)).toEqual([])
   })
 })
 
@@ -138,5 +126,227 @@ describe('artistRefreshErrorKey', () => {
     expect(nextRefreshFromError(e)).toBe('2026-12-03T10:00:00Z')
     expect(nextRefreshFromError(wrapped(409, 'artist_not_linked'))).toBeNull()
     expect(nextRefreshFromError(new Error('x'))).toBeNull()
+  })
+})
+
+const TODAY = DateTime.fromISO('2026-12-02T12:00:00')
+
+function point(
+  moment: ArtistMomentPoint['moment'],
+  listeners: number | null,
+  captured = true
+): ArtistMomentPoint {
+  return {
+    moment,
+    captured_at: captured ? '2026-12-01T10:00:00Z' : null,
+    fetched_at: captured ? '2026-12-01T10:00:00Z' : null,
+    expected_on: captured ? null : '2026-12-06',
+    metrics: captured
+      ? {
+          sp_monthly_listeners: listeners,
+          sp_followers: null,
+          ins_followers: null,
+          tiktok_followers: null,
+          ycs_subscribers: null,
+          cm_artist_rank: null,
+        }
+      : null,
+  }
+}
+
+describe('momentDelta', () => {
+  it('0 o 1 puntos con valor → null', () => {
+    expect(momentDelta(undefined, 'sp_monthly_listeners')).toBeNull()
+    expect(momentDelta([], 'sp_monthly_listeners')).toBeNull()
+    expect(momentDelta([point('created', 100)], 'sp_monthly_listeners')).toBeNull()
+    expect(
+      momentDelta([point('created', 100), point('start', null)], 'sp_monthly_listeners')
+    ).toBeNull()
+  })
+
+  it('2 puntos → diferencia y porcentaje', () => {
+    const d = momentDelta([point('created', 200), point('start', 210)], 'sp_monthly_listeners')
+    expect(d).toMatchObject({ from: 200, to: 210, diff: 10, pct: 5, fromMoment: 'created' })
+  })
+
+  it('3 puntos → entre el primero y el último con valor; ignora los no capturados', () => {
+    const d = momentDelta(
+      [point('created', 200), point('start', 300), point('pre_end', 150)],
+      'sp_monthly_listeners'
+    )
+    expect(d).toMatchObject({ from: 200, to: 150, diff: -50, pct: -25, toMoment: 'pre_end' })
+    const pending = momentDelta(
+      [point('created', 200), point('start', 220), point('pre_end', null, false)],
+      'sp_monthly_listeners'
+    )
+    expect(pending).toMatchObject({ to: 220, toMoment: 'start' })
+  })
+
+  it('desde 0 → pct null', () => {
+    const d = momentDelta([point('created', 0), point('start', 10)], 'sp_monthly_listeners')
+    expect(d?.pct).toBeNull()
+  })
+})
+
+describe('formatSignedPct', () => {
+  const clean = (s: string) => s.replace(/\s/g, ' ')
+  it('ES con coma, espacio y signo menos tipográfico', () => {
+    expect(clean(formatSignedPct(3.2, 'es'))).toBe('+3,2 %')
+    expect(clean(formatSignedPct(-1, 'es'))).toBe('\u22121,0 %')
+    expect(clean(formatSignedPct(0, 'es'))).toBe('0,0 %')
+  })
+  it('EN con punto', () => {
+    expect(formatSignedPct(2.56, 'en')).toBe('+2.6%')
+    expect(formatSignedPct(-0.04, 'en')).toBe('0.0%')
+    expect(formatSignedPct(-12.34, 'en')).toBe('\u221212.3%')
+  })
+})
+
+describe('momentState', () => {
+  it('capturado, pendiente (hoy o después) y omitido', () => {
+    expect(momentState(point('created', 1), TODAY)).toBe('captured')
+    expect(momentState({ ...point('start', null, false), expected_on: '2026-12-02' }, TODAY)).toBe(
+      'pending'
+    )
+    expect(momentState(point('pre_end', null, false), TODAY)).toBe('pending')
+    expect(momentState({ ...point('start', null, false), expected_on: '2026-12-01' }, TODAY)).toBe(
+      'skipped'
+    )
+    for (const m of ['created', 'pre_end'] as const) {
+      const past = { ...point(m, null, false), expected_on: '2026-12-01' }
+      expect(momentState(past, TODAY)).toBe('skipped')
+    }
+    expect(momentState({ ...point('created', null, false), expected_on: null }, TODAY)).toBe(
+      'skipped'
+    )
+  })
+})
+
+describe('momentState: «al empezar» en reintento', () => {
+  const start = { ...point('start', null, false), expected_on: '2026-11-30' }
+  it('pendiente hasta el día de «antes de terminar» (exclusivo)', () => {
+    const preEnd = { ...point('pre_end', null, false), expected_on: '2026-12-03' }
+    expect(momentState(start, TODAY, [start, preEnd])).toBe('pending')
+    const preEndToday = { ...preEnd, expected_on: '2026-12-02' }
+    expect(momentState(start, TODAY, [start, preEndToday])).toBe('skipped')
+  })
+  it('«antes de terminar» capturado → omitido', () => {
+    const preEnd = point('pre_end', 100)
+    expect(momentState(start, TODAY, [start, preEnd])).toBe('skipped')
+  })
+})
+
+describe('formatShortDate', () => {
+  it('ISO con hora y fecha sola', () => {
+    expect(formatShortDate('2026-12-06', 'es')).toBe('6 dic')
+    expect(formatShortDate('2026-11-28T09:15:00Z', 'en')).toBe('Nov 28')
+    expect(formatShortDate(null, 'es')).toBe('')
+    expect(formatShortDate('nope', 'es')).toBe('')
+  })
+})
+
+describe('careerLabelKey', () => {
+  it('valores conocidos, normalizados', () => {
+    expect(careerLabelKey('Superstar', 'growth')).toEqual({
+      stage: 'artistData.career.stage.superstar',
+      trend: 'artistData.career.trend.growth',
+    })
+    expect(careerLabelKey('mid-level', 'Explosive Growth')).toEqual({
+      stage: 'artistData.career.stage.mid_level',
+      trend: 'artistData.career.trend.explosive_growth',
+    })
+  })
+  it('etapa desconocida o vacía → null; tendencia desconocida → solo etapa', () => {
+    expect(careerLabelKey('galactic', 'growth')).toBeNull()
+    expect(careerLabelKey(null, 'growth')).toBeNull()
+    expect(careerLabelKey(undefined, undefined)).toBeNull()
+    expect(careerLabelKey('mainstream', 'sideways')).toEqual({
+      stage: 'artistData.career.stage.mainstream',
+      trend: null,
+    })
+  })
+})
+
+describe('groupAudience', () => {
+  it('ciudades bajo su país, en el orden de countries; huérfanas al final', () => {
+    const aud = tourAudienceFixture()
+    const groups = groupAudience(aud.countries, [
+      ...aud.cities,
+      { ...aud.cities[0], name: 'Lisboa', country_code: 'PT' },
+    ])
+    expect(groups.map((g) => g.country?.code ?? null)).toEqual(['ES', 'MT', null])
+    expect(groups[0].cities.map((c) => c.name)).toEqual(['Madrid', 'Barcelona'])
+    expect(groups[1].cities).toEqual([])
+    expect(groups[2].cities.map((c) => c.name)).toEqual(['Lisboa'])
+  })
+  it('vacío', () => {
+    expect(groupAudience(null, undefined)).toEqual([])
+  })
+})
+
+describe('fansTable', () => {
+  it('con puntos: 3 columnas, filas con algún valor, columna actual y próxima consulta', () => {
+    const table = fansTable(readySnapshot(), null, TODAY)
+    expect(table.columns.map((c) => [c.key, c.state])).toEqual([
+      ['created', 'captured'],
+      ['start', 'captured'],
+      ['pre_end', 'pending'],
+    ])
+    expect(table.rows.map((r) => r.key)).toEqual([
+      'sp_monthly_listeners',
+      'sp_followers',
+      'ins_followers',
+    ])
+    expect(table.rows[0].values).toEqual([58_600_000, 60_100_000, null])
+    expect(table.currentIndex).toBe(1)
+    expect(table.nextExpectedOn).toBe('2026-12-06')
+  })
+
+  it('sin puntos capturados → una columna «Hoy» con el snapshot y respaldo de seguidores', () => {
+    const snap = readySnapshot({ moments: [point('created', null, false)] })
+    snap.data!.metrics.sp_followers = null
+    const table = fansTable(snap, 1234, TODAY)
+    expect(table.columns).toEqual([{ key: 'today', state: 'today', date: null }])
+    expect(table.rows.map((r) => [r.key, r.values[0]])).toEqual([
+      ['sp_monthly_listeners', 60_100_000],
+      ['sp_followers', 1234],
+      ['ins_followers', 90_000_000],
+    ])
+    expect(table.currentIndex).toBe(0)
+    expect(table.nextExpectedOn).toBe('2026-12-06')
+  })
+
+  it('modo «Hoy» con momentos en cola → nextExpectedOn del primero pendiente', () => {
+    const snap = readySnapshot({
+      moments: [
+        { ...point('created', null, false), expected_on: '2026-12-02' },
+        { ...point('start', null, false), expected_on: '2026-12-10' },
+      ],
+    })
+    const table = fansTable(snap, null, TODAY)
+    expect(table.columns[0].key).toBe('today')
+    expect(table.nextExpectedOn).toBe('2026-12-02')
+  })
+
+  it('puntos capturados sin cifras → «Hoy»', () => {
+    const snap = readySnapshot({ moments: [point('created', null), point('start', null)] })
+    const table = fansTable(snap, null, TODAY)
+    expect(table.columns.map((c) => c.key)).toEqual(['today'])
+    expect(table.rows[0].values).toEqual([60_100_000])
+  })
+
+  it('backend antiguo (sin moments) → «Hoy»; sin datos → vacío', () => {
+    const snap = readySnapshot()
+    delete snap.moments
+    expect(fansTable(snap, null, TODAY).columns[0].key).toBe('today')
+    expect(fansTable(readySnapshot({ data: null, status: 'pending' }))).toMatchObject({
+      columns: [],
+      rows: [],
+    })
+  })
+
+  it('momentsFixture no tiene TikTok ni YouTube → esas filas no salen', () => {
+    const snap = readySnapshot({ moments: momentsFixture() })
+    expect(fansTable(snap, null, TODAY).rows.some((r) => r.key === 'tiktok_followers')).toBe(false)
   })
 })

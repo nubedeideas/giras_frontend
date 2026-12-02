@@ -1,30 +1,40 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { DateTime } from 'luxon'
 import { Translation as I18nT, useI18n } from 'vue-i18n'
-import type { ArtistSnapshot, TourFull } from '@/composables/useTours'
+import type { ArtistSnapshot, TourAudienceCity, TourFull } from '@/composables/useTours'
 import { formatFollowers } from '@/composables/useSpotifySearch'
 import { refreshArtistSnapshot } from '@/composables/useArtistSnapshot'
 import { formatRelativeTime } from '@/utils/relativeTime'
+import { useAuthStore } from '@/stores/auth'
 import {
   artistRefreshErrorKey,
+  careerLabelKey,
   countryName,
+  fansTable,
   formatNextRefresh,
+  formatShortDate,
+  formatSignedPct,
+  groupAudience,
+  momentDelta,
   nextRefreshFromError,
-  safeLinks,
-  visibleMetrics,
+  type FansColumn,
 } from '@/utils/artistSnapshot'
+import type { BadgeStatus } from '@/utils/statusBadge'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 
 /**
- * Card «Artista» de Mi Gira › Datos (spec 2026-12-02). Con `artist_snapshot` nulo (proveedor
- * Spotify, sin token o artista manual) pinta lo mismo que antes y no hace ninguna petición; con
- * snapshot de Chartmetric añade métricas, país, rank, ciudades, enlaces y, para admins, el botón
- * «Actualizar» (POST /tours/{uuid}/artist/refresh/).
+ * Card «Artista» de Mi Gira › Datos (spec 2026-12-02 y su anexo). Con `artist_snapshot` nulo
+ * (proveedor Spotify, sin token o artista manual) pinta lo mismo que antes y no hace ninguna
+ * petición. Con snapshot de Chartmetric es un resumen de tres bloques: cabecera (país, géneros,
+ * rank, etapa de carrera, agencia y sello), «Fans en la gira» (una tabla métricas × momentos de
+ * `moments`, o «Hoy» sin puntos) y «Audiencia en los países de la gira» (`tour_audience`). Sin
+ * enlaces ni «Dónde le escuchan más» (cambio de Oscar 2026-12-02). «Actualizar» (POST
+ * /tours/{uuid}/artist/refresh/) solo para superusuario: el TM nunca lo ve, aunque sea admin.
  */
 const props = defineProps<{
   tour: TourFull
-  isAdmin: boolean
 }>()
 const emit = defineEmits<{
   /** uuid de la gira capturado al iniciar el refresco y el snapshot nuevo. */
@@ -37,6 +47,8 @@ interface NextRefreshLabel {
 }
 
 const { t, locale } = useI18n()
+const authStore = useAuthStore()
+const isSuperuser = computed(() => authStore.user?.is_superuser === true)
 
 // Snapshot local tras un refresco (o un 409 «demasiado pronto»); se descarta al cambiar de gira.
 const override = ref<ArtistSnapshot | null>(null)
@@ -101,12 +113,6 @@ const genresLine = computed(() => {
   return genres.length ? genres.join(' · ') : props.tour.genre || empty.value
 })
 
-// Si Chartmetric no trae `sp_followers`, vale el de la gira (el alta lo saca de `/stat/spotify`).
-const metrics = computed(() => visibleMetrics(snapshot.value, props.tour.spotify_followers))
-const topCities = computed(() =>
-  (data.value?.top_cities ?? []).filter((c) => !!c?.name).slice(0, 5)
-)
-const links = computed(() => safeLinks(data.value?.links))
 
 const updatedAgo = computed(() => {
   const iso = snapshot.value?.fetched_at
@@ -123,11 +129,11 @@ function nextRefreshLabel(iso: string | null | undefined): NextRefreshLabel | nu
   }
 }
 
-const showButton = computed(() => props.isAdmin && snapshot.value !== null)
+const showButton = computed(() => isSuperuser.value && snapshot.value !== null)
 /** `can_refresh` del backend, o `next_refresh_at` ya pasado (la pestaña lleva rato abierta). */
 const refreshAllowed = computed(() => {
   const snap = snapshot.value
-  if (!props.isAdmin || !snap) return false
+  if (!isSuperuser.value || !snap) return false
   if (snap.can_refresh) return true
   const next = snap.next_refresh_at ? Date.parse(snap.next_refresh_at) : NaN
   return Number.isFinite(next) && next <= now.value
@@ -138,6 +144,87 @@ const nextRefreshHelp = computed(() =>
     ? nextRefreshLabel(snapshot.value.next_refresh_at)
     : null
 )
+
+// ─── Cabecera: etapa de carrera, agencia y sello ─────────────────────────────
+
+const careerLabel = computed(() => {
+  const keys = careerLabelKey(data.value?.career_stage, data.value?.career_trend)
+  if (!keys) return null
+  return keys.trend ? `${t(keys.stage)} · ${t(keys.trend)}` : t(keys.stage)
+})
+
+const agencyLine = computed(() => {
+  const d = data.value
+  if (!d) return ''
+  const parts: string[] = []
+  if (d.booking_agent?.trim()) parts.push(t('artistData.bookingAgent', { name: d.booking_agent }))
+  if (d.record_label?.trim()) parts.push(t('artistData.recordLabel', { name: d.record_label }))
+  return parts.join(' · ')
+})
+
+// ─── Fans en la gira: métricas × momentos (`moments`) ────────────────────────
+
+// Sin puntos capturados, columna «Hoy» con el snapshot; si Chartmetric no trae `sp_followers`,
+// vale el de la gira (el alta lo saca de `/stat/spotify`).
+const fans = computed(() =>
+  fansTable(snapshot.value, props.tour.spotify_followers, DateTime.fromMillis(now.value))
+)
+
+function columnLabel(col: FansColumn): string {
+  return col.key === 'today' ? t('artistData.moments.today') : t(`artistData.moments.${col.key}`)
+}
+
+function columnDate(col: FansColumn): string {
+  if (col.state === 'captured') return formatShortDate(col.date, locale.value)
+  if (col.state === 'pending') {
+    return t('artistData.moments.expected', { date: formatShortDate(col.date, locale.value) })
+  }
+  return col.state === 'skipped' ? t('artistData.moments.skipped') : ''
+}
+
+function fansCell(v: number | null): string {
+  return v === null ? t('artistData.moments.skipped') : formatFollowers(v, locale.value)
+}
+
+const nextMoment = computed(() => formatShortDate(fans.value.nextExpectedOn, locale.value))
+
+/** Variación de oyentes desde el punto «al crear» (sin él, «desde que creaste» no sería cierto). */
+const listenersDelta = computed(() => {
+  const d = momentDelta(snapshot.value?.moments, 'sp_monthly_listeners')
+  if (!d || d.pct === null || d.fromMoment !== 'created') return null
+  // Sobre el porcentaje ya redondeado: −0,04 % se pinta «0,0 %» y no debe salir en ámbar.
+  const rounded = Math.round(d.pct * 10) / 10
+  const status: BadgeStatus = rounded > 0 ? 'sent' : rounded < 0 ? 'pending' : 'off'
+  return {
+    status,
+    label: t('artistData.moments.delta', { pct: formatSignedPct(d.pct, locale.value) }),
+  }
+})
+
+// ─── Audiencia en los países de la gira (`tour_audience`) ────────────────────
+
+const audience = computed(() => (data.value ? (snapshot.value?.tour_audience ?? null) : null))
+const audienceGroups = computed(() => {
+  const aud = audience.value
+  if (!aud) return []
+  return groupAudience(aud.countries, aud.cities)
+    .map((g) => ({ ...g, cities: visibleCities(g.cities) }))
+    .filter((g) => g.country || g.cities.length)
+})
+
+function showsLabel(n: number): string {
+  return t('artistData.audience.shows', { n }, n)
+}
+
+function listenersLabel(n: number): string {
+  return t('artistData.audience.listeners', { n: formatFollowers(n, locale.value) })
+}
+
+/** Con `unavailable` solo se pintan las ciudades con cifra (top 5 de `sp_where_people_listen`). */
+function visibleCities(cities: TourAudienceCity[]): TourAudienceCity[] {
+  if (audience.value?.status === 'ready') return cities
+  return cities.filter((c) => c.in_top && c.listeners !== null)
+}
 
 async function refresh() {
   const uuid = props.tour.uuid
@@ -216,14 +303,30 @@ const SUBTITLE = 'text-[12px] font-semibold text-ink-2 mb-1.5'
         >
           {{ genresLine }}
         </p>
-        <StatusBadge
-          v-if="data.cm_artist_rank"
-          class="mt-1"
-          status="off"
-          size="sm"
-          :label="t('artistData.rank', { rank: data.cm_artist_rank })"
-          data-testid="artist-rank"
-        />
+        <div
+          v-if="data.cm_artist_rank || careerLabel"
+          class="flex flex-wrap gap-1.5 mt-1"
+        >
+          <StatusBadge
+            v-if="data.cm_artist_rank"
+            status="off"
+            size="sm"
+            :label="t('artistData.rank', { rank: data.cm_artist_rank })"
+            data-testid="artist-rank"
+          />
+          <span
+            v-if="careerLabel"
+            class="inline-flex items-center rounded-full border border-acid bg-lime-soft text-olive text-[12px] font-semibold leading-none px-2 py-[3px]"
+            data-testid="artist-career"
+          >{{ careerLabel }}</span>
+        </div>
+        <p
+          v-if="agencyLine"
+          class="text-[13px] text-ink-2 mt-1 break-words"
+          data-testid="artist-agency"
+        >
+          {{ agencyLine }}
+        </p>
       </div>
     </div>
 
@@ -266,25 +369,77 @@ const SUBTITLE = 'text-[12px] font-semibold text-ink-2 mb-1.5'
       >
         <!-- Listo -->
         <template v-if="data">
-          <dl
-            v-if="metrics.length"
-            class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 mt-4"
-            data-testid="artist-metrics"
+          <!-- Fans en la gira: una sola tabla de métricas × momentos -->
+          <div
+            v-if="fans.rows.length"
+            class="mt-5"
+            data-testid="artist-fans"
           >
-            <div
-              v-for="m in metrics"
-              :key="m.key"
-              class="flex flex-col-reverse"
-              :data-metric="m.key"
-            >
-              <dt class="text-[13px] text-ink-2">
-                {{ t(m.labelKey) }}
-              </dt>
-              <dd class="text-[17px] font-bold text-ink font-time tnum">
-                {{ formatFollowers(m.value, locale) }}
-              </dd>
+            <h4 :class="SUBTITLE">
+              {{ t('artistData.moments.title') }}
+            </h4>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[13px] lg:text-[14px]">
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      class="border-b border-line"
+                    />
+                    <th
+                      v-for="(col, ci) in fans.columns"
+                      :key="col.key"
+                      scope="col"
+                      class="text-right align-bottom font-medium text-[12px] px-1.5 lg:px-2 py-1.5 border-b border-line"
+                      :class="ci === fans.currentIndex ? 'text-ink' : 'text-ink-2'"
+                      :data-moment="col.key"
+                      :data-state="col.state"
+                    >
+                      <span class="block">{{ columnLabel(col) }}</span>
+                      <span
+                        v-if="columnDate(col)"
+                        class="block font-time tnum font-normal text-ink-2"
+                      >{{ columnDate(col) }}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in fans.rows"
+                    :key="row.key"
+                    :data-metric="row.key"
+                  >
+                    <th
+                      scope="row"
+                      class="text-left font-normal text-ink py-2 pr-2 border-b border-line-soft"
+                    >
+                      {{ t(row.labelKey) }}
+                    </th>
+                    <td
+                      v-for="(v, ci) in row.values"
+                      :key="fans.columns[ci].key"
+                      class="text-right font-time tnum whitespace-nowrap px-1.5 lg:px-2 py-2 border-b border-line-soft"
+                      :class="[
+                        ci === fans.currentIndex ? 'font-bold' : 'font-normal',
+                        ci === fans.currentIndex || v !== null ? 'text-ink' : 'text-ink-2',
+                      ]"
+                      :data-moment="fans.columns[ci].key"
+                    >
+                      {{ fansCell(v) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-          </dl>
+            <StatusBadge
+              v-if="listenersDelta"
+              class="mt-2"
+              :status="listenersDelta.status"
+              size="sm"
+              :label="listenersDelta.label"
+              data-testid="artist-moments-delta"
+            />
+          </div>
           <p
             v-else
             class="text-[14px] text-ink-2 mt-4"
@@ -293,56 +448,168 @@ const SUBTITLE = 'text-[12px] font-semibold text-ink-2 mb-1.5'
             {{ t('artistData.noMetrics') }}
           </p>
 
+          <!-- Audiencia en los países de la gira -->
           <div
-            v-if="topCities.length"
-            class="mt-4"
-            data-testid="artist-top-cities"
+            v-if="audience"
+            class="mt-5"
+            data-testid="artist-audience"
+            :data-status="audience.status"
           >
             <h4 :class="SUBTITLE">
-              {{ t('artistData.topCities') }}
+              {{ t('artistData.audience.title') }}
             </h4>
-            <ol class="space-y-1">
-              <li
-                v-for="(city, i) in topCities"
-                :key="`${city.name}-${i}`"
-                class="flex items-baseline justify-between gap-3 text-[14px]"
+            <p
+              v-if="audience.status === 'no_shows'"
+              class="text-[14px] text-ink-2"
+              data-testid="artist-audience-no-shows"
+            >
+              {{ t('artistData.audience.noShows') }}
+            </p>
+            <template v-else>
+              <ul
+                v-if="audienceGroups.length || audience.shows_without_place > 0"
+                class="border border-line rounded overflow-hidden"
               >
-                <span class="text-ink min-w-0 break-words">
-                  {{ city.name
-                  }}<template v-if="countryName(city.country_code, locale)">
-                    · {{ countryName(city.country_code, locale) }}
+                <template
+                  v-for="(group, gi) in audienceGroups"
+                  :key="group.country?.code ?? `other-${gi}`"
+                >
+                  <li
+                    class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 border-t border-line-soft first:border-t-0"
+                    data-testid="audience-country"
+                    :data-code="group.country?.code"
+                  >
+                    <p class="min-w-0 text-[14px]">
+                      <span class="font-semibold text-ink">{{
+                        group.country
+                          ? countryName(group.country.code, locale) || group.country.code
+                          : t('artistData.audience.otherCities')
+                      }}</span>
+                      <span
+                        v-if="group.country"
+                        class="text-[13px] text-ink-2 ml-1.5"
+                      >{{ showsLabel(group.country.shows) }}</span>
+                    </p>
+                    <template v-if="group.country">
+                      <StatusBadge
+                        v-if="audience.status === 'unavailable'"
+                        status="off"
+                        size="sm"
+                        :label="t('artistData.audience.noData')"
+                        data-testid="audience-no-data"
+                      />
+                      <StatusBadge
+                        v-else-if="!group.country.in_top"
+                        status="off"
+                        size="sm"
+                        :label="t('artistData.audience.notInTop')"
+                        data-testid="audience-not-in-top"
+                      />
+                      <p
+                        v-else-if="group.country.listeners !== null || group.country.rank"
+                        class="text-right"
+                      >
+                        <span
+                          v-if="group.country.listeners !== null"
+                          class="block text-[13px] text-ink font-time tnum"
+                        >{{ listenersLabel(group.country.listeners) }}</span>
+                        <span
+                          v-if="group.country.rank"
+                          class="block text-[12px] text-ink-2 font-time tnum"
+                        >{{ t('artistData.audience.rank', { rank: group.country.rank }) }}</span>
+                      </p>
+                      <StatusBadge
+                        v-else
+                        status="off"
+                        size="sm"
+                        :label="t('artistData.audience.noData')"
+                        data-testid="audience-no-data"
+                      />
+                    </template>
+                  </li>
+                  <template v-if="group.cities.length">
+                    <li
+                      v-for="city in group.cities"
+                      :key="`${city.country_code}-${city.name}`"
+                      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-7 pr-3 py-2.5 bg-bg-2 border-t border-line-soft"
+                      data-testid="audience-city"
+                    >
+                      <p class="min-w-0 text-[14px]">
+                        <span class="font-medium text-ink">{{ city.name }}</span>
+                        <span class="text-[13px] text-ink-2 ml-1.5">{{ showsLabel(city.shows) }}</span>
+                      </p>
+                      <StatusBadge
+                        v-if="!city.in_top"
+                        status="off"
+                        size="sm"
+                        :label="t('artistData.audience.notInTop')"
+                        data-testid="audience-not-in-top"
+                      />
+                      <p
+                        v-else-if="city.listeners !== null || city.rank || city.top_artist"
+                        class="text-right"
+                      >
+                        <span
+                          v-if="city.listeners !== null"
+                          class="block text-[13px] text-ink font-time tnum"
+                        >{{ listenersLabel(city.listeners) }}</span>
+                        <span
+                          v-if="city.rank || city.top_artist"
+                          class="block text-[12px] text-ink-2"
+                        >
+                          <span
+                            v-if="city.rank"
+                            class="font-time tnum"
+                          >{{ t('artistData.audience.rank', { rank: city.rank }) }}</span>
+                          <template v-if="city.rank && city.top_artist"> · </template>
+                          <span
+                            v-if="city.top_artist"
+                            data-testid="audience-top-artist"
+                          >{{
+                            t('artistData.audience.topArtist', { name: city.top_artist })
+                          }}</span>
+                        </span>
+                      </p>
+                      <StatusBadge
+                        v-else
+                        status="off"
+                        size="sm"
+                        :label="t('artistData.audience.noData')"
+                        data-testid="audience-no-data"
+                      />
+                    </li>
                   </template>
-                </span>
-                <span
-                  v-if="(city.listeners ?? 0) > 0"
-                  class="text-ink-2 font-time tnum flex-shrink-0"
-                >{{ formatFollowers(city.listeners ?? 0, locale) }}</span>
-              </li>
-            </ol>
-          </div>
-
-          <div
-            v-if="links.length"
-            class="mt-4"
-            data-testid="artist-links"
-          >
-            <h4 :class="SUBTITLE">
-              {{ t('artistData.links.title') }}
-            </h4>
-            <ul class="flex flex-wrap gap-x-4">
-              <li
-                v-for="link in links"
-                :key="link.domain"
+                </template>
+                <li
+                  v-if="audience.shows_without_place > 0"
+                  class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 border-t border-line-soft first:border-t-0"
+                  data-testid="audience-without-place"
+                >
+                  <span class="text-[14px] text-ink-2">{{
+                    t(
+                      'artistData.audience.withoutPlace',
+                      { n: audience.shows_without_place },
+                      audience.shows_without_place
+                    )
+                  }}</span>
+                  <StatusBadge
+                    status="pending"
+                    size="sm"
+                    :label="t('artistData.audience.addCity')"
+                  />
+                </li>
+              </ul>
+              <p
+                class="text-[12px] text-ink-2 mt-2"
+                data-testid="artist-audience-note"
               >
-                <a
-                  :href="link.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :data-domain="link.domain"
-                  class="inline-flex items-center min-h-[44px] lg:min-h-0 text-[14px] font-semibold text-olive hover:text-olive-strong underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm"
-                >{{ t(link.labelKey) }}</a>
-              </li>
-            </ul>
+                {{
+                  audience.status === 'unavailable'
+                    ? t('artistData.audience.unavailable')
+                    : t('artistData.audience.note')
+                }}
+              </p>
+            </template>
           </div>
         </template>
 
@@ -397,6 +664,18 @@ const SUBTITLE = 'text-[12px] font-semibold text-ink-2 mb-1.5'
               >{{ updatedAgo }}</time>
             </template>
           </I18nT>
+          <template v-if="nextMoment">
+            ·
+            <I18nT
+              keypath="artistData.nextMoment"
+              tag="span"
+              data-testid="artist-next-moment"
+            >
+              <template #date>
+                <span class="font-time tnum">{{ nextMoment }}</span>
+              </template>
+            </I18nT>
+          </template>
         </p>
         <p
           v-else

@@ -2,9 +2,13 @@ import { DateTime } from 'luxon'
 import { ApiError } from '@/utils/apiClient'
 import { apiErrorCodes } from '@/utils/notificationErrors'
 import type {
-  ArtistLinkDomain,
+  ArtistMoment,
+  ArtistMomentMetrics,
+  ArtistMomentPoint,
   ArtistSnapshot,
   ArtistSnapshotMetrics,
+  TourAudienceCity,
+  TourAudienceCountry,
 } from '@/composables/useTours'
 
 /**
@@ -17,7 +21,10 @@ export interface VisibleMetric {
   value: number
 }
 
-/** Orden de pintado de las métricas. `deezer_fans` y `sp_popularity` no se pintan (D5). */
+/**
+ * Orden de pintado de las métricas (filas de «Fans en la gira»). `deezer_fans` y `sp_popularity`
+ * no se pintan (D5).
+ */
 const METRICS: { key: keyof ArtistSnapshotMetrics; labelKey: string }[] = [
   { key: 'sp_monthly_listeners', labelKey: 'artistData.metrics.monthlyListeners' },
   { key: 'sp_followers', labelKey: 'artistData.metrics.spotifyFollowers' },
@@ -48,33 +55,6 @@ export function visibleMetrics(
     }
     if (positive(value)) {
       out.push({ key, labelKey, value })
-    }
-  }
-  return out
-}
-
-export const LINK_DOMAINS: ArtistLinkDomain[] = [
-  'spotify',
-  'instagram',
-  'tiktok',
-  'youtube',
-  'website',
-]
-
-export interface SafeLink {
-  domain: ArtistLinkDomain
-  url: string
-  labelKey: string
-}
-
-/** Enlaces en el orden de `LINK_DOMAINS`, solo `http(s)://` (defensa ante `javascript:`). */
-export function safeLinks(links: Partial<Record<string, string>> | null | undefined): SafeLink[] {
-  if (!links) return []
-  const out: SafeLink[] = []
-  for (const domain of LINK_DOMAINS) {
-    const url = links[domain]
-    if (typeof url === 'string' && /^https?:\/\//i.test(url.trim())) {
-      out.push({ domain, url: url.trim(), labelKey: `artistData.links.${domain}` })
     }
   }
   return out
@@ -147,4 +127,254 @@ export function nextRefreshFromError(e: unknown): string | null {
   const v = (e.fieldErrors as Record<string, unknown>).next_refresh_at
   const first = Array.isArray(v) ? v[0] : v
   return typeof first === 'string' && first ? first : null
+}
+
+// ─── Anexo 2026-12-02: momentos, audiencia y etapa de carrera ────────────────
+
+export type MomentMetricKey = Exclude<keyof ArtistMomentMetrics, 'cm_artist_rank'>
+
+export interface MomentDelta {
+  from: number
+  to: number
+  diff: number
+  /** Porcentaje (2.6 = +2,6 %); null si `from` es 0. */
+  pct: number | null
+  fromMoment: ArtistMoment
+  toMoment: ArtistMoment
+}
+
+function momentValue(p: ArtistMomentPoint, key: MomentMetricKey): number | null {
+  if (!p.captured_at || !p.metrics) return null
+  const v = p.metrics[key]
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+/**
+ * Variación de `key` entre el primer y el último punto capturado con valor (en el orden de
+ * `points`). `null` con menos de 2 puntos con valor.
+ */
+export function momentDelta(
+  points: ArtistMomentPoint[] | null | undefined,
+  key: MomentMetricKey
+): MomentDelta | null {
+  const withValue = (points ?? [])
+    .map((p) => ({ p, v: momentValue(p, key) }))
+    .filter((x): x is { p: ArtistMomentPoint; v: number } => x.v !== null)
+  if (withValue.length < 2) return null
+  const first = withValue[0]
+  const last = withValue[withValue.length - 1]
+  const diff = last.v - first.v
+  return {
+    from: first.v,
+    to: last.v,
+    diff,
+    pct: first.v > 0 ? (diff / first.v) * 100 : null,
+    fromMoment: first.p.moment,
+    toMoment: last.p.moment,
+  }
+}
+
+/** «+3,2 %» / «−1,0 %» (signo menos tipográfico) / «0,0 %», con una cifra decimal. */
+export function formatSignedPct(pct: number, locale: string): string {
+  const text = new Intl.NumberFormat(locale, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    signDisplay: 'exceptZero',
+  }).format(pct / 100)
+  return text.replace('-', '\u2212')
+}
+
+export type MomentState = 'captured' | 'pending' | 'skipped'
+
+function isoDay(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const d = DateTime.fromISO(iso)
+  return d.isValid ? d.toISODate() : null
+}
+
+/**
+ * Estado de un momento: capturado (hay `captured_at`), pendiente u omitido. `created` y `pre_end`
+ * están pendientes con `expected_on` hoy o después (fecha local). `start` no se da por omitido al
+ * pasar su fecha: el backend lo sigue intentando hasta el día de `pre_end`, así que con `points`
+ * se mantiene pendiente mientras `pre_end` no esté capturado y no haya llegado su `expected_on`.
+ */
+export function momentState(
+  p: ArtistMomentPoint,
+  now: DateTime = DateTime.now(),
+  points: ArtistMomentPoint[] = []
+): MomentState {
+  if (p.captured_at) return 'captured'
+  const expected = isoDay(p.expected_on)
+  if (!expected) return 'skipped'
+  const today = now.toISODate()!
+  if (expected >= today) return 'pending'
+  if (p.moment === 'start') {
+    const preEnd = points.find((x) => x.moment === 'pre_end')
+    const deadline = isoDay(preEnd?.expected_on)
+    if (preEnd && !preEnd.captured_at && deadline && today < deadline) return 'pending'
+  }
+  return 'skipped'
+}
+
+/** Fecha corta («28 nov») de un ISO con hora (en local) o de un 'YYYY-MM-DD'. */
+export function formatShortDate(iso: string | null | undefined, locale: string): string {
+  if (!iso) return ''
+  const date = DateTime.fromISO(iso)
+  if (!date.isValid) return ''
+  return date.setLocale(locale).toLocaleString({ day: 'numeric', month: 'short' })
+}
+
+const CAREER_STAGES = [
+  'undiscovered',
+  'developing',
+  'mid_level',
+  'mainstream',
+  'superstar',
+  'legendary',
+] as const
+const CAREER_TRENDS = ['decline', 'steady', 'growth', 'explosive_growth'] as const
+
+function normalizeCareer(v: string | null | undefined): string {
+  return (v ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_')
+}
+
+/**
+ * Claves i18n de la etapa de carrera (`artistData.career.stage.*`) y la tendencia
+ * (`artistData.career.trend.*`). Etapa desconocida → `null` (no se pinta el chip); tendencia
+ * desconocida → solo la etapa. Los valores reales de Chartmetric están pendientes (Q2).
+ */
+export function careerLabelKey(
+  stage: string | null | undefined,
+  trend: string | null | undefined
+): { stage: string; trend: string | null } | null {
+  const s = normalizeCareer(stage)
+  if (!(CAREER_STAGES as readonly string[]).includes(s)) return null
+  const tr = normalizeCareer(trend)
+  return {
+    stage: `artistData.career.stage.${s}`,
+    trend: (CAREER_TRENDS as readonly string[]).includes(tr)
+      ? `artistData.career.trend.${tr}`
+      : null,
+  }
+}
+
+export interface AudienceCountryGroup {
+  country: TourAudienceCountry | null
+  cities: TourAudienceCity[]
+}
+
+/**
+ * Agrupa las ciudades de la gira bajo su país, en el orden de `countries`. Las ciudades cuyo país
+ * no viene en `countries` van al final en un grupo sin país.
+ */
+export function groupAudience(
+  countries: TourAudienceCountry[] | null | undefined,
+  cities: TourAudienceCity[] | null | undefined
+): AudienceCountryGroup[] {
+  const groups: AudienceCountryGroup[] = (countries ?? []).map((country) => ({
+    country,
+    cities: [],
+  }))
+  const byCode = new Map(groups.map((g) => [g.country!.code.toUpperCase(), g]))
+  const orphans: TourAudienceCity[] = []
+  for (const city of cities ?? []) {
+    const group = byCode.get((city.country_code ?? '').toUpperCase())
+    if (group) group.cities.push(city)
+    else orphans.push(city)
+  }
+  if (orphans.length) groups.push({ country: null, cities: orphans })
+  return groups
+}
+
+// ─── «Fans en la gira»: una sola tabla de métricas × momentos ────────────────
+
+export type FansColumnKey = ArtistMoment | 'today'
+
+export interface FansColumn {
+  key: FansColumnKey
+  /** `today`: columna única con el snapshot actual cuando aún no hay ningún punto capturado. */
+  state: MomentState | 'today'
+  /** ISO a pintar como fecha corta: `captured_at` o `expected_on`; null si omitido u hoy. */
+  date: string | null
+}
+
+export interface FansRow {
+  key: MomentMetricKey
+  labelKey: string
+  /** Un valor por columna; null → «—». */
+  values: (number | null)[]
+}
+
+export interface FansTable {
+  columns: FansColumn[]
+  rows: FansRow[]
+  /** Columna del valor «actual»: la última capturada (o «Hoy»); -1 sin columnas. */
+  currentIndex: number
+  /** `expected_on` del primer momento pendiente («próxima consulta el …»). */
+  nextExpectedOn: string | null
+}
+
+/**
+ * Tabla del bloque «Fans en la gira» (cambio de Oscar 2026-12-02): filas = las 5 métricas, columnas
+ * = los 3 momentos si hay al menos uno capturado; si no, una sola columna «Hoy» con las métricas
+ * del snapshot (con el respaldo de `Tour.spotify_followers` de `visibleMetrics`). Las filas sin
+ * ningún valor > 0 no se pintan.
+ */
+export function fansTable(
+  snapshot: ArtistSnapshot | null | undefined,
+  fallbackSpotifyFollowers?: number | null,
+  now: DateTime = DateTime.now()
+): FansTable {
+  if (!snapshot?.data) return { columns: [], rows: [], currentIndex: -1, nextExpectedOn: null }
+  const points = Array.isArray(snapshot.moments) ? snapshot.moments : []
+  const states = points.map((p) => momentState(p, now, points))
+
+  // Próxima consulta: el primer momento pendiente; si su fecha ya pasó (`start` en reintento),
+  // la próxima pasada es hoy. Se calcula igual en modo momentos y en modo «Hoy».
+  const nextIdx = states.indexOf('pending')
+  const nextDay = nextIdx >= 0 ? isoDay(points[nextIdx].expected_on) : null
+  const today = now.toISODate()!
+  const nextExpectedOn = nextDay ? (nextDay < today ? today : nextDay) : null
+
+  function buildRows(
+    columns: FansColumn[],
+    valueOf: (key: MomentMetricKey, col: number) => number | null
+  ): FansRow[] {
+    const rows: FansRow[] = []
+    for (const { key, labelKey } of METRICS) {
+      const k = key as MomentMetricKey
+      const values = columns.map((_, i) => valueOf(k, i))
+      if (values.some((v) => v !== null)) rows.push({ key: k, labelKey, values })
+    }
+    return rows
+  }
+
+  if (points.some((p) => !!p.captured_at)) {
+    const columns: FansColumn[] = points.map((p, i) => ({
+      key: p.moment,
+      state: states[i],
+      date:
+        states[i] === 'captured' ? p.captured_at : states[i] === 'pending' ? p.expected_on : null,
+    }))
+    const rows = buildRows(columns, (key, col) => {
+      const v = momentValue(points[col], key)
+      return positive(v) ? v : null
+    })
+    // Puntos capturados pero sin ninguna cifra útil → se cae a «Hoy» con el snapshot actual.
+    if (rows.length) {
+      let currentIndex = -1
+      columns.forEach((c, i) => {
+        if (c.state === 'captured') currentIndex = i
+      })
+      return { columns, rows, currentIndex, nextExpectedOn }
+    }
+  }
+
+  const current = new Map(
+    visibleMetrics(snapshot, fallbackSpotifyFollowers).map((m) => [m.key, m.value])
+  )
+  const columns: FansColumn[] = [{ key: 'today', state: 'today', date: null }]
+  const rows = buildRows(columns, (key) => current.get(key) ?? null)
+  return { columns, rows, currentIndex: 0, nextExpectedOn }
 }

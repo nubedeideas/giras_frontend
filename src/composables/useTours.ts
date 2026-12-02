@@ -69,7 +69,72 @@ export interface ArtistSnapshotData {
   metrics: ArtistSnapshotMetrics
   /** `sp_where_people_listen`: máx. 5, por oyentes desc. Puede venir vacío según el plan. */
   top_cities: ArtistTopCity[]
-  links: Partial<Record<ArtistLinkDomain, string>>
+  /** No se pinta; puede venir o faltar. */
+  links?: Partial<Record<ArtistLinkDomain, string>>
+  /**
+   * `career_status.stage` / `.trend` de Chartmetric (anexo 2026-12-02, §3.9). Pueden faltar con un
+   * backend anterior al anexo; valores desconocidos no se pintan (`careerLabelKey`).
+   */
+  career_stage?: string | null
+  career_trend?: string | null
+  record_label?: string | null
+  booking_agent?: string | null
+}
+
+/** Momentos de consulta de la gira (anexo 2026-12-02, §3.1): siempre los 3, en este orden. */
+export type ArtistMoment = 'created' | 'start' | 'pre_end'
+
+export type ArtistMomentMetrics = Pick<
+  ArtistSnapshotMetrics,
+  'sp_monthly_listeners' | 'sp_followers' | 'ins_followers' | 'tiktok_followers' | 'ycs_subscribers'
+> & { cm_artist_rank: number | null }
+
+/** Punto de `artist_snapshot.moments[]` (`ArtistSnapshotPoint`). */
+export interface ArtistMomentPoint {
+  moment: ArtistMoment
+  /** null = aún no capturado u omitido. */
+  captured_at: string | null
+  /** Fecha del dato de Chartmetric usado (puede ser anterior a `captured_at`, regla de 24 h). */
+  fetched_at: string | null
+  /** 'YYYY-MM-DD' local previsto si aún no se ha capturado; null para `created` ausente. */
+  expected_on: string | null
+  metrics: ArtistMomentMetrics | null
+}
+
+export interface TourAudienceCountry {
+  /** ISO-2 en mayúsculas. */
+  code: string
+  shows: number
+  /** false → fuera del top 50 de Chartmetric (nunca se pinta como 0). */
+  in_top: boolean
+  listeners: number | null
+  rank: number | null
+  listeners_at_created: number | null
+}
+
+export interface TourAudienceCity {
+  name: string
+  country_code: string
+  shows: number
+  in_top: boolean
+  listeners: number | null
+  /** Posición de la ciudad entre las del artista. */
+  rank: number | null
+  /** Artista n.º 1 de la ciudad. */
+  top_artist: string | null
+}
+
+/** `artist_snapshot.tour_audience`: audiencia en los países y ciudades de los shows de la gira. */
+export interface TourAudience {
+  status: 'ready' | 'unavailable' | 'no_shows'
+  source: 'spotify_wpl' | 'top5' | null
+  /** 50 con `where-people-listen`. */
+  top_n: number | null
+  is_estimate: boolean
+  /** Orden: shows desc, luego listeners desc. */
+  countries: TourAudienceCountry[]
+  cities: TourAudienceCity[]
+  shows_without_place: number
 }
 
 /**
@@ -84,11 +149,15 @@ export interface ArtistSnapshot {
   fetched_at: string | null
   /** ISO a partir del cual se acepta «Actualizar» (24 h tras el dato, 15 min tras un error). */
   next_refresh_at: string | null
-  /** Admin de la gira y `next_refresh_at` nulo o pasado. */
+  /** Superusuario y `next_refresh_at` nulo o pasado (anexo 2026-12-02: nunca el TM). */
   can_refresh: boolean
   /** Informativo: nunca se enseña crudo. */
   last_error_code: '' | 'auth_failed' | 'not_found' | 'rate_limited' | 'provider_error'
   data: ArtistSnapshotData | null
+  /** Anexo 2026-12-02. Ausente con un backend anterior: el bloque no se pinta. */
+  moments?: ArtistMomentPoint[]
+  /** null si `data` es null; ausente con un backend anterior. */
+  tour_audience?: TourAudience | null
 }
 
 /** Respuesta 200 de POST /api/tours/{uuid}/artist/refresh/. */

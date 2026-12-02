@@ -249,7 +249,7 @@ describe('TourDetailsPanel: card del artista', () => {
     const w = mountPanel({ tour: detail({ artist_snapshot: null }) })
     const card = w.findComponent(TourArtistCard)
     expect(card.exists()).toBe(true)
-    expect(card.props('isAdmin')).toBe(true)
+    expect(card.props('tour')).toBeTruthy()
     expect(w.get('[data-testid="tour-details-artist"]').text()).not.toContain('Chartmetric')
   })
 
