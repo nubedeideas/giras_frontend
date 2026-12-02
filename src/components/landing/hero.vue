@@ -69,13 +69,17 @@ onUnmounted(() => {
         <!-- Desktop: phone top-left, panel offset bottom-right of the whole column -->
         <template v-if="!isMobile">
           <div
-            class="absolute left-0 top-0 z-10 w-full max-w-[260px] reveal-up shadow-[0_40px_100px_rgba(0,0,0,0.6)]"
+            class="pointer-events-none absolute -left-28 -top-20 z-0 h-[620px] w-[560px] rounded-full bg-[rgba(192,255,0,0.32)] blur-[110px]"
+            aria-hidden="true"
+          />
+          <div
+            class="absolute left-0 top-0 z-10 w-full max-w-[260px] reveal-up shadow-[0_60px_150px_rgba(192,255,0,0.15)]"
           >
             <WhatsappMockup />
           </div>
 
           <div
-            class="glass relative z-20 w-full max-w-[300px] left-20 top-40 border-white/20 p-5 reveal-up shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
+            class="glass relative z-20 w-full max-w-[340px] left-28 top-40 border-white/20 p-5 reveal-up shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
           >
             <TrafficControlPanel />
           </div>
@@ -87,7 +91,13 @@ onUnmounted(() => {
           <!-- no reveal-up here: this branch mounts async (after isMobile flips), missing the
                one-time IntersectionObserver pass in LandingView.vue and staying opacity:0 forever -->
           <div class="relative mx-auto w-full max-w-[320px]">
-            <WhatsappMockup />
+            <div
+              class="pointer-events-none absolute inset-x-[-10%] top-1/2 -z-10 aspect-square -translate-y-1/2 rounded-full bg-[rgba(192,255,0,0.32)] blur-[110px]"
+              aria-hidden="true"
+            />
+            <div class="shadow-[0_60px_150px_rgba(192,255,0,0.15)]">
+              <WhatsappMockup />
+            </div>
             <div
               class="glass absolute left-1/2 top-1/2 z-20 w-[72%] max-w-[260px] -translate-x-1/4 border-white/20 p-3 shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
             >
@@ -96,7 +106,6 @@ onUnmounted(() => {
           </div>
         </template>
 
-        <div class="absolute -top-20 -right-20 w-64 h-64 bg-acid-green/10 blur-[100px]" />
         <div class="absolute -bottom-20 -left-20 w-64 h-64 bg-white/5 blur-[100px]" />
       </div>
     </div>

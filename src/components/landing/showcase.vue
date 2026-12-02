@@ -111,7 +111,7 @@
 
             <!-- min-h tuned per breakpoint so the tallest card (calendar / whatsapp) never gets clipped by contain:paint -->
             <div
-              class="order-1 relative flex min-h-[34rem] items-center justify-center sm:min-h-[36rem] md:min-h-[38rem] lg:order-2 lg:min-h-[35rem]"
+              class="order-1 relative flex min-h-[36rem] items-center justify-center sm:min-h-[36rem] md:min-h-[38rem] lg:order-2 lg:min-h-[35rem]"
             >
               <!-- bg-acid-green/18 → bg-[rgba(192,255,0,0.18)] | bg-white/6 → bg-white/[0.06] -->
               <div
@@ -122,7 +122,7 @@
 
               <!-- min-h matches the parent so contain:paint never crops card content -->
               <div
-                class="showcase-stage relative min-h-[34rem] w-full max-w-[19rem] sm:min-h-[36rem] sm:max-w-sm md:min-h-[38rem] md:max-w-md lg:min-h-[36rem] lg:max-w-xl"
+                class="showcase-stage relative min-h-[36rem] w-full max-w-[19rem] sm:min-h-[36rem] sm:max-w-sm md:min-h-[38rem] md:max-w-md lg:min-h-[36rem] lg:max-w-xl"
                 aria-hidden="true"
               >
                 <Transition
@@ -133,212 +133,205 @@
                     :key="'card-' + activeStep"
                     class="pointer-events-none absolute inset-0 flex items-center justify-center will-change-transform"
                   >
-                    <!-- Card 1: Calendar view -->
+                    <!-- Card 1: agenda importada (diseño claro para contrastar con el fondo) -->
                     <div
                       v-if="activeStep === 1"
                       class="w-full"
                     >
                       <div
-                        class="glass overflow-hidden border-white/20 shadow-[0_40px_100px_rgba(0,0,0,0.6)]"
+                        class="overflow-hidden rounded-[1.25rem] bg-[#f5f5f0] text-[#111] shadow-[0_40px_100px_rgba(0,0,0,0.6)]"
                       >
                         <div
-                          class="flex items-center justify-between border-b border-white/10 bg-white/5 p-4"
+                          class="flex flex-wrap items-center gap-1.5 border-b border-[#e2e2dc] bg-white px-4 py-3"
                         >
-                          <div class="flex gap-1">
-                            <div class="h-2 w-2 rounded-full bg-red-500/40" />
-                            <div class="h-2 w-2 rounded-full bg-yellow-500/40" />
-                            <div class="h-2 w-2 rounded-full bg-green-500/40" />
-                          </div>
+                          <span class="mr-1 text-[9px] font-bold uppercase tracking-widest text-[#6e6e74]">
+                            {{ t('landing.showcase.calendarCard.importedFrom') }}
+                          </span>
                           <span
-                            class="text-[10px] font-bold uppercase tracking-widest text-white/40"
-                          >CALENDAR_VIEW.JS</span>
-                          <div class="w-4" />
+                            v-for="(source, index) in calendarSources"
+                            :key="source"
+                            :class="[
+                              'rounded-full border px-2 py-0.5 text-[9px] font-bold',
+                              index === 1
+                                ? 'border-[#111] bg-[#111] text-white'
+                                : 'border-[#cfcfc8] text-[#54545a]',
+                            ]"
+                          >{{ source }}</span>
                         </div>
-                        <div class="space-y-6 p-5 md:p-6">
-                          <div class="flex items-end justify-between gap-4">
-                            <div>
-                              <h4 class="font-header text-4xl uppercase leading-none md:text-5xl">
-                                {{ currentMonthLabel }}
-                              </h4>
-                              <p class="font-mono text-[9px] tracking-tight text-white/40">
-                                {{ t('landing.showcase.calendarCard.syncStatus') }}
-                              </p>
-                            </div>
-                            <div class="flex gap-2 text-[10px] text-white/45">
-                              <span
-                                class="flex h-6 w-6 items-center justify-center border border-white/10"
-                              >&lt;</span>
-                              <span
-                                class="flex h-6 w-6 items-center justify-center border border-white/10"
-                              >&gt;</span>
-                            </div>
-                          </div>
 
+                        <div class="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] sm:gap-5 md:p-5">
+                          <!-- Mes -->
                           <div>
-                            <div
-                              class="mb-2 grid grid-cols-7 gap-1 text-center text-[8px] font-bold uppercase text-white/30"
-                            >
-                              <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sa</span><span>Do</span>
+                            <div class="mb-2 flex items-center justify-between">
+                              <h4 class="font-header text-2xl uppercase leading-none md:text-3xl">
+                                {{ t('landing.showcase.calendarCard.month') }}
+                              </h4>
+                              <div class="flex gap-1 text-[10px] text-[#6e6e74]">
+                                <span
+                                  class="flex h-5 w-5 items-center justify-center rounded border border-[#e2e2dc]"
+                                >&lsaquo;</span>
+                                <span
+                                  class="flex h-5 w-5 items-center justify-center rounded border border-[#e2e2dc]"
+                                >&rsaquo;</span>
+                              </div>
                             </div>
-                            <div class="grid grid-cols-7 gap-1 font-mono text-[9px] text-white/20">
+                            <div
+                              class="mb-1 grid grid-cols-7 text-center text-[8px] font-bold uppercase text-[#6e6e74]"
+                            >
+                              <span
+                                v-for="(weekday, index) in calendarWeekdays"
+                                :key="`wd-${index}`"
+                              >{{ weekday }}</span>
+                            </div>
+                            <div class="grid grid-cols-7 gap-[3px] font-mono text-[9px]">
                               <div
-                                v-for="day in 21"
-                                :key="`pre-${day}`"
-                                class="flex aspect-square items-center justify-center border border-white/5"
+                                v-for="cell in calendarCells"
+                                :key="cell.key"
+                                :class="[
+                                  'relative flex aspect-square items-center justify-center rounded',
+                                  cell.day === null
+                                    ? ''
+                                    : cell.selected
+                                      ? 'bg-[#d4f25a] font-bold text-[#111]'
+                                      : cell.active
+                                        ? 'bg-white font-bold text-[#111]'
+                                        : 'bg-white text-[#6e6e74]',
+                                ]"
                               >
-                                {{ String(day).padStart(2, '0') }}
-                              </div>
-                              <div
-                                class="flex aspect-square items-center justify-center border border-acid-green/40 bg-acid-green/5 font-bold text-acid-green"
-                              >
-                                22
-                              </div>
-                              <div
-                                v-for="day in 8"
-                                :key="`post-${day}`"
-                                class="flex aspect-square items-center justify-center border border-white/5"
-                              >
-                                {{ String(day + 22).padStart(2, '0') }}
+                                <template v-if="cell.day !== null">
+                                  {{ cell.day }}
+                                  <span
+                                    v-if="cell.active && !cell.selected"
+                                    class="absolute bottom-[3px] h-1 w-1 rounded-full bg-[#4a5e00]"
+                                  />
+                                </template>
                               </div>
                             </div>
                           </div>
 
-                          <div class="space-y-2">
-                            <div
-                              class="flex items-center justify-between gap-3 bg-acid-green p-3 text-[10px] font-bold text-black"
-                            >
-                              <div class="flex items-center gap-2 uppercase tracking-tight">
-                                <span class="h-2 w-2 rounded-full bg-black" />
-                                <span>Lobby Call: Madrid (NH)</span>
-                              </div>
-                              <span class="font-mono text-[8px] opacity-65">08:00 AM</span>
+                          <!-- Actividades del día -->
+                          <div class="flex flex-col">
+                            <div class="mb-2 flex items-center justify-between gap-2">
+                              <span class="text-[11px] font-bold">
+                                {{ t('landing.showcase.calendarCard.dayTitle') }}
+                              </span>
+                              <span
+                                class="rounded-full bg-[#f4fadb] px-2 py-0.5 text-[9px] font-bold text-[#4a5e00]"
+                              >{{ t('landing.showcase.calendarCard.dayBadge') }}</span>
                             </div>
-                            <div
-                              class="flex items-center justify-between gap-3 border border-white/10 bg-white/5 p-3 text-[10px] font-bold text-white/45"
-                            >
-                              <div class="flex items-center gap-2 uppercase tracking-tight">
-                                <span class="h-2 w-2 rounded-full bg-white/20" />
-                                <span class="italic">Soundcheck: WiZink Center</span>
+                            <div class="space-y-1.5">
+                              <div
+                                v-for="item in calendarItems"
+                                :key="item.id"
+                                :class="[
+                                  'flex items-center gap-2.5 rounded-lg px-3 py-2 text-[10px]',
+                                  item.id === 'show'
+                                    ? 'bg-[#111] text-white'
+                                    : 'border border-[#e2e2dc] bg-white',
+                                ]"
+                              >
+                                <span
+                                  class="h-2 w-2 shrink-0 rounded-full"
+                                  :style="{ backgroundColor: item.color }"
+                                />
+                                <span
+                                  :class="[
+                                    'font-mono text-[9px]',
+                                    item.id === 'show' ? 'text-white/70' : 'text-[#6e6e74]',
+                                  ]"
+                                >{{ item.time }}</span>
+                                <span class="truncate font-bold">
+                                  {{ t(`landing.showcase.calendarCard.items.${item.id}`) }}
+                                </span>
                               </div>
-                              <span class="font-mono text-[8px] opacity-50">16:30 PM</span>
                             </div>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <!-- Card 2: Rules system -->
+                    <!-- Card 2: regla → grupos → canal → envíos -->
                     <div
                       v-else-if="activeStep === 2"
                       class="w-full"
                     >
                       <div
-                        class="glass border-white/20 p-6 shadow-[0_40px_100px_rgba(0,0,0,0.6)] md:p-8"
+                        class="glass border-white/20 p-5 shadow-[0_40px_100px_rgba(0,0,0,0.6)] md:p-7"
                       >
                         <div
-                          class="mb-6 flex items-center justify-between border-b border-white/10 pb-4"
+                          class="mb-5 flex items-center justify-between border-b border-white/10 pb-4"
                         >
+                          <span class="text-[10px] font-bold uppercase tracking-widest text-acid-green">
+                            {{ t('landing.showcase.rulesCard.title') }}
+                          </span>
                           <span
-                            class="text-[10px] font-bold uppercase tracking-widest text-acid-green"
-                          >SISTEMA_REGLAS.v2</span>
-                          <span class="font-mono text-[10px] uppercase text-white/50">11:52:49</span>
+                            class="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-white/60"
+                          >
+                            <span class="h-1.5 w-1.5 rounded-full bg-acid-green" />
+                            {{ t('landing.showcase.rulesCard.active') }}
+                          </span>
                         </div>
-                        <div class="space-y-4">
-                          <DemoScheduleItem
-                            time="14:00"
-                            label="LOBBY CALL - MADRID"
-                            status="SENT"
-                            :highlight="false"
-                          />
-                          <DemoScheduleItem
-                            time="16:30"
-                            label="SOUNDCHECK"
-                            status="SENDING..."
-                            :active="true"
-                          />
-                          <DemoScheduleItem
-                            time="19:00"
-                            label="DINNER CALL"
-                            status="PENDING"
-                          />
-                          <DemoScheduleItem
-                            time="21:00"
-                            label="SHOWTIME"
-                            status="QUEUED"
-                          />
+
+                        <div class="space-y-3">
+                          <div class="grid grid-cols-[4.5rem_1fr] items-start gap-3 border border-white/10 p-3">
+                            <span class="pt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">
+                              {{ t('landing.showcase.rulesCard.when.label') }}
+                            </span>
+                            <span class="text-[11px] font-bold uppercase tracking-tight">
+                              {{ t('landing.showcase.rulesCard.when.value') }}
+                            </span>
+                          </div>
+                          <div class="grid grid-cols-[4.5rem_1fr] items-start gap-3 border border-white/10 p-3">
+                            <span class="pt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">
+                              {{ t('landing.showcase.rulesCard.who.label') }}
+                            </span>
+                            <div class="flex flex-wrap gap-1.5">
+                              <span
+                                v-for="group in rulesGroups"
+                                :key="group"
+                                class="border border-acid-green/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-tight text-acid-green"
+                              >{{ group }}</span>
+                            </div>
+                          </div>
+                          <div class="grid grid-cols-[4.5rem_1fr] items-start gap-3 border border-white/10 p-3">
+                            <span class="pt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">
+                              {{ t('landing.showcase.rulesCard.how.label') }}
+                            </span>
+                            <div class="flex flex-wrap gap-1.5">
+                              <span
+                                v-for="channel in rulesChannels"
+                                :key="channel"
+                                class="bg-acid-green px-2 py-0.5 text-[9px] font-bold uppercase tracking-tight text-black"
+                              >&#x2713; {{ channel }}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="mt-5 border-t border-white/10 pt-4">
+                          <div class="mb-2 text-[9px] font-bold uppercase tracking-widest text-white/40">
+                            {{ t('landing.showcase.rulesCard.sendsTitle') }}
+                          </div>
+                          <div class="space-y-2">
+                            <ScheduleItem
+                              v-for="send in rulesSends"
+                              :key="send.id"
+                              :time="send.time"
+                              :label="t(`landing.showcase.rulesCard.sends.${send.id}.label`)"
+                              :status="t(`landing.showcase.rulesCard.sends.${send.id}.status`)"
+                              :tone="send.tone"
+                              :active="send.id === 'change'"
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    <!-- Card 0: WhatsApp delivery -->
-                    <!-- height-driven: h-full + aspect-ratio keeps the phone within the stage's bounds instead of overflowing it -->
+                    <!-- Card 0: el mismo mockup de WhatsApp del hero -->
                     <div
                       v-else
-                      class="relative aspect-[9/18.5] h-full w-auto max-w-full rounded-[3rem] border-[12px] border-white/5 p-4 shadow-[0_60px_150px_rgba(192,255,0,0.15)] glass"
+                      class="w-full max-w-[260px] shadow-[0_60px_150px_rgba(192,255,0,0.15)]"
                     >
-                      <div
-                        class="-mx-4 -mt-4 mb-4 flex items-center gap-3 rounded-t-[2.2rem] bg-[#075e54] p-5"
-                      >
-                        <div
-                          class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/20 text-xs"
-                        >
-                          G
-                        </div>
-                        <div>
-                          <div class="text-[11px] font-bold tracking-tight text-white">
-                            Giras Manager (Bot)
-                          </div>
-                          <div class="flex items-center gap-1 text-[9px] text-acid-green">
-                            <span class="h-1.5 w-1.5 rounded-full bg-acid-green" />
-                            En linea
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="space-y-4 px-2">
-                        <div class="text-center">
-                          <span
-                            class="rounded-full bg-black/40 px-3 py-1 text-[8px] uppercase text-white/60"
-                          >HOY</span>
-                        </div>
-                        <div
-                          class="w-[90%] rounded-2xl rounded-tl-none bg-[#dcf8c6] p-4 text-[11px] text-black shadow-lg msg-bubble-1"
-                        >
-                          <div class="mb-2 flex items-center gap-2">
-                            <span>&#x1F4CD;</span>
-                            <b class="uppercase tracking-tight">Lobby Call: Madrid</b>
-                          </div>
-                          <p class="leading-relaxed opacity-80">
-                            Hola Equipo. Manana el transporte sale a las
-                            <b>08:00 AM</b> puntual.<br><br>
-                            Hotel: NH Ribera del Manzanares<br>Destino: WiZink Center
-                          </p>
-                          <div class="mt-2 text-right text-[8px] opacity-40">
-                            21:45 &#x2713;&#x2713;
-                          </div>
-                        </div>
-                        <div
-                          class="w-[90%] rounded-2xl rounded-tl-none bg-[#dcf8c6] p-4 text-[11px] text-black shadow-lg msg-bubble-2"
-                        >
-                          <div class="mb-2 flex items-center gap-2 text-red-600">
-                            <span>&#x1F6A8;</span>
-                            <b class="uppercase tracking-tight">Urgente</b>
-                          </div>
-                          <p class="leading-relaxed opacity-80">
-                            La prueba de sonido se adelanta 15 minutos.<br>Nuevo horario:
-                            <b>16:15</b>.
-                          </p>
-                          <div class="mt-2 text-right text-[8px] opacity-40">
-                            21:46 &#x2713;&#x2713;
-                          </div>
-                        </div>
-                      </div>
-
-                      <div
-                        class="absolute bottom-6 left-6 right-6 flex h-12 items-center rounded-full border border-white/10 bg-white/5 px-5"
-                      >
-                        <span class="font-mono text-[10px] italic text-white/30">Responder...</span>
-                      </div>
+                      <WhatsappMockup />
                     </div>
                   </div>
                 </Transition>
@@ -354,19 +347,47 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FeatureStep from './feature-step.vue'
-import DemoScheduleItem from './demo-schedule-item.vue'
+import ScheduleItem from './schedule-item.vue'
+import WhatsappMockup from './whatsapp-mockup.vue'
 
 defineOptions({ name: 'LandingShowcase' })
 
 const { t, tm } = useI18n()
 
-const currentMonthLabel = computed(() => {
-  const now = new Date()
-  // tm() (not t()) is required for array-valued keys — t() only resolves compiled
-  // string leaves and returns the key itself unresolved when it points at an array.
-  const monthNames = tm('landing.showcase.monthNames') as unknown as string[]
-  return `${monthNames[now.getMonth()]} ${now.getFullYear()}`
-})
+// tm() (not t()) is required for array-valued keys — t() only resolves compiled
+// string leaves and returns the key itself unresolved when it points at an array.
+const list = (key: string) => computed(() => tm(key) as unknown as string[])
+const calendarSources = list('landing.showcase.calendarCard.sources')
+const calendarWeekdays = list('landing.showcase.calendarCard.weekdays')
+const rulesGroups = list('landing.showcase.rulesCard.who.groups')
+const rulesChannels = list('landing.showcase.rulesCard.how.channels')
+
+// Diciembre de 2026 empieza en martes (lunes primero → 1 hueco). Días con actividad: 3-6.
+const SELECTED_DAY = 4
+const ACTIVE_DAYS = [3, 4, 5, 6]
+const calendarCells = [
+  { key: 'pad-0', day: null as number | null, selected: false, active: false },
+  ...Array.from({ length: 31 }, (_, i) => {
+    const day = i + 1
+    return { key: `d-${day}`, day, selected: day === SELECTED_DAY, active: ACTIVE_DAYS.includes(day) }
+  }),
+  ...Array.from({ length: 3 }, (_, i) => ({ key: `pad-${i + 1}`, day: null, selected: false, active: false })),
+]
+
+// Mismo día que el mockup de WhatsApp y el panel del hero.
+const calendarItems = [
+  { id: 'departure', time: '08:00', color: '#6e6e74' },
+  { id: 'flight', time: '11:35', color: '#1d4ed8' },
+  { id: 'checkin', time: '15:00', color: '#b45309' },
+  { id: 'soundcheck', time: '16:15', color: '#7e22ce' },
+  { id: 'show', time: '21:30', color: '#d4f25a' },
+] as const
+
+const rulesSends = [
+  { id: 'change', time: '14:02', tone: 'changed' },
+  { id: 'reminder', time: '15:15', tone: 'sent' },
+  { id: 'daySheet', time: '23:30', tone: 'scheduled' },
+] as const
 
 type ShowcaseStep = { number: string; title: string; desc: string; mobileHint: string }
 

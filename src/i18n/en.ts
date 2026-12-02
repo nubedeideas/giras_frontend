@@ -1145,7 +1145,15 @@ export default {
         quickReply: '✅ Read',
         reply: 'Read',
       },
-      trafficControl: { title: 'Traffic Control', checkin: 'Hotel Check-in' },
+      trafficControl: {
+        title: "Today's alerts",
+        items: {
+          departure: { label: 'Hotel departure', status: 'Sent 12/12' },
+          flight: { label: 'Flight MAD › BCN', status: 'Sent 12/12' },
+          soundcheck: { label: 'Soundcheck', status: 'Re-sent 11/12' },
+          show: { label: 'Show', status: 'Scheduled 20:30' },
+        },
+      },
     },
     narrative: {
       step1Eyebrow: '01 / The Problem',
@@ -1177,20 +1185,6 @@ export default {
       activeStepLabel: 'Active step',
       flowAriaLabel: 'Three-step automated flow',
       stepAriaLabel: 'Step {n} of {total}: {title}',
-      monthNames: [
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-      ],
       steps: {
         notification: {
           title: 'Automatic Notification',
@@ -1208,7 +1202,34 @@ export default {
           mobileHint: 'Rules',
         },
       },
-      calendarCard: { syncStatus: 'Sync: active' },
+      calendarCard: {
+        importedFrom: 'Imported from',
+        sources: ['Excel', 'PDF', 'Photo', 'iCal', 'Spreadsheet', 'Calendar'],
+        month: 'December 2026',
+        weekdays: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+        dayTitle: 'Friday 4 · Barcelona',
+        dayBadge: '5 activities',
+        items: {
+          departure: 'Hotel departure',
+          flight: 'Flight MAD › BCN',
+          checkin: 'Check-in · Hotel Ritz',
+          soundcheck: 'Soundcheck',
+          show: 'Show · Palau Sant Jordi',
+        },
+      },
+      rulesCard: {
+        title: 'Rule · Soundcheck',
+        active: 'Active',
+        when: { label: 'When', value: '60 min before · and if the time changes' },
+        who: { label: 'Who', groups: ['Technicians · 6', 'Musicians · 8', 'Management · 2'] },
+        how: { label: 'Channel', channels: ['WhatsApp', 'Email'] },
+        sendsTitle: 'Generated sends',
+        sends: {
+          reminder: { label: 'Reminder', status: 'Sent · 14 read' },
+          change: { label: 'Time change', status: 'Sent · 2 unconfirmed' },
+          daySheet: { label: 'Day sheet', status: 'Scheduled' },
+        },
+      },
     },
     socialProof: {
       stat1Value: '3 min',

@@ -7,18 +7,22 @@
     ]"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <span :class="['shrink-0 opacity-50', compact ? 'text-[10px]' : 'text-xs']">{{ time }}</span>
+      <span :class="['shrink-0 font-mono opacity-50', compact ? 'text-[10px]' : 'text-xs']">{{
+        time
+      }}</span>
       <span :class="['truncate font-bold uppercase', compact ? 'text-[10px]' : 'text-xs']">{{
         label
       }}</span>
     </div>
     <span
       :class="[
-        'shrink-0 border',
+        'shrink-0 whitespace-nowrap border font-bold uppercase tracking-tight',
         compact ? 'px-1.5 py-0.5 text-[8px]' : 'px-2 py-0.5 text-[9px]',
-        status === 'SENT'
+        tone === 'sent'
           ? 'bg-acid-green text-black border-acid-green'
-          : 'border-white/20 opacity-40',
+          : tone === 'changed'
+            ? 'border-acid-green text-acid-green'
+            : 'border-white/20 opacity-50',
       ]"
     >
       {{ status }}
@@ -32,9 +36,11 @@ withDefaults(
     time: string
     label: string
     status: string
+    /** sent: lime fill · changed: lime outline (an edit was re-sent) · scheduled: dim outline */
+    tone?: 'sent' | 'changed' | 'scheduled'
     active?: boolean
     compact?: boolean
   }>(),
-  { active: false, compact: false }
+  { tone: 'scheduled', active: false, compact: false }
 )
 </script>

@@ -1155,7 +1155,15 @@ export default {
         quickReply: '✅ Leído',
         reply: 'Leído',
       },
-      trafficControl: { title: 'Control de Tráfico', checkin: 'Check-in en Hotel' },
+      trafficControl: {
+        title: 'Avisos de hoy',
+        items: {
+          departure: { label: 'Salida hotel', status: 'Enviado 12/12' },
+          flight: { label: 'Vuelo MAD › BCN', status: 'Enviado 12/12' },
+          soundcheck: { label: 'Prueba de sonido', status: 'Avisado 11/12' },
+          show: { label: 'Show', status: 'Programado 20:30' },
+        },
+      },
     },
     narrative: {
       step1Eyebrow: '01 / El Problema',
@@ -1187,20 +1195,6 @@ export default {
       activeStepLabel: 'Paso activo',
       flowAriaLabel: 'Flujo automatizado en tres pasos',
       stepAriaLabel: 'Paso {n} de {total}: {title}',
-      monthNames: [
-        'Enero',
-        'Febrero',
-        'Marzo',
-        'Abril',
-        'Mayo',
-        'Junio',
-        'Julio',
-        'Agosto',
-        'Septiembre',
-        'Octubre',
-        'Noviembre',
-        'Diciembre',
-      ],
       steps: {
         notification: {
           title: 'Notificación Automática',
@@ -1218,7 +1212,34 @@ export default {
           mobileHint: 'Reglas',
         },
       },
-      calendarCard: { syncStatus: 'Sincronización: activa' },
+      calendarCard: {
+        importedFrom: 'Importado de',
+        sources: ['Excel', 'PDF', 'Foto', 'iCal', 'Hoja de cálculo', 'Calendario'],
+        month: 'Diciembre 2026',
+        weekdays: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
+        dayTitle: 'Viernes 4 · Barcelona',
+        dayBadge: '5 actividades',
+        items: {
+          departure: 'Salida del hotel',
+          flight: 'Vuelo MAD › BCN',
+          checkin: 'Check-in · Hotel Ritz',
+          soundcheck: 'Prueba de sonido',
+          show: 'Show · Palau Sant Jordi',
+        },
+      },
+      rulesCard: {
+        title: 'Regla · Prueba de sonido',
+        active: 'Activa',
+        when: { label: 'Cuándo', value: '60 min antes · y si cambia la hora' },
+        who: { label: 'Quién', groups: ['Técnicos · 6', 'Músicos · 8', 'Management · 2'] },
+        how: { label: 'Canal', channels: ['WhatsApp', 'Email'] },
+        sendsTitle: 'Envíos generados',
+        sends: {
+          reminder: { label: 'Recordatorio', status: 'Enviado · 14 leídos' },
+          change: { label: 'Cambio de horario', status: 'Enviado · 2 sin confirmar' },
+          daySheet: { label: 'Day sheet', status: 'Programado' },
+        },
+      },
     },
     socialProof: {
       stat1Value: '3 min',
