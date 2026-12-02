@@ -5,7 +5,7 @@ import { Translation as I18nT, useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useToursStore } from '@/stores/tours'
 import { useImportsStore } from '@/stores/imports'
-import { useTours, type TourFull } from '@/composables/useTours'
+import { useTours, type ArtistSnapshot, type TourFull } from '@/composables/useTours'
 import type { Tour } from '@/types'
 import TourInsightsPanel from '@/components/tour/TourInsightsPanel.vue'
 import TourDetailsPanel from '@/components/tour/TourDetailsPanel.vue'
@@ -86,7 +86,7 @@ async function refreshDetail(uuid: string | undefined) {
   const req = ++detailRequest
   try {
     const full = await toursApi.getTour(uuid)
-    if (req === detailRequest) tourDetail.value = full
+    if (req === detailRequest) tourDetail.value = keepNewerArtistSnapshot(full)
   } catch {
     // Se queda el detalle anterior.
   } finally {
@@ -120,6 +120,39 @@ function onDetailsSaved(tour?: Tour) {
 /** El cartel se sube fuera del «Guardar»: se refleja en el detalle sin recargarlo. */
 function onPosterChanged(url: string | null) {
   if (tourDetail.value) tourDetail.value = { ...tourDetail.value, poster_image: url }
+}
+
+/**
+ * Un GET del detalle lanzado antes de «Actualizar» del artista puede llegar después con el
+ * snapshot viejo: se conserva el que ya hay si su `fetched_at` es posterior.
+ */
+function keepNewerArtistSnapshot(full: TourFull): TourFull {
+  const current = tourDetail.value
+  if (!current || current.uuid !== full.uuid) return full
+  const mine = current.artist_snapshot?.fetched_at
+  const incoming = full.artist_snapshot?.fetched_at
+  if (!mine || !full.artist_snapshot) return full
+  if (incoming && Date.parse(incoming) >= Date.parse(mine)) return full
+  return {
+    ...full,
+    artist_snapshot: current.artist_snapshot,
+    spotify_followers: current.spotify_followers,
+  }
+}
+
+/**
+ * «Actualizar» del card del artista: se aplica el snapshot nuevo al detalle sin otro GET. `uuid`
+ * es el de la gira al iniciar el refresco: se ignora si el detalle ya es de otra.
+ */
+function onArtistRefreshed(uuid: string, snapshot: ArtistSnapshot) {
+  const detail = tourDetail.value
+  if (!detail || detail.uuid !== uuid) return
+  const followers = snapshot.data?.metrics.sp_followers
+  tourDetail.value = {
+    ...detail,
+    artist_snapshot: snapshot,
+    spotify_followers: followers && followers > 0 ? followers : detail.spotify_followers,
+  }
 }
 
 const fallbackIsAdmin = computed(
@@ -555,6 +588,7 @@ useImportReturn({
         @saved="onDetailsSaved"
         @poster-changed="onPosterChanged"
         @changed="refreshDetail(toursStore.activeTour?.uuid)"
+        @artist-refreshed="onArtistRefreshed"
       />
       <TourInsightsPanel
         v-else-if="activeTab === 'insights'"

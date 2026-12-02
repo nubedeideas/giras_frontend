@@ -36,6 +36,68 @@ export interface TourListItem {
   updated_at: string
 }
 
+/**
+ * Métricas actuales del artista en Chartmetric (`cm_statistics`): entero ≥ 0 o null. Solo se pintan
+ * las cinco primeras; `deezer_fans` y `sp_popularity` se guardan sin enseñar (spec 2026-12-02, D5).
+ */
+export interface ArtistSnapshotMetrics {
+  sp_monthly_listeners: number | null
+  sp_followers: number | null
+  ins_followers: number | null
+  tiktok_followers: number | null
+  ycs_subscribers: number | null
+  deezer_fans: number | null
+  sp_popularity: number | null
+}
+
+export type ArtistLinkDomain = 'spotify' | 'instagram' | 'tiktok' | 'youtube' | 'website'
+
+export interface ArtistTopCity {
+  name: string
+  country_code: string | null
+  listeners: number | null
+}
+
+export interface ArtistSnapshotData {
+  name: string
+  image_url: string | null
+  country_code: string | null
+  hometown_city: string | null
+  current_city: string | null
+  genres: string[]
+  cm_artist_rank: number | null
+  metrics: ArtistSnapshotMetrics
+  /** `sp_where_people_listen`: máx. 5, por oyentes desc. Puede venir vacío según el plan. */
+  top_cities: ArtistTopCity[]
+  links: Partial<Record<ArtistLinkDomain, string>>
+}
+
+/**
+ * Snapshot compartido del artista (Chartmetric), en `artist_snapshot` de GET /api/tours/{uuid}/
+ * y en la respuesta de POST /api/tours/{uuid}/artist/refresh/ (`serialize_snapshot`).
+ */
+export interface ArtistSnapshot {
+  source: 'chartmetric'
+  provider_artist_id: string
+  /** `ready` con dato; `pending` sin dato ni error; `error` sin dato y con el último intento fallido. */
+  status: 'ready' | 'pending' | 'error'
+  fetched_at: string | null
+  /** ISO a partir del cual se acepta «Actualizar» (24 h tras el dato, 15 min tras un error). */
+  next_refresh_at: string | null
+  /** Admin de la gira y `next_refresh_at` nulo o pasado. */
+  can_refresh: boolean
+  /** Informativo: nunca se enseña crudo. */
+  last_error_code: '' | 'auth_failed' | 'not_found' | 'rate_limited' | 'provider_error'
+  data: ArtistSnapshotData | null
+}
+
+/** Respuesta 200 de POST /api/tours/{uuid}/artist/refresh/. */
+export interface ArtistRefreshResponse {
+  /** false si otro proceso lo acababa de refrescar entre la comprobación y el lock. */
+  refreshed: boolean
+  artist_snapshot: ArtistSnapshot
+}
+
 /** Shape from GET /api/tours/{uuid}/ (TourSerializer) — superset of TourListItem */
 export interface TourFull extends TourListItem {
   /** Ciudades de inicio y fin (máx. 100). Las usan el WhatsApp de bienvenida y el portal del crew. */
@@ -98,6 +160,12 @@ export interface TourFull extends TourListItem {
    * detalle y en el PATCH, no en el listado. Opcional hasta que lo despliegue el backend.
    */
   date_order?: DateOrderSetting
+  /**
+   * Solo en GET /api/tours/{uuid}/: datos de Chartmetric del artista. `null` con proveedor Spotify,
+   * sin token o con artista manual (el card del artista queda como antes). Opcional hasta que lo
+   * despliegue el backend: `undefined` se trata como `null`.
+   */
+  artist_snapshot?: ArtistSnapshot | null
 }
 
 /**
@@ -111,6 +179,7 @@ export type TourUpdateResponse = Omit<
   | 'show_day_alert_default_time'
   | 'default_notification_group_name'
   | 'current_user_is_admin'
+  | 'artist_snapshot'
 >
 
 export interface CreateTourPayload {

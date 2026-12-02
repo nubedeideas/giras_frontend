@@ -2,8 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
-import type { TourFull } from '@/composables/useTours'
-import { formatFollowers } from '@/composables/useSpotifySearch'
+import type { ArtistSnapshot, TourFull } from '@/composables/useTours'
 import { useToursStore } from '@/stores/tours'
 import type { Tour, TourStatus } from '@/types'
 import { tourBadge } from '@/utils/statusBadge'
@@ -11,6 +10,7 @@ import { alertTimeToInput } from '@/utils/showDayAlert'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import TourForm from '@/components/tour/TourForm.vue'
+import TourArtistCard from '@/components/tour/TourArtistCard.vue'
 import NotificationsPauseToggle from '@/components/tour/NotificationsPauseToggle.vue'
 import AssignCalendarModal from '@/components/modals/AssignCalendarModal.vue'
 import IcalSubscribeModal from '@/components/ical/IcalSubscribeModal.vue'
@@ -33,6 +33,8 @@ const emit = defineEmits<{
   posterChanged: [url: string | null]
   /** F5b-1 (C5): se vinculó o quitó un Google Calendar; `TourView` recarga el detalle. */
   changed: []
+  /** Se refrescó el snapshot de Chartmetric del artista: `TourView` lo aplica al detalle. */
+  artistRefreshed: [tourUuid: string, snapshot: ArtistSnapshot]
 }>()
 
 const { t, locale } = useI18n()
@@ -226,42 +228,12 @@ function ddClass(filled: unknown, extra = ''): string {
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Artista -->
-        <section
-          :class="CARD"
-          data-testid="tour-details-artist"
-        >
-          <h3 :class="EYEBROW">
-            {{ t('tourHub.details.sections.artist') }}
-          </h3>
-          <div class="flex items-center gap-3">
-            <img
-              v-if="tour.spotify_image_url"
-              :src="tour.spotify_image_url"
-              :alt="tour.artist_name"
-              class="w-14 h-14 rounded-sm object-cover flex-shrink-0 border border-line"
-            >
-            <div class="min-w-0">
-              <p class="text-[17px] font-bold text-ink break-words">
-                {{ tour.artist_name || empty }}
-              </p>
-              <p class="text-[14px] text-ink-2">
-                {{ tour.genre || empty }}
-              </p>
-              <p
-                v-if="(tour.spotify_followers ?? 0) > 0"
-                class="text-[13px] text-ink mt-0.5 font-time tnum"
-                data-testid="tour-details-followers"
-              >
-                {{
-                  t('artist.followersSpotify', {
-                    count: formatFollowers(tour.spotify_followers ?? 0, locale),
-                  })
-                }}
-              </p>
-            </div>
-          </div>
-        </section>
+        <!-- Artista (datos de Chartmetric si hay snapshot) -->
+        <TourArtistCard
+          :tour="tour"
+          :is-admin="isAdmin"
+          @refreshed="(uuid, snapshot) => emit('artistRefreshed', uuid, snapshot)"
+        />
 
         <!-- Gira -->
         <section

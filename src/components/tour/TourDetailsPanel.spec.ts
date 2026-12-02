@@ -6,6 +6,8 @@ import { useToursStore } from '@/stores/tours'
 import type { TourFull } from '@/composables/useTours'
 import type { Tour } from '@/types'
 import { jsonResponse } from '@/test/http'
+import { readySnapshot } from '@/test/artistSnapshot'
+import TourArtistCard from './TourArtistCard.vue'
 import TourDetailsPanel from './TourDetailsPanel.vue'
 
 function detail(extra: Record<string, unknown> = {}): TourFull {
@@ -239,5 +241,23 @@ describe('TourDetailsPanel', () => {
     tours.tours[0] = { ...tours.tours[0], default_calendar_id: null }
     await flushPromises()
     expect(w.get('[data-testid="tour-details-integrations"]').text()).toContain('Sin vincular')
+  })
+})
+
+describe('TourDetailsPanel: card del artista', () => {
+  it('la sección del artista es TourArtistCard y sin snapshot no menciona Chartmetric', () => {
+    const w = mountPanel({ tour: detail({ artist_snapshot: null }) })
+    const card = w.findComponent(TourArtistCard)
+    expect(card.exists()).toBe(true)
+    expect(card.props('isAdmin')).toBe(true)
+    expect(w.get('[data-testid="tour-details-artist"]').text()).not.toContain('Chartmetric')
+  })
+
+  it('reemite artistRefreshed con el snapshot del card', async () => {
+    const w = mountPanel({ tour: detail({ artist_snapshot: readySnapshot() }) })
+    const snap = readySnapshot({ can_refresh: false })
+    w.findComponent(TourArtistCard).vm.$emit('refreshed', 'T1', snap)
+    await flushPromises()
+    expect(w.emitted('artistRefreshed')?.[0]).toEqual(['T1', snap])
   })
 })

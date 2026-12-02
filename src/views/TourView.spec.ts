@@ -12,9 +12,9 @@ import TourView from './TourView.vue'
 const stubs = {
   TourDetailsPanel: {
     props: ['tour', 'loading', 'isAdmin', 'editing'],
-    emits: ['update:editing', 'saved', 'retry', 'posterChanged'],
+    emits: ['update:editing', 'saved', 'retry', 'posterChanged', 'artistRefreshed'],
     template:
-      '<div data-testid="details" :data-editing="String(editing)" :data-admin="String(isAdmin)" :data-loading="String(loading)" :data-tour="tour ? tour.uuid : \'\'"><button data-testid="details-saved" @click="$emit(\'saved\', {})" /><button data-testid="details-saved-city" @click="$emit(\'saved\', { uuid: \'T1\', base_city: \'Barcelona, ES\' })" /><span data-testid="details-base-city">{{ tour ? tour.base_city : \'\' }}</span></div>',
+      '<div data-testid="details" :data-snapshot="tour && tour.artist_snapshot ? tour.artist_snapshot.fetched_at : \'\'" :data-followers="tour ? String(tour.spotify_followers) : \'\'" :data-editing="String(editing)" :data-admin="String(isAdmin)" :data-loading="String(loading)" :data-tour="tour ? tour.uuid : \'\'"><button data-testid="details-saved" @click="$emit(\'saved\', {})" /><button data-testid="details-saved-city" @click="$emit(\'saved\', { uuid: \'T1\', base_city: \'Barcelona, ES\' })" /><button data-testid="details-artist-refreshed" @click="$emit(\'artistRefreshed\', \'T1\', { provider_artist_id: \'308\', fetched_at: \'2026-12-02T12:00:00Z\', data: { metrics: { sp_followers: 50000000 } } })" /><button data-testid="details-artist-refreshed-other" @click="$emit(\'artistRefreshed\', \'T9\', { provider_artist_id: \'308\', fetched_at: \'2026-12-02T12:00:00Z\', data: null })" /><span data-testid="details-base-city">{{ tour ? tour.base_city : \'\' }}</span></div>',
   },
   TourInsightsPanel: { template: '<div data-testid="insights" />' },
   TourDocumentsPanel: { props: ['isAdmin'], template: '<div data-testid="docs" :data-admin="String(isAdmin)" />' },
@@ -700,5 +700,52 @@ describe('TourView: propuestas de actividades (fase 2b)', () => {
     await flushPromises()
     expect(w.find('[data-testid="details"]').exists()).toBe(true)
     expect(w.find('[data-testid="proposals-panel"]').exists()).toBe(false)
+  })
+})
+
+describe('TourView: snapshot del artista', () => {
+  it('artistRefreshed actualiza el detalle sin volver a pedirlo', async () => {
+    setup({ current_user_is_admin: true, spotify_followers: 1000, artist_snapshot: null })
+    const w = await mountView()
+    await flushPromises()
+    const fetchMock = vi.mocked(fetch)
+    const calls = fetchMock.mock.calls.length
+    await w.get('[data-testid="details-artist-refreshed"]').trigger('click')
+    await flushPromises()
+    const details = w.get('[data-testid="details"]')
+    expect(details.attributes('data-snapshot')).toBe('2026-12-02T12:00:00Z')
+    expect(details.attributes('data-followers')).toBe('50000000')
+    const detailGets = fetchMock.mock.calls
+      .slice(calls)
+      .filter(([url]) => String(url).endsWith('/tours/T1/'))
+    expect(detailGets).toHaveLength(0)
+  })
+})
+
+describe('TourView: snapshot del artista (guardias)', () => {
+  it('ignora un snapshot de otra gira', async () => {
+    setup({ current_user_is_admin: true, artist_snapshot: null })
+    const w = await mountView()
+    await flushPromises()
+    await w.get('[data-testid="details-artist-refreshed-other"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="details"]').attributes('data-snapshot')).toBe('')
+  })
+
+  it('un GET del detalle con el snapshot viejo no pisa el recién refrescado', async () => {
+    setup({
+      current_user_is_admin: true,
+      spotify_followers: 1000,
+      artist_snapshot: { fetched_at: '2026-11-20T08:00:00Z', data: null },
+    })
+    const w = await mountView()
+    await flushPromises()
+    await w.get('[data-testid="details-artist-refreshed"]').trigger('click')
+    // «Guardar» relanza el GET del detalle, que vuelve con el snapshot anterior.
+    await w.get('[data-testid="details-saved"]').trigger('click')
+    await flushPromises()
+    const details = w.get('[data-testid="details"]')
+    expect(details.attributes('data-snapshot')).toBe('2026-12-02T12:00:00Z')
+    expect(details.attributes('data-followers')).toBe('50000000')
   })
 })
