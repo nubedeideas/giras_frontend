@@ -74,7 +74,7 @@ onUnmounted(() => {
         :class="['fi', current().flag, 'rounded-[2px]']"
         aria-hidden="true"
       />
-      {{ current().code }}
+      <span class="hidden sm:inline">{{ current().code }}</span>
       <svg
         class="h-2.5 w-2.5 transition-transform"
         :class="open ? 'rotate-180' : ''"

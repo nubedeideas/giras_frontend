@@ -10,19 +10,19 @@ const { t } = useI18n()
     <div class="max-w-7xl mx-auto px-6">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-12 text-center items-center">
         <Stat
-          value="+500"
+          :value="t('landing.socialProof.stat1Value')"
           :label="t('landing.socialProof.stat1Label')"
         />
         <Stat
-          value="12k"
+          :value="t('landing.socialProof.stat2Value')"
           :label="t('landing.socialProof.stat2Label')"
         />
         <Stat
-          value="99.9%"
+          :value="t('landing.socialProof.stat3Value')"
           :label="t('landing.socialProof.stat3Label')"
         />
         <Stat
-          value="0"
+          :value="t('landing.socialProof.stat4Value')"
           :label="t('landing.socialProof.stat4Label')"
         />
       </div>

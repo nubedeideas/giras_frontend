@@ -12,6 +12,13 @@ const EMAIL_REGEX =
 
 const email = ref('')
 const emailError = ref('')
+
+// El campo se muestra siempre en mayúsculas: además de la clase `uppercase` (que algunos
+// navegadores móviles ignoran en inputs), guardamos el valor en mayúsculas. Al enviar se
+// normaliza a minúsculas.
+const onEmailInput = (event: Event) => {
+  email.value = (event.target as HTMLInputElement).value.toUpperCase()
+}
 const isLoading = ref(false)
 const submitted = ref(false)
 
@@ -27,7 +34,7 @@ const handleSubmit = async () => {
   if (isLoading.value) return
   const normalized = email.value.trim().toLowerCase()
   const error = validateEmail(normalized)
-  email.value = normalized
+  email.value = normalized.toUpperCase()
   emailError.value = error
   if (error) return
 
@@ -93,7 +100,7 @@ const handleSubmit = async () => {
       >
         <div class="flex flex-col sm:flex-row gap-4">
           <input
-            v-model="email"
+            :value="email"
             type="email"
             :placeholder="t('landing.cta.emailPlaceholder')"
             :disabled="isLoading"
@@ -103,6 +110,7 @@ const handleSubmit = async () => {
             :aria-invalid="Boolean(emailError)"
             class="flex-1 bg-white/5 border px-6 py-4 text-xs focus:outline-none focus:border-acid-green uppercase font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             :class="emailError ? 'border-red-500/80' : 'border-white/10'"
+            @input="onEmailInput"
           >
           <button
             type="submit"

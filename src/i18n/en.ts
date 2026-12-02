@@ -1110,26 +1110,51 @@ export default {
 
   landing: {
     meta: {
-      title: 'Giras — Automate Your Music Tour Logistics',
-      description: 'Giras syncs your Google Calendar and automatically notifies your whole crew via WhatsApp. No manual lobby calls, no backstage chaos.',
+      title: 'Giras — Your tour on autopilot',
+      description:
+        'Import your itinerary, Giras builds the schedule and alerts your crew by WhatsApp, email and day sheet. No manual lobby calls, no backstage chaos.',
     },
     header: {
-      cta: 'Get Started',
+      cta: 'Sign in',
+      plans: 'Plans',
       // Deliberately identical (or near-identical) in es.ts/en.ts: it's the label of the
       // control that changes the language, so it must read in both languages at once.
       langSwitcher: { label: 'Idioma / Language' },
     },
     hero: {
-      headlinePart1: 'The ',
-      headlineHighlight: 'Backstage',
-      headlineLine2: 'Chaos Is Over.',
-      subheadLine1: 'Sync your Google Calendar.',
-      subheadLine2: 'Automate your Lobby Calls.',
-      subheadLine3: 'Notify the whole crew via WhatsApp without lifting a finger.',
-      ctaPrimary: 'Automate My Crew',
-      ctaSecondary: 'See Live Demo',
-      whatsapp: { online: 'Online' },
-      trafficControl: { title: 'Traffic Control', checkin: 'Hotel Check-in' },
+      headlinePart1: 'Your Tour, ',
+      headlineHighlight: 'On Auto',
+      headlineLine2: 'Pilot.',
+      subheadLine1: 'Import your documents',
+      sources: { pdf: 'PDF', excel: 'Excel', calendar: 'Calendar', photo: 'Photo' },
+      subheadLine2: 'Giras builds the itinerary and alerts the right people of every change.',
+      subheadLine3: 'WhatsApp, email and day sheet. No chasing anyone.',
+      ctaPrimary: 'Start my tour',
+      ctaSecondary: 'See how it works',
+      marquee:
+        'TOUR READY — ITINERARY IN MINUTES — WHATSAPP AUTOMATION — DAY SHEET EVERY NIGHT — NO MORE MISSED CALLS — ',
+      whatsapp: {
+        name: 'Giras',
+        online: 'Online',
+        daySheetTitle: 'Day sheet · Fri 4 Dec',
+        tour: 'Europe Tour 2026',
+        keys: { departure: 'Departure', flight: 'Flight', show: 'Show' },
+        daySheetLine: 'Soundcheck 17:00 · Hotel Ritz · 3 day contacts',
+        cta: 'View my day',
+        urgentTitle: 'Schedule change',
+        urgentBody: 'Soundcheck moves up to',
+        quickReply: '✅ Read',
+        reply: 'Read',
+      },
+      trafficControl: {
+        title: "Today's alerts",
+        items: {
+          departure: { label: 'Hotel departure', status: 'Sent 12/12' },
+          flight: { label: 'Flight MAD › BCN', status: 'Sent 12/12' },
+          soundcheck: { label: 'Soundcheck', status: 'Re-sent 11/12' },
+          show: { label: 'Show', status: 'Scheduled 20:30' },
+        },
+      },
     },
     narrative: {
       step1Eyebrow: '01 / The Problem',
@@ -1139,7 +1164,7 @@ export default {
       step1Highlight: "It's technical slavery.",
       step2Eyebrow: '02 / The Method',
       step2Part1: 'Your calendar leads. Giras listens.',
-      step2Part2: 'Every event on Google Calendar triggers a',
+      step2Part2: 'Every activity in your schedule triggers a',
       step2Quote: 'scheduled notification',
       step2Part3: 'for the right team.',
       beforeTitle: 'Before: The Chaos',
@@ -1151,54 +1176,73 @@ export default {
       ],
       afterTitle: 'Now: Giras',
       afterItems: [
-        'Instant GCal sync.',
+        'Itinerary imported in minutes.',
         'Automatic read confirmation.',
-        'Smart crew rules.',
-        'Total peace of mind.',
+        'Role groups and per-activity rules.',
+        'Day sheet every night. Peace of mind.',
       ],
     },
     showcase: {
+      headingPart1: 'From the itinerary to',
+      headingHighlight: "the crew's pocket",
       activeStepLabel: 'Active step',
       flowAriaLabel: 'Three-step automated flow',
       stepAriaLabel: 'Step {n} of {total}: {title}',
-      monthNames: [
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-      ],
       steps: {
         notification: {
           title: 'Automatic Notification',
-          desc: 'Automatic delivery via WhatsApp Business at the exact moment, with real-time delivery confirmation.',
+          desc: "Sent through the WhatsApp Business API at the exact moment, with read confirmation and a nudge to anyone who hasn't confirmed.",
           mobileHint: 'Notification',
         },
         calendar: {
-          title: 'Calendar Reading',
-          desc: 'Giras detects your Google Calendar events automatically. No matter the time zone.',
-          mobileHint: 'Calendar',
+          title: 'Your schedule, from any source',
+          desc: 'Import Excel, PDF, photos, iCal, spreadsheets or your calendar. Giras turns them into activities and shows them to you for review before creating anything.',
+          mobileHint: 'Schedule',
         },
         rules: {
-          title: 'Rules Processing',
-          desc: 'The AI engine formats the perfect message based on the activity type and assigned crew.',
+          title: 'Rules and groups',
+          desc: 'Reminders per activity type, AI-suggested role groups and on-demand notices. Every message reaches the right people.',
           mobileHint: 'Rules',
         },
       },
-      calendarCard: { syncStatus: 'Sync Status: Active (G-Suite)' },
+      calendarCard: {
+        importedFrom: 'Imported from',
+        sources: ['Excel', 'PDF', 'Photo', 'iCal', 'Spreadsheet', 'Calendar'],
+        month: 'December 2026',
+        weekdays: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+        dayTitle: 'Friday 4 · Barcelona',
+        dayBadge: '5 activities',
+        items: {
+          departure: 'Hotel departure',
+          flight: 'Flight MAD › BCN',
+          checkin: 'Check-in · Hotel Ritz',
+          soundcheck: 'Soundcheck',
+          show: 'Show · Palau Sant Jordi',
+        },
+      },
+      rulesCard: {
+        title: 'Rule · Soundcheck',
+        active: 'Active',
+        when: { label: 'When', value: '60 min before · and if the time changes' },
+        who: { label: 'Who', groups: ['Technicians · 6', 'Musicians · 8', 'Management · 2'] },
+        how: { label: 'Channel', channels: ['WhatsApp', 'Email'] },
+        sendsTitle: 'Generated sends',
+        sends: {
+          reminder: { label: 'Reminder', status: 'Sent · 14 read' },
+          change: { label: 'Time change', status: 'Sent · 2 unconfirmed' },
+          daySheet: { label: 'Day sheet', status: 'Scheduled' },
+        },
+      },
     },
     socialProof: {
-      stat1Label: 'Tours Managed',
-      stat2Label: 'Lobby Calls Sent',
-      stat3Label: 'Bot Uptime',
-      stat4Label: 'Missed Flights',
+      stat1Value: '3 min',
+      stat1Label: 'From a PDF to a built tour',
+      stat2Value: '100%',
+      stat2Label: 'Official WhatsApp Business API',
+      stat3Value: '1 tap',
+      stat3Label: 'Read confirmation',
+      stat4Value: '23:30',
+      stat4Label: 'Day sheet every night',
       testimonial:
         'Giras is the crew member who never sleeps, never makes a mistake, and never complains. It has completely transformed the way we handle logistics.',
     },
@@ -1206,7 +1250,7 @@ export default {
       heading: 'A Plan For',
       headingHighlight: 'Every Tour Size',
       subhead:
-        'Every plan includes Google Calendar sync, official WhatsApp Business delivery, and the notification rules engine.',
+        'Every plan includes itinerary import, WhatsApp Business API delivery, the day sheet and the notification engine.',
       featuredBadge: 'Most Popular',
       perTourSuffix: '/tour',
       plans: {
@@ -1215,7 +1259,7 @@ export default {
           limit: 'Up to 10 shows per tour',
           notifications: '500 notifications included',
           features: [
-            'Automatic Google Calendar sync',
+            'Import from calendar, spreadsheets, Excel, PDF or photo',
             'WhatsApp Business delivery (official API)',
             'Notification rules engine',
             'Contact and crew management',
@@ -1260,8 +1304,8 @@ export default {
       heading: 'Technical',
       headingHighlight: 'Differentiators',
       deepSync: {
-        title: 'Deep Sync',
-        desc: "We don't just read the event. Our AI engine analyzes descriptions, locations, and notes to automate the message content.",
+        title: 'Smart import',
+        desc: 'Reads your itinerary from Excel, PDF, photos, iCal, spreadsheets or the calendar, proposes the missing transfers and check-ins, and flags schedule conflicts.',
       },
       whatsappApi: {
         title: 'WhatsApp Business API',
@@ -1273,14 +1317,14 @@ export default {
       },
       rulesEngine: {
         title: 'Notification Rules',
-        desc: "Flexible scheduling: 'X hours before the event', 'At the exact time', 'Reminder 10 mins later if no OK'.",
+        desc: "Flexible scheduling: 'X hours before the activity', 'at the exact time', role groups and a nudge to anyone who hasn't confirmed.",
       },
     },
     cta: {
       heading: 'Ready For The',
       headingHighlight: 'Lobby Call?',
       subheadLine1: 'Start with your first tour.',
-      subheadLine2: 'Just you, your calendar, and your connected team.',
+      subheadLine2: 'Just you, your itinerary and your crew, connected.',
       successTitle: "You're In!",
       successSub: "We'll let you know as soon as your access is ready.",
       emailPlaceholder: 'YOUR-EMAIL',
@@ -1527,51 +1571,135 @@ export default {
     intro: 'Everything you need to get the most out of Giras, straight from the team manual.',
     tocHeading: 'Index',
     toc: {
-      'primeros-pasos': 'Getting Started',
+      'primeros-pasos': 'Getting started',
+      agenda: 'Building the schedule',
+      notificaciones: 'Notifications',
+      'day-sheet': 'Day sheet and crew',
       integraciones: 'Integrations',
+      planes: 'Plans and quota',
       faq: 'FAQ',
       contacto: 'Contact',
     },
     gettingStarted: {
       heading: '01 / Getting Started',
-      body: 'The first time you sign in, the wizard walks you through 3 steps: create your first tour, build your crew (manually or imported from Google Contacts), and connect your Google Calendar. You can reopen the wizard anytime from the "+" button in the side menu.',
+      body: 'The first time you sign in, the wizard walks you through four steps: create your tour (with the artist and dates), build your crew (by hand or by importing your contacts), connect your calendar if you like and review how each person will be notified. You can reopen the wizard anytime from the tour selector in the header.',
     },
-    integrations: {
-      heading: '02 / Integrations',
-      items: {
-        googleCalendar: 'real-time event sync.',
-        whatsapp: 'automatic crew notifications.',
-        googleContacts: 'bulk contact import.',
-        spotify: 'artist search when creating a tour.',
-      },
-    },
-    faq: {
-      heading: '03 / FAQ',
+    schedule: {
+      heading: '02 / Building the Schedule',
+      body: "Giras builds the schedule from what you already have. Every import goes through a review screen: you see the proposed activities, fix whatever needs fixing, discard what you don't need and confirm. Nothing is created or sent until you confirm.",
       items: [
         {
-          q: 'How do I connect my Google Calendar?',
-          a: 'From the initial setup wizard or under Settings → Calendars → Connect Google Calendar, authorize access to your Google calendars. Giras automatically syncs the tour events you choose. You can disconnect it at any time from the same screen.',
+          name: 'Excel, PDF and photos',
+          desc: 'upload the itinerary just as it was sent to you, even a photo of a paper day sheet.',
+        },
+        {
+          name: 'Calendar',
+          desc: 'link a calendar to the tour: new, changed or deleted events come to you for review.',
+        },
+        {
+          name: 'Spreadsheets and iCal',
+          desc: 'link a sheet or an iCal subscription and Giras rereads it periodically.',
+        },
+        {
+          name: 'Automatic proposals',
+          desc: 'based on flights and shows, Giras suggests the missing transfers and check-ins.',
+        },
+        {
+          name: 'Conflicts and flight data',
+          desc: 'flags schedule overlaps, fills in flight details and works out distances and travel times between hotel, airport and venue.',
+        },
+      ],
+    },
+    notifications: {
+      heading: '03 / Notifications',
+      body: 'Each activity type has its own reminders: how far in advance, through which channel and to whom. WhatsApp messages go out through the official WhatsApp Business API; email and the in-app inbox always arrive.',
+      items: [
+        {
+          name: 'Reminders per type',
+          desc: 'flights, hotels, transfers, soundchecks and shows, each with its own lead time.',
+        },
+        {
+          name: 'Role groups',
+          desc: 'backline, production, musicians… Giras suggests groups from your crew and you fine-tune them.',
+        },
+        {
+          name: 'Read confirmation',
+          desc: "every message carries a confirm button; you see who has read it and can nudge those who haven't.",
+        },
+        {
+          name: 'On-demand notices',
+          desc: 'write an urgent notice to the whole tour or to a group and Giras sends it right away.',
+        },
+        {
+          name: 'Show day alert',
+          desc: "on the morning of the show, the day's schedule goes to the whole team.",
+        },
+      ],
+    },
+    daySheet: {
+      heading: '04 / Day Sheet and Crew',
+      body: "Every night at 23:30, tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from their personal link, with no account or password, and from that same portal they see the whole tour and the documents you share.",
+    },
+    integrations: {
+      heading: '05 / Integrations',
+      items: [
+        {
+          name: 'Calendar',
+          desc: 'link a calendar to each tour; read-only, we never write to your calendar.',
+        },
+        {
+          name: 'Contacts',
+          desc: 'choose which contacts to import into the crew; only the ones you import are stored.',
+        },
+        {
+          name: 'Spreadsheets',
+          desc: 'link an itinerary sheet and Giras rereads it every few hours.',
+        },
+        { name: 'WhatsApp Business API', desc: 'official channel, no account blocks.' },
+        { name: 'Email', desc: 'reminders, notices and day sheet by email too.' },
+        { name: 'Flight data', desc: 'real-time status and times from the flight number.' },
+        { name: 'Spotify', desc: 'artist search when creating the tour.' },
+      ],
+    },
+    plans: {
+      heading: '06 / Plans and Quota',
+      body: "Each tour has its own plan, with a number of shows and WhatsApp messages included. You see usage on the home screen and in Settings › Subscription. If the WhatsApp quota runs out, reminders keep going out by email and the in-app inbox until you upgrade the plan: nothing that isn't included is ever sent.",
+    },
+    faq: {
+      heading: '07 / FAQ',
+      items: [
+        {
+          q: 'How do I set up a tour quickly?',
+          a: 'Create the tour with its dates and upload whatever itinerary you have: Excel, PDF, photo, iCal or a spreadsheet, or link your calendar. Review the proposed activities and confirm. In a few minutes you have the schedule and the reminders scheduled.',
+        },
+        {
+          q: 'What happens if a time changes?',
+          a: 'Edit the activity in Giras or change the event in your linked calendar or sheet: the change comes to you for review and, once you confirm it, Giras reschedules the reminders and, if you want, tells the team about the change.',
         },
         {
           q: "Why aren't WhatsApp notifications arriving?",
-          a: 'Check that your WhatsApp Business number is active under Settings and that crew contacts have their number entered correctly. Deliveries go through official WhatsApp Business API channels, so confirmation can take a few seconds.',
+          a: 'Check that the contact has their number with the international prefix, that they are in the group or activity being notified and that the tour has WhatsApp quota left. In Reports you see the status of every message and the reason if it failed.',
         },
         {
-          q: 'Can I import my existing contacts?',
-          a: 'Yes. During onboarding or from the Contacts section you can import your list from Google Contacts in a single step.',
+          q: 'Does the crew need to install anything?',
+          a: 'No. They get messages by WhatsApp or email and open their schedule and the day sheet from a personal link, with no account or password.',
         },
         {
-          q: 'How do I search for artists when creating a tour?',
-          a: "The artist search uses the Spotify API through our backend, so you don't need your own credentials: just type the name and pick the right result.",
+          q: 'Can I import my contacts?',
+          a: 'Yes. From Contacts › Add or in the wizard, connect your contacts, search and choose who joins the crew and with which role. Only the ones you import are stored.',
         },
         {
-          q: 'What happens if I change an event in Google Calendar?',
-          a: 'Changes sync automatically and show up in Giras. If a notification was already sent, you can manually resend an update from the event detail view.',
+          q: 'What data from my calendar and contacts does Giras use?',
+          a: 'It only reads the calendar you link and the contacts you choose to import. It never writes to your calendar or changes your contacts, and you can disconnect it anytime from Settings. The privacy policy explains it.',
+        },
+        {
+          q: 'How does read confirmation work?',
+          a: "Every WhatsApp message carries a confirm button. In the activity you see who has confirmed and, with one click, you send a reminder only to those who haven't.",
         },
       ],
     },
     contact: {
-      heading: '04 / Contact',
+      heading: '08 / Contact',
       body: "Didn't find what you were looking for? Write to us and we'll get back to you in under 24 hours.",
       emailLabel: 'email:',
       hoursLabel: 'hours:',

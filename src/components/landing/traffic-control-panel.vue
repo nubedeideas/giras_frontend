@@ -18,28 +18,13 @@
     </div>
     <div :class="compact ? 'space-y-1.5' : 'space-y-3'">
       <ScheduleItem
-        time="14:00"
-        :label="t('landing.hero.trafficControl.checkin')"
-        status="SENT"
-        :compact="compact"
-      />
-      <ScheduleItem
-        time="16:30"
-        label="Soundcheck"
-        status="PENDING"
-        :compact="compact"
-      />
-      <ScheduleItem
-        time="19:00"
-        label="Dinner Call"
-        status="PENDING"
-        :compact="compact"
-      />
-      <ScheduleItem
-        time="21:00"
-        label="Showtime"
-        status="QUEUED"
-        :active="true"
+        v-for="item in items"
+        :key="item.id"
+        :time="item.time"
+        :label="t(`landing.hero.trafficControl.items.${item.id}.label`)"
+        :status="t(`landing.hero.trafficControl.items.${item.id}.status`)"
+        :tone="item.tone"
+        :active="item.active"
         :compact="compact"
       />
     </div>
@@ -54,6 +39,14 @@ import ScheduleItem from './schedule-item.vue'
 const { t } = useI18n()
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
+
+// Mismo día que el mockup de WhatsApp: salida 08:00, vuelo 11:35, prueba movida a 16:15, show 21:30.
+const items = [
+  { id: 'departure', time: '08:00', tone: 'sent', active: false },
+  { id: 'flight', time: '11:35', tone: 'sent', active: false },
+  { id: 'soundcheck', time: '16:15', tone: 'changed', active: true },
+  { id: 'show', time: '21:30', tone: 'scheduled', active: false },
+] as const
 
 const timeString = ref(new Date().toLocaleTimeString())
 let timer: ReturnType<typeof setInterval>

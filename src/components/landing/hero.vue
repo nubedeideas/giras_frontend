@@ -10,6 +10,26 @@ const { setCtaSource } = useCtaSource()
 
 const isMobile = ref(false)
 
+// Iconos de las fuentes de importación (trazos tipo Lucide), junto a la primera línea.
+const sources = [
+  {
+    id: 'pdf',
+    paths: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M9 15h6', 'M9 11h6'],
+  },
+  {
+    id: 'excel',
+    paths: ['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M3 9h18', 'M3 15h18', 'M9 3v18'],
+  },
+  {
+    id: 'calendar',
+    paths: ['M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M16 2v4', 'M8 2v4', 'M3 10h18'],
+  },
+  {
+    id: 'photo',
+    paths: ['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-5-5L5 21'],
+  },
+] as const
+
 const updateViewportState = () => {
   isMobile.value = window.innerWidth < 1024
 }
@@ -42,7 +62,33 @@ onUnmounted(() => {
           {{ t('landing.hero.headlineLine2') }}
         </h1>
         <p class="max-w-lg text-white/60 text-sm md:text-base leading-relaxed">
-          {{ t('landing.hero.subheadLine1') }} <br>{{ t('landing.hero.subheadLine2') }} <br>
+          <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {{ t('landing.hero.subheadLine1') }}
+            <span
+              v-for="source in sources"
+              :key="source.id"
+              class="inline-flex items-center gap-1 border border-white/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-tight text-white/80"
+            >
+              <svg
+                class="h-3 w-3 text-acid-green"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  v-for="(d, index) in source.paths"
+                  :key="index"
+                  :d="d"
+                />
+              </svg>
+              {{ t(`landing.hero.sources.${source.id}`) }}
+            </span>
+          </span>
+          <br>{{ t('landing.hero.subheadLine2') }} <br>
           {{ t('landing.hero.subheadLine3') }} <br>
         </p>
         <div class="flex flex-col sm:flex-row gap-4 pt-4">
@@ -69,13 +115,17 @@ onUnmounted(() => {
         <!-- Desktop: phone top-left, panel offset bottom-right of the whole column -->
         <template v-if="!isMobile">
           <div
-            class="absolute left-0 top-0 z-10 w-full max-w-[260px] reveal-up shadow-[0_40px_100px_rgba(0,0,0,0.6)]"
+            class="pointer-events-none absolute -left-28 -top-20 z-0 h-[620px] w-[560px] rounded-full bg-[rgba(192,255,0,0.32)] blur-[110px]"
+            aria-hidden="true"
+          />
+          <div
+            class="absolute left-0 top-0 z-10 w-full max-w-[260px] reveal-up shadow-[0_60px_150px_rgba(192,255,0,0.15)]"
           >
             <WhatsappMockup />
           </div>
 
           <div
-            class="glass relative z-20 w-full max-w-[300px] translate-x-20 translate-y-40 border-white/20 p-5 reveal-up shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
+            class="glass relative z-20 w-full max-w-[340px] left-28 top-40 border-white/20 p-5 reveal-up shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
           >
             <TrafficControlPanel />
           </div>
@@ -87,7 +137,13 @@ onUnmounted(() => {
           <!-- no reveal-up here: this branch mounts async (after isMobile flips), missing the
                one-time IntersectionObserver pass in LandingView.vue and staying opacity:0 forever -->
           <div class="relative mx-auto w-full max-w-[320px]">
-            <WhatsappMockup />
+            <div
+              class="pointer-events-none absolute inset-x-[-10%] top-1/2 -z-10 aspect-square -translate-y-1/2 rounded-full bg-[rgba(192,255,0,0.32)] blur-[110px]"
+              aria-hidden="true"
+            />
+            <div class="shadow-[0_60px_150px_rgba(192,255,0,0.15)]">
+              <WhatsappMockup />
+            </div>
             <div
               class="glass absolute left-1/2 top-1/2 z-20 w-[72%] max-w-[260px] -translate-x-1/4 border-white/20 p-3 shadow-[0_30px_60px_rgba(0,0,0,0.8)]"
             >
@@ -96,7 +152,6 @@ onUnmounted(() => {
           </div>
         </template>
 
-        <div class="absolute -top-20 -right-20 w-64 h-64 bg-acid-green/10 blur-[100px]" />
         <div class="absolute -bottom-20 -left-20 w-64 h-64 bg-white/5 blur-[100px]" />
       </div>
     </div>
@@ -105,9 +160,7 @@ onUnmounted(() => {
       class="absolute bottom-0 left-0 w-full overflow-hidden whitespace-nowrap border-y border-white/5 py-2"
     >
       <div class="inline-block animate-marquee uppercase text-[10px] tracking-[0.4em] opacity-30">
-        TOUR READY — CALENDAR SYNC — WHATSAPP AUTOMATION — NO MORE MISSED CALLS — SCALE YOUR
-        LOGISTICS — TOUR READY — CALENDAR SYNC — WHATSAPP AUTOMATION — NO MORE MISSED CALLS — SCALE
-        YOUR LOGISTICS —
+        {{ t('landing.hero.marquee') }}{{ t('landing.hero.marquee') }}
       </div>
     </div>
   </section>
