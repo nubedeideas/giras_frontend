@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { ref, onMounted, watch } from 'vue'
-import { useAdminPayments, type PaymentListItem } from '@/composables/useAdminPayments'
+import { useAdminPayments, type AdminPaymentListItem } from '@/composables/useAdminPayments'
+import { PROVIDER_CODES, type PaymentProviderCode } from '@/composables/useAdminPaymentProviders'
 import PaymentCard from '@/components/admin/PaymentCard.vue'
 import RefundPaymentModal from '@/components/admin/RefundPaymentModal.vue'
 import AdminPagination from '@/components/admin/AdminPagination.vue'
 
 const { t } = useI18n()
 const api = useAdminPayments()
-const items = ref<PaymentListItem[]>([])
+const items = ref<AdminPaymentListItem[]>([])
 const count = ref(0)
 const next = ref<string | null>(null)
 const previous = ref<string | null>(null)
@@ -17,14 +18,23 @@ const loadError = ref('')
 const search = ref('')
 const status = ref('')
 const currency = ref('')
-const refunding = ref<PaymentListItem | null>(null)
+const provider = ref<PaymentProviderCode | ''>('')
+/** '' = todos, 'true' = solo de prueba, 'false' = solo reales. */
+const isTest = ref<'' | 'true' | 'false'>('')
+const refunding = ref<AdminPaymentListItem | null>(null)
 
 async function load(url?: string) {
   loading.value = true
   loadError.value = ''
   try {
     const data = await api.list(
-      url ?? { search: search.value, status: status.value || undefined, currency: currency.value || undefined },
+      url ?? {
+        search: search.value,
+        status: status.value || undefined,
+        currency: currency.value || undefined,
+        provider: provider.value || undefined,
+        is_test: isTest.value === '' ? undefined : isTest.value === 'true',
+      }
     )
     items.value = data.results
     count.value = data.count
@@ -39,7 +49,7 @@ async function load(url?: string) {
 }
 
 let debounce: ReturnType<typeof setTimeout>
-watch([search, status, currency], () => {
+watch([search, status, currency, provider, isTest], () => {
   clearTimeout(debounce)
   debounce = setTimeout(() => load(), 300)
 })
@@ -53,8 +63,8 @@ onMounted(() => load())
       <p class="text-base font-bold text-ink tracking-[-0.2px] mb-3">
         {{ t('admin.payments.title') }}
       </p>
-      <div class="flex gap-2">
-        <div class="flex-1 flex items-center gap-[7px] bg-glass border border-line rounded-sm px-[11px] py-[7px]">
+      <div class="flex flex-wrap gap-2">
+        <div class="flex-1 min-w-[200px] flex items-center gap-[7px] bg-glass border border-line rounded-sm px-[11px] py-[7px]">
           <svg
             width="12"
             height="12"
@@ -85,7 +95,8 @@ onMounted(() => load())
         </div>
         <select
           v-model="status"
-          class="bg-glass border border-line rounded-sm px-3 py-1.5 text-[13px] text-ink-2 outline-none cursor-pointer"
+          :aria-label="t('admin.payments.filterStatus')"
+          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
         >
           <option value="">
             {{ t('admin.common.allStatuses') }}
@@ -101,6 +112,39 @@ onMounted(() => load())
           </option>
           <option value="refunded">
             {{ t('admin.paymentStatus.refunded') }}
+          </option>
+        </select>
+        <select
+          v-model="provider"
+          :aria-label="t('admin.payments.filterProvider')"
+          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          data-test="filter-provider"
+        >
+          <option value="">
+            {{ t('admin.payments.allProviders') }}
+          </option>
+          <option
+            v-for="code in PROVIDER_CODES"
+            :key="code"
+            :value="code"
+          >
+            {{ t(`admin.payments.providers.${code}`) }}
+          </option>
+        </select>
+        <select
+          v-model="isTest"
+          :aria-label="t('admin.payments.filterTest')"
+          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          data-test="filter-test"
+        >
+          <option value="">
+            {{ t('admin.payments.allModes') }}
+          </option>
+          <option value="false">
+            {{ t('admin.payments.onlyLive') }}
+          </option>
+          <option value="true">
+            {{ t('admin.payments.onlyTest') }}
           </option>
         </select>
       </div>

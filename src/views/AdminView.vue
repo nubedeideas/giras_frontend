@@ -7,6 +7,7 @@ import SubscriptionsTab from '@/components/admin/SubscriptionsTab.vue'
 import PlansTab from '@/components/admin/PlansTab.vue'
 import CustomPoolsTab from '@/components/admin/CustomPoolsTab.vue'
 import PaymentsTab from '@/components/admin/PaymentsTab.vue'
+import PaymentProvidersTab from '@/components/admin/PaymentProvidersTab.vue'
 import UsageLogTab from '@/components/admin/UsageLogTab.vue'
 import AllowlistTab from '@/components/admin/AllowlistTab.vue'
 import TwilioCostsTab from '@/components/admin/TwilioCostsTab.vue'
@@ -20,6 +21,7 @@ type AdminTab =
   | 'plans'
   | 'pools'
   | 'payments'
+  | 'providers'
   | 'usage'
   | 'allowlist'
   | 'costs'
@@ -44,6 +46,10 @@ const TABS: { key: AdminTab; iconPath: string }[] = [
   {
     key: 'payments',
     iconPath: `<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>`,
+  },
+  {
+    key: 'providers',
+    iconPath: `<rect x="1" y="4" width="15" height="12" rx="2"/><line x1="1" y1="8.5" x2="16" y2="8.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M18.5 13.5v1.5M18.5 20v1.5M22.5 17.5H21M16 17.5h-1.5"/>`,
   },
   {
     key: 'usage',
@@ -182,6 +188,7 @@ async function signOut() {
       <PlansTab v-else-if="activeTab === 'plans'" />
       <CustomPoolsTab v-else-if="activeTab === 'pools'" />
       <PaymentsTab v-else-if="activeTab === 'payments'" />
+      <PaymentProvidersTab v-else-if="activeTab === 'providers'" />
       <UsageLogTab v-else-if="activeTab === 'usage'" />
       <AllowlistTab v-else-if="activeTab === 'allowlist'" />
       <TwilioCostsTab

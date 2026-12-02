@@ -120,6 +120,14 @@ export const routes: RouteRecordRaw[] = [
       },
       { path: 'reports', name: 'reports', component: () => import('@/views/ReportsView.vue') },
       { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue') },
+      {
+        // Vuelta del checkout de la pasarela (URLs de `build_return_urls` y de la Payment Source
+        // de Viva). Con sesión: sin ella el guard manda a /login y la query se pierde (el webhook
+        // activa el plan igualmente). Sin prerender (no está en includedRoutes).
+        path: 'billing/return/:provider(cobry|stripe|viva-wallet)/:outcome(success|cancel)',
+        name: 'billing-return',
+        component: () => import('@/views/BillingReturnView.vue'),
+      },
     ],
   },
 ]
@@ -155,8 +163,11 @@ export function setupRouterGuards(router: Router) {
       event: 'page_view',
       // El callback de OAuth lleva `code` y `state` de Google en la query: no pueden llegar a GTM.
       // Sin query en las rutas de auth: el token del enlace mágico no debe llegar a GTM
+      // ni el uuid del pago ni el id de la sesión de la pasarela (vuelta del checkout).
       page_path:
-        to.name === 'auth-callback' || to.name === 'auth-magic-link' ? to.path : to.fullPath,
+        to.name === 'auth-callback' || to.name === 'auth-magic-link' || to.name === 'billing-return'
+          ? to.path
+          : to.fullPath,
       page_title: document.title,
     })
   })

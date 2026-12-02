@@ -28,6 +28,7 @@ const TITLE_KEYS: Record<string, string> = {
   'tour-import': 'importer.title',
   reports: 'reports.title',
   settings: 'settings.title',
+  'billing-return': 'billingReturn.title',
 }
 
 const title = computed(() => t(TITLE_KEYS[route.name as string] ?? 'nav.home'))

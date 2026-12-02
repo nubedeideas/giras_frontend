@@ -6,11 +6,13 @@ import { useBilling, type PublicPlan } from '@/composables/useBilling'
 import { useSubscription, type ChangePlanResult } from '@/composables/useSubscription'
 import { toArray } from '@/utils/pagination'
 import type { PlanCode } from '@/composables/useAdminSubscriptions'
+import { ApiError } from '@/utils/apiClient'
+import { formatMoney } from '@/utils/money'
 
 const props = defineProps<{ show: boolean; tourUuid: string; currentPlanCode: PlanCode | null }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const billingApi = useBilling()
 const subApi = useSubscription()
 
@@ -39,6 +41,25 @@ watch(
   { immediate: true },
 )
 
+/**
+ * 502 de `change-plan` (plano, `{error}`): los dos mensajes conocidos del backend se traducen; el
+ * resto (mensajes internos) se sustituye por el genérico (§5.3).
+ */
+const CHANGE_PLAN_502: Record<string, string> = {
+  'No se ha podido generar el enlace de pago. Inténtalo de nuevo en unos minutos.':
+    'plan.paymentLinkError',
+  'El pago no está disponible ahora mismo. Contacta con soporte.': 'plan.paymentUnavailable',
+}
+
+function changePlanError(e: unknown): string {
+  if (e instanceof ApiError && e.status === 502) {
+    const data = e.data as { error?: unknown } | null
+    const key = typeof data?.error === 'string' ? CHANGE_PLAN_502[data.error] : undefined
+    return t(key ?? 'plan.paymentLinkError')
+  }
+  return e instanceof Error ? e.message : 'Error al cambiar el plan'
+}
+
 async function choose(code: PlanCode) {
   submittingCode.value = code
   error.value = ''
@@ -47,7 +68,7 @@ async function choose(code: PlanCode) {
     result.value = r
     if (r.status === 'success' || r.status === 'no_change') emit('changed')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Error al cambiar el plan'
+    error.value = changePlanError(e)
   } finally {
     submittingCode.value = null
   }
@@ -145,8 +166,11 @@ async function choose(code: PlanCode) {
         v-else-if="result.status === 'payment_required'"
         class="bg-glass border border-line-acid rounded-lg px-3 py-2.5 space-y-2"
       >
-        <p class="text-[14px] text-ink-2">
-          Te enviamos el link de pago por email y WhatsApp. También puedes pagarlo ahora directamente:
+        <p
+          class="text-[14px] text-ink-2"
+          data-test="payment-link-sent"
+        >
+          {{ t('plan.paymentLinkSent') }}
         </p>
         <a
           :href="result.payment_url"
@@ -154,7 +178,7 @@ async function choose(code: PlanCode) {
           rel="noopener"
           class="inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-sm bg-acid text-ink text-[13px] font-bold no-underline"
         >
-          Ir a pagar
+          {{ t('plan.goToPayment') }}
         </a>
       </div>
       <div
@@ -193,8 +217,11 @@ async function choose(code: PlanCode) {
           <p class="text-[15px] font-semibold text-ink">
             {{ plan.name }}
           </p>
-          <p class="text-[14px] font-bold text-ink">
-            {{ plan.price }} {{ plan.currency }}
+          <p
+            class="text-[14px] font-bold text-ink tnum"
+            data-test="plan-price"
+          >
+            {{ formatMoney(plan.price, plan.currency, locale) }}
           </p>
         </div>
         <p class="text-[13px] text-ink-3 mt-0.5">

@@ -82,8 +82,9 @@ onMounted(async () => {
 
       <div class="flex-1 overflow-hidden flex flex-col">
         <DashboardHeader />
-        <!-- En /home el dashboard ya enseña el aviso de cupo -->
-        <SubscriptionUsageBanner v-if="route.name !== 'home'" />
+        <!-- En /home el dashboard ya enseña el aviso de cupo; en la vuelta del pago el cupo
+             del plan anterior confundiría -->
+        <SubscriptionUsageBanner v-if="route.name !== 'home' && route.name !== 'billing-return'" />
         <!-- Móvil: hueco para la MobileNav fija (más el inset de la barra de inicio) y los insets
              laterales en horizontal; el gutter propio de cada vista va encima. -->
         <div

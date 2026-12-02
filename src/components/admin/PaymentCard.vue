@@ -4,10 +4,15 @@ import type { BadgeStatus } from '@/utils/statusBadge'
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
 import { ref, watch } from 'vue'
-import { useAdminPayments, type PaymentListItem, type PaymentDetail } from '@/composables/useAdminPayments'
+import {
+  useAdminPayments,
+  type AdminPaymentListItem,
+  type PaymentDetail,
+} from '@/composables/useAdminPayments'
+import { providerLabel } from '@/utils/paymentProviders'
 
 const { t, te, locale } = useI18n()
-const props = defineProps<{ payment: PaymentListItem }>()
+const props = defineProps<{ payment: AdminPaymentListItem }>()
 const emit = defineEmits<{ refund: [] }>()
 
 const api = useAdminPayments()
@@ -38,18 +43,40 @@ function formatDate(iso: string | null) {
     .toLocaleString({ day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-watch(expanded, async (val) => {
-  if (val && !detail.value) {
-    loading.value = true
-    try {
-      detail.value = await api.get(props.payment.uuid)
-    } catch (e) {
-      console.error('[PaymentCard] detalle del pago', e)
-      detail.value = null
-    } finally {
-      loading.value = false
-    }
+/** Reembolso pedido y aún sin confirmar: no se puede pedir otro (409 `refund_in_progress`). */
+function refundRequested(p: { status: string; refund_requested_at: string | null }) {
+  return p.status === 'completed' && !!p.refund_requested_at
+}
+
+// Tras reembolsar, la lista se recarga con otro estado: el detalle cargado ya no vale.
+watch(
+  () => [props.payment.status, props.payment.refund_requested_at],
+  () => {
+    detailRequest++
+    detail.value = null
+    loading.value = false
+    if (expanded.value) void loadDetail()
   }
+)
+
+let detailRequest = 0
+
+async function loadDetail() {
+  const id = ++detailRequest
+  loading.value = true
+  try {
+    const data = await api.get(props.payment.uuid)
+    if (id === detailRequest) detail.value = data
+  } catch (e) {
+    console.error('[PaymentCard] detalle del pago', e)
+    if (id === detailRequest) detail.value = null
+  } finally {
+    if (id === detailRequest) loading.value = false
+  }
+}
+
+watch(expanded, (val) => {
+  if (val && !detail.value) void loadDetail()
 })
 </script>
 
@@ -65,8 +92,28 @@ watch(expanded, async (val) => {
         </p>
         <p class="text-[12px] text-ink-4 truncate">
           {{ payment.tour_name }} · <span class="font-time tnum">{{ formatDate(payment.payment_date ?? payment.created_at) }}</span>
+          · <span
+            class="text-ink-2"
+            data-test="payment-provider"
+          >{{ providerLabel(payment.provider, t) }}</span>
         </p>
       </div>
+      <StatusBadge
+        v-if="payment.is_test"
+        class="flex-shrink-0"
+        status="pending"
+        :label="t('admin.payments.testBadge')"
+        size="sm"
+        data-test="payment-test-badge"
+      />
+      <StatusBadge
+        v-if="refundRequested(payment)"
+        class="flex-shrink-0"
+        status="scheduled"
+        :label="t('admin.payments.refundRequested')"
+        size="sm"
+        data-test="payment-refund-requested"
+      />
       <p class="text-[14px] font-semibold text-ink flex-shrink-0">
         {{ payment.amount }} {{ payment.currency }}
       </p>
@@ -142,8 +189,9 @@ watch(expanded, async (val) => {
         </p>
 
         <button
-          v-if="detail.status === 'completed'"
-          class="mt-1.5 px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-4 hover:text-failed-fg hover:border-[#FCA5A5] cursor-pointer transition-colors"
+          v-if="payment.status === 'completed' && !refundRequested(payment) && !refundRequested(detail)"
+          class="mt-1.5 px-2.5 py-1 min-h-[44px] lg:min-h-0 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-4 hover:text-failed-fg hover:border-failed-fg cursor-pointer transition-colors"
+          data-test="payment-refund"
           @click="emit('refund')"
         >
           {{ t('admin.payments.refund') }}
