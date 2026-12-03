@@ -216,9 +216,19 @@ watch(
           data-testid="day-header"
           class="sidebar-dark bg-bg text-ink rounded-lg p-4 mb-3"
         >
-          <p class="text-[11px] font-bold uppercase tracking-[1px] text-acid">
-            {{ t('daySheet.brand') }}
-          </p>
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-[11px] font-bold uppercase tracking-[1px] text-acid">
+              {{ t('daySheet.brand') }}
+            </p>
+            <!-- Icono de Giras en lima y blanco: se ve sobre el fondo oscuro sin filtros -->
+            <img
+              data-testid="day-header-logo"
+              src="/assets/giras_icon.svg"
+              alt=""
+              aria-hidden="true"
+              class="h-6 w-auto shrink-0"
+            >
+          </div>
           <p
             v-if="greetingName"
             class="text-[14px] text-ink-2 mt-2"

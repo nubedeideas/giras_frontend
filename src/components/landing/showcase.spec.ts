@@ -10,31 +10,64 @@ describe('landing showcase', () => {
     i18n.global.locale.value = 'es'
   })
 
-  it('el paso 1 reutiliza el mockup de WhatsApp del hero', () => {
-    const wrapper = mountShowcase()
-    expect(wrapper.findComponent({ name: 'WhatsappMockup' }).exists()).toBe(true)
-    expect(wrapper.text()).toContain('Ver mi día')
+  it('los pasos van en orden: agenda, notificación y day sheet', () => {
+    const titles = mountShowcase()
+      .findAll('button[aria-pressed] h3')
+      .map((h) => h.text())
+    expect(titles).toEqual([
+      'Tu agenda, de cualquier fuente',
+      'Notificación Automática',
+      'Day sheet cada noche',
+    ])
   })
 
-  it('el paso 2 enseña las fuentes de importación y las actividades del día', async () => {
+  it('el paso 1 enseña las fuentes de importación y las actividades del día', () => {
     const wrapper = mountShowcase()
-    await wrapper.findAll('button[aria-pressed]')[1].trigger('click')
     const text = wrapper.text()
     for (const source of ['Excel', 'PDF', 'Foto', 'iCal', 'Calendario']) expect(text).toContain(source)
     expect(text).toContain('Diciembre 2026')
     expect(text).toContain('Show · Palau Sant Jordi')
     expect(wrapper.findAll('.bg-\\[\\#d4f25a\\]').length).toBe(1)
+    expect(wrapper.findComponent({ name: 'WhatsappMockup' }).exists()).toBe(false)
   })
 
-  it('el paso 3 enseña regla, grupos, canales y envíos, y en inglés no deja texto en español', async () => {
+  it('el paso 2 reutiliza el mockup de WhatsApp del hero', async () => {
+    const wrapper = mountShowcase()
+    await wrapper.findAll('button[aria-pressed]')[1].trigger('click')
+    expect(wrapper.findComponent({ name: 'WhatsappMockup' }).exists()).toBe(true)
+    expect(wrapper.text()).toContain('Ver mi día')
+  })
+
+  it('el paso 3 enseña el mockup del day sheet con el mismo día', async () => {
+    const wrapper = mountShowcase()
+    await wrapper.findAll('button[aria-pressed]')[2].trigger('click')
+    const mockup = wrapper.findComponent({ name: 'DaySheetMockup' })
+    expect(mockup.exists()).toBe(true)
+    const text = mockup.text()
+    for (const piece of [
+      'Day Sheet · Giras',
+      'Viernes 4 · Barcelona',
+      '08:00',
+      '11:35',
+      '21:30',
+      'Prueba de sonido',
+      'Hotel → Palau · 25 min',
+      'Llamar',
+      'WhatsApp',
+      'Horario',
+    ])
+      expect(text).toContain(piece)
+    expect(mockup.find('img[src="/assets/giras_icon.svg"]').exists()).toBe(true)
+  })
+
+  it('en inglés el day sheet no deja texto en español', async () => {
     i18n.global.locale.value = 'en'
     const wrapper = mountShowcase()
     await wrapper.findAll('button[aria-pressed]')[2].trigger('click')
     const text = wrapper.text()
-    expect(text).toContain('Rule · Soundcheck')
-    for (const group of ['Technicians · 6', 'Musicians · 8']) expect(text).toContain(group)
-    expect(text).toContain('WhatsApp')
-    expect(text).toContain('Day sheet')
-    expect(text).not.toMatch(/Prueba de sonido|Técnicos|google/i)
+    expect(text).toContain('Day sheet every night')
+    expect(text).toContain('Friday 4 · Barcelona')
+    expect(text).toContain('Soundcheck')
+    expect(text).not.toMatch(/Prueba de sonido|Llamar|Horario|Contactos|Viernes/)
   })
 })

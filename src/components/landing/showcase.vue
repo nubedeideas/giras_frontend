@@ -113,14 +113,14 @@
               </div>
             </div>
 
-            <!-- min-h tuned per breakpoint so the tallest card (calendar / whatsapp) never gets clipped by contain:paint -->
+            <!-- min-h tuned per breakpoint so the tallest card (calendar / whatsapp / day sheet) never gets clipped by contain:paint -->
             <div
               class="order-2 relative flex min-h-[34rem] items-center justify-center sm:min-h-[36rem] md:min-h-[38rem] lg:min-h-[35rem]"
             >
               <!-- bg-acid-green/18 → bg-[rgba(192,255,0,0.18)] | bg-white/6 → bg-white/[0.06] -->
               <div
                 class="pointer-events-none absolute inset-x-[5%] top-1/2 -z-10 aspect-square -translate-y-1/2 rounded-full blur-[120px] transition-all duration-500 md:blur-[150px]"
-                :class="activeStep === 0 ? 'bg-[rgba(192,255,0,0.18)]' : 'bg-white/[0.06]'"
+                :class="activeStep === 1 ? 'bg-[rgba(192,255,0,0.18)]' : 'bg-white/[0.06]'"
                 aria-hidden="true"
               />
 
@@ -137,9 +137,9 @@
                     :key="'card-' + activeStep"
                     class="pointer-events-none absolute inset-0 flex items-center justify-center will-change-transform"
                   >
-                    <!-- Card 1: agenda importada (diseño claro para contrastar con el fondo) -->
+                    <!-- Paso 1: agenda importada (diseño claro para contrastar con el fondo) -->
                     <div
-                      v-if="activeStep === 1"
+                      v-if="activeStep === 0"
                       class="w-full"
                     >
                       <div
@@ -254,88 +254,20 @@
                       </div>
                     </div>
 
-                    <!-- Card 2: regla → grupos → canal → envíos -->
+                    <!-- Paso 2: el mismo mockup de WhatsApp del hero -->
                     <div
-                      v-else-if="activeStep === 2"
-                      class="w-full"
-                    >
-                      <div
-                        class="glass border-white/20 p-5 shadow-[0_40px_100px_rgba(0,0,0,0.6)] md:p-7"
-                      >
-                        <div
-                          class="mb-5 flex items-center justify-between border-b border-white/10 pb-4"
-                        >
-                          <span class="text-[10px] font-bold uppercase tracking-widest text-acid-green">
-                            {{ t('landing.showcase.rulesCard.title') }}
-                          </span>
-                          <span
-                            class="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-white/60"
-                          >
-                            <span class="h-1.5 w-1.5 rounded-full bg-acid-green" />
-                            {{ t('landing.showcase.rulesCard.active') }}
-                          </span>
-                        </div>
-
-                        <div class="space-y-3">
-                          <div class="grid grid-cols-[4.5rem_1fr] items-start gap-3 border border-white/10 p-3">
-                            <span class="pt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">
-                              {{ t('landing.showcase.rulesCard.when.label') }}
-                            </span>
-                            <span class="text-[11px] font-bold uppercase tracking-tight">
-                              {{ t('landing.showcase.rulesCard.when.value') }}
-                            </span>
-                          </div>
-                          <div class="grid grid-cols-[4.5rem_1fr] items-start gap-3 border border-white/10 p-3">
-                            <span class="pt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">
-                              {{ t('landing.showcase.rulesCard.who.label') }}
-                            </span>
-                            <div class="flex flex-wrap gap-1.5">
-                              <span
-                                v-for="group in rulesGroups"
-                                :key="group"
-                                class="border border-acid-green/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-tight text-acid-green"
-                              >{{ group }}</span>
-                            </div>
-                          </div>
-                          <div class="grid grid-cols-[4.5rem_1fr] items-start gap-3 border border-white/10 p-3">
-                            <span class="pt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">
-                              {{ t('landing.showcase.rulesCard.how.label') }}
-                            </span>
-                            <div class="flex flex-wrap gap-1.5">
-                              <span
-                                v-for="channel in rulesChannels"
-                                :key="channel"
-                                class="bg-acid-green px-2 py-0.5 text-[9px] font-bold uppercase tracking-tight text-black"
-                              >&#x2713; {{ channel }}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div class="mt-5 border-t border-white/10 pt-4">
-                          <div class="mb-2 text-[9px] font-bold uppercase tracking-widest text-white/40">
-                            {{ t('landing.showcase.rulesCard.sendsTitle') }}
-                          </div>
-                          <div class="space-y-2">
-                            <ScheduleItem
-                              v-for="send in rulesSends"
-                              :key="send.id"
-                              :time="send.time"
-                              :label="t(`landing.showcase.rulesCard.sends.${send.id}.label`)"
-                              :status="t(`landing.showcase.rulesCard.sends.${send.id}.status`)"
-                              :tone="send.tone"
-                              :active="send.id === 'change'"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Card 0: el mismo mockup de WhatsApp del hero -->
-                    <div
-                      v-else
+                      v-else-if="activeStep === 1"
                       class="w-full max-w-[230px] shadow-[0_60px_150px_rgba(192,255,0,0.15)] sm:max-w-[260px]"
                     >
                       <WhatsappMockup />
+                    </div>
+
+                    <!-- Paso 3: la vista del day sheet -->
+                    <div
+                      v-else
+                      class="w-full max-w-[250px] sm:max-w-[280px]"
+                    >
+                      <DaySheetMockup />
                     </div>
                   </div>
                 </Transition>
@@ -351,7 +283,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FeatureStep from './feature-step.vue'
-import ScheduleItem from './schedule-item.vue'
+import DaySheetMockup from './day-sheet-mockup.vue'
 import WhatsappMockup from './whatsapp-mockup.vue'
 
 defineOptions({ name: 'LandingShowcase' })
@@ -363,8 +295,6 @@ const { t, tm } = useI18n()
 const list = (key: string) => computed(() => tm(key) as unknown as string[])
 const calendarSources = list('landing.showcase.calendarCard.sources')
 const calendarWeekdays = list('landing.showcase.calendarCard.weekdays')
-const rulesGroups = list('landing.showcase.rulesCard.who.groups')
-const rulesChannels = list('landing.showcase.rulesCard.how.channels')
 
 // Diciembre de 2026 empieza en martes (lunes primero → 1 hueco). Días con actividad: 3-6.
 const SELECTED_DAY = 4
@@ -387,15 +317,9 @@ const calendarItems = [
   { id: 'show', time: '21:30', color: '#d4f25a' },
 ] as const
 
-const rulesSends = [
-  { id: 'change', time: '14:02', tone: 'changed' },
-  { id: 'reminder', time: '15:15', tone: 'sent' },
-  { id: 'daySheet', time: '23:30', tone: 'scheduled' },
-] as const
-
 type ShowcaseStep = { number: string; title: string; desc: string; mobileHint: string }
 
-const STEP_IDS = ['notification', 'calendar', 'rules'] as const
+const STEP_IDS = ['calendar', 'notification', 'daySheet'] as const
 
 const steps = computed<ShowcaseStep[]>(() =>
   STEP_IDS.map((id, index) => ({

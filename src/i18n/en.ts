@@ -1235,10 +1235,10 @@ export default {
           desc: 'Import Excel, PDF, photos, iCal, spreadsheets or your calendar. Giras turns them into activities and shows them to you for review before creating anything.',
           mobileHint: 'Schedule',
         },
-        rules: {
-          title: 'Rules and groups',
-          desc: 'Reminders per activity type, AI-suggested role groups and on-demand notices. Every message reaches the right people.',
-          mobileHint: 'Rules',
+        daySheet: {
+          title: 'Day sheet every night',
+          desc: "At 23:30, tour time, every team member gets tomorrow's day by WhatsApp and email: key times, schedule, transfers with travel times and contacts, in a personal, signed link.",
+          mobileHint: 'Day sheet',
         },
       },
       calendarCard: {
@@ -1256,28 +1256,35 @@ export default {
           show: 'Show · Palau Sant Jordi',
         },
       },
-      rulesCard: {
-        title: 'Rule · Soundcheck',
-        active: 'Active',
-        when: { label: 'When', value: '60 min before · and if the time changes' },
-        who: { label: 'Who', groups: ['Technicians · 6', 'Musicians · 8', 'Management · 2'] },
-        how: { label: 'Channel', channels: ['WhatsApp', 'Email'] },
-        sendsTitle: 'Generated sends',
-        sends: {
-          reminder: { label: 'Reminder', status: 'Sent · 14 read' },
-          change: { label: 'Time change', status: 'Sent · 2 unconfirmed' },
-          daySheet: { label: 'Day sheet', status: 'Scheduled' },
-        },
+      daySheetCard: {
+        brand: 'Day Sheet · Giras',
+        greeting: 'Hi, Ana',
+        tour: 'Europe Tour 2026',
+        date: 'Friday 4 · Barcelona',
+        keys: { departure: 'Departure', flight: 'Flight', show: 'Show' },
+        scheduleTitle: 'Schedule',
+        transfer: 'Hotel → Palau · 25 min',
+        contactsTitle: 'Contacts',
+        contactName: 'Marta Vidal',
+        contactRole: 'Local production',
+        call: 'Call',
+        whatsapp: 'WhatsApp',
+        navSchedule: 'Schedule',
+        navContacts: 'Contacts',
       },
     },
     socialProof: {
       stat1Value: '3 min',
+      stat1Sr: '3 minutes',
       stat1Label: 'From a PDF to a built tour',
       stat2Value: '100%',
+      stat2Sr: '100%',
       stat2Label: 'Official WhatsApp Business API',
       stat3Value: '1 tap',
+      stat3Sr: '1 tap',
       stat3Label: 'Read confirmation',
       stat4Value: '23:30',
+      stat4Sr: 'At 23:30',
       stat4Label: 'Day sheet every night',
       testimonial:
         'Giras is the crew member who never sleeps, never makes a mistake, and never complains. It has completely transformed the way we handle logistics.',
@@ -1676,7 +1683,7 @@ export default {
     },
     daySheet: {
       heading: '04 / Day Sheet and Crew',
-      body: "Every night at 23:30, tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from their personal link, with no account or password, and from that same portal they see the whole tour and the documents you share.",
+      body: "Every night at 23:30, tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from a unique, personal link, cryptographically signed for each team member, and from that same portal they see the whole tour and the documents you share.",
     },
     integrations: {
       heading: '05 / Integrations',
@@ -1696,7 +1703,10 @@ export default {
         { name: 'WhatsApp Business API', desc: 'official channel, no account blocks.' },
         { name: 'Email', desc: 'reminders, notices and day sheet by email too.' },
         { name: 'Flight data', desc: 'real-time status and times from the flight number.' },
-        { name: 'Spotify', desc: 'artist search when creating the tour.' },
+        {
+          name: 'Chartmetric',
+          desc: "public data on the artist and their audience by country and city for the tour's profile.",
+        },
       ],
     },
     plans: {

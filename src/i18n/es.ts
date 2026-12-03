@@ -1245,10 +1245,10 @@ export default {
           desc: 'Importa Excel, PDF, fotos, iCal, hojas de cálculo o tu calendario. Giras lo convierte en actividades y te las enseña para revisar antes de crear nada.',
           mobileHint: 'Agenda',
         },
-        rules: {
-          title: 'Reglas y grupos',
-          desc: 'Recordatorios por tipo de actividad, grupos por rol sugeridos por IA y avisos bajo demanda. Cada mensaje llega a quien tiene que llegar.',
-          mobileHint: 'Reglas',
+        daySheet: {
+          title: 'Day sheet cada noche',
+          desc: 'A las 23:30, hora de la gira, cada miembro del equipo recibe su día de mañana por WhatsApp y email: horas clave, agenda, traslados con tiempos y contactos, en un enlace personal y firmado.',
+          mobileHint: 'Day sheet',
         },
       },
       calendarCard: {
@@ -1266,28 +1266,35 @@ export default {
           show: 'Show · Palau Sant Jordi',
         },
       },
-      rulesCard: {
-        title: 'Regla · Prueba de sonido',
-        active: 'Activa',
-        when: { label: 'Cuándo', value: '60 min antes · y si cambia la hora' },
-        who: { label: 'Quién', groups: ['Técnicos · 6', 'Músicos · 8', 'Management · 2'] },
-        how: { label: 'Canal', channels: ['WhatsApp', 'Email'] },
-        sendsTitle: 'Envíos generados',
-        sends: {
-          reminder: { label: 'Recordatorio', status: 'Enviado · 14 leídos' },
-          change: { label: 'Cambio de horario', status: 'Enviado · 2 sin confirmar' },
-          daySheet: { label: 'Day sheet', status: 'Programado' },
-        },
+      daySheetCard: {
+        brand: 'Day Sheet · Giras',
+        greeting: 'Hola, Ana',
+        tour: 'Gira Europa 2026',
+        date: 'Viernes 4 · Barcelona',
+        keys: { departure: 'Salida', flight: 'Vuelo', show: 'Show' },
+        scheduleTitle: 'Agenda',
+        transfer: 'Hotel → Palau · 25 min',
+        contactsTitle: 'Contactos',
+        contactName: 'Marta Vidal',
+        contactRole: 'Producción local',
+        call: 'Llamar',
+        whatsapp: 'WhatsApp',
+        navSchedule: 'Horario',
+        navContacts: 'Contactos',
       },
     },
     socialProof: {
       stat1Value: '3 min',
+      stat1Sr: '3 minutos',
       stat1Label: 'De un PDF a la gira montada',
       stat2Value: '100%',
+      stat2Sr: '100 %',
       stat2Label: 'WhatsApp Business API oficial',
       stat3Value: '1 toque',
+      stat3Sr: '1 toque',
       stat3Label: 'Confirmación de lectura',
       stat4Value: '23:30',
+      stat4Sr: 'A las 23:30',
       stat4Label: 'Day sheet cada noche',
       testimonial:
         'Giras es el miembro del crew que nunca duerme, nunca se equivoca y nunca se queja. Transforma completamente la forma en que manejas la logística.',
@@ -1686,7 +1693,7 @@ export default {
     },
     daySheet: {
       heading: '04 / Day Sheet y Crew',
-      body: 'Cada noche a las 23:30, hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde su enlace personal, sin cuenta ni contraseña, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
+      body: 'Cada noche a las 23:30, hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde un enlace único y personal, firmado criptográficamente para cada miembro del equipo, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
     },
     integrations: {
       heading: '05 / Integraciones',
@@ -1709,7 +1716,10 @@ export default {
           name: 'Datos de vuelo',
           desc: 'estado y horarios en tiempo real a partir del número de vuelo.',
         },
-        { name: 'Spotify', desc: 'búsqueda del artista al crear la gira.' },
+        {
+          name: 'Chartmetric',
+          desc: 'datos públicos del artista y de su audiencia por países y ciudades para la ficha de la gira.',
+        },
       ],
     },
     plans: {
