@@ -5,6 +5,7 @@ import type { DateTime } from 'luxon'
 import { RouterLink, useRouter } from 'vue-router'
 import DashboardBlock from './DashboardBlock.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import ActivityTypeBadge from '@/components/ui/ActivityTypeBadge.vue'
 import { useActivitiesStore } from '@/stores/activities'
 import { useToursStore } from '@/stores/tours'
 import { useAuthStore } from '@/stores/auth'
@@ -97,15 +98,11 @@ function open(a: ActivityListItem) {
             >{{ activityLocalTime(a) }}</span>
             <span class="text-[12px] text-ink-3">{{ dayLabel(a) }}</span>
           </span>
-          <span
-            class="w-[30px] h-[30px] rounded-lg flex items-center justify-center flex-shrink-0 bg-bg-2 border border-line"
-            aria-hidden="true"
-          >
-            <span
-              class="w-[8px] h-[8px] rounded-full"
-              :style="{ background: a.activity_type_color }"
-            />
-          </span>
+          <ActivityTypeBadge
+            :icon="a.activity_type_icon"
+            :category="a.category"
+            :color="a.activity_type_color"
+          />
           <span class="flex-1 min-w-0 flex flex-col">
             <span class="text-[15px] font-semibold text-ink truncate">{{ a.title }}</span>
             <span class="text-[13px] text-ink-2 truncate">

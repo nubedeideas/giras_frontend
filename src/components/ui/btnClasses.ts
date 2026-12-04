@@ -20,3 +20,12 @@ export const BTN_DANGER_CLASS =
 
 /** Botón secundario que lleva a una acción destructiva (abre la confirmación). */
 export const BTN_DANGER_GHOST_CLASS = 'hover:text-failed-fg hover:border-failed-fg'
+
+export const BTN_SECONDARY_BASE =
+  'inline-flex items-center gap-1.5 rounded-sm bg-bg-3 text-ink border border-line-2 font-medium transition-colors duration-200 hover:bg-glass-hover cursor-pointer min-h-[44px] lg:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive'
+
+export const BTN_SECONDARY_SIZE = 'px-4 py-2.5 text-[14px]'
+export const BTN_SECONDARY_SIZE_SMALL = 'px-3 py-2 text-[13px]'
+
+/** Enlace con aspecto de `BtnSecondary small` (enlaces externos del bloque enriquecido). */
+export const BTN_SECONDARY_SMALL_CLASS = `${BTN_SECONDARY_BASE} ${BTN_SECONDARY_SIZE_SMALL} no-underline`

@@ -7,6 +7,7 @@ import { useToursStore } from '@/stores/tours'
 import type { ActivityListItem } from '@/composables/useActivities'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import ActivityTypeIcon from '@/components/ui/ActivityTypeIcon.vue'
 
 const emit = defineEmits<{ add: [] }>()
 
@@ -105,6 +106,12 @@ function timeLabel(act: ActivityListItem): string {
           data-test="calendar-day-activity"
           @click="cal.openActivity(act)"
         >
+          <ActivityTypeIcon
+            class="text-ink-2"
+            :icon="act.activity_type_icon"
+            :category="act.category"
+            :size="14"
+          />
           <div
             class="w-2 h-2 rounded-full flex-shrink-0"
             :style="{ backgroundColor: act.activity_type_color }"
@@ -151,6 +158,12 @@ function timeLabel(act: ActivityListItem): string {
         data-test="calendar-upcoming-activity"
         @click="cal.openActivity(act)"
       >
+        <ActivityTypeIcon
+          class="text-ink-2"
+          :icon="act.activity_type_icon"
+          :category="act.category"
+          :size="14"
+        />
         <div
           class="w-2 h-2 rounded-full flex-shrink-0"
           :style="{ backgroundColor: act.activity_type_color }"

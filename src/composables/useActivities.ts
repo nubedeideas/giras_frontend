@@ -1,5 +1,6 @@
 import { apiClient, buildQuery } from '@/utils/apiClient'
 import type { ReminderStep } from '@/utils/reminders'
+import type { ActivityEnrichment } from '@/types/enrichment'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -112,6 +113,13 @@ export interface Activity {
   duration?: string | null
   /** R3: revisión del tipo asignado por la IA. */
   ai_review?: ActivityAiReview | null
+  /**
+   * Bloque enriquecido por tipo (detalle y respuestas de crear/editar; `ActivitySerializer.enrichment`).
+   * `null` en tipos sin enriquecimiento; ausente con un backend anterior: se trata igual que `null`.
+   */
+  enrichment?: ActivityEnrichment | null
+  /** Zona efectiva (IANA): la propia si es válida → la de la gira → `UTC`. */
+  effective_timezone?: string
   created_at: string
   updated_at: string
 }

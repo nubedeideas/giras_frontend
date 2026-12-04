@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -8,6 +8,9 @@ import { useActivitiesStore } from '@/stores/activities'
 import { useCalendarStore } from '@/stores/calendar'
 import { useToursStore } from '@/stores/tours'
 import type { Tour } from '@/types'
+import type { Activity } from '@/composables/useActivities'
+import { jsonResponse } from '@/test/http'
+import { flightEnrichment } from '@/test/enrichment'
 import CalendarView from './CalendarView.vue'
 
 const stubs: Record<string, Component | boolean> = {
@@ -131,5 +134,81 @@ describe('CalendarView: Añadir desde el panel lateral', () => {
     } finally {
       stubs.MobileDetailOverlay = true
     }
+  })
+})
+
+const DETAIL_CHILDREN = [
+  'EditActivityModal',
+  'CreateNotificationModal',
+  'AddContactsToNotificationModal',
+  'UrgentNoticeModal',
+  'ActivityRecipientsPanel',
+]
+
+describe('CalendarView: detalle enriquecido', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    stubs.ActivityDetail = true
+    for (const name of DETAIL_CHILDREN) delete stubs[name]
+  })
+
+  it('al seleccionar un vuelo, el detalle muestra el bloque de vuelo', async () => {
+    const detail = {
+      uuid: 'F1',
+      title: 'Vuelo a Lisboa',
+      description: '',
+      scheduled_at: '2026-12-04T08:30:00Z',
+      end_at: '2026-12-04T10:45:00Z',
+      timezone: 'UTC',
+      effective_timezone: 'Europe/Madrid',
+      all_day: false,
+      status: 'scheduled',
+      priority: 'normal',
+      location_name: 'MAD',
+      location_address: '',
+      destination_name: 'LIS',
+      destination_address: '',
+      destination_timezone: 'Europe/Lisbon',
+      notes: '',
+      cost: null,
+      currency: 'EUR',
+      external_id: '',
+      external_source: '',
+      activity_type: {
+        uuid: 'AT1',
+        code: 'flight',
+        name: 'Vuelo',
+        category: 'logistics',
+        icon: 'plane',
+        color: '#1a8fff',
+        has_destination: true,
+        has_duration: true,
+      },
+      tour: 'T1',
+      enrichment: flightEnrichment(),
+      created_at: '2026-11-23T10:00:00Z',
+      updated_at: '2026-11-23T10:00:00Z',
+    } satisfies Activity
+    // Peticiones en paralelo (detalle, notificaciones): se responde por URL.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input)
+        if (url.includes('/events/activities/F1/')) return jsonResponse(detail)
+        return jsonResponse({ count: 0, next: null, previous: null, results: [] })
+      })
+    )
+    stubs.ActivityDetail = false
+    for (const name of DETAIL_CHILDREN) stubs[name] = true
+    setTour()
+    const w = await mountView()
+    await useActivitiesStore().selectActivity('F1')
+    await flushPromises()
+
+    const block = w.get('[data-test="enrichment-block"]')
+    expect(block.text()).toContain('Vuelo')
+    expect(block.find('[data-test="enrichment-flight"]').exists()).toBe(true)
+    expect(block.get('[data-test="flight-heading"]').text()).toBe('IB3456 · Iberia')
+    expect(block.get('[data-test="flight-departure-time"]').text()).toBe('09:30H')
   })
 })

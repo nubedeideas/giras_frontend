@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { ActivityListItem } from '@/composables/useActivities'
 import { STATUS_LABELS } from '@/composables/useActivities'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import ActivityTypeBadge from '@/components/ui/ActivityTypeBadge.vue'
 import { activityBadge } from '@/utils/statusBadge'
 
 defineProps<{ activity: ActivityListItem; selected: boolean; past?: boolean }>()
@@ -36,15 +37,12 @@ function formatDate(iso: string): string {
     />
 
     <div class="flex items-start gap-2.5 mb-1.5">
-      <!-- Activity type color icon -->
-      <div
-        class="w-[30px] h-[30px] rounded-lg flex items-center justify-center flex-shrink-0 bg-bg-2 border border-line"
-      >
-        <div
-          class="w-[8px] h-[8px] rounded-full"
-          :style="{ background: activity.activity_type_color }"
-        />
-      </div>
+      <!-- Icono del tipo + punto de color -->
+      <ActivityTypeBadge
+        :icon="activity.activity_type_icon"
+        :category="activity.category"
+        :color="activity.activity_type_color"
+      />
 
       <div class="flex-1 min-w-0">
         <p

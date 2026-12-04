@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
+import { Settings } from 'luxon'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
@@ -7,6 +8,9 @@ import { jsonResponse } from '@/test/http'
 import { useActivitiesStore } from '@/stores/activities'
 import type { Activity } from '@/composables/useActivities'
 import ActivityDetail from './ActivityDetail.vue'
+import { flightEnrichment, venueEnrichment } from '@/test/enrichment'
+
+const originalZone = Settings.defaultZone
 
 function activity(overrides: Partial<Activity> = {}): Activity {
   return {
@@ -63,7 +67,22 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  Settings.defaultZone = originalZone
 })
+
+async function mountActivity(overrides: Partial<Activity>) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: { template: '<div />' } }],
+  })
+  await router.push('/')
+  useActivitiesStore().selectedDetail = activity(overrides)
+  const w = shallowMount(ActivityDetail, {
+    global: { plugins: [i18n, router], stubs: { GlassBlock: false } },
+  })
+  await flushPromises()
+  return w
+}
 
 describe('ActivityDetail › origen (F3)', () => {
   it('etiquetas por i18n de google_calendar, ics e import_job; el resto tal cual', async () => {
@@ -81,5 +100,117 @@ describe('ActivityDetail › origen (F3)', () => {
     )
     expect((await mountWith('otro')).get('[data-test="activity-source"]').text()).toBe('otro')
     expect((await mountWith('')).find('[data-test="activity-source"]').exists()).toBe(false)
+  })
+})
+
+describe('ActivityDetail › bloque enriquecido (fase B)', () => {
+  it('con enrichment pinta el bloque con el título de su tipo', async () => {
+    const w = await mountActivity({ enrichment: flightEnrichment() })
+    const block = w.get('[data-test="enrichment-block"]')
+    expect(block.text()).toContain('Vuelo')
+    const inner = w.findComponent({ name: 'ActivityEnrichment' })
+    expect(inner.props('variant')).toBe('full')
+    expect(inner.props('enrichment')).toEqual(flightEnrichment())
+  })
+
+  it('con enrichment null o ausente no hay bloque', async () => {
+    expect((await mountActivity({ enrichment: null })).find('[data-test="enrichment-block"]').exists()).toBe(false)
+    expect((await mountActivity({})).find('[data-test="enrichment-block"]').exists()).toBe(false)
+  })
+
+  it('recinto: «Información» deja de repetir ubicación y destino; vuelo los mantiene', async () => {
+    const venue = await mountActivity({
+      enrichment: venueEnrichment(),
+      location_name: 'Palau Sant Jordi',
+      destination_name: 'Barcelona',
+    })
+    expect(venue.find('[data-test="info-location"]').exists()).toBe(false)
+    expect(venue.find('[data-test="info-destination"]').exists()).toBe(false)
+
+    const flight = await mountActivity({
+      enrichment: flightEnrichment(),
+      location_name: 'MAD',
+      destination_name: 'LIS',
+    })
+    expect(flight.find('[data-test="info-location"]').exists()).toBe(true)
+    expect(flight.find('[data-test="info-destination"]').exists()).toBe(true)
+  })
+})
+
+describe('ActivityDetail › cabecera en la zona efectiva (E9)', () => {
+  it('pinta fecha y hora en effective_timezone, no en la del navegador, con su abreviatura', async () => {
+    Settings.defaultZone = 'America/New_York'
+    const w = await mountActivity({
+      scheduled_at: '2027-03-03T20:00:00Z',
+      end_at: '2027-03-03T22:30:00Z',
+      timezone: 'UTC',
+      effective_timezone: 'Europe/Madrid',
+    })
+    expect(w.get('[data-test="activity-start"]').text()).toBe('mié 3 mar 2027 · 21:00H')
+    expect(w.get('[data-test="activity-end"]').text()).toBe('23:30H')
+    expect(w.get('[data-test="activity-zone"]').text()).toBe('GMT+1')
+    expect(w.get('[data-test="activity-end-zone"]').text()).toBe('GMT+1')
+    expect(w.get('[data-test="info-timezone"]').text()).toBe('Europe/Madrid')
+  })
+
+  it('sin effective_timezone usa la zona propia, no la del navegador', async () => {
+    Settings.defaultZone = 'America/New_York'
+    const w = await mountActivity({ scheduled_at: '2027-03-03T20:00:00Z' })
+    expect(w.get('[data-test="activity-start"]').text()).toBe('mié 3 mar 2027 · 21:00H')
+    expect(w.get('[data-test="activity-zone"]').text()).toBe('GMT+1')
+  })
+
+  it('misma zona que el navegador → sin abreviatura', async () => {
+    Settings.defaultZone = 'Europe/Madrid'
+    const w = await mountActivity({ scheduled_at: '2027-03-03T20:00:00Z' })
+    expect(w.get('[data-test="activity-start"]').text()).toBe('mié 3 mar 2027 · 21:00H')
+    expect(w.find('[data-test="activity-zone"]').exists()).toBe(false)
+  })
+
+  it('vuelo: salida en la zona del aeropuerto de salida y fin en la del de llegada', async () => {
+    // Caso real: actividad en Europe/Malta, MIA → MAD, navegador en Madrid.
+    Settings.defaultZone = 'Europe/Madrid'
+    const base = flightEnrichment()
+    const w = await mountActivity({
+      scheduled_at: '2026-12-04T23:00:00Z',
+      end_at: '2026-12-05T08:30:00Z',
+      timezone: 'Europe/Malta',
+      effective_timezone: 'Europe/Malta',
+      enrichment: {
+        ...base,
+        flight: {
+          ...base.flight!,
+          departure: {
+            ...base.flight!.departure,
+            code: 'MIA',
+            local: '2026-12-04T18:00:00-05:00',
+            timezone: 'America/New_York',
+          },
+          arrival: {
+            ...base.flight!.arrival,
+            code: 'MAD',
+            local: '2026-12-05T09:30:00+01:00',
+            timezone: 'Europe/Madrid',
+          },
+        },
+      },
+    })
+    expect(w.get('[data-test="activity-start"]').text()).toBe('vie 4 dic 2026 · 18:00H')
+    expect(w.get('[data-test="activity-zone"]').text()).toBe('EST')
+    expect(w.get('[data-test="activity-end"]').text()).toBe('09:30H')
+    expect(w.find('[data-test="activity-end-zone"]').exists()).toBe(false)
+    expect(w.get('[data-test="info-timezone"]').text()).toBe('America/New_York')
+    expect(w.findComponent({ name: 'ActivityEnrichment' }).props('zone')).toBe('America/New_York')
+  })
+
+  it('todo el día: solo la fecha', async () => {
+    Settings.defaultZone = 'America/New_York'
+    const w = await mountActivity({
+      scheduled_at: '2027-03-03T00:00:00+01:00',
+      all_day: true,
+      effective_timezone: 'Europe/Madrid',
+    })
+    expect(w.get('[data-test="activity-start"]').text()).toBe('mié 3 mar 2027')
+    expect(w.find('[data-test="activity-zone"]').exists()).toBe(false)
   })
 })
