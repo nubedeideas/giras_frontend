@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { DayKeyTimeName, DayKeyTimes, KeyTime } from '@/composables/useDaySheet'
-import { localTime, zoneAbbr } from '@/utils/crewPortal'
+import { zoneAbbr } from '@/utils/crewPortal'
+import { clockLabel } from '@/utils/clock'
 
 const props = defineProps<{ keyTimes: DayKeyTimes; zone: string }>()
 const { t } = useI18n()
@@ -32,9 +33,9 @@ function otherZone(k: KeyTime): string {
       <template v-if="keyTimes[key]">
         <p
           data-testid="day-key-time-value"
-          class="font-time tnum text-[22px] leading-tight text-ink mt-1 whitespace-nowrap"
+          class="font-time tnum text-[20px] leading-tight text-ink mt-1 whitespace-nowrap"
         >
-          {{ localTime(keyTimes[key]!.start_local) }}
+          {{ clockLabel(keyTimes[key]!.start_local) }}
         </p>
         <p
           v-if="otherZone(keyTimes[key]!)"
@@ -52,7 +53,7 @@ function otherZone(k: KeyTime): string {
       <template v-else>
         <p
           data-testid="day-key-time-value"
-          class="font-time tnum text-[22px] leading-tight text-ink-2 mt-1"
+          class="font-time tnum text-[20px] leading-tight text-ink-2 mt-1"
         >
           —
         </p>

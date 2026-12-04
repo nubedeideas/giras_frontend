@@ -71,7 +71,12 @@ export interface DayContact {
 
 export interface CrewDaySheet {
   viewer: 'crew' | 'member'
-  tour: { name: string; artist_name: string }
+  tour: {
+    name: string
+    artist_name: string
+    /** Foto del artista (`spotify_image_url`, solo https) o null. Ausente en backends viejos. */
+    artist_image_url?: string | null
+  }
   /** null con viewer=member */
   contact: { first_name: string; display_name: string } | null
   /** YYYY-MM-DD */

@@ -73,19 +73,18 @@ describe('DaySheetTimeline', () => {
     expect(rows[1].find('[data-testid="day-directions"]').exists()).toBe(false)
   })
 
-  it('distancia al hotel, horas del offset y +1 si acaba al día siguiente', () => {
+  it('distancia al hotel, horas del offset con H y fin en la misma línea', () => {
     const w = mountTimeline([
       dayActivity({
-        start_local: '2026-12-04T23:30:00+01:00',
-        end_local: '2026-12-05T01:00:00+01:00',
+        start_local: '2026-12-04T21:30:00+01:00',
+        end_local: '2026-12-04T23:30:00+01:00',
         hotel_distance: { distance_km: null, duration_minutes: 15, hotel_name: '' },
       }),
     ])
     const time = w.get('[data-testid="day-activity-time"]')
-    expect(time.text()).toContain('23:30')
-    expect(time.text()).toContain('01:00')
+    expect(time.text()).toBe('21:30H – 23:30H')
     expect(time.classes()).toEqual(expect.arrayContaining(['font-time', 'tnum']))
-    expect(w.get('[data-testid="day-activity-offset"]').text()).toBe('+1')
+    expect(w.find('[data-testid="day-activity-arrives"]').exists()).toBe(false)
     expect(w.get('[data-testid="day-hotel-distance"]').text()).toBe('A 15 min del hotel')
   })
 

@@ -3,14 +3,14 @@ import type { CrewActivity } from '@/composables/useCrewPortal'
 import {
   activityTimeLabel,
   dateRange,
-  dayOffsetLabel,
-  dayLabel,
   detailLines,
   fileSize,
+  httpsUrl,
   localDate,
   localTime,
   showStatus,
   telHref,
+  timingSource,
 } from './crewPortal'
 
 // Zona del "navegador" muy distinta de las actividades: la hora debe salir del offset del ISO.
@@ -56,7 +56,7 @@ describe('crewPortal utils', () => {
 
   it('activityTimeLabel solo muestra la zona si difiere de la del portal', () => {
     expect(activityTimeLabel(activity(), 'Europe/Madrid')).toMatchObject({
-      start: '23:30',
+      start: '23:30H',
       end: '',
       startZone: '',
       endZone: '',
@@ -65,7 +65,7 @@ describe('crewPortal utils', () => {
       activity({ start_local: '2026-11-24T20:00:00-06:00', timezone: 'America/Mexico_City' }),
       'Europe/Madrid'
     )
-    expect(mx.start).toBe('20:00')
+    expect(mx.start).toBe('20:00H')
     expect(mx.startZone).toMatch(/CST|GMT-6/)
   })
 
@@ -78,20 +78,13 @@ describe('crewPortal utils', () => {
       }),
       'Europe/Madrid'
     )
-    expect(label.start).toBe('22:00')
-    expect(label.end).toBe('05:30')
+    expect(label.start).toBe('22:00H')
+    expect(label.end).toBe('05:30H')
     expect(label.endDayOffset).toBe(1)
     expect(label.endZone).toMatch(/EST|GMT-5/)
   })
 
-  it('dayOffsetLabel lleva signo en los dos sentidos', () => {
-    expect(dayOffsetLabel(0)).toBe('')
-    expect(dayOffsetLabel(1)).toBe('+1')
-    expect(dayOffsetLabel(-1)).toBe('\u22121')
-  })
-
   it('formatea fechas de calendario sin desplazarlas', () => {
-    expect(dayLabel('2026-11-24', 'es')).toBe('martes, 24 nov')
     expect(dateRange('2026-12-01', '2026-12-12', 'es')).toBe('1 – 12 dic 2026')
     expect(dateRange('2026-11-28', '2026-12-03', 'en')).toBe('28 Nov – 3 Dec 2026')
   })
@@ -131,5 +124,65 @@ describe('crewPortal utils', () => {
   it('telHref limpia separadores', () => {
     expect(telHref('(600) 11-22-33')).toBe('tel:600112233')
     expect(telHref('+52 55 1234 5678')).toBe('tel:+525512345678')
+  })
+
+  it('timingSource: en vuelos con enrichment usa salida y llegada de los aeropuertos', () => {
+    const base = activity({
+      start_local: '2026-12-04T10:00:00+01:00',
+      end_local: '2026-12-04T19:00:00+01:00',
+      timezone: 'Europe/Malta',
+    })
+    expect(timingSource(base)).toBe(base)
+    const flight = timingSource({
+      ...base,
+      enrichment: {
+        kind: 'flight',
+        transfer: null,
+        venue: null,
+        hotel: null,
+        flight: {
+          source: 'cirium',
+          flight_number: 'IB6251',
+          airline: 'Iberia',
+          status: 'scheduled',
+          departure: {
+            code: 'MAD',
+            city: 'Madrid',
+            name: '',
+            terminal: '4S',
+            gate: '',
+            local: '2026-12-04T10:00:00+01:00',
+            timezone: 'Europe/Madrid',
+          },
+          arrival: {
+            code: 'JFK',
+            city: 'New York',
+            name: '',
+            terminal: '',
+            baggage: '',
+            local: '2026-12-04T13:00:00-05:00',
+            timezone: 'America/New_York',
+          },
+          delay_departure_minutes: null,
+          delay_arrival_minutes: null,
+          estimated_departure_local: null,
+          aircraft_type: '',
+          updated_at: null,
+        },
+      },
+    })
+    expect(flight).toEqual({
+      start_local: '2026-12-04T10:00:00+01:00',
+      timezone: 'Europe/Madrid',
+      end_local: '2026-12-04T13:00:00-05:00',
+      end_timezone: 'America/New_York',
+    })
+  })
+
+  it('httpsUrl solo deja pasar https', () => {
+    expect(httpsUrl('https://i.scdn.co/image/a')).toBe('https://i.scdn.co/image/a')
+    expect(httpsUrl('http://i.scdn.co/image/a')).toBeNull()
+    expect(httpsUrl('javascript:alert(1)')).toBeNull()
+    expect(httpsUrl(null)).toBeNull()
   })
 })

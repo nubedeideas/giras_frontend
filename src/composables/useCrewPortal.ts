@@ -97,8 +97,10 @@ export interface CrewPortal {
     end_date: string
     start_city: string
     end_city: string
-    /** Absoluta o null */
+    /** Absoluta o null. Se mantiene en el contrato pero ya no se pinta (spec day sheet D14). */
     poster_url: string | null
+    /** Foto del artista (`spotify_image_url`, solo https) o null. Ausente en backends viejos. */
+    artist_image_url?: string | null
     contacts_text: string
   }
   /** Solo el propio contacto */
@@ -111,6 +113,11 @@ export interface CrewPortal {
   range: { from: string; to: string }
   /** Todos los días del rango, también vacíos */
   days: CrewDay[]
+  /**
+   * Días con actividades en [range.from − 31, range.from), ascendentes, `is_today=false`.
+   * Ausente en backends viejos: leer con `?? []`.
+   */
+  past_days?: CrewDay[]
   next_activity_date: string | null
   documents: CrewDocument[]
   /** YYYY-MM-DD */

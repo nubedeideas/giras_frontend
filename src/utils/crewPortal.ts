@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import type { CrewActivity, CrewActivityStatus } from '@/composables/useCrewPortal'
+import { clockLabel } from '@/utils/clock'
 
 /**
  * Utilidades puras del portal del crew. Las horas salen siempre del offset que trae el ISO
@@ -31,7 +32,9 @@ export function zoneAbbr(iso: string, zone: string): string {
 }
 
 export interface ActivityTimeLabel {
+  /** «09:30H» (`clockLabel`) */
   start: string
+  /** «11:00H»; '' sin fin */
   end: string
   /** Abreviatura de la zona de inicio si difiere de la del portal */
   startZone: string
@@ -41,10 +44,44 @@ export interface ActivityTimeLabel {
   endDayOffset: number
 }
 
+/** Instantes y zonas de los que salen las horas de una card. */
+export type TimingSource = Pick<
+  CrewActivity,
+  'start_local' | 'end_local' | 'timezone' | 'end_timezone'
+>
+
+/**
+ * En vuelos con bloque enriquecido, salida y llegada salen de los aeropuertos
+ * (`enrichment.flight.departure/arrival`), igual que el detalle de la actividad y el propio
+ * bloque: una sola hora en pantalla. Si no, las de la actividad.
+ */
+export function timingSource(activity: CrewActivity): TimingSource {
+  const flight = activity.enrichment?.kind === 'flight' ? activity.enrichment.flight : null
+  const dep = flight?.departure
+  if (!dep?.local || !dep.timezone) return activity
+  const arr = flight?.arrival
+  const hasArrival = !!(arr?.local && arr.timezone)
+  return {
+    start_local: dep.local,
+    timezone: dep.timezone,
+    end_local: hasArrival ? arr!.local : activity.end_local,
+    end_timezone: hasArrival ? arr!.timezone : (activity.end_timezone ?? activity.timezone),
+  }
+}
+
+/** Solo URLs `https://` (fotos de terceros); null en otro caso. */
+export function httpsUrl(url: string | null | undefined): string | null {
+  const value = (url ?? '').trim()
+  return /^https:\/\//i.test(value) ? value : null
+}
+
 /** Horas a mostrar para una actividad, con la zona solo cuando aporta. */
-export function activityTimeLabel(activity: CrewActivity, portalZone: string): ActivityTimeLabel {
-  const start = localTime(activity.start_local)
-  const end = localTime(activity.end_local)
+export function activityTimeLabel(
+  activity: TimingSource,
+  portalZone: string
+): ActivityTimeLabel {
+  const start = clockLabel(activity.start_local)
+  const end = clockLabel(activity.end_local)
   const endZoneName = activity.end_timezone ?? activity.timezone
   const startZone =
     activity.timezone !== portalZone ? zoneAbbr(activity.start_local, activity.timezone) : ''
@@ -59,18 +96,6 @@ export function activityTimeLabel(activity: CrewActivity, portalZone: string): A
     if (s.isValid && e.isValid) endDayOffset = Math.round(e.diff(s, 'days').days)
   }
   return { start, end, startZone, endZone, endDayOffset }
-}
-
-/** "+1" / "−1" (signo menos tipográfico) para el desfase de día del fin; '' si es 0. */
-export function dayOffsetLabel(offset: number): string {
-  if (!offset) return ''
-  return offset > 0 ? `+${offset}` : `\u2212${Math.abs(offset)}`
-}
-
-/** "lunes, 24 nov" en el locale dado (fecha de calendario, sin zona). */
-export function dayLabel(date: string, locale: string): string {
-  const dt = DateTime.fromISO(date, { zone: 'utc' })
-  return dt.isValid ? dt.setLocale(locale).toFormat('cccc, d LLL') : date
 }
 
 /** "24 nov 2026" en el locale dado. */

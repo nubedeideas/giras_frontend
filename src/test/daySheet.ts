@@ -62,7 +62,11 @@ export function dayContact(over: Partial<DayContact> = {}): DayContact {
 export function daySheet(over: Partial<CrewDaySheet> = {}): CrewDaySheet {
   return {
     viewer: 'crew',
-    tour: { name: 'Gira Invierno', artist_name: 'Artista' },
+    tour: {
+      name: 'Gira Invierno',
+      artist_name: 'Artista',
+      artist_image_url: 'https://i.scdn.co/image/artist',
+    },
     contact: { first_name: 'Ana', display_name: 'Ana López' },
     date: DATE,
     is_today: false,

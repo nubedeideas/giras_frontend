@@ -36,15 +36,15 @@ describe('DaySheetKeyTimes', () => {
     const cards = w.findAll('[data-testid="day-key-time"]')
     expect(cards.map((c) => c.attributes('data-key'))).toEqual(['departure', 'flight', 'show'])
     // Hora del offset del ISO, no la del navegador (Auckland).
-    expect(cards[0].get('[data-testid="day-key-time-value"]').text()).toBe('08:15')
+    expect(cards[0].get('[data-testid="day-key-time-value"]').text()).toBe('08:15H')
     expect(cards[0].text()).toContain('Hotel → Sala')
     expect(cards[1].get('[data-testid="day-key-time-value"]').text()).toBe('—')
     expect(cards[1].text()).toContain('Sin vuelo')
-    // "23:30" no se parte: una sola línea, monoespaciada con cifras tabulares.
+    // "23:30H" no se parte: una sola línea, monoespaciada con cifras tabulares.
     const show = cards[2].get('[data-testid="day-key-time-value"]')
-    expect(show.text()).toBe('23:30')
+    expect(show.text()).toBe('23:30H')
     expect(show.classes()).toEqual(
-      expect.arrayContaining(['font-time', 'tnum', 'whitespace-nowrap', 'text-[22px]'])
+      expect.arrayContaining(['font-time', 'tnum', 'whitespace-nowrap', 'text-[20px]'])
     )
   })
 
@@ -61,6 +61,6 @@ describe('DaySheetKeyTimes', () => {
       global: { plugins: [i18n] },
     })
     const flight = w.findAll('[data-testid="day-key-time"]')[1]
-    expect(flight.text()).toMatch(/10:00\s*(WET|GMT)/)
+    expect(flight.text()).toMatch(/10:00H\s*(WET|GMT)/)
   })
 })

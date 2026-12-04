@@ -456,6 +456,16 @@ export default {
   },
 
   crewPortal: {
+    brand: 'GIRAS · TU AGENDA',
+    pastDays: 'Días anteriores ({count})',
+    pastBadge: 'Pasado',
+    modePill: {
+      live: 'En gira',
+      upcoming: 'Próximamente',
+      finished: 'Gira terminada',
+    },
+    arrivesOn: 'llega {day} · {time}',
+    zoneOf: 'hora de {city} ({abbr})',
     viewDay: 'Ver el día',
     pageTitle: 'Mi agenda · {tour}',
     loadingTitle: 'Giras',
@@ -473,7 +483,6 @@ export default {
     keyContacts: 'Contactos clave',
     refresh: 'Actualizar',
     retry: 'Reintentar',
-    localTime: 'Hora local',
     errorTitle: 'No se puede abrir tu agenda',
     details: {
       flight: 'Vuelo',

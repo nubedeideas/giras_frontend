@@ -64,9 +64,14 @@ export function hotelDistanceLabel(
     : t('daySheet.hotelDistanceNoName', { min })
 }
 
+/** "New York": último segmento de la IANA con espacios. */
+export function zoneCity(zone: string): string {
+  return (zone.split('/').pop() ?? zone).replace(/_/g, ' ')
+}
+
 /** "Madrid (CET)": último segmento de la IANA con espacios y su abreviatura en ese instante. */
 export function zoneLabel(zone: string, iso: string): string {
-  const city = (zone.split('/').pop() ?? zone).replace(/_/g, ' ')
+  const city = zoneCity(zone)
   const abbr = zoneAbbr(iso, zone)
   return abbr && abbr !== city ? `${city} (${abbr})` : city
 }

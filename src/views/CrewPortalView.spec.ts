@@ -63,7 +63,8 @@ function portal(over: Record<string, unknown> = {}) {
       end_date: '2026-11-30',
       start_city: 'Madrid',
       end_city: 'Barcelona',
-      poster_url: null,
+      poster_url: 'https://app.giras.pro/media/poster.jpg',
+      artist_image_url: 'https://i.scdn.co/image/artist',
       contacts_text: 'TM: Marta 600 000 000',
     },
     contact: { first_name: 'Ana', display_name: 'Ana López' },
@@ -147,8 +148,8 @@ describe('CrewPortalView', () => {
 
     // Hora local del ISO, aunque el "navegador" esté en Auckland.
     const times = w.findAll('[data-testid="crew-time"]').map((t) => t.text())
-    expect(times[0]).toBe('23:30')
-    expect(times[1]).toMatch(/^20:00\s*(CST|GMT-6)$/)
+    expect(times[0]).toBe('23:30H')
+    expect(times[1]).toMatch(/^20:00H\s*hora de Mexico City \((CST|GMT-6)\)$/)
 
     const status = w.findAll('[data-testid="crew-status"]')
     expect(status).toHaveLength(1)
@@ -241,7 +242,7 @@ describe('CrewPortalView', () => {
     expect(w.get('[data-testid="crew-error"]').attributes('data-code')).toBe('invalid')
   })
 
-  it('fin el día anterior en otra zona muestra −1 y la hora en su propia línea', async () => {
+  it('fin el día anterior en otra zona: «llega …» con la fecha y la zona de llegada', async () => {
     mockFetch(
       jsonResponse(
         portal({
@@ -263,8 +264,11 @@ describe('CrewPortalView', () => {
     )
     const w = mountView()
     await flushPromises()
-    expect(w.get('[data-testid="crew-day-offset"]').text()).toBe('\u22121')
-    expect(w.get('[data-testid="crew-time"]').classes()).toContain('text-left')
+    expect(w.get('[data-testid="crew-arrives"]').text()).toBe('llega lun 23 nov · 20:30H')
+    expect(w.get('[data-testid="crew-zone"]').text()).toMatch(
+      /^hora de Madrid \((CET|GMT\+1)\) → hora de New York \((EST|GMT-5)\)$/
+    )
+    expect(w.text()).not.toContain('\u22121')
   })
 
   it('Reintentar vuelve a pedir el portal', async () => {
@@ -300,5 +304,143 @@ describe('CrewPortalView', () => {
     expect(link.text()).toContain('Ver el día')
     expect(link.classes()).toContain('min-h-[44px]')
     expect(days[1].findAllComponents(RouterLinkStub)).toHaveLength(0)
+  })
+  it('cabecera común: marca, avatar del artista, pill del modo, zona; sin póster', async () => {
+    mockFetch(jsonResponse(portal()))
+    const w = mountView()
+    await flushPromises()
+    const header = w.get('[data-testid="crew-header"]')
+    expect(header.classes()).toContain('sidebar-dark')
+    expect(header.get('[data-testid="header-brand"]').text()).toBe('GIRAS · TU AGENDA')
+    expect(header.get('[data-testid="header-avatar"]').attributes('src')).toBe(
+      'https://i.scdn.co/image/artist'
+    )
+    expect(header.get('h1').text()).toBe('Gira Otoño')
+    expect(header.get('[data-testid="header-subtitle"]').text()).toBe('Artista')
+    expect(header.get('[data-testid="header-date"]').text()).toBe(
+      '20 – 30 nov 2026 · Madrid → Barcelona'
+    )
+    expect(header.get('[data-testid="header-pill"]').text()).toBe('En gira')
+    expect(header.get('[data-testid="header-zone"]').text()).toMatch(
+      /^Hora local · Madrid \((CET|GMT\+1)\)$/
+    )
+    expect(w.find('img[src="https://app.giras.pro/media/poster.jpg"]').exists()).toBe(false)
+  })
+
+  it('días anteriores plegados con días actuales; se despliegan al pulsar', async () => {
+    mockFetch(
+      jsonResponse(
+        portal({
+          past_days: [
+            {
+              date: '2026-11-21',
+              is_today: false,
+              activities: [act({ uuid: 'p1', title: 'Ensayo pasado' })],
+            },
+          ],
+        })
+      )
+    )
+    const w = mountView()
+    await flushPromises()
+    const toggle = w.get('[data-testid="crew-past-toggle"]')
+    expect(toggle.text()).toBe('Días anteriores (1)')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-controls')).toBe('crew-past-days')
+    expect(toggle.classes()).toEqual(expect.arrayContaining(['min-h-[44px]', 'lg:min-h-0']))
+    const hidden = () => (w.get('#crew-past-days').element as HTMLElement).style.display === 'none'
+    expect(hidden()).toBe(true)
+    // Hoy y futuro siempre visibles.
+    expect(w.findAll('[data-testid="crew-day"]:not([data-past])')).toHaveLength(2)
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(hidden()).toBe(false)
+    const panel = w.get('#crew-past-days')
+    expect(panel.text()).toContain('Ensayo pasado')
+    expect(panel.get('[data-testid="crew-past-badge"]').text()).toBe('Pasado')
+    expect(panel.html()).not.toMatch(/opacity-/)
+    // Antes de range.from el backend no abre el día: sin «Ver el día». Hoy sí lo lleva.
+    expect(panel.find('[data-testid="crew-view-day"]').exists()).toBe(false)
+    const today = w.findAll('[data-testid="crew-day"]:not([data-past])')[0]
+    expect(today.find('[data-testid="crew-view-day"]').exists()).toBe(true)
+  })
+
+  it('abierto el plegable, Actualizar no lo vuelve a plegar', async () => {
+    const data = portal({
+      past_days: [{ date: '2026-11-21', is_today: false, activities: [act({ uuid: 'p1' })] }],
+    })
+    mockFetch(jsonResponse(data), jsonResponse(data))
+    const w = mountView()
+    await flushPromises()
+    const toggle = w.get('[data-testid="crew-past-toggle"]')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    await w.get('[data-testid="crew-refresh"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="crew-past-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect((w.get('#crew-past-days').element as HTMLElement).style.display).not.toBe('none')
+  })
+
+  it('terminada con range.to ≥ hoy: desplegado y sin días vacíos como actuales', async () => {
+    mockFetch(
+      jsonResponse(
+        portal({
+          mode: 'finished',
+          today: '2026-11-26',
+          range: { from: '2026-11-20', to: '2026-11-27' },
+          days: [
+            { date: '2026-11-24', is_today: false, activities: [act({ uuid: 'p2' })] },
+            { date: '2026-11-25', is_today: false, activities: [] },
+            { date: '2026-11-26', is_today: true, activities: [] },
+            { date: '2026-11-27', is_today: false, activities: [] },
+          ],
+        })
+      )
+    )
+    const w = mountView()
+    await flushPromises()
+    const toggle = w.get('[data-testid="crew-past-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(w.findAll('[data-testid="crew-day"]:not([data-past])')).toHaveLength(0)
+    expect(w.find('[data-testid="crew-day-empty"]').exists()).toBe(false)
+    // Dentro del rango: el día pasado sí enlaza a su vista.
+    expect(w.get('#crew-past-days').find('[data-testid="crew-view-day"]').exists()).toBe(true)
+  })
+
+  it('gira terminada: los días pasados del rango se ven desplegados con su badge', async () => {
+    mockFetch(
+      jsonResponse(
+        portal({
+          mode: 'finished',
+          today: '2026-12-02',
+          range: { from: '2026-11-24', to: '2026-11-30' },
+          past_days: [
+            { date: '2026-11-21', is_today: false, activities: [act({ uuid: 'p1' })] },
+          ],
+          days: [
+            { date: '2026-11-24', is_today: false, activities: [act({ uuid: 'p2' })] },
+            { date: '2026-11-25', is_today: false, activities: [] },
+          ],
+        })
+      )
+    )
+    const w = mountView()
+    await flushPromises()
+    const toggle = w.get('[data-testid="crew-past-toggle"]')
+    expect(toggle.text()).toBe('Días anteriores (2)')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const panel = w.get('#crew-past-days')
+    expect((panel.element as HTMLElement).style.display).not.toBe('none')
+    expect(panel.findAll('[data-testid="crew-past-badge"]')).toHaveLength(2)
+    expect(w.get('[data-testid="header-pill"]').text()).toBe('Gira terminada')
+    expect(panel.html()).not.toMatch(/opacity-/)
+  })
+
+  it('sin past_days (backend viejo) no hay bloque plegable', async () => {
+    mockFetch(jsonResponse(portal()))
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="crew-past"]').exists()).toBe(false)
   })
 })

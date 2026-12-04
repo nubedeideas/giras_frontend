@@ -450,6 +450,16 @@ export default {
   },
 
   crewPortal: {
+    brand: 'GIRAS · YOUR SCHEDULE',
+    pastDays: 'Previous days ({count})',
+    pastBadge: 'Past',
+    modePill: {
+      live: 'On tour',
+      upcoming: 'Upcoming',
+      finished: 'Tour finished',
+    },
+    arrivesOn: 'arrives {day} · {time}',
+    zoneOf: '{city} time ({abbr})',
     viewDay: 'View day',
     pageTitle: 'My schedule · {tour}',
     loadingTitle: 'Giras',
@@ -467,7 +477,6 @@ export default {
     keyContacts: 'Key contacts',
     refresh: 'Refresh',
     retry: 'Retry',
-    localTime: 'Local time',
     errorTitle: 'Your schedule cannot be opened',
     details: {
       flight: 'Flight',

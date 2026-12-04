@@ -101,26 +101,36 @@ describe('DaySheetView: modo crew', () => {
     const header = w.get('[data-testid="day-header"]')
     expect(header.classes()).toContain('sidebar-dark')
     expect(header.text()).toContain('Day Sheet · Giras')
-    const logo = header.get('[data-testid="day-header-logo"]')
+    const logo = header.get('[data-testid="header-logo"]')
     expect(logo.attributes('src')).toBe('/assets/giras_icon.svg')
     expect(logo.attributes('alt')).toBe('')
     expect(logo.attributes('aria-hidden')).toBe('true')
     expect(header.text()).toContain('Hola, Ana')
     expect(header.get('h1').text()).toBe('Gira Invierno')
-    expect(header.get('h1').classes()).toContain('text-[28px]')
-    expect(w.get('[data-testid="day-date"]').text()).toBe('viernes, 4 de diciembre')
-    expect(w.get('[data-testid="day-kind"]').text()).toBe('Viaje y show')
-    expect(w.get('[data-testid="day-zone"]').text()).toMatch(
+    // Cabecera común (CrewHeader) con el avatar del artista, sin Referer.
+    const avatar = header.get('[data-testid="header-avatar"]')
+    expect(avatar.attributes('src')).toBe('https://i.scdn.co/image/artist')
+    expect(avatar.attributes('referrerpolicy')).toBe('no-referrer')
+    expect(avatar.classes()).toEqual(expect.arrayContaining(['w-14', 'h-14', 'rounded-full']))
+    expect(w.get('[data-testid="header-date"]').text()).toBe('viernes, 4 de diciembre')
+    expect(w.get('[data-testid="header-pill"]').text()).toBe('Viaje y show')
+    expect(w.get('[data-testid="header-zone"]').text()).toMatch(
       /^Hora local · Madrid \((CET|GMT\+1)\)$/
     )
-    expect(w.find('[data-testid="day-today"]').exists()).toBe(false)
+    expect(w.find('[data-testid="header-today"]').exists()).toBe(false)
 
     const cards = w.findAll('[data-testid="day-key-time"]')
     expect(cards).toHaveLength(3)
-    expect(cards[0].text()).toContain('08:15')
+    expect(cards[0].text()).toContain('08:15H')
     expect(cards[1].text()).toContain('—')
     expect(cards[1].text()).toContain('Sin vuelo')
-    expect(cards[2].text()).toContain('21:30')
+    expect(cards[2].text()).toContain('21:30H')
+    // Horas de las cards con «H».
+    expect(w.findAll('[data-testid="day-activity-time"]').map((el) => el.text())).toEqual([
+      '12:00H',
+      '18:00H – 18:20H',
+      '21:30H – 23:30H',
+    ])
 
     expect(w.get('[data-testid="day-transfer-chip"]').text()).toBe('11 km · 20 min · furgoneta')
 
@@ -290,7 +300,7 @@ describe('DaySheetView: modo crew', () => {
     const w = mountView()
     await flushPromises()
     expect(w.get('[data-testid="day-off"]').text()).toContain('No hay nada programado. Descansa.')
-    expect(w.get('[data-testid="day-today"]').text()).toBe('Hoy')
+    expect(w.get('[data-testid="header-today"]').text()).toBe('Hoy')
     expect(w.find('[data-testid="day-key-times"]').exists()).toBe(false)
     expect(w.find('[data-testid="day-bottom-bar"]').exists()).toBe(false)
     expect(w.get('main').classes()).toContain('pb-[calc(2.5rem+env(safe-area-inset-bottom))]')

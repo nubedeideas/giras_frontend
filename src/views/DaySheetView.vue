@@ -5,12 +5,12 @@ import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { useDaySheet, type DaySheetMode } from '@/composables/useDaySheet'
-import Pill from '@/components/ui/Pill.vue'
+import CrewHeader from '@/components/crew/CrewHeader.vue'
 import DaySheetKeyTimes from '@/components/daysheet/DaySheetKeyTimes.vue'
 import DaySheetTimeline from '@/components/daysheet/DaySheetTimeline.vue'
 import DaySheetContacts from '@/components/daysheet/DaySheetContacts.vue'
 import DaySheetBottomBar from '@/components/daysheet/DaySheetBottomBar.vue'
-import { longDate } from '@/utils/crewPortal'
+import { httpsUrl, longDate } from '@/utils/crewPortal'
 import { dayKindLabel, fullDayLabel, noonIso, zoneLabel, type DaySectionId } from '@/utils/daySheet'
 
 // Una vista para dos rutas: `crew-day` (pública, enlace del crew, sin sesión) y `tour-day-sheet`
@@ -211,58 +211,18 @@ watch(
       </div>
 
       <template v-else-if="sheet">
-        <!-- Cabecera oscura -->
-        <header
+        <!-- Cabecera oscura (común con el portal) -->
+        <CrewHeader
           data-testid="day-header"
-          class="sidebar-dark bg-bg text-ink rounded-lg p-4 mb-3"
+          :brand="t('daySheet.brand')"
+          :image-url="httpsUrl(sheet.tour.artist_image_url)"
+          :greeting="greetingName ? t('crewPortal.hello', { name: greetingName }) : ''"
+          :title="sheet.tour.name"
+          :date-line="fullDayLabel(sheet.date, locale)"
+          :is-today="sheet.is_today"
+          :pill="dayKindLabel(sheet.day_kind, t)"
+          :zone-text="t('daySheet.localTime', { zone: zoneText })"
         >
-          <div class="flex items-center justify-between gap-3">
-            <p class="text-[11px] font-bold uppercase tracking-[1px] text-acid">
-              {{ t('daySheet.brand') }}
-            </p>
-            <!-- Icono de Giras en lima y blanco: se ve sobre el fondo oscuro sin filtros -->
-            <img
-              data-testid="day-header-logo"
-              src="/assets/giras_icon.svg"
-              alt=""
-              aria-hidden="true"
-              class="h-6 w-auto shrink-0"
-            >
-          </div>
-          <p
-            v-if="greetingName"
-            class="text-[14px] text-ink-2 mt-2"
-          >
-            {{ t('crewPortal.hello', { name: greetingName }) }}
-          </p>
-          <h1 class="text-[28px] font-bold leading-tight text-ink break-words mt-1">
-            {{ sheet.tour.name }}
-          </h1>
-          <p
-            v-if="sheet.is_today"
-            data-testid="day-today"
-            class="text-[11px] font-bold uppercase tracking-[1px] text-olive mt-2"
-          >
-            {{ t('daySheet.today') }}
-          </p>
-          <p
-            data-testid="day-date"
-            class="font-time tnum text-[15px] text-ink-2 mt-1"
-          >
-            {{ fullDayLabel(sheet.date, locale) }}
-          </p>
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2">
-            <Pill
-              data-testid="day-kind"
-              variant="n"
-            >
-              {{ dayKindLabel(sheet.day_kind, t) }}
-            </Pill>
-            <span
-              data-testid="day-zone"
-              class="text-[13px] text-ink-2"
-            >{{ t('daySheet.localTime', { zone: zoneText }) }}</span>
-          </div>
           <RouterLink
             v-if="mode === 'crew' && token"
             data-testid="day-full-agenda"
@@ -271,7 +231,7 @@ watch(
           >
             {{ t('daySheet.fullAgenda') }}
           </RouterLink>
-        </header>
+        </CrewHeader>
 
         <div
           v-if="mode === 'tour'"
