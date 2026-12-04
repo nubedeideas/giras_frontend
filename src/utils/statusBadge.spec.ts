@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   crewLinkBadge,
   activityBadge,
+  flightBadge,
   importActivityBadge,
   importConfidenceBadge,
   importJobBadge,
@@ -124,5 +125,44 @@ describe('crewLinkBadge', () => {
 describe('importProposalBadge', () => {
   it('una propuesta de Giras se pinta como programada', () => {
     expect(importProposalBadge()).toBe('scheduled')
+  })
+})
+
+describe('flightBadge', () => {
+  it('mapea cada estado de Cirium a su tono y etiqueta', () => {
+    expect(flightBadge('scheduled')).toEqual({
+      status: 'scheduled',
+      key: 'enrichment.flight.status.scheduled',
+    })
+    expect(flightBadge('active')).toEqual({ status: 'sent', key: 'enrichment.flight.status.active' })
+    expect(flightBadge('landed')).toEqual({ status: 'sent', key: 'enrichment.flight.status.landed' })
+    expect(flightBadge('cancelled')).toEqual({
+      status: 'failed',
+      key: 'enrichment.flight.status.cancelled',
+    })
+    expect(flightBadge('diverted')).toEqual({
+      status: 'failed',
+      key: 'enrichment.flight.status.diverted',
+    })
+  })
+
+  it('programado con retraso de salida > 0 → pending «Retraso +N min»', () => {
+    expect(flightBadge('scheduled', 25)).toEqual({
+      status: 'pending',
+      key: 'enrichment.flight.status.delayed',
+      params: { min: 25 },
+    })
+    expect(flightBadge('scheduled', 0)?.status).toBe('scheduled')
+    expect(flightBadge('scheduled', null)?.status).toBe('scheduled')
+    // El retraso solo cambia el estado programado
+    expect(flightBadge('landed', 25)?.status).toBe('sent')
+    expect(flightBadge('cancelled', 25)?.status).toBe('failed')
+  })
+
+  it('unknown, null o desconocido → sin badge', () => {
+    expect(flightBadge('unknown')).toBeNull()
+    expect(flightBadge(null)).toBeNull()
+    expect(flightBadge(undefined, 10)).toBeNull()
+    expect(flightBadge('otro')).toBeNull()
   })
 })

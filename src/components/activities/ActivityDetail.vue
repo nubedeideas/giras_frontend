@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DateTime } from 'luxon'
 import { activityHasEnded } from '@/utils/notices'
 import { useActivitiesStore } from '@/stores/activities'
 import { useActivities } from '@/composables/useActivities'
@@ -27,11 +28,16 @@ import { activityConfirmationSummary } from '@/utils/confirmations'
 import { formatDurationBetween } from '@/utils/duration'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { activityBadge, type BadgeStatus } from '@/utils/statusBadge'
+import ActivityTypeIcon from '@/components/ui/ActivityTypeIcon.vue'
+import ActivityEnrichment from '@/components/activities/ActivityEnrichment.vue'
+import { enrichmentHasContent } from '@/utils/enrichment'
+import { clockLabel } from '@/utils/clock'
+import { zoneAbbr } from '@/utils/crewPortal'
 
 const store = useActivitiesStore()
 const api = useActivities()
 const notifApi = useNotifications()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -150,15 +156,71 @@ const CATEGORY_LABELS: Record<string, string> = {
   meetings: 'Reuniones', fan: 'Fan', personal: 'Personal', other: 'Otro',
 }
 
-function formatDateTime(iso: string | null | undefined, allDay = false): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
-  const date = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`
-  if (allDay) return date
-  const time = d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false })
-  return `${date} · ${time}`
+// E9: la cabecera pinta fecha y hora en la zona efectiva de la actividad (la propia → la de la
+// gira → UTC), no en la del navegador. En vuelos con zona de aeropuerto, salida y llegada usan la
+// del aeropuerto, igual que el bloque enriquecido (no hay dos horas distintas en la pantalla).
+const effectiveZone = computed(
+  () => activity.value?.effective_timezone || activity.value?.timezone || 'UTC'
+)
+const flightEnrichment = computed(() =>
+  activity.value?.enrichment?.kind === 'flight' ? activity.value.enrichment.flight : null
+)
+const startZone = computed(
+  () => flightEnrichment.value?.departure?.timezone || effectiveZone.value
+)
+const endZone = computed(() => flightEnrichment.value?.arrival?.timezone || effectiveZone.value)
+
+function inZone(iso: string, zone: string): DateTime | null {
+  const base = DateTime.fromISO(iso, { setZone: true })
+  if (!base.isValid) return null
+  const zoned = base.setZone(zone)
+  return zoned.isValid ? zoned : base
 }
+
+// Abreviatura de la zona solo si en ese instante difiere de la del navegador.
+function browserDiffAbbr(dt: DateTime | null, iso: string): string {
+  if (!dt || dt.offset === dt.toLocal().offset) return ''
+  return zoneAbbr(iso, dt.zoneName ?? 'UTC')
+}
+
+const startDt = computed(() => {
+  const iso = activity.value?.scheduled_at
+  return iso ? inZone(iso, startZone.value) : null
+})
+const endDt = computed(() => {
+  const iso = activity.value?.end_at
+  return iso ? inZone(iso, endZone.value) : null
+})
+
+// «vie 4 dic 2026 · 09:30H»; solo la fecha en actividades de todo el día.
+const startLabel = computed(() => {
+  const dt = startDt.value
+  if (!dt) return '—'
+  const date = dt.setLocale(locale.value).toFormat('ccc d LLL yyyy')
+  if (activity.value?.all_day) return date
+  return `${date} · ${clockLabel(dt.toISO())}`
+})
+
+const endLabel = computed(() => (endDt.value ? clockLabel(endDt.value.toISO()) : ''))
+
+const zoneLabel = computed(() => {
+  const iso = activity.value?.scheduled_at
+  if (!iso || activity.value?.all_day) return ''
+  return browserDiffAbbr(startDt.value, iso)
+})
+const endZoneLabel = computed(() => {
+  const iso = activity.value?.end_at
+  if (!iso || activity.value?.all_day) return ''
+  return browserDiffAbbr(endDt.value, iso)
+})
+
+// Bloque enriquecido por tipo (fase B): ausente o `null` → sin bloque.
+const enrichment = computed(() => activity.value?.enrichment ?? null)
+const showEnrichment = computed(() => enrichmentHasContent(enrichment.value))
+// Traslado, recinto y hotel ya enseñan ubicación y destino en el bloque enriquecido.
+const hideInfoLocation = computed(
+  () => showEnrichment.value && enrichment.value?.kind !== 'flight'
+)
 
 const durationText = computed(() =>
   activity.value && !activity.value.all_day
@@ -257,10 +319,17 @@ async function confirmDelete() {
       <div class="px-[22px] pt-[18px] pb-3.5 border-b border-line flex-shrink-0 flex items-start justify-between">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-[5px]">
-            <!-- Type color dot -->
+            <!-- Icono del tipo (sin color) + punto con el color del tipo -->
+            <ActivityTypeIcon
+              class="text-ink-2"
+              :icon="activity.activity_type?.icon"
+              :category="activity.activity_type?.category"
+              :size="14"
+            />
             <div
               class="w-2 h-2 rounded-full flex-shrink-0"
               :style="{ background: activity.activity_type?.color ?? 'var(--ink-3)' }"
+              data-test="activity-type-dot"
             />
             <p class="text-[11px] font-bold tracking-[1px] uppercase text-ink-2">
               {{ activity.activity_type?.name ?? '—' }} · {{ CATEGORY_LABELS[activity.activity_type?.category ?? ''] ?? '—' }}
@@ -295,11 +364,19 @@ async function confirmDelete() {
                   y2="10"
                 />
               </svg>
-              <span class="font-time tnum">{{ formatDateTime(activity.scheduled_at, activity.all_day) }}</span>
+              <span
+                class="font-time tnum"
+                data-test="activity-start"
+              >{{ startLabel }}</span>
+              <span
+                v-if="zoneLabel"
+                class="text-[12px]"
+                data-test="activity-zone"
+              >{{ zoneLabel }}</span>
             </span>
             <!-- End time -->
             <span
-              v-if="activity.end_at && !activity.all_day"
+              v-if="endLabel && !activity.all_day"
               class="flex items-center gap-1"
             >
               <svg
@@ -318,7 +395,15 @@ async function confirmDelete() {
                   r="10"
                 /><polyline points="12 6 12 12 16 14" />
               </svg>
-              <span class="font-time tnum">{{ new Date(activity.end_at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false }) }}</span>
+              <span
+                class="font-time tnum"
+                data-test="activity-end"
+              >{{ endLabel }}</span>
+              <span
+                v-if="endZoneLabel"
+                class="text-[12px]"
+                data-test="activity-end-zone"
+              >{{ endZoneLabel }}</span>
             </span>
             <!-- Location -->
             <span
@@ -525,6 +610,19 @@ async function confirmDelete() {
           </div>
         </div>
 
+        <!-- Bloque enriquecido por tipo (vuelo, traslado, recinto, hotel) -->
+        <GlassBlock
+          v-if="enrichment && showEnrichment"
+          :title="t(`enrichment.title.${enrichment.kind}`)"
+          data-test="enrichment-block"
+        >
+          <ActivityEnrichment
+            :enrichment="enrichment"
+            variant="full"
+            :zone="startZone"
+          />
+        </GlassBlock>
+
         <!-- Info block -->
         <GlassBlock title="Información">
           <div class="grid grid-cols-2 gap-2">
@@ -547,22 +645,27 @@ async function confirmDelete() {
               </span>
             </div>
             <div
-              v-if="activity.location_name"
+              v-if="activity.location_name && !hideInfoLocation"
               class="flex flex-col gap-0.5"
+              data-test="info-location"
             >
               <span class="text-[11px] font-semibold text-ink-2 tracking-[0.5px] uppercase">Ubicación</span>
               <span class="text-[14px] text-ink">{{ activity.location_name }}</span>
             </div>
             <div
-              v-if="activity.destination_name"
+              v-if="activity.destination_name && !hideInfoLocation"
               class="flex flex-col gap-0.5"
+              data-test="info-destination"
             >
               <span class="text-[11px] font-semibold text-ink-2 tracking-[0.5px] uppercase">Destino</span>
               <span class="text-[14px] text-ink">{{ activity.destination_name }}</span>
             </div>
             <div class="flex flex-col gap-0.5">
               <span class="text-[11px] font-semibold text-ink-2 tracking-[0.5px] uppercase">Zona Horaria</span>
-              <span class="text-[14px] text-ink">{{ activity.timezone || 'UTC' }}</span>
+              <span
+                class="text-[14px] text-ink"
+                data-test="info-timezone"
+              >{{ startZone }}</span>
             </div>
             <div
               v-if="durationText"

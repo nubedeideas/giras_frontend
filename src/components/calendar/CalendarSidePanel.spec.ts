@@ -150,3 +150,24 @@ describe('CalendarSidePanel: fecha y hora con Luxon en la zona de la gira', () =
     expect(w.get('[data-test="calendar-activity-time"]').text()).toBe('Todo el día')
   })
 })
+
+describe('CalendarSidePanel: icono por tipo (E12)', () => {
+  it('las dos listas llevan el icono del tipo junto al punto de color', () => {
+    const { cal } = setup({
+      acts: [
+        activity('A1', '2026-12-03T19:00:00Z', {
+          activity_type_icon: 'plane',
+          category: 'logistics',
+        }),
+      ],
+    })
+    cal.selectedDate = '2026-12-03'
+    const w = mountPanel()
+    for (const sel of ['calendar-day-activity', 'calendar-upcoming-activity']) {
+      const row = w.get(`[data-test="${sel}"]`)
+      const icon = row.get('[data-test="activity-type-icon"]')
+      expect(icon.classes()).toContain('text-ink-2')
+      expect(icon.attributes('style')).toBeUndefined()
+    }
+  })
+})

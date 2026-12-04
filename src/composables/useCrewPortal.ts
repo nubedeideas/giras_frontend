@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { ApiError, apiClient } from '@/utils/apiClient'
+import type { ActivityEnrichment } from '@/types/enrichment'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Shape de GET /api/crew/{token}/ (apps/crew/views.py::CrewPortalView, serializers.py y
@@ -61,6 +62,8 @@ export interface CrewActivity {
   maps_url: string | null
   /** Solo las claves con valor */
   details: Partial<CrewActivityDetails>
+  /** Bloque enriquecido por tipo (mismo builder que el detalle de la app); ausente = `null`. */
+  enrichment?: ActivityEnrichment | null
 }
 
 export interface CrewDay {

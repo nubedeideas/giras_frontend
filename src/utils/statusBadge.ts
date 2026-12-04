@@ -152,3 +152,43 @@ export function customPoolBadge(state: string): BadgeStatus {
       return 'off'
   }
 }
+
+export interface FlightBadge {
+  status: BadgeStatus
+  /** Clave i18n de la etiqueta (`enrichment.flight.status.*`) */
+  key: string
+  /** Parámetros de la etiqueta (`min` en el retraso) */
+  params?: { min: number }
+}
+
+/**
+ * Estado de un vuelo del bloque enriquecido (spec actividades-detalle-enriquecido §5.2).
+ * Programado → `scheduled` (con retraso de salida > 0 → `pending` «Retraso +N min»); en vuelo y
+ * aterrizado → `sent`; cancelado y desviado → `failed`; `unknown`/`null` → sin badge.
+ */
+export function flightBadge(
+  status: string | null | undefined,
+  delayMinutes?: number | null
+): FlightBadge | null {
+  switch (status) {
+    case 'scheduled':
+      if (typeof delayMinutes === 'number' && delayMinutes > 0) {
+        return {
+          status: 'pending',
+          key: 'enrichment.flight.status.delayed',
+          params: { min: Math.round(delayMinutes) },
+        }
+      }
+      return { status: 'scheduled', key: 'enrichment.flight.status.scheduled' }
+    case 'active':
+      return { status: 'sent', key: 'enrichment.flight.status.active' }
+    case 'landed':
+      return { status: 'sent', key: 'enrichment.flight.status.landed' }
+    case 'cancelled':
+      return { status: 'failed', key: 'enrichment.flight.status.cancelled' }
+    case 'diverted':
+      return { status: 'failed', key: 'enrichment.flight.status.diverted' }
+    default:
+      return null
+  }
+}

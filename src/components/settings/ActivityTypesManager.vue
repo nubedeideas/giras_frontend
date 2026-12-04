@@ -9,6 +9,7 @@ import {
 } from '@/composables/useActivityTypes'
 import { hasApiErrorCode } from '@/utils/notificationErrors'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
+import ActivityTypeBadge from '@/components/ui/ActivityTypeBadge.vue'
 
 const api = useActivityTypes()
 const { t } = useI18n()
@@ -389,10 +390,12 @@ async function confirmDelete() {
           v-if="editingUuid !== item.uuid && deletingUuid !== item.uuid"
           class="flex items-center gap-2.5 py-2.5 group"
         >
-          <!-- Color dot -->
-          <div
-            class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-            :style="{ background: item.color }"
+          <!-- Icono del tipo + punto de color -->
+          <ActivityTypeBadge
+            size="sm"
+            :icon="item.icon"
+            :category="item.category"
+            :color="item.color"
           />
 
           <!-- Name + badges -->

@@ -5,6 +5,7 @@ import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import type { ActivityType } from '@/composables/useActivityTypes'
 import ActivityTypesManager from './ActivityTypesManager.vue'
+import { ACTIVITY_TYPE_ICONS } from '@/utils/activityTypeIcons'
 
 function type(overrides: Partial<ActivityType>): ActivityType {
   return {
@@ -207,5 +208,22 @@ describe('ActivityTypesManager', () => {
     expect(w.text()).toContain('Create type')
     expect(w.text()).toContain('Active')
     expect(w.find('input[placeholder="Name *"]').exists()).toBe(true)
+  })
+})
+
+describe('ActivityTypesManager › icono por tipo (E12)', () => {
+  it('cada fila lleva el icono del tipo y el punto de color; un tipo propio usa el de su categoría', async () => {
+    setupFetch()
+    const w = await mountManager()
+    const norm = (html: string) => html.replace(/><\/(path|circle|rect|polyline|polygon|line)>/g, '/>')
+    const system = rowOf(w, 'Vuelo')
+    expect(norm(system.get('[data-test="activity-type-icon"]').element.innerHTML)).toBe(
+      ACTIVITY_TYPE_ICONS.plane
+    )
+    expect(system.get('[data-test="activity-type-dot"]').attributes('style')).toContain('background')
+    const custom = rowOf(w, 'Ensayo')
+    expect(norm(custom.get('[data-test="activity-type-icon"]').element.innerHTML)).toBe(
+      ACTIVITY_TYPE_ICONS.music
+    )
   })
 })
