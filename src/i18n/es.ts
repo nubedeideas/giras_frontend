@@ -8,6 +8,7 @@ export default {
   auth: {
     login: {
       back: 'Inicio',
+      logoHome: 'Giras Pro, ir a la página de inicio',
       planIntent: 'Inicia sesión o crea tu cuenta para contratar {plan}. Después eliges la gira.',
       requestAccess: '¿Aún no tienes acceso? Déjanos tus datos y te lo damos',
       emailRequired: 'Introduce tu email',
@@ -291,7 +292,7 @@ export default {
       },
       daySheetRecipients: {
         title: 'Quién recibe el day sheet',
-        help: 'Cada noche, a las 23:30, enviamos el plan de mañana a las personas que marques, con el enlace a su día. No necesitan cuenta.',
+        help: 'Cada noche, a las 23:55, enviamos el plan de mañana a las personas que marques, con el enlace a su día. No necesitan cuenta.',
         admins: {
           both: 'Tú y los admins de la gira también lo recibís, por email y WhatsApp, las noches en que se envía.',
           email: 'Tú y los admins de la gira también lo recibís por email las noches en que se envía.',
@@ -1247,7 +1248,7 @@ export default {
         },
         daySheet: {
           title: 'Day sheet cada noche',
-          desc: 'A las 23:30, hora de la gira, cada miembro del equipo recibe su día de mañana por WhatsApp y email: horas clave, agenda, traslados con tiempos y contactos, en un enlace personal y firmado.',
+          desc: 'A las 23:55, hora de la gira, cada miembro del equipo recibe su día de mañana por WhatsApp y email: horas clave, agenda, traslados con tiempos y contactos, en un enlace personal y firmado.',
           mobileHint: 'Day sheet',
         },
       },
@@ -1293,8 +1294,8 @@ export default {
       stat3Value: '1 toque',
       stat3Sr: '1 toque',
       stat3Label: 'Confirmación de lectura',
-      stat4Value: '23:30',
-      stat4Sr: 'A las 23:30',
+      stat4Value: '23:55',
+      stat4Sr: 'A las 23:55',
       stat4Label: 'Day sheet cada noche',
       testimonial:
         'Giras es el miembro del crew que nunca duerme, nunca se equivoca y nunca se queja. Transforma completamente la forma en que manejas la logística.',
@@ -1693,7 +1694,7 @@ export default {
     },
     daySheet: {
       heading: '04 / Day Sheet y Crew',
-      body: 'Cada noche a las 23:30, hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde un enlace único y personal, firmado criptográficamente para cada miembro del equipo, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
+      body: 'Cada noche a las 23:55, hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde un enlace único y personal, firmado criptográficamente para cada miembro del equipo, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
     },
     integrations: {
       heading: '05 / Integraciones',

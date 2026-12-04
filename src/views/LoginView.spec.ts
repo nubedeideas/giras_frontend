@@ -105,6 +105,24 @@ describe('LoginView', () => {
   })
 })
 
+describe('LoginView: logo', () => {
+  it('el logo y el título enlazan a la home con aria-label', () => {
+    i18n.global.locale.value = 'es'
+    const w = mountLogin()
+    const logo = w.getComponent<typeof RouterLinkStub>('[data-test="logo-home"]')
+    expect(logo.props('to')).toBe('/')
+    expect(logo.attributes('aria-label')).toBe('Giras Pro, ir a la página de inicio')
+    expect(logo.find('img').exists()).toBe(true)
+    expect(logo.find('h1').text()).toBe('Giras Pro')
+  })
+
+  it('aria-label traducido en inglés', () => {
+    i18n.global.locale.value = 'en'
+    const w = mountLogin()
+    expect(w.get('[data-test="logo-home"]').attributes('aria-label')).toBe('Giras Pro, go to the home page')
+  })
+})
+
 describe('LoginView: intención de plan (F7)', () => {
   const PENDING = () => jsonResponse(
     { error: 'access_pending', message: 'Tu acceso está pendiente', email: 'x@y.z' },
@@ -129,7 +147,7 @@ describe('LoginView: intención de plan (F7)', () => {
     )
     expect(w.find('[data-test="request-access"]').exists()).toBe(false)
     await requestLink(w)
-    const link = w.getComponent(RouterLinkStub)
+    const link = w.getComponent<typeof RouterLinkStub>('[data-test="request-access"]')
     expect(link.props('to')).toEqual({ path: '/', hash: '#cta' })
     expect(link.text()).toBe('¿Aún no tienes acceso? Déjanos tus datos y te lo damos')
     await link.trigger('click')

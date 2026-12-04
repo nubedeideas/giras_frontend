@@ -14,7 +14,7 @@ describe('landing social proof', () => {
       expect(icon.find('svg').exists()).toBe(true)
     }
     const sr = wrapper.findAll('.sr-only').map((s) => s.text())
-    expect(sr).toEqual(['3 minutos', '100 %', '1 toque', 'A las 23:30'])
+    expect(sr).toEqual(['3 minutos', '100 %', '1 toque', 'A las 23:55'])
     expect(wrapper.text()).toContain('Day sheet cada noche')
   })
 

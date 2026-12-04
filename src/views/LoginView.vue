@@ -91,14 +91,21 @@ function doGoogleLogin() {
 
       <!-- Logo + heading -->
       <div class="mb-8 mt-2">
-        <img
-          :src="logoIcon"
-          class="w-12 h-12 mx-auto mb-5"
-          alt="Giras Pro"
+        <RouterLink
+          to="/"
+          class="inline-block no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acid-green"
+          :aria-label="t('auth.login.logoHome')"
+          data-test="logo-home"
         >
-        <h1 class="font-header text-5xl uppercase leading-none tracking-tight mb-2">
-          Giras Pro
-        </h1>
+          <img
+            :src="logoIcon"
+            class="w-12 h-12 mx-auto mb-5"
+            alt=""
+          >
+          <h1 class="font-header text-5xl uppercase leading-none tracking-tight mb-2">
+            Giras Pro
+          </h1>
+        </RouterLink>
         <p class="text-[10px] uppercase tracking-[0.35em] text-white/40 leading-relaxed">
           {{ t('loginTagline') }}
         </p>

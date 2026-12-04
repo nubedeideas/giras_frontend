@@ -8,6 +8,7 @@ export default {
   auth: {
     login: {
       back: 'Home',
+      logoHome: 'Giras Pro, go to the home page',
       planIntent: "Sign in or create your account to get {plan}. You'll choose the tour next.",
       requestAccess: "No access yet? Leave us your details and we'll set you up",
       emailRequired: 'Enter your email',
@@ -289,7 +290,7 @@ export default {
       },
       daySheetRecipients: {
         title: 'Who gets the day sheet',
-        help: "Every night at 23:30 we send tomorrow's plan to the people you mark, with a link to their day. They don't need an account.",
+        help: "Every night at 23:55 we send tomorrow's plan to the people you mark, with a link to their day. They don't need an account.",
         admins: {
           both: 'You and the tour admins also get it, by email and WhatsApp, on the nights it goes out.',
           email: 'You and the tour admins also get it by email on the nights it goes out.',
@@ -1237,7 +1238,7 @@ export default {
         },
         daySheet: {
           title: 'Day sheet every night',
-          desc: "At 23:30, tour time, every team member gets tomorrow's day by WhatsApp and email: key times, schedule, transfers with travel times and contacts, in a personal, signed link.",
+          desc: "At 23:55, tour time, every team member gets tomorrow's day by WhatsApp and email: key times, schedule, transfers with travel times and contacts, in a personal, signed link.",
           mobileHint: 'Day sheet',
         },
       },
@@ -1283,8 +1284,8 @@ export default {
       stat3Value: '1 tap',
       stat3Sr: '1 tap',
       stat3Label: 'Read confirmation',
-      stat4Value: '23:30',
-      stat4Sr: 'At 23:30',
+      stat4Value: '23:55',
+      stat4Sr: 'At 23:55',
       stat4Label: 'Day sheet every night',
       testimonial:
         'Giras is the crew member who never sleeps, never makes a mistake, and never complains. It has completely transformed the way we handle logistics.',
@@ -1683,7 +1684,7 @@ export default {
     },
     daySheet: {
       heading: '04 / Day Sheet and Crew',
-      body: "Every night at 23:30, tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from a unique, personal link, cryptographically signed for each team member, and from that same portal they see the whole tour and the documents you share.",
+      body: "Every night at 23:55, tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from a unique, personal link, cryptographically signed for each team member, and from that same portal they see the whole tour and the documents you share.",
     },
     integrations: {
       heading: '05 / Integrations',

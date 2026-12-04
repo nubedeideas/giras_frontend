@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
+    <!-- ── Arranque sin parpadeo ── -->
+    <!-- index.html es a la vez la landing prerenderizada y el fallback SPA de nginx: en las rutas
+         no prerenderizadas (login, /auth/*, /crew/*, app) se oculta #app hasta que App.vue monta
+         la vista real y quita la clase. La lista debe coincidir con src/prerenderRoutes.ts
+         (lo comprueba prerenderRoutes.spec.ts). Red de seguridad: a los 8 s se quita igualmente. -->
+    <style>html.spa-boot #app{visibility:hidden}html.spa-boot,html.spa-boot body{background:#f5f5f0}html.spa-boot.spa-boot-dark,html.spa-boot.spa-boot-dark body{background:#0c0c0f}</style>
+    <script>(function(){var p=location.pathname.replace(/\/+$/,'')||'/';var pre=["/","/terms","/terminos-y-condiciones","/privacy","/politica-de-privacidad","/privacidad","/soporte","/landing"];if(pre.indexOf(p)<0){var c=document.documentElement.classList;c.add('spa-boot');if(p==='/login'||p.indexOf('/auth/')===0)c.add('spa-boot-dark');setTimeout(function(){c.remove('spa-boot','spa-boot-dark')},8000)}})()</script>
+
     <!-- ── Consent Mode (debe declararse antes de que cargue GTM) ── -->
     <script>
       window.dataLayer = window.dataLayer || []
