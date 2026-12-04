@@ -2,6 +2,8 @@
 import { useI18n } from 'vue-i18n'
 import { ref, computed, watch } from 'vue'
 import AppModal from '@/components/ui/AppModal.vue'
+import BtnPrimary from '@/components/ui/BtnPrimary.vue'
+import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import {
   useAdminCustomPools,
   type CustomPool,
@@ -160,7 +162,7 @@ async function submit() {
 }
 
 const inputClass =
-  'w-full bg-bg-3 border border-line rounded-lg px-3 py-2 min-h-[44px] lg:min-h-0 text-[14px] text-ink outline-none focus:border-olive transition-colors'
+  'w-full bg-bg-3 border border-line rounded-sm px-3 py-2 min-h-[44px] lg:min-h-0 text-[14px] text-ink outline-none transition-colors focus-visible:border-olive focus-visible:ring-2 focus-visible:ring-olive'
 const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] uppercase mb-1'
 </script>
 
@@ -325,9 +327,9 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
         <textarea
           id="pool-form-notes"
           v-model="notes"
+          class="resize-y"
           :class="inputClass"
           rows="2"
-          style="resize: vertical"
         />
       </div>
 
@@ -340,22 +342,23 @@ const labelClass = 'block text-[12px] font-semibold text-ink-2 tracking-[0.5px] 
       </p>
 
       <div class="flex justify-end gap-2 pt-1">
-        <button
+        <BtnSecondary
+          small
           type="button"
-          class="px-3.5 py-[7px] min-h-[44px] lg:min-h-0 rounded-sm text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer"
           @click="emit('close')"
         >
           {{ t('admin.common.cancel') }}
-        </button>
-        <button
+        </BtnSecondary>
+        <BtnPrimary
+          small
           type="button"
-          class="px-3.5 py-[7px] min-h-[44px] lg:min-h-0 rounded-sm text-[13px] font-bold bg-acid text-ink cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          class="disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="!canSubmit"
           data-test="pool-form-submit"
           @click="submit"
         >
           {{ saving ? t('admin.common.saving') : t('admin.common.save') }}
-        </button>
+        </BtnPrimary>
       </div>
     </div>
   </AppModal>

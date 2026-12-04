@@ -43,7 +43,7 @@ function summaryCalls(fn: ReturnType<typeof routeFetch>): string[] {
   return fn.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/summary/'))
 }
 
-async function mountTab(props: { tour?: string | null } = {}) {
+async function mountTab(props: { tour?: string | null; openDiscrepancies?: boolean } = {}) {
   const w = mount(TwilioCostsTab, { props, global: { plugins: [i18n], stubs } })
   await flushPromises()
   return w
@@ -138,7 +138,7 @@ describe('TwilioCostsTab', () => {
   it('sync now 202 toast and reload', async () => {
     vi.useFakeTimers()
     const fn = routeFetch()
-    const w = await mountTab()
+    const w = await mountTab({ openDiscrepancies: true })
     expect(summaryCalls(fn)).toHaveLength(1)
 
     await w.get('[data-testid="sync-now"]').trigger('click')
@@ -187,17 +187,17 @@ describe('TwilioCostsTab', () => {
       .mockResolvedValue(jsonResponse(adminSummary()))
     vi.stubGlobal('fetch', fn)
     const w = await mountTab()
-    const err = w.get('[data-testid="summary-error"]')
+    const err = w.get('[data-testid="admin-state-error"]')
     expect(err.text()).toContain('No se han podido cargar los costes')
-    await err.get('button').trigger('click')
+    await err.get('[data-testid="admin-state-retry"]').trigger('click')
     await flushPromises()
-    expect(w.find('[data-testid="summary-error"]').exists()).toBe(false)
+    expect(w.find('[data-testid="admin-state-error"]').exists()).toBe(false)
     expect(w.find('[data-testid="card-totalMonth"]').exists()).toBe(true)
   })
 
   it('acknowledged decrements only from open and reloads if reviewed by someone else', async () => {
     const fn = routeFetch()
-    const w = await mountTab()
+    const w = await mountTab({ openDiscrepancies: true })
     const card = () => w.get('[data-testid="card-openDiscrepancies"]').text()
     const panel = w.getComponent(DiscrepanciesStub)
     expect(card()).toContain('3')
@@ -232,5 +232,60 @@ describe('TwilioCostsTab', () => {
     expect(stub.attributes('data-tour-name')).toBe('Artista — Gira Norte')
     w.getComponent(DiscrepanciesStub).vm.$emit('clearTour')
     expect(w.emitted('clearTour')).toHaveLength(1)
+  })
+
+  it('discrepancias plegadas por defecto con el contador de abiertas; el panel se monta al abrir', async () => {
+    routeFetch()
+    const w = await mountTab()
+    const section = w.get('[data-testid="discrepancies-section"]')
+    expect(section.get('[data-testid="collapsible-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(section.get('[data-testid="collapsible-count"]').text()).toBe('3')
+    expect(w.find('[data-testid="discrepancies-stub"]').exists()).toBe(false)
+
+    await section.get('[data-testid="collapsible-toggle"]').trigger('click')
+    expect(w.find('[data-testid="discrepancies-stub"]').exists()).toBe(true)
+  })
+
+  it('openDiscrepancies (aviso del inbox) abre las discrepancias aunque la pestaña ya esté montada', async () => {
+    routeFetch()
+    const w = await mountTab()
+    expect(w.find('[data-testid="discrepancies-stub"]').exists()).toBe(false)
+    await w.setProps({ openDiscrepancies: true })
+    expect(w.find('[data-testid="discrepancies-stub"]').exists()).toBe(true)
+  })
+
+  it('cambiar de mes con el MonthPicker de la cabecera recarga el resumen', async () => {
+    const fn = routeFetch()
+    const w = await mountTab()
+    expect(w.get('[data-testid="admin-page-header"]').text()).toContain('Costes')
+    await w.get('[data-testid="admin-page-header"] [data-testid="month-prev"]').trigger('click')
+    await flushPromises()
+    expect(summaryCalls(fn)).toHaveLength(2)
+  })
+
+  it('al cambiar de mes las tarjetas pasan a esqueleto y no enseñan cifras del mes anterior', async () => {
+    let release: (r: Response) => void = () => {}
+    let calls = 0
+    const fn = vi.fn<typeof fetch>(async () => {
+      if (calls++ === 0) return jsonResponse(adminSummary())
+      return new Promise<Response>((resolve) => {
+        release = resolve
+      })
+    })
+    vi.stubGlobal('fetch', fn)
+    const w = await mountTab()
+    expect(norm(w.get('[data-testid="card-totalMonth"]').text())).toContain('6,00 US$')
+
+    await w.get('[data-testid="month-prev"]').trigger('click')
+    await flushPromises()
+    const card = w.get('[data-testid="card-totalMonth"]')
+    expect(card.find('[data-testid="stat-loading"]').exists()).toBe(true)
+    expect(norm(card.text())).not.toContain('6,00 US$')
+    expect(card.text()).not.toContain('frente al mes anterior')
+
+    release(jsonResponse(adminSummary()))
+    await flushPromises()
+    expect(w.get('[data-testid="card-totalMonth"]').find('[data-testid="stat-loading"]').exists()).toBe(false)
+    expect(norm(w.get('[data-testid="card-totalMonth"]').text())).toContain('6,00 US$')
   })
 })

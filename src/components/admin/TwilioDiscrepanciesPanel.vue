@@ -13,6 +13,8 @@ import { DISCREPANCY_KINDS, type DiscrepancyKind } from '@/composables/useTwilio
 import { formatMoney } from '@/utils/money'
 import Pill from '@/components/ui/Pill.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import AdminSelect from '@/components/admin/AdminSelect.vue'
+import AdminState from '@/components/admin/AdminState.vue'
 
 const props = defineProps<{
   currency: string
@@ -232,49 +234,31 @@ const tourChipName = computed(() => {
 
 const STATUS_VARIANT = { open: 'o', acknowledged: 'b', resolved: 'g' } as const
 
-const selectClass =
-  'bg-glass border border-line rounded-sm px-3 py-1.5 text-[13px] text-ink-2 outline-none cursor-pointer max-w-full'
+const statusOptions = computed(() =>
+  STATUSES.map((s) => ({ value: s, label: t(`admin.costs.discrepancies.status.${s}`) }))
+)
+const kindOptions = computed<{ value: DiscrepancyKind | ''; label: string }[]>(() => [
+  { value: '', label: t('admin.costs.discrepancies.allKinds') },
+  ...DISCREPANCY_KINDS.map((k) => ({ value: k, label: kindLabel(k) })),
+])
 </script>
 
 <template>
-  <div class="bg-bg-3 border border-line rounded-lg p-[14px_16px]">
-    <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
-      <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase">
-        {{ t('admin.costs.discrepancies.title') }}
-      </p>
-      <div class="flex items-center gap-2 flex-wrap">
-        <select
-          v-model="status"
-          data-testid="filter-status"
-          :class="selectClass"
-          :aria-label="t('admin.costs.discrepancies.filterStatus')"
-        >
-          <option
-            v-for="s in STATUSES"
-            :key="s"
-            :value="s"
-          >
-            {{ t(`admin.costs.discrepancies.status.${s}`) }}
-          </option>
-        </select>
-        <select
-          v-model="kind"
-          data-testid="filter-kind"
-          :class="selectClass"
-          :aria-label="t('admin.costs.discrepancies.filterKind')"
-        >
-          <option value="">
-            {{ t('admin.costs.discrepancies.allKinds') }}
-          </option>
-          <option
-            v-for="k in DISCREPANCY_KINDS"
-            :key="k"
-            :value="k"
-          >
-            {{ kindLabel(k) }}
-          </option>
-        </select>
-      </div>
+  <!-- Va dentro del CollapsibleSection de Costes, que pone el título y la tarjeta. -->
+  <div>
+    <div class="flex items-center gap-2 flex-wrap mb-3">
+      <AdminSelect
+        v-model="status"
+        data-testid="filter-status"
+        :options="statusOptions"
+        :label="t('admin.costs.discrepancies.filterStatus')"
+      />
+      <AdminSelect
+        v-model="kind"
+        data-testid="filter-kind"
+        :options="kindOptions"
+        :label="t('admin.costs.discrepancies.filterKind')"
+      />
     </div>
 
     <div
@@ -285,7 +269,7 @@ const selectClass =
       {{ t('admin.costs.discrepancies.tourFilter', { name: tourChipName }) }}
       <button
         data-testid="clear-tour"
-        class="border-none bg-transparent text-ink-3 hover:text-ink cursor-pointer p-0 leading-none"
+        class="w-11 h-11 lg:w-6 lg:h-6 -my-2 lg:my-0 flex items-center justify-center rounded-full border-none bg-transparent text-ink-2 hover:text-ink cursor-pointer p-0 leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
         :aria-label="t('admin.costs.discrepancies.clearTour')"
         :title="t('admin.costs.discrepancies.clearTour')"
         @click="emit('clearTour')"
@@ -303,116 +287,94 @@ const selectClass =
       {{ actionError }}
     </p>
 
-    <div
-      v-if="loading"
-      class="space-y-1.5"
+    <AdminState
+      :loading="loading"
+      :error="loadError"
+      :empty="!items.length"
+      :empty-text="t('admin.costs.discrepancies.empty')"
+      @retry="load"
     >
-      <div
-        v-for="i in 3"
-        :key="i"
-        class="h-14 rounded-lg bg-bg-2 border border-line animate-pulse"
-      />
-    </div>
-
-    <div
-      v-else-if="loadError"
-      class="flex flex-col items-center gap-2 py-4 text-center"
-    >
-      <p class="text-[14px] text-failed-fg">
-        {{ loadError }}
-      </p>
-      <BtnSecondary @click="load">
-        {{ t('admin.costs.retry') }}
-      </BtnSecondary>
-    </div>
-
-    <p
-      v-else-if="!items.length"
-      data-testid="discrepancies-empty"
-      class="text-[14px] text-ink-4 text-center py-4"
-    >
-      {{ t('admin.costs.discrepancies.empty') }}
-    </p>
-
-    <div
-      v-else
-      class="flex flex-col gap-1.5"
-    >
-      <div
-        v-for="item in items"
-        :key="item.uuid"
-        data-testid="discrepancy-row"
-        :data-uuid="item.uuid"
-        class="p-2.5 rounded-lg bg-bg-2 border border-line"
-      >
-        <div class="flex items-start justify-between gap-2 flex-wrap">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <p class="text-[14px] font-semibold text-ink">
-                {{ kindLabel(item.kind) }}
+      <div class="flex flex-col gap-1.5">
+        <div
+          v-for="item in items"
+          :key="item.uuid"
+          data-testid="discrepancy-row"
+          :data-uuid="item.uuid"
+          class="p-2.5 rounded bg-bg-2 border border-line"
+        >
+          <div class="flex items-start justify-between gap-2 flex-wrap">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <p class="text-[14px] font-semibold text-ink">
+                  {{ kindLabel(item.kind) }}
+                </p>
+                <Pill
+                  :variant="STATUS_VARIANT[item.status] ?? 'n'"
+                  data-testid="discrepancy-status"
+                >
+                  {{ t(`admin.costs.discrepancies.statusOne.${item.status}`) }}
+                </Pill>
+              </div>
+              <p class="text-[12px] text-ink-3 mt-0.5">
+                <span class="font-time tnum">{{ formatDate(item.last_seen_at) }}</span> ·
+                {{ item.tour?.name ?? t('admin.costs.discrepancies.noTour') }}
+                <template v-if="item.sid">
+                  ·
+                  <span
+                    data-testid="discrepancy-sid"
+                    class="font-mono"
+                    :title="item.sid"
+                  >{{ shortSid(item.sid) }}</span>
+                </template>
               </p>
-              <Pill
-                :variant="STATUS_VARIANT[item.status] ?? 'n'"
-                data-testid="discrepancy-status"
-              >
-                {{ t(`admin.costs.discrepancies.statusOne.${item.status}`) }}
-              </Pill>
             </div>
-            <p class="text-[12px] text-ink-4 mt-0.5">
-              <span class="font-time tnum">{{ formatDate(item.last_seen_at) }}</span> ·
-              {{ item.tour?.name ?? t('admin.costs.discrepancies.noTour') }}
-              <template v-if="item.sid">
-                ·
-                <span
-                  data-testid="discrepancy-sid"
-                  class="font-mono"
-                  :title="item.sid"
-                >{{ shortSid(item.sid) }}</span>
-              </template>
-            </p>
+            <BtnSecondary
+              v-if="item.status === 'open'"
+              small
+              type="button"
+              data-testid="acknowledge"
+              class="disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="pending.has(item.uuid)"
+              @click="acknowledge(item)"
+            >
+              {{ t('admin.costs.discrepancies.acknowledge') }}
+            </BtnSecondary>
           </div>
-          <button
-            v-if="item.status === 'open'"
-            data-testid="acknowledge"
-            class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-2 cursor-pointer transition-colors hover:bg-glass-hover disabled:opacity-40"
-            :disabled="pending.has(item.uuid)"
-            @click="acknowledge(item)"
+          <dl
+            v-if="details(item).length"
+            data-testid="discrepancy-details"
+            class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[12px]"
           >
-            {{ t('admin.costs.discrepancies.acknowledge') }}
-          </button>
+            <div
+              v-for="d in details(item)"
+              :key="d.key"
+              class="flex gap-1"
+            >
+              <dt class="text-ink-3">
+                {{ d.label }}:
+              </dt>
+              <dd class="text-ink-2 break-all">
+                {{ d.value }}
+              </dd>
+            </div>
+          </dl>
         </div>
-        <dl
-          v-if="details(item).length"
-          data-testid="discrepancy-details"
-          class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[12px]"
-        >
-          <div
-            v-for="d in details(item)"
-            :key="d.key"
-            class="flex gap-1"
-          >
-            <dt class="text-ink-4">
-              {{ d.label }}:
-            </dt>
-            <dd class="text-ink-2 break-all">
-              {{ d.value }}
-            </dd>
-          </div>
-        </dl>
-      </div>
 
-      <div
-        v-if="next"
-        class="flex justify-center pt-1"
-      >
-        <BtnSecondary
-          data-testid="load-more"
-          :disabled="loadingMore"
-          @click="loadMore"
+        <div
+          v-if="next"
+          class="flex justify-center pt-1"
         >
-          {{ t('admin.costs.discrepancies.loadMore') }}
-        </BtnSecondary>
+          <BtnSecondary
+            type="button"
+            data-testid="load-more"
+            class="disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="loadingMore"
+            @click="loadMore"
+          >
+            {{ t('admin.costs.discrepancies.loadMore') }}
+          </BtnSecondary>
+        </div>
       </div>
-    </div>
+    </AdminState>
   </div>
 </template>

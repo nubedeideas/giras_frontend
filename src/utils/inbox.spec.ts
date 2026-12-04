@@ -215,17 +215,17 @@ describe('inboxTargetLocation', () => {
     expect(inboxTargetLocation(target('reports'))).toEqual({ path: '/reports' })
   })
 
-  it('maps admin_costs target to admin costs tab', async () => {
+  it('maps admin_costs target to admin costs tab with discrepancies open', async () => {
     const item = inboxItem({
       kind: 'billing_discrepancy',
       tour: null,
       target: { type: 'admin_costs', tour_uuid: null, activity_uuid: null, conflict_uuid: null },
     })
-    expect(inboxTargetLocation(item)).toEqual({ path: '/admin', query: { tab: 'costs' } })
+    expect(inboxTargetLocation(item)).toEqual({ path: '/admin', query: { tab: 'costs', section: 'discrepancies' } })
     const router = { push: vi.fn().mockResolvedValue(undefined) }
     const tours = { setActiveTourByUuid: vi.fn(() => true) }
     expect(await goToInboxTarget(item, router, tours)).toBe(true)
-    expect(router.push).toHaveBeenCalledWith({ path: '/admin', query: { tab: 'costs' } })
+    expect(router.push).toHaveBeenCalledWith({ path: '/admin', query: { tab: 'costs', section: 'discrepancies' } })
     expect(tours.setActiveTourByUuid).not.toHaveBeenCalled()
   })
 

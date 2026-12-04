@@ -81,8 +81,8 @@ const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
           v-for="s in SORT_KEYS"
           :key="s.key"
           :data-testid="`sort-${s.key}`"
-          class="px-2.5 py-0.5 rounded-full text-[12px] font-medium border-none cursor-pointer transition-colors"
-          :class="sortKey === s.key ? 'bg-acid text-ink' : 'bg-transparent text-ink-3 hover:text-ink'"
+          class="px-2.5 py-0.5 min-h-[44px] lg:min-h-0 rounded-full text-[12px] font-medium border-none cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+          :class="sortKey === s.key ? 'bg-acid text-night' : 'bg-transparent text-ink-2 hover:text-ink'"
           :aria-pressed="sortKey === s.key"
           @click="sortKey = s.key"
         >
@@ -188,7 +188,7 @@ const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
             <td
               class="py-1.5 px-2 text-right font-semibold"
               data-testid="margin"
-              :class="isNegative(row.margin_total) ? 'text-brand-orange' : 'text-ink'"
+              :class="isNegative(row.margin_total) ? 'text-failed-fg' : 'text-ink'"
               :title="row.margin_total === null ? t('admin.costs.table.marginUnavailable') : undefined"
             >
               {{ money(row.margin_total) }}
@@ -196,7 +196,7 @@ const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
             <td
               class="py-1.5 px-2 text-right"
               data-testid="margin-pct"
-              :class="isNegative(row.margin_pct) ? 'text-brand-orange' : 'text-ink-2'"
+              :class="isNegative(row.margin_pct) ? 'text-failed-fg' : 'text-ink-2'"
               :title="row.margin_pct === null ? t('admin.costs.table.marginUnavailable') : undefined"
             >
               {{ pct(row.margin_pct) }}

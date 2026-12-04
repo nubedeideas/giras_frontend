@@ -1,80 +1,83 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SummaryDonut from '@/components/reports/SummaryDonut.vue'
+import AdminStatCard from '@/components/admin/AdminStatCard.vue'
+import Pill from '@/components/ui/Pill.vue'
 import type { SubscriptionStats } from '@/composables/useAdminSubscriptions'
 
-const { t } = useI18n()
+/**
+ * Resumen de `GET /api/admin/subscriptions/stats/`. Se va con la pestaña en F2 (Giras activas);
+ * mientras, los dos datos engañosos de la spec §2.2 llevan su aviso: los ingresos suman pagos de
+ * prueba y monedas distintas (E1) y las «enviadas» son solo WhatsApp de los últimos 90 días (E2).
+ */
 const props = defineProps<{ stats: SubscriptionStats }>()
+const { t, te, locale } = useI18n()
 
-function activePct() {
-  if (!props.stats.total_tours) return 0
-  return Math.round((props.stats.active_subscriptions / props.stats.total_tours) * 100)
+function planLabel(code: string): string {
+  const key = `admin.plan.${code}`
+  return te(key) ? t(key) : code
 }
+
+const nf = computed(() => new Intl.NumberFormat(locale.value))
+const revenue = computed(() => {
+  const n = Number(props.stats.total_revenue)
+  return Number.isFinite(n)
+    ? new Intl.NumberFormat(locale.value, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(n)
+    : '—'
+})
+const byPlan = computed(() =>
+  Object.entries(props.stats.subscriptions_by_plan ?? {}).map(([code, n]) => ({
+    code,
+    label: planLabel(code),
+    n,
+  }))
+)
 </script>
 
 <template>
-  <div class="relative overflow-hidden rounded-lg bg-bg-3 border border-line shadow-sm p-5 mb-4">
-    <p class="relative text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-4">
-      {{ t('admin.stats.overview') }}
-    </p>
-
-    <div class="relative grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6 items-center">
-      <SummaryDonut
-        :percentage="activePct()"
-        :center-value="`${activePct()}%`"
-        :center-label="t('admin.stats.activeTours')"
-        color="var(--olive)"
-        track-color="var(--line-soft)"
-        value-color="var(--ink)"
-        label-color="var(--ink-2)"
+  <div class="mb-4 space-y-2">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <AdminStatCard
+        data-testid="stat-totalTours"
+        :label="t('admin.stats.totalTours')"
+        :value="nf.format(stats.total_tours)"
       />
-
-      <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <div>
-          <p class="text-[11px] text-ink-2 uppercase tracking-[0.5px]">
-            {{ t('admin.stats.totalTours') }}
-          </p>
-          <p class="text-[16px] font-bold text-ink">
-            {{ stats.total_tours.toLocaleString() }}
-          </p>
-        </div>
-        <div>
-          <p class="text-[11px] text-ink-2 uppercase tracking-[0.5px]">
-            {{ t('admin.stats.activeSubscriptions') }}
-          </p>
-          <p class="text-[16px] font-bold text-ink">
-            {{ stats.active_subscriptions.toLocaleString() }}
-          </p>
-        </div>
-        <div>
-          <p class="text-[11px] text-ink-2 uppercase tracking-[0.5px]">
-            {{ t('admin.stats.notificationsSent') }}
-          </p>
-          <p class="text-[16px] font-bold text-ink">
-            {{ stats.total_notifications_sent.toLocaleString() }}
-          </p>
-        </div>
-        <div>
-          <p class="text-[11px] text-ink-2 uppercase tracking-[0.5px]">
-            {{ t('admin.stats.totalRevenue') }}
-          </p>
-          <p class="text-[16px] font-bold text-ink">
-            {{ stats.total_revenue }}
-          </p>
-        </div>
-        <div class="col-span-2 md:col-span-1">
-          <p class="text-[11px] text-ink-2 uppercase tracking-[0.5px] mb-1">
-            {{ t('admin.stats.byPlan') }}
-          </p>
-          <p class="text-[13px] text-ink">
-            <span
-              v-for="(n, code) in stats.subscriptions_by_plan"
-              :key="code"
-              class="mr-2"
-            >{{ code }}: {{ n }}</span>
-          </p>
-        </div>
-      </div>
+      <AdminStatCard
+        data-testid="stat-activeSubscriptions"
+        :label="t('admin.stats.activeSubscriptions')"
+        :value="nf.format(stats.active_subscriptions)"
+      />
+      <AdminStatCard
+        data-testid="stat-notificationsSent"
+        :label="t('admin.stats.notificationsSent')"
+        :value="nf.format(stats.total_notifications_sent)"
+        :sub="t('admin.stats.notificationsSentNote')"
+      />
+      <AdminStatCard
+        data-testid="stat-totalRevenue"
+        :label="t('admin.stats.totalRevenue')"
+        :value="revenue"
+        :sub="t('admin.stats.totalRevenueNote')"
+      />
+    </div>
+    <div
+      v-if="byPlan.length"
+      class="flex flex-wrap items-center gap-1.5"
+      data-testid="stat-byPlan"
+    >
+      <span class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mr-1">
+        {{ t('admin.stats.byPlan') }}
+      </span>
+      <Pill
+        v-for="p in byPlan"
+        :key="p.code"
+        variant="n"
+      >
+        {{ p.label }} · <span class="font-time tnum">{{ p.n }}</span>
+      </Pill>
     </div>
   </div>
 </template>

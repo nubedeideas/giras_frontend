@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
 import {
@@ -11,12 +11,19 @@ import { useAuthStore } from '@/stores/auth'
 import { formatMoney, formatMoneyDelta } from '@/utils/money'
 import { formatRelativeTime } from '@/utils/relativeTime'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
-import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import MonthPicker from '@/components/ui/MonthPicker.vue'
+import CollapsibleSection from '@/components/ui/CollapsibleSection.vue'
+import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
+import AdminState from '@/components/admin/AdminState.vue'
+import AdminStatCard from '@/components/admin/AdminStatCard.vue'
 import TwilioCostsTourTable from '@/components/admin/TwilioCostsTourTable.vue'
 import TwilioDiscrepanciesPanel from '@/components/admin/TwilioDiscrepanciesPanel.vue'
 
-/** `tour`: uuid de `?tour=` (enlace desde Informes), filtro inicial de discrepancias. */
-const props = defineProps<{ tour?: string | null }>()
+/**
+ * `tour`: uuid de `?tour=` (enlace desde Informes), filtro inicial de discrepancias.
+ * `openDiscrepancies`: despliega el bloque de discrepancias (`?tour=` o `?section=discrepancies`).
+ */
+const props = defineProps<{ tour?: string | null; openDiscrepancies?: boolean }>()
 const emit = defineEmits<{ clearTour: [] }>()
 
 const { t, locale } = useI18n()
@@ -35,22 +42,18 @@ const RELOAD_AFTER_SYNC_MS = 30_000
 
 // ─── Mes (UTC, como la factura de Twilio) ─────────────────────────────────────
 
-const currentMonth = DateTime.utc().startOf('month')
-const month = ref<DateTime>(currentMonth)
-const monthParam = computed(() => month.value.toFormat('yyyy-MM'))
-const canGoNext = computed(() => month.value < DateTime.utc().startOf('month'))
-const monthLabel = computed(() => month.value.setLocale(locale.value).toFormat('LLLL yyyy'))
+const month = ref(DateTime.utc().toFormat('yyyy-MM'))
+watch(month, () => load())
 
-function prevMonth() {
-  month.value = month.value.minus({ months: 1 })
-  load()
-}
+// ─── Discrepancias (bloque plegable, cerrado salvo que llegue `?tour=` o `?section=`) ──────
 
-function nextMonth() {
-  if (!canGoNext.value) return
-  month.value = month.value.plus({ months: 1 })
-  load()
-}
+const discrepanciesOpen = ref(!!props.openDiscrepancies || !!props.tour)
+watch(
+  () => !!props.openDiscrepancies || !!props.tour,
+  (open) => {
+    if (open) discrepanciesOpen.value = true
+  }
+)
 
 // ─── Resumen ──────────────────────────────────────────────────────────────────
 
@@ -64,7 +67,7 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const data = await api.getSummary(monthParam.value)
+    const data = await api.getSummary(month.value)
     if (id !== requestId) return
     summary.value = data
   } catch (e) {
@@ -192,164 +195,119 @@ function onAcknowledged(item: TwilioDiscrepancy, previousStatus: TwilioDiscrepan
 </script>
 
 <template>
-  <div class="h-full overflow-y-auto">
-    <div class="px-4 py-4 space-y-4 max-w-6xl">
-      <!-- Cabecera: título, mes y sincronización -->
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <p class="text-base font-bold text-ink tracking-[-0.2px]">
-          {{ t('admin.costs.title') }}
-        </p>
-        <div
-          class="flex items-center gap-1 bg-bg-2 border border-line rounded-full p-1"
-          role="group"
-          :aria-label="t('admin.costs.month')"
-        >
-          <button
-            data-testid="month-prev"
-            class="w-7 h-7 rounded-full border-none bg-transparent text-ink-2 hover:text-ink hover:bg-glass-hover cursor-pointer"
-            :aria-label="t('admin.costs.prevMonth')"
-            @click="prevMonth"
-          >
-            ‹
-          </button>
-          <span
-            data-testid="month-label"
-            class="text-[14px] font-medium text-ink px-2 min-w-[120px] text-center"
-          >{{ monthLabel }}</span>
-          <button
-            data-testid="month-next"
-            class="w-7 h-7 rounded-full border-none bg-transparent text-ink-2 hover:text-ink hover:bg-glass-hover cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-            :aria-label="t('admin.costs.nextMonth')"
-            :disabled="!canGoNext"
-            @click="nextMonth"
-          >
-            ›
-          </button>
-        </div>
-      </div>
-
-      <!-- Carga -->
-      <div
-        v-if="loading && !summary"
-        class="grid grid-cols-2 sm:grid-cols-3 gap-2"
-      >
-        <div
-          v-for="i in 6"
-          :key="i"
-          class="h-20 rounded-lg bg-bg-2 border border-line animate-pulse"
-        />
-      </div>
-
-      <!-- Error -->
-      <div
-        v-else-if="loadError"
-        data-testid="summary-error"
-        class="bg-bg-3 border border-line rounded-lg p-6 flex flex-col items-center gap-3 text-center"
-      >
-        <p class="text-[14px] text-failed-fg whitespace-pre-line">
-          {{ loadError }}
-        </p>
-        <BtnSecondary @click="load">
-          {{ t('admin.costs.retry') }}
-        </BtnSecondary>
-      </div>
-
-      <template v-else-if="summary">
-        <div
-          class="space-y-4 transition-opacity"
-          :class="loading ? 'opacity-60' : ''"
-        >
-          <!-- Tarjetas -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <div
-              v-for="c in cards"
-              :key="c.key"
-              :data-testid="`card-${c.key}`"
-              class="bg-glass border border-line rounded-lg p-3 min-w-0"
-            >
-              <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase truncate">
-                {{ t(`admin.costs.${c.key}`) }}
-              </p>
-              <p class="text-[18px] font-bold text-ink mt-1 truncate">
-                {{ c.value }}
-              </p>
-              <p
-                v-if="c.sub"
-                class="text-[12px] text-ink-4 truncate"
-                :title="c.sub"
-              >
-                {{ c.sub }}
-              </p>
-            </div>
-          </div>
-
-          <!-- Sincronización -->
-          <div
-            class="bg-bg-3 border border-line rounded-lg p-[14px_16px] flex items-start justify-between gap-3 flex-wrap"
-          >
-            <div
-              data-testid="last-sync"
-              class="min-w-0 flex flex-col gap-0.5"
-            >
-              <template v-if="lastSync">
-                <p
-                  class="text-[14px] font-semibold"
-                  :class="lastSync.failed ? 'text-failed-fg' : 'text-ink'"
-                >
-                  {{ lastSync.text }}
-                </p>
-                <p class="text-[12px] text-ink-4">
-                  {{ lastSync.window }}
-                </p>
-                <p
-                  v-if="lastSync.error"
-                  class="text-[12px] text-failed-fg break-words"
-                >
-                  {{ lastSync.error }}
-                </p>
-              </template>
-              <p
-                v-else
-                class="text-[14px] text-ink-3"
-              >
-                {{ t('admin.costs.neverSynced') }}
-              </p>
-              <p
-                v-if="syncNotice"
-                data-testid="sync-notice"
-                role="status"
-                class="text-[13px] mt-1"
-                :class="syncNotice.kind === 'ok' ? 'text-olive' : 'text-brand-orange'"
-              >
-                {{ syncNotice.text }}
-              </p>
-            </div>
-            <BtnPrimary
-              data-testid="sync-now"
-              :disabled="syncing"
-              :class="syncing ? 'opacity-60 pointer-events-none' : ''"
-              @click="syncNow"
-            >
-              {{ t('admin.costs.syncNow') }}
-            </BtnPrimary>
-          </div>
-
-          <TwilioCostsTourTable
-            :tours="summary.tours"
-            :currency="summary.currency"
-            :truncated="summary.tours_truncated"
-          />
-        </div>
+  <div class="flex flex-col h-full">
+    <AdminPageHeader
+      :title="t('admin.tabs.costs')"
+      :subtitle="t('admin.costs.subtitle')"
+    >
+      <template #actions>
+        <MonthPicker v-model="month" />
       </template>
+    </AdminPageHeader>
 
-      <TwilioDiscrepanciesPanel
-        ref="discrepanciesPanel"
-        :currency="currency"
-        :tour="props.tour"
-        :tour-name="tourName"
-        @acknowledged="onAcknowledged"
-        @clear-tour="emit('clearTour')"
-      />
+    <div class="flex-1 overflow-y-auto">
+      <div class="px-4 lg:px-6 py-4 space-y-4 max-w-6xl">
+        <AdminState
+          :loading="loading && !summary"
+          :error="loadError"
+          :skeleton-rows="3"
+          @retry="load"
+        >
+          <template v-if="summary">
+            <div
+              class="space-y-4"
+              :aria-busy="loading"
+            >
+              <!-- Tarjetas -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <AdminStatCard
+                  v-for="c in cards"
+                  :key="c.key"
+                  :data-testid="`card-${c.key}`"
+                  :label="t(`admin.costs.${c.key}`)"
+                  :value="c.value"
+                  :sub="loading ? '' : c.sub"
+                  :loading="loading"
+                />
+              </div>
+
+              <!-- Sincronización -->
+              <div
+                class="bg-bg-3 border border-line rounded-lg p-[14px_16px] flex items-start justify-between gap-3 flex-wrap"
+              >
+                <div
+                  data-testid="last-sync"
+                  class="min-w-0 flex flex-col gap-0.5"
+                >
+                  <template v-if="lastSync">
+                    <p
+                      class="text-[14px] font-semibold"
+                      :class="lastSync.failed ? 'text-failed-fg' : 'text-ink'"
+                    >
+                      {{ lastSync.text }}
+                    </p>
+                    <p class="text-[12px] text-ink-3 font-time tnum">
+                      {{ lastSync.window }}
+                    </p>
+                    <p
+                      v-if="lastSync.error"
+                      class="text-[12px] text-failed-fg break-words"
+                    >
+                      {{ lastSync.error }}
+                    </p>
+                  </template>
+                  <p
+                    v-else
+                    class="text-[14px] text-ink-2"
+                  >
+                    {{ t('admin.costs.neverSynced') }}
+                  </p>
+                  <p
+                    v-if="syncNotice"
+                    data-testid="sync-notice"
+                    role="status"
+                    class="text-[13px] mt-1"
+                    :class="syncNotice.kind === 'ok' ? 'text-olive' : 'text-failed-fg'"
+                  >
+                    {{ syncNotice.text }}
+                  </p>
+                </div>
+                <BtnPrimary
+                  data-testid="sync-now"
+                  type="button"
+                  class="disabled:opacity-50 disabled:cursor-not-allowed"
+                  :disabled="syncing"
+                  @click="syncNow"
+                >
+                  {{ t('admin.costs.syncNow') }}
+                </BtnPrimary>
+              </div>
+
+              <TwilioCostsTourTable
+                :tours="summary.tours"
+                :currency="summary.currency"
+                :truncated="summary.tours_truncated"
+              />
+            </div>
+          </template>
+        </AdminState>
+
+        <CollapsibleSection
+          v-model:open="discrepanciesOpen"
+          :title="t('admin.costs.discrepancies.sectionTitle')"
+          :count="summary?.open_discrepancies.total ?? null"
+          data-testid="discrepancies-section"
+        >
+          <TwilioDiscrepanciesPanel
+            ref="discrepanciesPanel"
+            :currency="currency"
+            :tour="props.tour"
+            :tour-name="tourName"
+            @acknowledged="onAcknowledged"
+            @clear-tour="emit('clearTour')"
+          />
+        </CollapsibleSection>
+      </div>
     </div>
   </div>
 </template>

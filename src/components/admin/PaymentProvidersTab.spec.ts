@@ -73,9 +73,9 @@ describe('PaymentProvidersTab', () => {
       fail ? jsonResponse({ detail: 'x' }, 500) : jsonResponse(providerList())
     )
     const w = await mountTab()
-    expect(w.find('[data-test="providers-error"]').exists()).toBe(true)
+    expect(w.find('[data-testid="admin-state-error"]').exists()).toBe(true)
     fail = false
-    await w.get('[data-test="providers-retry"]').trigger('click')
+    await w.get('[data-testid="admin-state-retry"]').trigger('click')
     await flushPromises()
     expect(fn).toHaveBeenCalledTimes(2)
     expect(w.findAll('[data-test^="provider-card-"]')).toHaveLength(3)

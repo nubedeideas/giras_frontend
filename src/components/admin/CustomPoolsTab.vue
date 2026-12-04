@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import {
   POOL_STATES,
   useAdminCustomPools,
@@ -13,6 +13,11 @@ import EditCustomPoolModal from '@/components/admin/EditCustomPoolModal.vue'
 import MarkPoolPaidModal from '@/components/admin/MarkPoolPaidModal.vue'
 import RenewCustomPoolModal from '@/components/admin/RenewCustomPoolModal.vue'
 import AdminPagination from '@/components/admin/AdminPagination.vue'
+import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
+import AdminSearchInput from '@/components/admin/AdminSearchInput.vue'
+import AdminSelect from '@/components/admin/AdminSelect.vue'
+import AdminState from '@/components/admin/AdminState.vue'
+import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import { customPoolErrorMessage } from '@/utils/customPoolErrors'
 
 /**
@@ -38,10 +43,18 @@ const busyUuid = ref<string | null>(null)
 const actionError = ref('')
 const actionInfo = ref('')
 
+const stateOptions = computed<{ value: PoolState | ''; label: string }[]>(() => [
+  { value: '', label: t('admin.common.allStatuses') },
+  ...POOL_STATES.map((s) => ({ value: s, label: t(`customPlan.state.${s}`) })),
+])
+
 let request = 0
+/** URL de la última carga (página N); `undefined` = primera página con los filtros actuales. */
+let lastUrl: string | undefined
 
 async function load(url?: string) {
   const id = ++request
+  lastUrl = url
   loading.value = true
   loadError.value = ''
   try {
@@ -56,7 +69,7 @@ async function load(url?: string) {
   } catch (e) {
     if (id !== request) return
     items.value = []
-    loadError.value = customPoolErrorMessage(e, t, String(e))
+    loadError.value = t('admin.common.loadError', { error: customPoolErrorMessage(e, t, String(e)) })
   } finally {
     if (id === request) loading.value = false
   }
@@ -66,6 +79,16 @@ let debounce: ReturnType<typeof setTimeout>
 watch([search, stateFilter], () => {
   clearTimeout(debounce)
   debounce = setTimeout(() => load(), 300)
+})
+
+/** «Reintentar» repite la última petición (misma página), no vuelve a la 1. */
+function retry() {
+  void load(lastUrl)
+}
+
+onBeforeUnmount(() => {
+  clearTimeout(debounce)
+  request++
 })
 
 onMounted(() => load())
@@ -129,70 +152,32 @@ function onRenewed(result: RenewCustomPoolResponse) {
 
 <template>
   <div class="flex flex-col h-full">
-    <div class="px-4 pt-4 pb-3 border-b border-line flex-shrink-0">
-      <div class="flex items-center justify-between mb-3">
-        <p class="text-base font-bold text-ink tracking-[-0.2px]">
-          {{ t('admin.pools.title') }}
-        </p>
-        <button
+    <AdminPageHeader :title="t('admin.tabs.pools')">
+      <template #actions>
+        <BtnPrimary
+          small
           type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-[7px] min-h-[44px] lg:min-h-0 rounded-sm bg-acid text-ink text-[13px] font-bold cursor-pointer"
           data-test="pool-new"
           @click="showCreate = true"
         >
           {{ t('admin.pools.new') }}
-        </button>
-      </div>
+        </BtnPrimary>
+      </template>
+    </AdminPageHeader>
+
+    <div class="px-4 lg:px-6 pt-3 pb-3 border-b border-line flex-shrink-0">
       <div class="flex flex-wrap gap-2">
-        <div
-          class="flex-1 min-w-[200px] flex items-center gap-[7px] bg-glass border border-line rounded-sm px-[11px] py-[7px]"
-        >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="text-ink-2 flex-shrink-0"
-            aria-hidden="true"
-          >
-            <circle
-              cx="11"
-              cy="11"
-              r="8"
-            /><line
-              x1="21"
-              y1="21"
-              x2="16.65"
-              y2="16.65"
-            />
-          </svg>
-          <input
-            v-model="search"
-            :placeholder="t('admin.pools.searchPlaceholder')"
-            class="flex-1 bg-transparent border-none outline-none text-ink text-[14px] placeholder:text-ink-4"
-          >
-        </div>
-        <select
+        <AdminSearchInput
+          v-model="search"
+          :placeholder="t('admin.pools.searchPlaceholder')"
+          :label="t('admin.pools.searchPlaceholder')"
+        />
+        <AdminSelect
           v-model="stateFilter"
-          :aria-label="t('admin.pools.filterState')"
-          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          :options="stateOptions"
+          :label="t('admin.pools.filterState')"
           data-test="pool-filter-state"
-        >
-          <option value="">
-            {{ t('admin.common.allStatuses') }}
-          </option>
-          <option
-            v-for="s in POOL_STATES"
-            :key="s"
-            :value="s"
-          >
-            {{ t(`customPlan.state.${s}`) }}
-          </option>
-        </select>
+        />
       </div>
       <p
         v-if="actionError"
@@ -212,63 +197,26 @@ function onRenewed(result: RenewCustomPoolResponse) {
       </p>
     </div>
 
-    <div class="flex-1 overflow-y-auto px-3 py-2 space-y-1.5">
-      <div
-        v-if="loading"
-        class="flex justify-center py-8"
+    <div class="flex-1 overflow-y-auto px-3 lg:px-6 py-3 space-y-1.5">
+      <AdminState
+        :loading="loading"
+        :error="loadError"
+        :empty="items.length === 0"
+        @retry="retry"
       >
-        <svg
-          class="animate-spin text-ink-2"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-dasharray="40 22"
-            stroke-linecap="round"
-          />
-        </svg>
-      </div>
-      <div
-        v-else-if="loadError"
-        class="text-center py-8 space-y-2"
-      >
-        <p class="text-failed-fg text-[14px]">
-          {{ t('admin.common.loadError', { error: loadError }) }}
-        </p>
-        <button
-          type="button"
-          class="px-3 py-1.5 min-h-[44px] lg:min-h-0 rounded-sm text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer"
-          @click="load()"
-        >
-          {{ t('admin.providers.retry') }}
-        </button>
-      </div>
-      <p
-        v-else-if="items.length === 0"
-        class="text-center py-8 text-ink-2 text-[14px]"
-      >
-        {{ t('admin.common.noResults') }}
-      </p>
-      <CustomPoolCard
-        v-for="pool in items"
-        :key="pool.uuid"
-        :pool="pool"
-        :busy="busyUuid === pool.uuid"
-        @edit="editing = pool"
-        @request-payment="requestPayment(pool)"
-        @mark-paid="markingPaid = pool"
-        @renew="renewing = pool"
-        @deactivate="deactivate(pool)"
-        @reactivate="reactivate(pool)"
-      />
+        <CustomPoolCard
+          v-for="pool in items"
+          :key="pool.uuid"
+          :pool="pool"
+          :busy="busyUuid === pool.uuid"
+          @edit="editing = pool"
+          @request-payment="requestPayment(pool)"
+          @mark-paid="markingPaid = pool"
+          @renew="renewing = pool"
+          @deactivate="deactivate(pool)"
+          @reactivate="reactivate(pool)"
+        />
+      </AdminState>
     </div>
 
     <AdminPagination

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   useAdminPayments,
@@ -11,6 +11,10 @@ import { PROVIDER_CODES, type PaymentProviderCode } from '@/composables/useAdmin
 import PaymentCard from '@/components/admin/PaymentCard.vue'
 import RefundPaymentModal from '@/components/admin/RefundPaymentModal.vue'
 import AdminPagination from '@/components/admin/AdminPagination.vue'
+import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
+import AdminSearchInput from '@/components/admin/AdminSearchInput.vue'
+import AdminSelect from '@/components/admin/AdminSelect.vue'
+import AdminState from '@/components/admin/AdminState.vue'
 
 const { t } = useI18n()
 const api = useAdminPayments()
@@ -34,7 +38,32 @@ const kind = ref<PaymentKind | ''>('')
 const KINDS: PaymentKind[] = ['tour_plan', 'custom_pool']
 const refunding = ref<AdminPaymentListItem | null>(null)
 
+const PAYMENT_STATUSES = ['completed', 'pending', 'failed', 'refunded']
+const statusOptions = computed(() => [
+  { value: '', label: t('admin.common.allStatuses') },
+  ...PAYMENT_STATUSES.map((s) => ({ value: s, label: t(`admin.paymentStatus.${s}`) })),
+])
+const providerOptions = computed<{ value: PaymentProviderCode | ''; label: string }[]>(() => [
+  { value: '', label: t('admin.payments.allProviders') },
+  ...PROVIDER_CODES.map((c) => ({ value: c, label: t(`admin.payments.providers.${c}`) })),
+])
+const testOptions = computed<{ value: '' | 'true' | 'false'; label: string }[]>(() => [
+  { value: '', label: t('admin.payments.allModes') },
+  { value: 'false', label: t('admin.payments.onlyLive') },
+  { value: 'true', label: t('admin.payments.onlyTest') },
+])
+const kindOptions = computed<{ value: PaymentKind | ''; label: string }[]>(() => [
+  { value: '', label: t('admin.payments.allKinds') },
+  ...KINDS.map((k) => ({ value: k, label: t(`admin.payments.kind.${k}`) })),
+])
+
+let request = 0
+/** URL de la última carga (página N); `undefined` = primera página con los filtros actuales. */
+let lastUrl: string | undefined
+
 async function load(url?: string) {
+  const id = ++request
+  lastUrl = url
   loading.value = true
   loadError.value = ''
   try {
@@ -48,15 +77,17 @@ async function load(url?: string) {
         kind: kind.value || undefined,
       }
     )
+    if (id !== request) return
     items.value = data.results
     count.value = data.count
     next.value = data.next
     previous.value = data.previous
   } catch (e) {
+    if (id !== request) return
     items.value = []
-    loadError.value = e instanceof Error ? e.message : String(e)
+    loadError.value = t('admin.common.loadError', { error: e instanceof Error ? e.message : String(e) })
   } finally {
-    loading.value = false
+    if (id === request) loading.value = false
   }
 }
 
@@ -66,160 +97,73 @@ watch([search, status, currency, provider, isTest, kind], () => {
   debounce = setTimeout(() => load(), 300)
 })
 
+/** «Reintentar» repite la última petición (misma página), no vuelve a la 1. */
+function retry() {
+  void load(lastUrl)
+}
+
+onBeforeUnmount(() => {
+  clearTimeout(debounce)
+  request++
+})
+
 onMounted(() => load())
 </script>
 
 <template>
   <div class="flex flex-col h-full">
-    <div class="px-4 pt-4 pb-3 border-b border-line flex-shrink-0">
-      <p class="text-base font-bold text-ink tracking-[-0.2px] mb-3">
+    <AdminPageHeader :title="t('admin.tabs.payments')" />
+
+    <div class="px-4 lg:px-6 pt-3 pb-3 border-b border-line flex-shrink-0">
+      <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2">
         {{ t('admin.payments.title') }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <div class="flex-1 min-w-[200px] flex items-center gap-[7px] bg-glass border border-line rounded-sm px-[11px] py-[7px]">
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="text-ink-4 flex-shrink-0"
-          >
-            <circle
-              cx="11"
-              cy="11"
-              r="8"
-            /><line
-              x1="21"
-              y1="21"
-              x2="16.65"
-              y2="16.65"
-            />
-          </svg>
-          <input
-            v-model="search"
-            :placeholder="t('admin.payments.searchPlaceholder')"
-            class="flex-1 bg-transparent border-none outline-none text-ink text-[14px] placeholder:text-ink-4"
-          >
-        </div>
-        <select
+        <AdminSearchInput
+          v-model="search"
+          :placeholder="t('admin.payments.searchPlaceholder')"
+          :label="t('admin.payments.searchPlaceholder')"
+        />
+        <AdminSelect
           v-model="status"
-          :aria-label="t('admin.payments.filterStatus')"
-          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
-        >
-          <option value="">
-            {{ t('admin.common.allStatuses') }}
-          </option>
-          <option value="completed">
-            {{ t('admin.paymentStatus.completed') }}
-          </option>
-          <option value="pending">
-            {{ t('admin.paymentStatus.pending') }}
-          </option>
-          <option value="failed">
-            {{ t('admin.paymentStatus.failed') }}
-          </option>
-          <option value="refunded">
-            {{ t('admin.paymentStatus.refunded') }}
-          </option>
-        </select>
-        <select
+          :options="statusOptions"
+          :label="t('admin.payments.filterStatus')"
+        />
+        <AdminSelect
           v-model="provider"
-          :aria-label="t('admin.payments.filterProvider')"
-          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          :options="providerOptions"
+          :label="t('admin.payments.filterProvider')"
           data-test="filter-provider"
-        >
-          <option value="">
-            {{ t('admin.payments.allProviders') }}
-          </option>
-          <option
-            v-for="code in PROVIDER_CODES"
-            :key="code"
-            :value="code"
-          >
-            {{ t(`admin.payments.providers.${code}`) }}
-          </option>
-        </select>
-        <select
+        />
+        <AdminSelect
           v-model="isTest"
-          :aria-label="t('admin.payments.filterTest')"
-          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          :options="testOptions"
+          :label="t('admin.payments.filterTest')"
           data-test="filter-test"
-        >
-          <option value="">
-            {{ t('admin.payments.allModes') }}
-          </option>
-          <option value="false">
-            {{ t('admin.payments.onlyLive') }}
-          </option>
-          <option value="true">
-            {{ t('admin.payments.onlyTest') }}
-          </option>
-        </select>
-        <select
+        />
+        <AdminSelect
           v-model="kind"
-          :aria-label="t('admin.payments.filterKind')"
-          class="bg-glass border border-line rounded-sm px-3 py-1.5 min-h-[44px] lg:min-h-0 text-[13px] text-ink-2 outline-none cursor-pointer"
+          :options="kindOptions"
+          :label="t('admin.payments.filterKind')"
           data-test="filter-kind"
-        >
-          <option value="">
-            {{ t('admin.payments.allKinds') }}
-          </option>
-          <option
-            v-for="k in KINDS"
-            :key="k"
-            :value="k"
-          >
-            {{ t(`admin.payments.kind.${k}`) }}
-          </option>
-        </select>
+        />
       </div>
     </div>
 
-    <div class="flex-1 overflow-y-auto px-3 py-2 space-y-1.5">
-      <div
-        v-if="loading"
-        class="flex justify-center py-8"
+    <div class="flex-1 overflow-y-auto px-3 lg:px-6 py-3 space-y-1.5">
+      <AdminState
+        :loading="loading"
+        :error="loadError"
+        :empty="items.length === 0"
+        @retry="retry"
       >
-        <svg
-          class="animate-spin text-ink-4"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-dasharray="40 22"
-            stroke-linecap="round"
-          />
-        </svg>
-      </div>
-      <p
-        v-else-if="loadError"
-        class="text-center py-8 text-failed-fg text-[14px]"
-      >
-        {{ t('admin.common.loadError', { error: loadError }) }}
-      </p>
-      <p
-        v-else-if="items.length === 0"
-        class="text-center py-8 text-ink-4 text-[14px]"
-      >
-        {{ t('admin.common.noResults') }}
-      </p>
-      <PaymentCard
-        v-for="p in items"
-        :key="p.uuid"
-        :payment="p"
-        @refund="refunding = p"
-      />
+        <PaymentCard
+          v-for="p in items"
+          :key="p.uuid"
+          :payment="p"
+          @refund="refunding = p"
+        />
+      </AdminState>
     </div>
 
     <AdminPagination

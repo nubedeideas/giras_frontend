@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
+import Pill from '@/components/ui/Pill.vue'
 import type { NotificationUsageEntry } from '@/composables/useAdminNotificationUsage'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 defineProps<{ entry: NotificationUsageEntry }>()
 
 function formatDate(iso: string) {
@@ -11,29 +12,37 @@ function formatDate(iso: string) {
     .setLocale(locale.value)
     .toLocaleString({ day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
+
+/** Etiqueta i18n de una clave (`admin.usage.channels.*`, `admin.plan.*`); desconocida, tal cual. */
+function label(prefix: string, value: string): string {
+  const key = `${prefix}.${value}`
+  return te(key) ? t(key) : value
+}
 </script>
 
 <template>
-  <div class="bg-glass border border-line rounded-xl px-3 py-2.5 flex items-center gap-3">
-    <span
-      class="text-[12px] font-bold px-1.5 py-0.5 rounded-md flex-shrink-0"
-      style="background: var(--acid-dim); color: var(--olive)"
+  <div class="bg-bg-3 border border-line rounded px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <Pill
+      variant="n"
+      class="flex-shrink-0"
+      data-test="usage-channel"
     >
-      {{ entry.channel }}
-    </span>
-    <div class="flex-1 min-w-0">
+      {{ label('admin.usage.channels', entry.channel) }}
+    </Pill>
+    <div class="flex-1 min-w-[180px]">
       <p class="text-[14px] text-ink">
         {{ t('admin.usage.recipients', entry.recipients_count) }}
-        · {{ t('admin.usage.plan', { plan: entry.plan_code }) }}
+        · {{ t('admin.usage.plan', { plan: label('admin.plan', entry.plan_code) }) }}
       </p>
-      <p class="text-[12px] text-ink-4">
-        {{ t('admin.usage.usage') }}: {{ entry.notifications_used_before }} →
-        {{ entry.notifications_used_after }}
-        / {{ entry.notification_limit === 0 ? '∞' : entry.notification_limit }}
+      <p class="text-[12px] text-ink-2">
+        {{ t('admin.usage.usage') }}:
+        <span class="font-time tnum">{{ entry.notifications_used_before }} →
+          {{ entry.notifications_used_after }}
+          / {{ entry.notification_limit === 0 ? '∞' : entry.notification_limit }}</span>
       </p>
     </div>
-    <p class="text-[12px] text-ink-4 flex-shrink-0">
-      <span class="font-time tnum">{{ formatDate(entry.created_at) }}</span>
+    <p class="text-[12px] text-ink-2 flex-shrink-0 font-time tnum">
+      {{ formatDate(entry.created_at) }}
     </p>
   </div>
 </template>

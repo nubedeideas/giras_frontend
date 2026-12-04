@@ -7,6 +7,8 @@ import { customPoolBadge } from '@/utils/statusBadge'
 import { formatPoolDate } from '@/utils/customPool'
 import { formatMoney } from '@/utils/money'
 import { copyText } from '@/utils/clipboard'
+import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import { BTN_DANGER_CLASS, BTN_DANGER_GHOST_CLASS } from '@/components/ui/btnClasses'
 
 /**
  * Un periodo del plan Custom anual de un cliente (anexo de pagos 2026-12-02, §4.2): estado,
@@ -68,13 +70,12 @@ function doDeactivate() {
   emit('deactivate')
 }
 
-const actionClass =
-  'px-2.5 py-1 min-h-[44px] lg:min-h-0 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive'
+const DISABLED = 'disabled:opacity-50 disabled:cursor-not-allowed'
 </script>
 
 <template>
   <div
-    class="bg-glass border border-line rounded-xl px-3 py-2.5 space-y-2"
+    class="bg-bg-3 border border-line rounded px-3 py-2.5 space-y-2"
     data-test="pool-card"
     :data-state="pool.state"
   >
@@ -99,7 +100,7 @@ const actionClass =
       >{{ period }}</span>
       <span data-test="pool-price">
         {{ t('admin.pools.price') }}:
-        <span class="tnum">{{ formatMoney(pool.price, pool.currency, locale) }}</span>
+        <span class="font-time tnum">{{ formatMoney(pool.price, pool.currency, locale) }}</span>
       </span>
     </div>
 
@@ -152,14 +153,15 @@ const actionClass =
         class="text-[13px] text-olive hover:text-olive-strong underline truncate max-w-full"
         data-test="pool-payment-url"
       >{{ pendingUrl }}</a>
-      <button
+      <BtnSecondary
+        small
         type="button"
-        :class="actionClass"
+        :class="DISABLED"
         data-test="pool-copy"
         @click="copyLink"
       >
         {{ copied ? t('admin.pools.actions.copied') : t('admin.pools.actions.copyLink') }}
-      </button>
+      </BtnSecondary>
       <span
         v-if="copyError"
         class="text-[12px] text-failed-fg"
@@ -170,66 +172,72 @@ const actionClass =
       v-if="!confirmDeactivate"
       class="flex flex-wrap gap-1.5"
     >
-      <button
+      <BtnSecondary
         v-if="isPending && hasPrice"
+        small
         type="button"
-        :class="actionClass"
+        :class="DISABLED"
         :disabled="busy"
         data-test="pool-request-payment"
         @click="emit('requestPayment')"
       >
         {{ t('admin.pools.actions.requestPayment') }}
-      </button>
-      <button
+      </BtnSecondary>
+      <BtnSecondary
         v-if="isPending"
+        small
         type="button"
-        :class="actionClass"
+        :class="DISABLED"
         :disabled="busy"
         data-test="pool-mark-paid"
         @click="emit('markPaid')"
       >
         {{ t('admin.pools.actions.markPaid') }}
-      </button>
-      <button
+      </BtnSecondary>
+      <BtnSecondary
         v-if="pool.renewal_available"
+        small
         type="button"
-        :class="actionClass"
+        :class="DISABLED"
         :disabled="busy"
         data-test="pool-renew"
         @click="emit('renew')"
       >
         {{ t('admin.pools.actions.renew') }}
-      </button>
-      <button
+      </BtnSecondary>
+      <BtnSecondary
         v-if="pool.state !== 'cancelled'"
+        small
         type="button"
-        :class="actionClass"
+        :class="DISABLED"
         :disabled="busy"
         data-test="pool-edit"
         @click="emit('edit')"
       >
         {{ t('admin.common.edit') }}
-      </button>
-      <button
+      </BtnSecondary>
+      <BtnSecondary
         v-if="pool.state !== 'cancelled'"
+        small
         type="button"
-        :class="actionClass"
+        :class="[DISABLED, BTN_DANGER_GHOST_CLASS]"
         :disabled="busy"
         data-test="pool-deactivate"
         @click="confirmDeactivate = true"
       >
         {{ t('admin.pools.actions.deactivate') }}
-      </button>
-      <button
+      </BtnSecondary>
+      <BtnSecondary
         v-if="pool.state === 'cancelled'"
+        small
         type="button"
-        :class="actionClass"
+        :class="DISABLED"
         :disabled="busy"
         data-test="pool-reactivate"
         @click="emit('reactivate')"
       >
         {{ t('admin.pools.actions.reactivate') }}
-      </button>
+      </BtnSecondary>
     </div>
     <div
       v-else
@@ -241,19 +249,20 @@ const actionClass =
       <div class="flex gap-1.5">
         <button
           type="button"
-          class="px-2.5 py-1 min-h-[44px] lg:min-h-0 rounded-lg text-[13px] font-semibold cursor-pointer border-none bg-failed-bg text-failed-fg"
+          :class="BTN_DANGER_CLASS"
           data-test="pool-deactivate-confirm"
           @click="doDeactivate"
         >
           {{ t('admin.pools.actions.deactivate') }}
         </button>
-        <button
+        <BtnSecondary
+          small
           type="button"
-          :class="actionClass"
+          :class="DISABLED"
           @click="confirmDeactivate = false"
         >
           {{ t('admin.common.cancel') }}
-        </button>
+        </BtnSecondary>
       </div>
     </div>
   </div>

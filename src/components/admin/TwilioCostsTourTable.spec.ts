@@ -56,16 +56,16 @@ describe('TwilioCostsTourTable', () => {
     expect(order(w)).toEqual(['C', 'A', 'B'])
   })
 
-  it('negative margin uses orange', () => {
+  it('negative margin uses the failed tone', () => {
     const w = mountTable([costsTourRow({ margin_total: '-2.50000', margin_pct: -12.5 })])
     const margin = w.get('[data-testid="margin"]')
-    expect(margin.classes()).toContain('text-brand-orange')
+    expect(margin.classes()).toContain('text-failed-fg')
     expect(norm(margin.text())).toBe('-2,50 US$')
-    expect(w.get('[data-testid="margin-pct"]').classes()).toContain('text-brand-orange')
+    expect(w.get('[data-testid="margin-pct"]').classes()).toContain('text-failed-fg')
     expect(norm(w.get('[data-testid="margin-pct"]').text())).toBe('-12,5 %')
 
     const positive = mountTable([costsTourRow()])
-    expect(positive.get('[data-testid="margin"]').classes()).not.toContain('text-brand-orange')
+    expect(positive.get('[data-testid="margin"]').classes()).not.toContain('text-failed-fg')
   })
 
   it('null margin shows dash with title', () => {

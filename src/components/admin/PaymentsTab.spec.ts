@@ -64,6 +64,99 @@ describe('PaymentsTab', () => {
   })
 })
 
+const pageOf = (items: AdminPaymentListItem[], extra: Record<string, unknown> = {}) =>
+  jsonResponse({ count: items.length, next: null, previous: null, results: items, ...extra })
+
+describe('PaymentsTab: guardia de respuesta obsoleta y reintento', () => {
+  it('una respuesta tardía de una búsqueda anterior no pisa a la nueva', async () => {
+    vi.useFakeTimers()
+    const pending: Record<string, (r: Response) => void> = {}
+    const fn = vi.fn<typeof fetch>(
+      (input) =>
+        new Promise<Response>((resolve) => {
+          const search = new URL(String(input)).searchParams.get('search') ?? ''
+          pending[search] = resolve
+        })
+    )
+    vi.stubGlobal('fetch', fn)
+    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    pending['']?.(pageOf([]))
+    await flushPromises()
+
+    await w.get('input').setValue('vieja')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    await w.get('input').setValue('nueva')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+
+    pending['nueva'](pageOf([payment({ uuid: 'NEW', user_email: 'nueva@x.es' })]))
+    await flushPromises()
+    pending['vieja'](pageOf([payment({ uuid: 'OLD', user_email: 'vieja@x.es' })]))
+    await flushPromises()
+
+    expect(w.text()).toContain('nueva@x.es')
+    expect(w.text()).not.toContain('vieja@x.es')
+  })
+
+  it('«Reintentar» repite la página en la que falló, no vuelve a la 1', async () => {
+    const page2 = 'http://api.test/api/admin/payments/?page=2&page_size=20'
+    const fn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        pageOf(Array.from({ length: 20 }, (_, i) => payment({ uuid: `P${i}` })), {
+          count: 25,
+          next: page2,
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ success: false, error: { message: 'x', status_code: 500 } }, 500)
+      )
+      .mockResolvedValueOnce(pageOf([payment({ uuid: 'P21' })], { count: 25 }))
+    vi.stubGlobal('fetch', fn)
+    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    await flushPromises()
+
+    const next = w.findAll('button').find((b) => b.text() === 'Siguiente')!
+    await next.trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="admin-state-error"]').exists()).toBe(true)
+
+    await w.get('[data-testid="admin-state-retry"]').trigger('click')
+    await flushPromises()
+    expect(String(fn.mock.calls[1][0])).toBe(page2)
+    expect(String(fn.mock.calls[2][0])).toBe(page2)
+    expect(w.find('[data-testid="admin-state-error"]').exists()).toBe(false)
+  })
+})
+
+describe('PaymentCard: error al cargar el detalle', () => {
+  it('pinta el error con «Reintentar» y vuelve a pedirlo', async () => {
+    const p = payment()
+    const fn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ success: false, error: { message: 'Caído', status_code: 500 } }, 500)
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ ...p, notes: '', subscription_plan: 'Starter', user_full_name: 'Ana TM' })
+      )
+    vi.stubGlobal('fetch', fn)
+    const w = mount(PaymentCard, { props: { payment: p }, global: { plugins: [i18n] } })
+    await w.get('button').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="admin-state-error"]').text()).toContain(
+      'No se han podido cargar los datos'
+    )
+
+    await w.get('[data-testid="admin-state-retry"]').trigger('click')
+    await flushPromises()
+    expect(fn).toHaveBeenCalledTimes(2)
+    expect(w.find('[data-testid="admin-state-error"]').exists()).toBe(false)
+    expect(w.text()).toContain('Ana TM')
+  })
+})
+
 describe('PaymentsTab: ?search= desde el aviso de pago (F7)', () => {
   async function mountAt(path: string) {
     const router = createRouter({

@@ -3,8 +3,18 @@ import { useI18n } from 'vue-i18n'
 import { ref } from 'vue'
 import { useAdminPlans, type Plan } from '@/composables/useAdminPlans'
 import { formatMoney } from '@/utils/money'
+import Pill from '@/components/ui/Pill.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import { BTN_DANGER_CLASS, BTN_DANGER_GHOST_CLASS } from '@/components/ui/btnClasses'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
+
+/** Nombre del código de plan (`admin.plan.*`); uno desconocido se muestra tal cual. */
+function planLabel(code: string): string {
+  const key = `admin.plan.${code}`
+  return te(key) ? t(key) : code
+}
 const props = defineProps<{ plan: Plan }>()
 const emit = defineEmits<{ edit: []; deleted: [] }>()
 
@@ -29,25 +39,36 @@ async function doDelete() {
 </script>
 
 <template>
-  <div class="bg-glass border border-line rounded-xl px-3 py-2.5">
-    <div class="flex items-center gap-3">
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center gap-2">
+  <div
+    class="bg-bg-3 border border-line rounded px-3 py-2.5"
+    data-test="plan-card"
+  >
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="flex-1 min-w-[200px]">
+        <div class="flex flex-wrap items-center gap-2">
           <p class="text-[14px] font-semibold text-ink truncate">
             {{ plan.name }}
           </p>
-          <span class="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-glass-2 text-ink-2 uppercase tracking-[0.4px]">{{ plan.code }}</span>
-          <span
+          <Pill
+            variant="n"
+            data-test="plan-card-code"
+          >
+            {{ planLabel(plan.code) }}
+          </Pill>
+          <StatusBadge
             v-if="plan.is_default"
-            class="text-[12px] font-bold px-1.5 py-0.5 rounded-full bg-acid-dim text-acid-muted"
-          >{{ t('admin.common.default') }}</span>
-          <span
+            status="sent"
+            :label="t('admin.common.default')"
+            size="sm"
+          />
+          <StatusBadge
             v-if="!plan.is_active"
-            class="text-[12px] font-bold px-1.5 py-0.5 rounded-full"
-            style="background: var(--failed-bg); color: var(--failed-fg)"
-          >{{ t('admin.common.inactive') }}</span>
+            status="off"
+            :label="t('admin.common.inactive')"
+            size="sm"
+          />
         </div>
-        <p class="text-[12px] text-ink-4 mt-0.5">
+        <p class="text-[12px] text-ink-2 mt-0.5">
           {{
             plan.is_unlimited_notifications
               ? t('admin.plans.unlimitedNotifications')
@@ -61,7 +82,7 @@ async function doDelete() {
           }}
           ·
           <span
-            class="tnum"
+            class="font-time tnum"
             data-test="plan-card-price"
           >{{ formatMoney(plan.price, plan.currency, locale) }}{{
             t(`plan.billingPeriod.${plan.billing_period === 'year' ? 'year' : 'tour'}`)
@@ -75,49 +96,57 @@ async function doDelete() {
           {{ t('admin.plans.custom.cardHint') }}
         </p>
       </div>
-      <button
-        class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer transition-colors flex-shrink-0"
-        @click="emit('edit')"
-      >
-        {{ t('admin.common.edit') }}
-      </button>
-      <button
-        v-if="!showDeleteConfirm"
-        class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-4 hover:text-failed-fg hover:border-[#FCA5A5] cursor-pointer transition-colors flex-shrink-0"
-        @click="showDeleteConfirm = true"
-      >
-        {{ t('admin.common.delete') }}
-      </button>
+      <div class="flex gap-1.5 flex-shrink-0">
+        <BtnSecondary
+          small
+          type="button"
+          @click="emit('edit')"
+        >
+          {{ t('admin.common.edit') }}
+        </BtnSecondary>
+        <BtnSecondary
+          v-if="!showDeleteConfirm"
+          small
+          type="button"
+          :class="BTN_DANGER_GHOST_CLASS"
+          @click="showDeleteConfirm = true; error = ''"
+        >
+          {{ t('admin.common.delete') }}
+        </BtnSecondary>
+      </div>
     </div>
+
+    <p
+      v-if="error"
+      class="mt-2 text-[13px] text-failed-fg"
+      role="alert"
+    >
+      {{ error }}
+    </p>
 
     <div
       v-if="showDeleteConfirm"
       class="mt-2 pt-2 border-t border-line space-y-1.5"
     >
-      <p class="text-[13px] text-ink-3">
+      <p class="text-[13px] text-ink-2">
         {{ t('admin.plans.deleteWarning') }}
       </p>
-      <p
-        v-if="error"
-        class="text-[13px] text-failed-fg"
-      >
-        {{ error }}
-      </p>
-      <div class="flex gap-1">
+      <div class="flex gap-1.5">
         <button
-          class="px-2.5 py-1 rounded-lg text-[13px] font-semibold cursor-pointer border-none disabled:opacity-50"
-          style="background: var(--failed-bg); color: var(--failed-fg)"
+          type="button"
+          :class="BTN_DANGER_CLASS"
           :disabled="deleting"
           @click="doDelete"
         >
           {{ deleting ? '…' : t('admin.plans.deleteAnyway') }}
         </button>
-        <button
-          class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer"
+        <BtnSecondary
+          small
+          type="button"
           @click="showDeleteConfirm = false"
         >
           {{ t('admin.common.cancel') }}
-        </button>
+        </BtnSecondary>
       </div>
     </div>
   </div>

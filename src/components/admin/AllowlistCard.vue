@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import { BTN_DANGER_CLASS, BTN_DANGER_GHOST_CLASS } from '@/components/ui/btnClasses'
 import type { BadgeStatus } from '@/utils/statusBadge'
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
@@ -15,13 +17,13 @@ const expanded = ref(false)
 const loading = ref(false)
 const error = ref('')
 const showRevokeConfirm = ref(false)
+const detailsId = `allowlist-${props.item.uuid}`
 
 const STATUS_BADGE: Record<AllowlistStatus, BadgeStatus> = {
   pending: 'pending',
   approved: 'sent',
   revoked: 'failed',
 }
-
 
 function formatDate(iso: string | null) {
   if (!iso) return '—'
@@ -59,22 +61,21 @@ async function approve() {
 </script>
 
 <template>
-  <div class="bg-glass border border-line rounded-xl overflow-hidden">
+  <div class="bg-bg-3 border border-line rounded overflow-hidden">
     <button
-      class="w-full flex items-center gap-3 px-3 py-2.5 text-left border-none bg-transparent cursor-pointer hover:bg-glass-hover transition-colors"
+      type="button"
+      class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left border-none bg-transparent cursor-pointer hover:bg-glass-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-olive"
+      :aria-expanded="expanded"
+      :aria-controls="detailsId"
       @click="expanded = !expanded"
     >
       <div class="flex-1 min-w-0">
         <p class="text-[14px] font-medium text-ink truncate">
           {{ item.email }}
         </p>
-        <p class="text-[12px] text-ink-4">
-          {{
-            t('admin.allowlist.invitedBy', {
-              email: item.invited_by_email ?? '—',
-              date: formatDate(item.created_at),
-            })
-          }}
+        <p class="text-[12px] text-ink-2">
+          {{ t('admin.allowlist.invitedByPrefix', { email: item.invited_by_email ?? '—' }) }}
+          · <span class="font-time tnum">{{ formatDate(item.created_at) }}</span>
         </p>
       </div>
       <StatusBadge
@@ -84,16 +85,17 @@ async function approve() {
         size="sm"
       />
       <svg
-        class="flex-shrink-0 text-ink-4 transition-transform"
-        :class="expanded ? 'rotate-180' : ''"
-        width="10"
-        height="10"
+        class="flex-shrink-0 text-ink-2 transition-transform"
+        :class="expanded ? 'rotate-180' : 'rotate-0'"
+        width="12"
+        height="12"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
+        aria-hidden="true"
       >
         <polyline points="6 9 12 15 18 9" />
       </svg>
@@ -101,63 +103,71 @@ async function approve() {
 
     <div
       v-if="expanded"
+      :id="detailsId"
       class="border-t border-line px-3 py-2.5 space-y-2"
     >
       <p
         v-if="item.notes"
-        class="text-[13px] text-ink-3"
+        class="text-[13px] text-ink-2"
       >
         {{ item.notes }}
       </p>
       <p
         v-if="item.approved_at"
-        class="text-[12px] text-ink-4"
+        class="text-[12px] text-ink-2"
       >
-        {{ t('admin.allowlist.approvedOn', { date: formatDate(item.approved_at) }) }}
+        {{ t('admin.allowlist.approvedOnPrefix') }}
+        <span class="font-time tnum">{{ formatDate(item.approved_at) }}</span>
       </p>
       <p
         v-if="error"
         class="text-[13px] text-failed-fg"
+        role="alert"
       >
         {{ error }}
       </p>
 
       <div class="flex flex-wrap gap-1.5">
-        <button
+        <BtnSecondary
           v-if="item.status !== 'approved'"
-          class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer transition-colors disabled:opacity-50"
+          small
+          type="button"
+          class="disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="loading"
           @click="approve"
         >
           {{ t('admin.allowlist.approve') }}
-        </button>
+        </BtnSecondary>
 
         <template v-if="item.status === 'approved'">
-          <button
+          <BtnSecondary
             v-if="!showRevokeConfirm"
-            class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-4 hover:text-failed-fg hover:border-[#FCA5A5] cursor-pointer transition-colors"
+            small
+            type="button"
+            :class="BTN_DANGER_GHOST_CLASS"
             @click="showRevokeConfirm = true"
           >
             {{ t('admin.allowlist.revoke') }}
-          </button>
+          </BtnSecondary>
           <div
             v-else
-            class="flex gap-1"
+            class="flex gap-1.5"
           >
             <button
-              class="px-2.5 py-1 rounded-lg text-[13px] font-semibold cursor-pointer border-none disabled:opacity-50"
-              style="background: var(--failed-bg); color: var(--failed-fg)"
+              type="button"
+              :class="BTN_DANGER_CLASS"
               :disabled="loading"
               @click="revoke"
             >
               {{ loading ? '…' : t('admin.common.confirm') }}
             </button>
-            <button
-              class="px-2.5 py-1 rounded-lg text-[13px] font-medium bg-glass border border-line text-ink-2 hover:bg-glass-hover cursor-pointer"
+            <BtnSecondary
+              small
+              type="button"
               @click="showRevokeConfirm = false"
             >
               {{ t('admin.common.cancel') }}
-            </button>
+            </BtnSecondary>
           </div>
         </template>
       </div>

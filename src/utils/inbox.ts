@@ -403,7 +403,7 @@ export function inboxTargetLocation(item: InboxItem): RouteLocationRaw | null {
     case 'reports':
       return { path: '/reports' }
     case 'admin_costs':
-      return { path: '/admin', query: { tab: 'costs' } }
+      return { path: '/admin', query: { tab: 'costs', section: 'discrepancies' } }
     case 'notice': {
       const notice = target.notice_uuid ?? item.params?.notice_uuid
       return notice

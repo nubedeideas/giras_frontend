@@ -42,7 +42,7 @@ describe('TwilioDiscrepanciesPanel', () => {
     await flushPromises()
     expect(listUrls(fn)[0].searchParams.get('status')).toBe('open')
     expect(listUrls(fn)[0].searchParams.getAll('kind')).toEqual([])
-    expect(w.get('[data-testid="discrepancies-empty"]').text()).toBe(
+    expect(w.get('[data-testid="admin-state-empty"]').text()).toBe(
       'No hay discrepancias con estos filtros'
     )
 
