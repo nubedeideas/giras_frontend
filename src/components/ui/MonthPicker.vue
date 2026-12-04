@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
 
@@ -13,7 +13,25 @@ const props = defineProps<{ max?: string }>()
 const { t, locale } = useI18n()
 
 const FORMAT = 'yyyy-MM'
-const maxMonth = computed(() => props.max ?? DateTime.utc().toFormat(FORMAT))
+/**
+ * Mes UTC en curso, reactivo: un `computed` sobre `DateTime.utc()` se quedaría congelado y, con la
+ * pestaña abierta al cambiar de mes, «›» seguiría deshabilitado. Se refresca cada minuto y al
+ * pasar el puntero o el foco por el selector.
+ */
+const nowMonth = ref(DateTime.utc().toFormat(FORMAT))
+function refreshNow() {
+  nowMonth.value = DateTime.utc().toFormat(FORMAT)
+}
+const REFRESH_MS = 60_000
+let timer: ReturnType<typeof setInterval> | null = null
+onMounted(() => {
+  timer = setInterval(refreshNow, REFRESH_MS)
+})
+onBeforeUnmount(() => {
+  if (timer) clearInterval(timer)
+})
+
+const maxMonth = computed(() => props.max ?? nowMonth.value)
 
 /** Mes actual del modelo; uno no válido se trata como `max`. */
 const current = computed(() => {
@@ -26,10 +44,12 @@ const canGoNext = computed(() => current.value.toFormat(FORMAT) < maxMonth.value
 const label = computed(() => current.value.setLocale(locale.value).toFormat('LLLL yyyy'))
 
 function prev() {
+  refreshNow()
   model.value = current.value.minus({ months: 1 }).toFormat(FORMAT)
 }
 
 function next() {
+  refreshNow()
   if (!canGoNext.value) return
   model.value = current.value.plus({ months: 1 }).toFormat(FORMAT)
 }
@@ -44,6 +64,8 @@ const BTN =
     role="group"
     :aria-label="t('common.monthPicker.label')"
     data-testid="month-picker"
+    @pointerenter="refreshNow"
+    @focusin="refreshNow"
   >
     <button
       type="button"

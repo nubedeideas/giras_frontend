@@ -11,10 +11,17 @@ import { PROVIDER_CODES, type PaymentProviderCode } from '@/composables/useAdmin
 import PaymentCard from '@/components/admin/PaymentCard.vue'
 import RefundPaymentModal from '@/components/admin/RefundPaymentModal.vue'
 import AdminPagination from '@/components/admin/AdminPagination.vue'
-import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
 import AdminSearchInput from '@/components/admin/AdminSearchInput.vue'
 import AdminSelect from '@/components/admin/AdminSelect.vue'
 import AdminState from '@/components/admin/AdminState.vue'
+
+/**
+ * Lista de pagos de Facturación (spec 2026-12-04 panel admin v2, §4.5): histórico completo con sus
+ * filtros, `?search=` y reembolso. No depende del mes de `BillingTab`: va en su scroll, sin
+ * cabecera propia.
+ */
+/** `refunded`: un reembolso cambia el resumen del mes; `BillingTab` lo recarga. */
+const emit = defineEmits<{ refunded: [] }>()
 
 const { t } = useI18n()
 const api = useAdminPayments()
@@ -107,17 +114,24 @@ onBeforeUnmount(() => {
   request++
 })
 
+function onRefunded() {
+  void load()
+  emit('refunded')
+}
+
 onMounted(() => load())
 </script>
 
 <template>
-  <div class="flex flex-col h-full">
-    <AdminPageHeader :title="t('admin.tabs.payments')" />
-
-    <div class="px-4 lg:px-6 pt-3 pb-3 border-b border-line flex-shrink-0">
-      <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2">
+  <section
+    class="flex flex-col"
+    data-testid="payments-list"
+    :aria-label="t('admin.payments.title')"
+  >
+    <div class="px-4 lg:px-6 pt-3 pb-3 border-y border-line bg-bg-3">
+      <h2 class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2">
         {{ t('admin.payments.title') }}
-      </p>
+      </h2>
       <div class="flex flex-wrap gap-2">
         <AdminSearchInput
           v-model="search"
@@ -150,7 +164,7 @@ onMounted(() => load())
       </div>
     </div>
 
-    <div class="flex-1 overflow-y-auto px-3 lg:px-6 py-3 space-y-1.5">
+    <div class="px-3 lg:px-6 py-3 space-y-1.5">
       <AdminState
         :loading="loading"
         :error="loadError"
@@ -178,7 +192,7 @@ onMounted(() => load())
       :show="!!refunding"
       :payment="refunding"
       @close="refunding = null"
-      @refunded="load()"
+      @refunded="onRefunded"
     />
-  </div>
+  </section>
 </template>

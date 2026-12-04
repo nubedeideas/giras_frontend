@@ -7,7 +7,7 @@ import AdminMobileBar from '@/components/admin/AdminMobileBar.vue'
 import ToursTab from '@/components/admin/tours/ToursTab.vue'
 import PlansTab from '@/components/admin/PlansTab.vue'
 import CustomPoolsTab from '@/components/admin/CustomPoolsTab.vue'
-import PaymentsTab from '@/components/admin/PaymentsTab.vue'
+import BillingTab from '@/components/admin/billing/BillingTab.vue'
 import PaymentProvidersTab from '@/components/admin/PaymentProvidersTab.vue'
 import UsageLogTab from '@/components/admin/UsageLogTab.vue'
 import AllowlistTab from '@/components/admin/AllowlistTab.vue'
@@ -80,7 +80,7 @@ async function signOut() {
         data-testid="admin-content"
       >
         <ToursTab v-if="activeTab === 'tours'" />
-        <PaymentsTab v-else-if="activeTab === 'payments'" />
+        <BillingTab v-else-if="activeTab === 'payments'" />
         <TwilioCostsTab
           v-else-if="activeTab === 'costs'"
           :tour="costsTour"

@@ -36,4 +36,15 @@ describe('AdminStatCard', () => {
     const w = mount(AdminStatCard, { props: { label: 'Mensajes', value: 12 } })
     expect(w.find('[data-testid="stat-sub"]').exists()).toBe(false)
   })
+
+  it('slot value sustituye a la cifra y el esqueleto sigue mandando al cargar', async () => {
+    const w = mount(AdminStatCard, {
+      props: { label: 'Resultado', value: '' },
+      slots: { value: '<span data-test="two-lines">Ingresos · Gastos</span>' },
+    })
+    expect(w.get('[data-testid="stat-value"]').text()).toBe('Ingresos · Gastos')
+    await w.setProps({ loading: true })
+    expect(w.find('[data-test="two-lines"]').exists()).toBe(false)
+    expect(w.find('[data-testid="stat-loading"]').exists()).toBe(true)
+  })
 })

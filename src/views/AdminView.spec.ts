@@ -20,7 +20,7 @@ const CostsStub = defineComponent({
 
 const TAB_STUBS = {
   ToursTab: { template: '<div data-test="tab-tours" />' },
-  PaymentsTab: { template: '<div data-test="tab-payments" />' },
+  BillingTab: { template: '<div data-test="tab-payments" />' },
   PaymentProvidersTab: { template: '<div data-test="tab-providers" />' },
   PlansTab: { template: '<div data-test="tab-plans" />' },
   CustomPoolsTab: { template: '<div data-test="tab-pools" />' },
@@ -80,6 +80,12 @@ describe('AdminView', () => {
     const { w, router } = await mountAt('/admin?tab=subscriptions&x=1')
     expect(router.currentRoute.value.query).toEqual({ tab: 'tours', x: '1' })
     expect(w.find('[data-test="tab-tours"]').exists()).toBe(true)
+  })
+
+  it('?tab=billing redirige a payments y abre Facturación', async () => {
+    const { w, router } = await mountAt('/admin?tab=billing&search=a')
+    expect(router.currentRoute.value.query).toEqual({ tab: 'payments', search: 'a' })
+    expect(w.find('[data-test="tab-payments"]').exists()).toBe(true)
   })
 
   it('pestaña desconocida → tours, sin tocar la URL', async () => {
