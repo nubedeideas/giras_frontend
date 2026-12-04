@@ -2173,6 +2173,7 @@ export default {
       quotaUnlimited: '{used} WhatsApp · sin límite',
       scheduled: '{n} WhatsApp programado | {n} WhatsApp programados',
       exceeds: 'Supera el cupo',
+      blocked: 'Suscripción inactiva',
       pausedByAdmin: 'Pausada por admin',
       noPlan: 'Sin plan',
       noSubscription: 'Esta gira no tiene suscripción',
@@ -2218,6 +2219,8 @@ export default {
         used: 'Usados',
         limit: 'Límite',
         remaining: 'Restantes',
+        blocked:
+          'La suscripción de esta gira no está activa: no puede enviar WhatsApp hasta que la actives.',
       },
       estimate: {
         scheduled: 'Programados',

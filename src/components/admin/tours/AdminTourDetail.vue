@@ -203,8 +203,15 @@ function openResume() {
                   :label="t(`admin.tours.state.${tour.admin_state}`)"
                   size="sm"
                 />
+                <!-- Suscripción inactiva ya implica no poder enviar: sustituye a «Supera el cupo». -->
                 <StatusBadge
-                  v-if="tour.exceeds_quota"
+                  v-if="tour.quota.blocked"
+                  status="failed"
+                  :label="t('admin.tours.blocked')"
+                  size="sm"
+                />
+                <StatusBadge
+                  v-else-if="tour.exceeds_quota"
                   status="pending"
                   :label="t('admin.tours.exceeds')"
                   size="sm"
@@ -340,6 +347,20 @@ function openResume() {
             :title="t('admin.tours.detail.quota')"
             data-testid="admin-tour-quota-block"
           >
+            <div
+              v-if="tour.quota.blocked"
+              class="flex flex-wrap items-center gap-2 mb-3"
+              data-testid="admin-tour-quota-blocked"
+            >
+              <StatusBadge
+                status="failed"
+                :label="t('admin.tours.blocked')"
+                size="sm"
+              />
+              <p class="text-[13px] text-ink-2">
+                {{ t('admin.tours.quotaBlock.blocked') }}
+              </p>
+            </div>
             <dl class="grid grid-cols-3 gap-2 mb-3">
               <div>
                 <dt class="text-[12px] text-ink-2">

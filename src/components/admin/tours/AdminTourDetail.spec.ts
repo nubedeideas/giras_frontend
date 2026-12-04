@@ -222,7 +222,7 @@ describe('AdminTourDetail', () => {
         jsonResponse(
           adminTourDetail({
             plan: { code: 'custom', name: 'Custom' },
-            quota: { used: 0, limit: 0, remaining: 0 },
+            quota: { used: 0, limit: 0, remaining: 0, blocked: false },
             exceeds_quota: true,
           })
         ),
@@ -237,6 +237,34 @@ describe('AdminTourDetail', () => {
     expect(values).toEqual(['0', '0', '0'])
     expect(w.get('[data-testid="admin-tour-quota-block"]').text()).not.toContain('∞')
     expect(w.text()).toContain('Supera el cupo')
+  })
+
+  it('suscripción inactiva (blocked): aviso en el bloque de cupo, sin ∞ y sin «Supera el cupo»', async () => {
+    stub({
+      '/admin/tours/T1/': () =>
+        jsonResponse(
+          adminTourDetail({
+            quota: { used: 0, limit: 0, remaining: 0, blocked: true },
+            exceeds_quota: true,
+          })
+        ),
+    })
+    const w = mountDetail()
+    await flushPromises()
+    const block = w.get('[data-testid="admin-tour-quota-block"]')
+    const notice = block.get('[data-testid="admin-tour-quota-blocked"]')
+    expect(notice.text()).toContain('Suscripción inactiva')
+    expect(notice.text()).toContain('no puede enviar WhatsApp hasta que la actives')
+    expect(notice.find('[data-status="failed"]').exists()).toBe(true)
+    expect(block.text()).not.toContain('∞')
+    expect(w.text()).not.toContain('Supera el cupo')
+  })
+
+  it('sin bloqueo no hay aviso de suscripción inactiva', async () => {
+    stub({ '/admin/tours/T1/': () => jsonResponse(adminTourDetail()) })
+    const w = mountDetail()
+    await flushPromises()
+    expect(w.find('[data-testid="admin-tour-quota-blocked"]').exists()).toBe(false)
   })
 
   it('el modal es un diálogo etiquetado y enfoca el motivo al abrir', async () => {

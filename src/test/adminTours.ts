@@ -21,7 +21,7 @@ export function adminTourItem(over: Partial<AdminTourListItem> = {}): AdminTourL
     notifications: { enabled: true, paused_at: null, paused_by_admin: false, pause_reason: null },
     plan: { code: 'premium', name: 'Premium' },
     subscription: { uuid: 'S1', status: 'active' },
-    quota: { used: 120, limit: 1000, remaining: 880 },
+    quota: { used: 120, limit: 1000, remaining: 880, blocked: false },
     whatsapp_scheduled: 100,
     exceeds_quota: false,
     ...over,

@@ -102,7 +102,14 @@ const stateLabel = computed(() => t(`admin.tours.state.${props.tour.admin_state}
           data-testid="admin-tour-scheduled"
         >{{ scheduledLabel }}</span>
         <StatusBadge
-          v-if="tour.exceeds_quota"
+          v-if="tour.quota.blocked"
+          status="failed"
+          :label="t('admin.tours.blocked')"
+          size="sm"
+          data-testid="admin-tour-blocked"
+        />
+        <StatusBadge
+          v-else-if="tour.exceeds_quota"
           status="pending"
           :label="t('admin.tours.exceeds')"
           size="sm"

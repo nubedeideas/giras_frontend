@@ -88,7 +88,11 @@ describe('ToursTab', () => {
           },
           admin_state: 'paused',
         }),
-        adminTourItem({ uuid: 'T3', owner: BEA, quota: { used: 3, limit: 0, remaining: null } }),
+        adminTourItem({
+          uuid: 'T3',
+          owner: BEA,
+          quota: { used: 3, limit: 0, remaining: null, blocked: false },
+        }),
       ])
     )
     const w = mountTab()
@@ -242,7 +246,7 @@ describe('ToursTab', () => {
       page([
         adminTourItem({
           plan: { code: 'custom', name: 'Custom' },
-          quota: { used: 0, limit: 0, remaining: 0 },
+          quota: { used: 0, limit: 0, remaining: 0, blocked: false },
           exceeds_quota: true,
         }),
       ])
@@ -252,6 +256,26 @@ describe('ToursTab', () => {
     const row = w.get('[data-testid="admin-tour-row"]')
     expect(row.get('[data-testid="admin-tour-quota"]').text()).toBe('0 de 0 WhatsApp')
     expect(row.get('[data-testid="admin-tour-exceeds"]').text()).toBe('Supera el cupo')
+  })
+
+  it('suscripción inactiva (blocked): badge «Suscripción inactiva» en lugar de «Supera el cupo»', async () => {
+    stub(() =>
+      page([
+        adminTourItem({
+          subscription: { uuid: 'S1', status: 'pending' },
+          quota: { used: 0, limit: 500, remaining: 0, blocked: true },
+          exceeds_quota: true,
+        }),
+      ])
+    )
+    const w = mountTab()
+    await flushPromises()
+    const row = w.get('[data-testid="admin-tour-row"]')
+    const badge = row.get('[data-testid="admin-tour-blocked"]')
+    expect(badge.text()).toBe('Suscripción inactiva')
+    expect(badge.attributes('data-status')).toBe('failed')
+    expect(row.find('[data-testid="admin-tour-exceeds"]').exists()).toBe(false)
+    expect(row.get('[data-testid="admin-tour-quota"]').text()).toBe('0 de 500 WhatsApp')
   })
 
   it('si falla la recarga tras un cambio, conserva la lista sin pintar error', async () => {

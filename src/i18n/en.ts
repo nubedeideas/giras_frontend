@@ -2159,6 +2159,7 @@ export default {
       quotaUnlimited: '{used} WhatsApp · unlimited',
       scheduled: '{n} scheduled WhatsApp | {n} scheduled WhatsApp',
       exceeds: 'Over quota',
+      blocked: 'Inactive subscription',
       pausedByAdmin: 'Paused by admin',
       noPlan: 'No plan',
       noSubscription: 'This tour has no subscription',
@@ -2204,6 +2205,8 @@ export default {
         used: 'Used',
         limit: 'Limit',
         remaining: 'Remaining',
+        blocked:
+          "This tour's subscription is not active: it cannot send WhatsApp until you activate it.",
       },
       estimate: {
         scheduled: 'Scheduled',

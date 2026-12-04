@@ -33,8 +33,13 @@ export interface AdminTourQuota {
    * `{limit: 0, remaining: 0}` (agotado). Lo que decide es `remaining`.
    */
   limit: number
-  /** `null` = ilimitado. */
+  /** `null` = ilimitado (y activo). */
   remaining: number | null
+  /**
+   * La suscripción no está activa (`pending`, `cancelled`…): la gira no puede enviar WhatsApp.
+   * Llega con `remaining: 0`; `exceeds_quota` es `true` en cuanto hay algún WhatsApp programado.
+   */
+  blocked: boolean
 }
 
 /** Fila de `GET /api/admin/tours/` (paginado). */
