@@ -3,6 +3,7 @@ import { ApiError } from '@/utils/apiClient'
 import {
   apiErrorCodes,
   hasApiErrorCode,
+  isPausedByAdminError,
   isPlanLimitError,
   isQuotaRetryPending,
   isQuotaUnavailableError,
@@ -11,6 +12,19 @@ import {
 import { isStaleNotice } from './notices'
 
 describe('notificationErrors', () => {
+  it('detecta el 409 paused_by_admin de resume-notifications', () => {
+    const e = new ApiError(409, {
+      success: false,
+      error: {
+        message: 'Esta gira la ha pausado el administrador',
+        status_code: 409,
+        details: { code: ['paused_by_admin'] },
+      },
+    })
+    expect(isPausedByAdminError(e)).toBe(true)
+    expect(isPausedByAdminError(new ApiError(409, { detail: 'otro' }))).toBe(false)
+  })
+
   it('lee el código de la forma envuelta', () => {
     const e = new ApiError(403, {
       success: false,

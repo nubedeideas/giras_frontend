@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import AdminMobileBar from '@/components/admin/AdminMobileBar.vue'
-import SubscriptionsTab from '@/components/admin/SubscriptionsTab.vue'
+import ToursTab from '@/components/admin/tours/ToursTab.vue'
 import PlansTab from '@/components/admin/PlansTab.vue'
 import CustomPoolsTab from '@/components/admin/CustomPoolsTab.vue'
 import PaymentsTab from '@/components/admin/PaymentsTab.vue'
@@ -79,7 +79,7 @@ async function signOut() {
         class="flex-1 min-h-0 min-w-0 overflow-hidden"
         data-testid="admin-content"
       >
-        <SubscriptionsTab v-if="activeTab === 'tours'" />
+        <ToursTab v-if="activeTab === 'tours'" />
         <PaymentsTab v-else-if="activeTab === 'payments'" />
         <TwilioCostsTab
           v-else-if="activeTab === 'costs'"

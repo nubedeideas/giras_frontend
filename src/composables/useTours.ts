@@ -32,6 +32,11 @@ export interface TourListItem {
   enable_notifications: boolean
   /** ISO desde que los avisos están en pausa, o null si están activos. */
   notifications_paused_at: string | null
+  /**
+   * La pausa la puso el equipo de Giras (Panel Admin): `resume-notifications/` responde 409
+   * `paused_by_admin`. Listado y detalle; sin el motivo ni la fecha.
+   */
+  notifications_paused_by_admin?: boolean
   created_at: string
   updated_at: string
 }

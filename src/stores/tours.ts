@@ -52,6 +52,10 @@ function mapTour(
     raw.notifications_paused_at !== undefined
       ? raw.notifications_paused_at
       : (previous?.notifications_paused_at ?? null)
+  const pausedByAdmin =
+    typeof raw.notifications_paused_by_admin === 'boolean'
+      ? raw.notifications_paused_by_admin
+      : (previous?.notifications_paused_by_admin ?? false)
   return {
     id: syntheticId(data.uuid),
     uuid: data.uuid,
@@ -82,6 +86,7 @@ function mapTour(
     date_order: full.date_order ?? previous?.date_order,
     enable_notifications: enableNotifications,
     notifications_paused_at: enableNotifications ? null : pausedAt,
+    notifications_paused_by_admin: enableNotifications ? false : pausedByAdmin,
     default_calendar_id: full.default_calendar ?? null,
     default_notification_group_id: full.default_notification_group ?? null,
     default_notification_group_name:
@@ -232,6 +237,8 @@ export const useToursStore = defineStore('tours', () => {
     tour.notifications_paused_at = res.enable_notifications
       ? null
       : (res.notifications_paused_at ?? null)
+    // Reanudar solo funciona sin pausa de admin; pausar desde la gira no la cambia.
+    if (res.enable_notifications) tour.notifications_paused_by_admin = false
   }
 
   /** POST pause-notifications/: actualiza la gira en `tours` (y `activeTour`). */

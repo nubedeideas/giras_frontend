@@ -47,6 +47,22 @@ export function tourBadge(status: TourStatus): BadgeStatus {
   return TOUR[status] ?? 'off'
 }
 
+const ADMIN_TOUR: Record<string, BadgeStatus> = {
+  active: 'sent',
+  paused: 'pending',
+  ended: 'scheduled',
+  draft: 'off',
+  cancelled: 'failed',
+}
+
+/**
+ * `admin_state` de Giras activas del Panel Admin (activa, en pausa, terminada, borrador,
+ * cancelada), con los mismos tonos que `tourBadge`. Uno desconocido cae en `off`.
+ */
+export function adminTourBadge(state: string): BadgeStatus {
+  return Object.prototype.hasOwnProperty.call(ADMIN_TOUR, state) ? ADMIN_TOUR[state] : 'off'
+}
+
 /** Confianza de una fila del importador: verde ≥ 0,90, ámbar ≥ 0,70, rojo por debajo. */
 export function importConfidenceBadge(confidence: number): BadgeStatus {
   if (confidence >= 0.9) return 'sent'

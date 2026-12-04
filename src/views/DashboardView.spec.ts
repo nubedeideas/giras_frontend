@@ -146,7 +146,13 @@ function calls(fragment: string): string[] {
   return fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes(fragment))
 }
 
-function setupStores({ admin = true, tour = true, demo = false, paused = false } = {}) {
+function setupStores({
+  admin = true,
+  tour = true,
+  demo = false,
+  paused = false,
+  pausedByAdmin = false,
+} = {}) {
   const auth = useAuthStore()
   auth.user = { email: 'me@x.es', first_name: 'Oscar', full_name: 'Oscar Cortés' } as never
   auth.isDemoMode = demo
@@ -166,6 +172,7 @@ function setupStores({ admin = true, tour = true, demo = false, paused = false }
       timezone: 'Europe/Madrid',
       enable_notifications: !paused,
       notifications_paused_at: paused ? '2026-11-22T08:00:00Z' : null,
+      notifications_paused_by_admin: pausedByAdmin,
     } as never,
   ]
   if (tour) tours.activeTourId = 1
@@ -282,6 +289,22 @@ describe('DashboardView', () => {
     expect(item.exists()).toBe(true)
     expect(item.find('[data-testid="pending-action"]').exists()).toBe(false)
     expect(item.find('[data-testid="pending-cta"]').exists()).toBe(false)
+  })
+
+  it('pausada por el equipo de Giras: la fila lo explica, sin «Reanudar», y el interruptor no se puede tocar', async () => {
+    setupFetch()
+    setupStores({ paused: true, pausedByAdmin: true })
+    const w = await mountView()
+    const item = w.find('[data-testid="pending-item-notifications-paused"]')
+    expect(item.text()).toContain('El equipo de Giras ha pausado los avisos de esta gira')
+    expect(item.find('[data-testid="pending-action"]').exists()).toBe(false)
+    // Una sola vez en la página: la cabecera no repite el aviso.
+    expect(w.text().split('El equipo de Giras ha pausado').length - 1).toBe(1)
+    expect(w.find('[data-testid="notif-pause-admin"]').exists()).toBe(false)
+    expect(
+      w.find('header [data-testid="notif-pause-switch"]').attributes('disabled')
+    ).toBeDefined()
+    expect(calls('resume-notifications')).toHaveLength(0)
   })
 
   it('sin gira enseña el selector y no llama a la API', async () => {

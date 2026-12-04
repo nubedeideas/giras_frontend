@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   crewLinkBadge,
   activityBadge,
+  adminTourBadge,
   flightBadge,
   importActivityBadge,
   importConfidenceBadge,
@@ -164,5 +165,18 @@ describe('flightBadge', () => {
     expect(flightBadge(null)).toBeNull()
     expect(flightBadge(undefined, 10)).toBeNull()
     expect(flightBadge('otro')).toBeNull()
+  })
+})
+
+describe('adminTourBadge', () => {
+  it.each([
+    ['active', 'sent'],
+    ['paused', 'pending'],
+    ['ended', 'scheduled'],
+    ['draft', 'off'],
+    ['cancelled', 'failed'],
+    ['otro', 'off'],
+  ])('%s → %s', (state, badge) => {
+    expect(adminTourBadge(state)).toBe(badge)
   })
 })

@@ -9,15 +9,22 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useToursStore } from '@/stores/tours'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/utils/apiClient'
+import { isPausedByAdminError } from '@/utils/notificationErrors'
 import type { Tour } from '@/types'
 
 /**
  * "Pausar avisos" de una gira (spec F0 §4.2). Admin y no demo: interruptor; pausar pide
  * confirmación, reanudar no. El resto solo ve el badge cuando la gira está en pausa. El estado vive
  * en el store de giras (las acciones lo actualizan), así que el badge de `TourMenuPanel` y "Por
- * resolver" cambian a la vez.
+ * resolver" cambian a la vez. Si la pausa la puso el equipo de Giras (Panel Admin), el interruptor
+ * queda deshabilitado con su aviso: el backend responde 409 `paused_by_admin` al reanudar. Ese
+ * aviso no se pinta en `compact` ni con `hideAdminNotice` (cabecera de `/home`, donde ya lo dice
+ * "Por resolver"); el `title` del interruptor lo sigue llevando.
  */
-const props = withDefaults(defineProps<{ tour: Tour; compact?: boolean }>(), { compact: false })
+const props = withDefaults(
+  defineProps<{ tour: Tour; compact?: boolean; hideAdminNotice?: boolean }>(),
+  { compact: false, hideAdminNotice: false }
+)
 
 const { t, locale } = useI18n()
 const toursStore = useToursStore()
@@ -25,6 +32,7 @@ const auth = useAuthStore()
 
 const active = computed(() => props.tour.enable_notifications !== false)
 const canToggle = computed(() => !!props.tour.current_user_is_admin && !auth.isDemoMode)
+const pausedByAdmin = computed(() => !active.value && !!props.tour.notifications_paused_by_admin)
 
 const pausedSince = computed(() => {
   const iso = props.tour.notifications_paused_at
@@ -55,12 +63,13 @@ watch(
 )
 
 function errorText(e: unknown): string {
+  if (isPausedByAdminError(e)) return t('errors.paused_by_admin')
   if (e instanceof ApiError && e.status === 403) return t('notifPause.forbidden')
   return t('notifPause.error')
 }
 
 function onToggle() {
-  if (saving.value || !canToggle.value) return
+  if (saving.value || !canToggle.value || pausedByAdmin.value) return
   errorMsg.value = ''
   infoLines.value = []
   if (active.value) confirmOpen.value = true
@@ -100,6 +109,8 @@ async function resume() {
   } catch (e) {
     if (req !== request) return
     errorMsg.value = errorText(e)
+    // La gira la pausó el admin después de cargarla: se recarga para deshabilitar el interruptor.
+    if (isPausedByAdminError(e)) void toursStore.refreshTour(uuid).catch(() => undefined)
   } finally {
     if (req === request) saving.value = false
   }
@@ -120,8 +131,14 @@ async function resume() {
         :aria-checked="active"
         :aria-busy="saving"
         :aria-label="active ? t('notifPause.active') : t('notifPause.paused')"
-        :title="active ? t('notifPause.pause') : t('notifPause.resume')"
-        :disabled="saving"
+        :title="
+          pausedByAdmin
+            ? t('tours.notifications.pausedByAdmin')
+            : active
+              ? t('notifPause.pause')
+              : t('notifPause.resume')
+        "
+        :disabled="saving || pausedByAdmin"
         data-testid="notif-pause-switch"
         class="inline-flex items-center gap-2.5 min-h-[44px] lg:min-h-0 bg-transparent border-none p-0 rounded-sm cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive disabled:cursor-default disabled:opacity-50"
         @click="onToggle"
@@ -162,6 +179,13 @@ async function resume() {
       </Translation>
     </div>
 
+    <p
+      v-if="pausedByAdmin && !compact && !hideAdminNotice"
+      class="text-[13px] text-ink-2"
+      data-testid="notif-pause-admin"
+    >
+      {{ t('tours.notifications.pausedByAdmin') }}
+    </p>
     <p
       v-if="errorMsg"
       role="alert"

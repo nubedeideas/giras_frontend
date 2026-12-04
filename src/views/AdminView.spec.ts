@@ -19,7 +19,7 @@ const CostsStub = defineComponent({
 })
 
 const TAB_STUBS = {
-  SubscriptionsTab: { template: '<div data-test="tab-tours" />' },
+  ToursTab: { template: '<div data-test="tab-tours" />' },
   PaymentsTab: { template: '<div data-test="tab-payments" />' },
   PaymentProvidersTab: { template: '<div data-test="tab-providers" />' },
   PlansTab: { template: '<div data-test="tab-plans" />' },

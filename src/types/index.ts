@@ -163,6 +163,11 @@ export interface Tour {
   enable_notifications: boolean
   /** ISO desde que están en pausa, o null. */
   notifications_paused_at: string | null
+  /**
+   * La pausa la puso el equipo de Giras desde el Panel Admin: el TM no puede reanudarla (409
+   * `paused_by_admin`). Respaldo `false` si el backend aún no lo trae.
+   */
+  notifications_paused_by_admin?: boolean
   members_count?: number
   events_count?: number
   // Google Calendar assignment
