@@ -189,6 +189,8 @@ export interface PendingItem {
   to?: RouteLocationRaw
   /** Acción del botón en vez de enlace (p. ej. reanudar avisos desde el propio bloque). */
   action?: PendingAction
+  /** Pausa puesta por el equipo de Giras (Panel Admin): el TM no puede reanudarla. */
+  byAdmin?: boolean
 }
 
 export type PendingAction = 'resume-notifications'
@@ -197,6 +199,8 @@ export interface PendingInput {
   isAdmin: boolean
   /** La gira tiene los avisos en pausa (`enable_notifications: false`). */
   notificationsPaused?: boolean
+  /** La pausa la puso el equipo de Giras (`notifications_paused_by_admin`): sin botón de reanudar. */
+  notificationsPausedByAdmin?: boolean
   usage: SubscriptionUsage | null
   /** `null` = sin dato (no admin, 403 o error). */
   pendingNotices: { uuid: string }[] | null
@@ -285,13 +289,16 @@ function upcomingTypeCodes(activities: ActivityListItem[], now: DateTime): Set<s
  */
 export function buildPendingItems(input: PendingInput): PendingItem[] {
   const items: PendingItem[] = []
-  // Avisos en pausa: lo ven todos; el primero de los `warning` y solo el admin puede reanudar.
+  // Avisos en pausa: lo ven todos; el primero de los `warning` y solo el admin puede reanudar,
+  // salvo que la pausa la pusiera el equipo de Giras (el backend respondería 409).
   if (input.notificationsPaused) {
+    const byAdmin = !!input.notificationsPausedByAdmin
     items.push({
       key: 'notifications-paused',
       kind: 'notifications-paused',
       severity: 'warning',
-      ...(input.isAdmin
+      ...(byAdmin ? { byAdmin } : {}),
+      ...(input.isAdmin && !byAdmin
         ? { ctaKey: 'dashboard.pending.resume', action: 'resume-notifications' as const }
         : {}),
     })

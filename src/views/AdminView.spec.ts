@@ -8,7 +8,7 @@ import i18n from '@/i18n'
 import AdminView from './AdminView.vue'
 
 const CostsStub = defineComponent({
-  name: 'TwilioCostsTab',
+  name: 'CostsTab',
   props: {
     tour: { type: String, default: null },
     openDiscrepancies: { type: Boolean, default: false },
@@ -19,14 +19,14 @@ const CostsStub = defineComponent({
 })
 
 const TAB_STUBS = {
-  SubscriptionsTab: { template: '<div data-test="tab-tours" />' },
-  PaymentsTab: { template: '<div data-test="tab-payments" />' },
+  ToursTab: { template: '<div data-test="tab-tours" />' },
+  BillingTab: { template: '<div data-test="tab-payments" />' },
   PaymentProvidersTab: { template: '<div data-test="tab-providers" />' },
   PlansTab: { template: '<div data-test="tab-plans" />' },
   CustomPoolsTab: { template: '<div data-test="tab-pools" />' },
-  UsageLogTab: { template: '<div data-test="tab-usage" />' },
+  UsageTab: { template: '<div data-test="tab-usage" />' },
   AllowlistTab: { template: '<div data-test="tab-allowlist" />' },
-  TwilioCostsTab: CostsStub,
+  CostsTab: CostsStub,
 }
 
 async function mountAt(path: string) {
@@ -82,6 +82,12 @@ describe('AdminView', () => {
     expect(w.find('[data-test="tab-tours"]').exists()).toBe(true)
   })
 
+  it('?tab=billing redirige a payments y abre Facturación', async () => {
+    const { w, router } = await mountAt('/admin?tab=billing&search=a')
+    expect(router.currentRoute.value.query).toEqual({ tab: 'payments', search: 'a' })
+    expect(w.find('[data-test="tab-payments"]').exists()).toBe(true)
+  })
+
   it('pestaña desconocida → tours, sin tocar la URL', async () => {
     const { w, router } = await mountAt('/admin?tab=nope')
     expect(w.find('[data-test="tab-tours"]').exists()).toBe(true)
@@ -114,6 +120,13 @@ describe('AdminView', () => {
     w.getComponent(CostsStub).vm.$emit('clearTour')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ tab: 'costs', section: 'discrepancies' })
+  })
+
+  it('?tab=usage&user=u&tour=t abre Logs de uso conservando la preselección', async () => {
+    const { w, router } = await mountAt('/admin?tab=usage&user=u&tour=t')
+    expect(w.find('[data-test="tab-usage"]').exists()).toBe(true)
+    expect(router.currentRoute.value.query).toEqual({ tab: 'usage', user: 'u', tour: 't' })
+    expect(w.get('[data-testid="admin-nav-usage"]').text()).toBe('Logs de uso')
   })
 
   it('la sidebar cambia de pestaña con replace', async () => {

@@ -196,6 +196,90 @@ describe('NotificationsPauseToggle', () => {
     expect(store.activeTour?.enable_notifications).toBe(false)
   })
 
+  it('pausada por el equipo de Giras: interruptor deshabilitado, con el aviso y sin llamar', async () => {
+    setupFetch({})
+    setup({
+      enable_notifications: false,
+      notifications_paused_at: '2026-12-04T10:00:00Z',
+      notifications_paused_by_admin: true,
+    })
+    const w = mountToggle()
+    const sw = w.find('[data-testid="notif-pause-switch"]')
+    expect(sw.attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="notif-pause-admin"]').text()).toBe(
+      'El equipo de Giras ha pausado los avisos de esta gira. Escríbenos para reactivarla.'
+    )
+    await sw.trigger('click')
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('compact o hideAdminNotice: sin el párrafo del aviso, que sigue en el title del interruptor', () => {
+    setupFetch({})
+    const store = setup({
+      enable_notifications: false,
+      notifications_paused_at: '2026-12-04T10:00:00Z',
+      notifications_paused_by_admin: true,
+    })
+    for (const props of [{ compact: true }, { hideAdminNotice: true }]) {
+      const w = mount(NotificationsPauseToggle, {
+        props: { tour: store.activeTour!, ...props },
+        global: { plugins: [i18n] },
+      })
+      expect(w.find('[data-testid="notif-pause-admin"]').exists()).toBe(false)
+      expect(w.get('[data-testid="notif-pause-switch"]').attributes('title')).toBe(
+        'El equipo de Giras ha pausado los avisos de esta gira. Escríbenos para reactivarla.'
+      )
+    }
+  })
+
+  it('un miembro no admin también ve el aviso de la pausa del equipo de Giras', () => {
+    setupFetch({})
+    setup({
+      current_user_is_admin: false,
+      enable_notifications: false,
+      notifications_paused_at: '2026-12-04T10:00:00Z',
+      notifications_paused_by_admin: true,
+    })
+    const w = mountToggle()
+    expect(w.find('[data-testid="notif-pause-switch"]').exists()).toBe(false)
+    expect(w.find('[data-testid="notif-pause-admin"]').exists()).toBe(true)
+  })
+
+  it('409 paused_by_admin → texto traducido (sin el código) y recarga la gira', async () => {
+    setupFetch({
+      '/tours/T1/resume-notifications/': () =>
+        jsonResponse(
+          {
+            success: false,
+            error: {
+              message: 'paused_by_admin',
+              status_code: 409,
+              details: { code: ['paused_by_admin'] },
+            },
+          },
+          409
+        ),
+      '/tours/T1/': () =>
+        jsonResponse({
+          ...tour(),
+          enable_notifications: false,
+          notifications_paused_at: '2026-12-04T10:00:00Z',
+          notifications_paused_by_admin: true,
+        }),
+    })
+    const store = setup({ enable_notifications: false, notifications_paused_at: '2026-12-04T10:00:00Z' })
+    const w = mountToggle()
+    await w.find('[data-testid="notif-pause-switch"]').trigger('click')
+    await flushPromises()
+    const error = w.find('[data-testid="notif-pause-error"]').text()
+    expect(error).toBe('Esta gira la ha pausado el equipo de Giras y no puedes reanudarla.')
+    expect(w.text()).not.toContain('paused_by_admin')
+    expect(store.activeTour?.enable_notifications).toBe(false)
+    expect(store.activeTour?.notifications_paused_by_admin).toBe(true)
+    expect(w.find('[data-testid="notif-pause-switch"]').attributes('disabled')).toBeDefined()
+  })
+
   it('otro error → mensaje genérico', async () => {
     setupFetch({ '/tours/T1/pause-notifications/': () => jsonResponse({}, 500) })
     setup()

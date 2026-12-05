@@ -14,6 +14,8 @@ export const PLAN_LIMIT_UNAVAILABLE = 'plan_limit_unavailable'
 export const SCHEDULED_AFTER_ACTIVITY = 'scheduled_after_activity'
 /** 403 al borrar, renombrar o mover de gira el Equipo de la gira (`system_key='tour_team'`). */
 export const SYSTEM_GROUP_LOCKED = 'system_group_locked'
+/** 409 de `resume-notifications/`: la pausa la puso el equipo de Giras (Panel Admin). */
+export const PAUSED_BY_ADMIN = 'paused_by_admin'
 
 function asStrings(v: unknown): string[] {
   if (typeof v === 'string') return [v]
@@ -59,4 +61,9 @@ export function isQuotaRetryPending(n: {
     (n.status === 'failed' || n.status === 'scheduled') &&
     n.metadata?.quota_error === PLAN_LIMIT_UNAVAILABLE
   )
+}
+
+/** El TM intenta reanudar una gira que pausó el equipo de Giras: no puede (409). */
+export function isPausedByAdminError(e: unknown): boolean {
+  return hasApiErrorCode(e, PAUSED_BY_ADMIN)
 }

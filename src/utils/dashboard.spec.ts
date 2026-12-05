@@ -427,6 +427,15 @@ describe('buildPendingItems', () => {
     expect(items[0].action).toBeUndefined()
   })
 
+  it('avisos en pausa por el equipo de Giras: el admin de la gira la ve sin botón', () => {
+    const items = buildPendingItems(
+      input({ notificationsPaused: true, notificationsPausedByAdmin: true })
+    )
+    expect(items[0]).toMatchObject({ key: 'notifications-paused', byAdmin: true })
+    expect(items[0].ctaKey).toBeUndefined()
+    expect(items[0].action).toBeUndefined()
+  })
+
   it('joinTypeNames corta en 3 con +N', () => {
     expect(joinTypeNames(['A', 'B'])).toBe('A, B')
     expect(joinTypeNames(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C +2')

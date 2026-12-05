@@ -39,15 +39,6 @@ export interface Subscription {
   custom_pool: PoolSummary | null
 }
 
-export interface SubscriptionStats {
-  total_tours: number
-  active_subscriptions: number
-  subscriptions_by_plan: Record<PlanCode, number>
-  subscriptions_by_status: Record<SubscriptionStatus, number>
-  total_notifications_sent: number
-  total_revenue: string
-}
-
 export interface SubscriptionFilters {
   status?: SubscriptionStatus
   plan__code?: PlanCode
@@ -77,12 +68,6 @@ export function useAdminSubscriptions() {
     })
   }
 
-  function stats(): Promise<SubscriptionStats> {
-    return apiClient.get<SubscriptionStats>('/admin/subscriptions/stats/', {
-      fallback: 'Error al cargar estadísticas',
-    })
-  }
-
   function changePlan(uuid: string, planCode: PlanCode): Promise<AdminSubscriptionActionResponse> {
     return apiClient.post<AdminSubscriptionActionResponse>(
       `/admin/subscriptions/${uuid}/change-plan/`,
@@ -105,5 +90,5 @@ export function useAdminSubscriptions() {
     )
   }
 
-  return { list, get, stats, changePlan, activate, cancel }
+  return { list, get, changePlan, activate, cancel }
 }

@@ -197,8 +197,10 @@ function openImportFromCreate() {
           <p class="text-[15px] text-ink-2 truncate">
             {{ tour.artist_name }} · {{ tour.name }}
           </p>
+          <!-- El aviso de pausa del equipo de Giras ya sale en "Por resolver". -->
           <NotificationsPauseToggle
             :tour="tour"
+            hide-admin-notice
             class="mt-1"
             data-testid="dashboard-notif-pause"
           />

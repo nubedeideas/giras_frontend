@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** Tarjeta de cifra del admin: eyebrow, valor en `font-time tnum` y línea secundaria opcional. */
+/**
+ * Tarjeta de cifra del admin: eyebrow, valor en `font-time tnum` y línea secundaria opcional.
+ * El slot `value` sustituye a la cifra cuando hace falta más de una línea (Resultado de Facturación).
+ */
 withDefaults(
   defineProps<{
     label: string
@@ -30,6 +33,13 @@ const TONE = {
       class="h-7 w-2/3 mt-1 rounded-sm bg-bg-4 animate-pulse motion-reduce:animate-none"
       aria-busy="true"
     />
+    <div
+      v-else-if="$slots.value"
+      data-testid="stat-value"
+      class="mt-1 min-w-0"
+    >
+      <slot name="value" />
+    </div>
     <p
       v-else
       data-testid="stat-value"

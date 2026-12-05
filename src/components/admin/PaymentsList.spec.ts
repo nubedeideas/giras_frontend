@@ -6,7 +6,7 @@ import { jsonResponse } from '@/test/http'
 import { codedError } from '@/test/paymentProviders'
 import type { AdminPaymentListItem } from '@/composables/useAdminPayments'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import PaymentsTab from './PaymentsTab.vue'
+import PaymentsList from './PaymentsList.vue'
 import PaymentCard from './PaymentCard.vue'
 import RefundPaymentModal from './RefundPaymentModal.vue'
 
@@ -43,14 +43,14 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('PaymentsTab', () => {
+describe('PaymentsList', () => {
   it('los filtros provider e is_test van en la query', async () => {
     vi.useFakeTimers()
     const fn = vi.fn<typeof fetch>(async () =>
       jsonResponse({ count: 1, next: null, previous: null, results: [payment()] })
     )
     vi.stubGlobal('fetch', fn)
-    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    const w = mount(PaymentsList, { global: { plugins: [i18n] } })
     await flushPromises()
     expect(String(fn.mock.calls[0][0])).toBe('http://api.test/api/admin/payments/?page_size=20')
 
@@ -67,7 +67,7 @@ describe('PaymentsTab', () => {
 const pageOf = (items: AdminPaymentListItem[], extra: Record<string, unknown> = {}) =>
   jsonResponse({ count: items.length, next: null, previous: null, results: items, ...extra })
 
-describe('PaymentsTab: guardia de respuesta obsoleta y reintento', () => {
+describe('PaymentsList: guardia de respuesta obsoleta y reintento', () => {
   it('una respuesta tardía de una búsqueda anterior no pisa a la nueva', async () => {
     vi.useFakeTimers()
     const pending: Record<string, (r: Response) => void> = {}
@@ -79,7 +79,7 @@ describe('PaymentsTab: guardia de respuesta obsoleta y reintento', () => {
         })
     )
     vi.stubGlobal('fetch', fn)
-    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    const w = mount(PaymentsList, { global: { plugins: [i18n] } })
     pending['']?.(pageOf([]))
     await flushPromises()
 
@@ -114,7 +114,7 @@ describe('PaymentsTab: guardia de respuesta obsoleta y reintento', () => {
       )
       .mockResolvedValueOnce(pageOf([payment({ uuid: 'P21' })], { count: 25 }))
     vi.stubGlobal('fetch', fn)
-    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    const w = mount(PaymentsList, { global: { plugins: [i18n] } })
     await flushPromises()
 
     const next = w.findAll('button').find((b) => b.text() === 'Siguiente')!
@@ -157,7 +157,7 @@ describe('PaymentCard: error al cargar el detalle', () => {
   })
 })
 
-describe('PaymentsTab: ?search= desde el aviso de pago (F7)', () => {
+describe('PaymentsList: ?search= desde el aviso de pago (F7)', () => {
   async function mountAt(path: string) {
     const router = createRouter({
       history: createMemoryHistory(),
@@ -165,7 +165,7 @@ describe('PaymentsTab: ?search= desde el aviso de pago (F7)', () => {
     })
     await router.push(path)
     await router.isReady()
-    return mount(PaymentsTab, { global: { plugins: [i18n, router] } })
+    return mount(PaymentsList, { global: { plugins: [i18n, router] } })
   }
 
   it('inicializa el filtro y la primera carga lo envía', async () => {
@@ -288,7 +288,7 @@ describe('RefundPaymentModal', () => {
       })
     )
     vi.stubGlobal('fetch', fn)
-    const w = mount(PaymentsTab, { global: { plugins: [i18n] } })
+    const w = mount(PaymentsList, { global: { plugins: [i18n] } })
     await flushPromises()
     expect(w.get('[data-test="payment-kind"]').text()).toBe('Plan Custom anual')
     expect(w.text()).not.toContain('null')

@@ -15,6 +15,10 @@ describe('resolveAdminTab', () => {
     expect(resolveAdminTab('subscriptions')).toEqual({ tab: 'tours', redirect: true })
   })
 
+  it('redirige el alias billing a payments (Facturación)', () => {
+    expect(resolveAdminTab('billing')).toEqual({ tab: 'payments', redirect: true })
+  })
+
   it('cae en tours sin redirigir con una clave desconocida, ausente o repetida', () => {
     expect(resolveAdminTab('nope')).toEqual({ tab: 'tours', redirect: false })
     expect(resolveAdminTab(undefined)).toEqual({ tab: 'tours', redirect: false })

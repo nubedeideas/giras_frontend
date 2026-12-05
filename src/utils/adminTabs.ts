@@ -24,8 +24,14 @@ export const ADMIN_TAB_GROUPS: { key: AdminNavGroup; tabs: AdminTab[] }[] = [
 
 export const ADMIN_TABS: AdminTab[] = ADMIN_TAB_GROUPS.flatMap((g) => g.tabs)
 
-/** Claves antiguas que redirigen (con `router.replace`) a su pestaña actual. */
-export const ADMIN_TAB_ALIASES: Record<string, AdminTab> = { subscriptions: 'tours' }
+/**
+ * Claves antiguas o descriptivas que redirigen (con `router.replace`) a su pestaña actual.
+ * `billing` → `payments`: la pestaña se llama Facturación pero la clave sigue siendo `payments`.
+ */
+export const ADMIN_TAB_ALIASES: Record<string, AdminTab> = {
+  subscriptions: 'tours',
+  billing: 'payments',
+}
 
 /** Trazos SVG (24×24, stroke) de cada pestaña. */
 export const ADMIN_TAB_ICONS: Record<AdminTab, string> = {

@@ -4,14 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import AdminMobileBar from '@/components/admin/AdminMobileBar.vue'
-import SubscriptionsTab from '@/components/admin/SubscriptionsTab.vue'
+import ToursTab from '@/components/admin/tours/ToursTab.vue'
 import PlansTab from '@/components/admin/PlansTab.vue'
 import CustomPoolsTab from '@/components/admin/CustomPoolsTab.vue'
-import PaymentsTab from '@/components/admin/PaymentsTab.vue'
+import BillingTab from '@/components/admin/billing/BillingTab.vue'
+import CostsTab from '@/components/admin/costs/CostsTab.vue'
 import PaymentProvidersTab from '@/components/admin/PaymentProvidersTab.vue'
-import UsageLogTab from '@/components/admin/UsageLogTab.vue'
+import UsageTab from '@/components/admin/usage/UsageTab.vue'
 import AllowlistTab from '@/components/admin/AllowlistTab.vue'
-import TwilioCostsTab from '@/components/admin/TwilioCostsTab.vue'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { resolveAdminTab, type AdminTab } from '@/utils/adminTabs'
 
@@ -79,9 +79,9 @@ async function signOut() {
         class="flex-1 min-h-0 min-w-0 overflow-hidden"
         data-testid="admin-content"
       >
-        <SubscriptionsTab v-if="activeTab === 'tours'" />
-        <PaymentsTab v-else-if="activeTab === 'payments'" />
-        <TwilioCostsTab
+        <ToursTab v-if="activeTab === 'tours'" />
+        <BillingTab v-else-if="activeTab === 'payments'" />
+        <CostsTab
           v-else-if="activeTab === 'costs'"
           :tour="costsTour"
           :open-discrepancies="openDiscrepancies"
@@ -89,7 +89,7 @@ async function signOut() {
             router.replace({ path: '/admin', query: { tab: 'costs', section: 'discrepancies' } })
           "
         />
-        <UsageLogTab v-else-if="activeTab === 'usage'" />
+        <UsageTab v-else-if="activeTab === 'usage'" />
         <PlansTab v-else-if="activeTab === 'plans'" />
         <CustomPoolsTab v-else-if="activeTab === 'pools'" />
         <PaymentProvidersTab v-else-if="activeTab === 'providers'" />

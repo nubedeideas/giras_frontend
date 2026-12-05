@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { DateTime } from 'luxon'
 import i18n from '@/i18n'
@@ -18,6 +18,10 @@ function mountPicker(modelValue: string, max?: string) {
 
 beforeEach(() => {
   i18n.global.locale.value = 'es'
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('MonthPicker', () => {
@@ -59,5 +63,28 @@ describe('MonthPicker', () => {
     const w = mountPicker('2026-03', '2026-12')
     expect(w.get('[data-testid="month-label"]').text()).toBe('March 2026')
     expect(w.get('[data-testid="month-next"]').attributes('aria-label')).toBe('Next month')
+  })
+
+  it('sin max, el mes en curso no se congela: al cambiar de mes «›» se habilita', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-30T23:59:30Z'))
+    const w = mountPicker('2026-11')
+    expect(w.get('[data-testid="month-next"]').attributes('disabled')).toBeDefined()
+
+    vi.setSystemTime(new Date('2026-12-01T00:00:30Z'))
+    vi.advanceTimersByTime(60_000)
+    await w.vm.$nextTick()
+    expect(w.get('[data-testid="month-next"]').attributes('disabled')).toBeUndefined()
+    await w.get('[data-testid="month-next"]').trigger('click')
+    expect(w.emitted('update:modelValue')?.[0]).toEqual(['2026-12'])
+  })
+
+  it('el foco en el selector refresca el mes en curso sin esperar', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-30T23:59:59Z'))
+    const w = mountPicker('2026-11')
+    vi.setSystemTime(new Date('2026-12-01T00:00:01Z'))
+    await w.get('[data-testid="month-picker"]').trigger('focusin')
+    expect(w.get('[data-testid="month-next"]').attributes('disabled')).toBeUndefined()
   })
 })

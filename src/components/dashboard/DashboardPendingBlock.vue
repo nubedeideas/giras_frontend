@@ -14,6 +14,7 @@ import { useRecipientOverrides } from '@/composables/useRecipientOverrides'
 import type { SubscriptionUsage } from '@/composables/useSubscription'
 import { isForbidden } from '@/utils/reminders'
 import { ApiError } from '@/utils/apiClient'
+import { isPausedByAdminError } from '@/utils/notificationErrors'
 import { buildPendingItems, joinTypeNames, type PendingItem } from '@/utils/dashboard'
 
 /**
@@ -114,6 +115,7 @@ const items = computed(() =>
   buildPendingItems({
     isAdmin: isAdmin.value,
     notificationsPaused: tours.activeTour?.enable_notifications === false,
+    notificationsPausedByAdmin: !!tours.activeTour?.notifications_paused_by_admin,
     usage: props.usage,
     pendingNotices: pendingNotices.value,
     aiPending: aiPending.value,
@@ -131,7 +133,7 @@ function itemText(item: PendingItem): string {
   const n = item.count ?? 0
   switch (item.kind) {
     case 'notifications-paused':
-      return t('dashboard.pending.paused')
+      return item.byAdmin ? t('tours.notifications.pausedByAdmin') : t('dashboard.pending.paused')
     case 'plan-reached':
       return `${t('plan.banner.reached', { plan: item.plan })} ${t('plan.automaticDegraded')}`
     case 'plan-warning':
@@ -180,6 +182,12 @@ async function runAction(item: PendingItem) {
     await tours.resumeNotifications(uuid)
   } catch (e) {
     if (req !== actionRequest) return
+    if (isPausedByAdminError(e)) {
+      actionError.value = t('errors.paused_by_admin')
+      // La pausó el admin después de cargar la gira: se recarga para quitar el botón.
+      void tours.refreshTour(uuid).catch(() => undefined)
+      return
+    }
     actionError.value =
       e instanceof ApiError && e.status === 403 ? t('notifPause.forbidden') : t('notifPause.error')
   } finally {
