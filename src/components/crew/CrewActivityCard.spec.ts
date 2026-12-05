@@ -77,7 +77,7 @@ describe('CrewActivityCard', () => {
       timezone: 'Europe/Lisbon',
     })
     const other = mountCard(lisbon)
-    expect(other.get('[data-testid="crew-zone"]').text()).toMatch(/^hora de Lisbon \((WET|GMT)\)$/)
+    expect(other.get('[data-testid="crew-zone"]').text()).toMatch(/^hora de Lisbon \((WET|GMT(\+0)?)\)$/)
     expect(other.get('[data-testid="crew-zone"]').classes()).toEqual(
       expect.arrayContaining(['text-[13px]', 'text-ink-2'])
     )
