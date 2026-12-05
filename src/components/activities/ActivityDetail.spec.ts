@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { useActivitiesStore } from '@/stores/activities'
+import { useToursStore } from '@/stores/tours'
+import type { Tour } from '@/types'
 import type { Activity } from '@/composables/useActivities'
 import ActivityDetail from './ActivityDetail.vue'
 import { flightEnrichment, venueEnrichment } from '@/test/enrichment'
@@ -212,5 +214,31 @@ describe('ActivityDetail › cabecera en la zona efectiva (E9)', () => {
     })
     expect(w.get('[data-test="activity-start"]').text()).toBe('mié 3 mar 2027')
     expect(w.find('[data-test="activity-zone"]').exists()).toBe(false)
+  })
+})
+
+describe('ActivityDetail › Simular WhatsApp (fase C)', () => {
+  async function mountAs(isAdmin: boolean) {
+    const tours = useToursStore()
+    tours.tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: isAdmin } as Tour]
+    return mountActivity({ tour: 'T1' })
+  }
+
+  it('admin de la gira: botón en la cabecera de «Notificaciones» que abre el modal', async () => {
+    const w = await mountAs(true)
+    expect(w.text()).toContain('Notificaciones')
+    const btn = w.get('[data-test="wa-preview-open"]')
+    const modal = w.findComponent({ name: 'WhatsAppPreviewModal' })
+    expect(modal.exists()).toBe(true)
+    expect(modal.props('show')).toBe(false)
+    expect(modal.props('activityUuid')).toBe('A1')
+    await btn.trigger('click')
+    expect(modal.props('show')).toBe(true)
+  })
+
+  it('miembro no admin: ni botón ni modal', async () => {
+    const w = await mountAs(false)
+    expect(w.find('[data-test="wa-preview-open"]').exists()).toBe(false)
+    expect(w.findComponent({ name: 'WhatsAppPreviewModal' }).exists()).toBe(false)
   })
 })
