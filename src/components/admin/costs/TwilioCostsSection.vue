@@ -11,20 +11,27 @@ import { useAuthStore } from '@/stores/auth'
 import { formatMoney, formatMoneyDelta } from '@/utils/money'
 import { formatRelativeTime } from '@/utils/relativeTime'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
-import MonthPicker from '@/components/ui/MonthPicker.vue'
 import CollapsibleSection from '@/components/ui/CollapsibleSection.vue'
-import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
 import AdminState from '@/components/admin/AdminState.vue'
 import AdminStatCard from '@/components/admin/AdminStatCard.vue'
 import TwilioCostsTourTable from '@/components/admin/TwilioCostsTourTable.vue'
 import TwilioDiscrepanciesPanel from '@/components/admin/TwilioDiscrepanciesPanel.vue'
 
 /**
+ * Sección Twilio (WhatsApp) de Costes (spec panel admin v2, §4.7): tarjetas, sincronización,
+ * tabla por gira y discrepancias plegables. El mes (`AAAA-MM`, UTC) lo manda `CostsTab`.
  * `tour`: uuid de `?tour=` (enlace desde Informes), filtro inicial de discrepancias.
  * `openDiscrepancies`: despliega el bloque de discrepancias (`?tour=` o `?section=discrepancies`).
  */
-const props = defineProps<{ tour?: string | null; openDiscrepancies?: boolean }>()
-const emit = defineEmits<{ clearTour: [] }>()
+const props = defineProps<{
+  /** `null` hasta conocer el mes del servidor: la primera carga va sin `?month=`. */
+  month: string | null
+  /** Mes del servidor adoptado por `CostsTab` (el de la primera respuesta). */
+  serverMonth?: string | null
+  tour?: string | null
+  openDiscrepancies?: boolean
+}>()
+const emit = defineEmits<{ clearTour: []; serverMonth: [month: string] }>()
 
 const { t, locale } = useI18n()
 const api = useAdminTwilioCosts()
@@ -42,8 +49,20 @@ const RELOAD_AFTER_SYNC_MS = 30_000
 
 // ─── Mes (UTC, como la factura de Twilio) ─────────────────────────────────────
 
-const month = ref(DateTime.utc().toFormat('yyyy-MM'))
-watch(month, () => load())
+watch(
+  () => props.month,
+  (m) => {
+    if (!m) return
+    // `CostsTab` acaba de adoptar el mes del servidor: la petición sin `month` ya es (o será) de
+    // ese mes y no se repite; si falló, «Reintentar» pedirá ya ese mes. Otro mes (elegido por el
+    // usuario) sí carga.
+    if (lastMonth === undefined && m === props.serverMonth) {
+      lastMonth = m
+      return
+    }
+    void load(m)
+  }
+)
 
 // ─── Discrepancias (bloque plegable, cerrado salvo que llegue `?tour=` o `?section=`) ──────
 
@@ -61,15 +80,20 @@ const summary = ref<AdminTwilioCostsSummary | null>(null)
 const loading = ref(false)
 const loadError = ref('')
 let requestId = 0
+/** Mes de la última petición: «Reintentar» repite esa. */
+let lastMonth: string | undefined = props.month ?? undefined
 
-async function load() {
+/** `target` sin valor = sin `?month=` (mes en curso del servidor, UTC). */
+async function load(target: string | undefined = props.month ?? undefined) {
   const id = ++requestId
+  lastMonth = target
   loading.value = true
   loadError.value = ''
   try {
-    const data = await api.getSummary(month.value)
+    const data = await api.getSummary(target)
     if (id !== requestId) return
     summary.value = data
+    if (target === undefined) emit('serverMonth', data.month)
   } catch (e) {
     if (id !== requestId) return
     summary.value = null
@@ -79,7 +103,11 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => load())
+
+function retry() {
+  void load(lastMonth)
+}
 
 const currency = computed(() => summary.value?.currency ?? 'USD')
 
@@ -154,7 +182,7 @@ async function syncNow() {
     if (reloadTimer) clearTimeout(reloadTimer)
     reloadTimer = setTimeout(() => {
       reloadTimer = null
-      load()
+      void load()
       discrepanciesPanel.value?.reload()
     }, RELOAD_AFTER_SYNC_MS)
   } catch (e) {
@@ -184,7 +212,7 @@ function onAcknowledged(item: TwilioDiscrepancy, previousStatus: TwilioDiscrepan
     !!auth.user?.email &&
     item.acknowledged_by_email !== auth.user.email
   if (byOther) {
-    load()
+    void load()
     return
   }
   const s = summary.value
@@ -195,119 +223,116 @@ function onAcknowledged(item: TwilioDiscrepancy, previousStatus: TwilioDiscrepan
 </script>
 
 <template>
-  <div class="flex flex-col h-full">
-    <AdminPageHeader
-      :title="t('admin.tabs.costs')"
-      :subtitle="t('admin.costs.subtitle')"
+  <section
+    class="space-y-3"
+    aria-labelledby="costs-twilio-title"
+    data-testid="costs-twilio"
+  >
+    <h2
+      id="costs-twilio-title"
+      class="text-[15px] font-bold text-ink"
     >
-      <template #actions>
-        <MonthPicker v-model="month" />
-      </template>
-    </AdminPageHeader>
-
-    <div class="flex-1 overflow-y-auto">
-      <div class="px-4 lg:px-6 py-4 space-y-4 max-w-6xl">
-        <AdminState
-          :loading="loading && !summary"
-          :error="loadError"
-          :skeleton-rows="3"
-          @retry="load"
+      {{ t('admin.costs.sections.twilio') }}
+    </h2>
+    <AdminState
+      :loading="loading && !summary"
+      :error="loadError"
+      :skeleton-rows="3"
+      @retry="retry"
+    >
+      <template v-if="summary">
+        <div
+          class="space-y-4"
+          :aria-busy="loading"
         >
-          <template v-if="summary">
+          <!-- Tarjetas -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <AdminStatCard
+              v-for="c in cards"
+              :key="c.key"
+              :data-testid="`card-${c.key}`"
+              :label="t(`admin.costs.${c.key}`)"
+              :value="c.value"
+              :sub="loading ? '' : c.sub"
+              :loading="loading"
+            />
+          </div>
+
+          <!-- Sincronización -->
+          <div
+            class="bg-bg-3 border border-line rounded-lg p-[14px_16px] flex items-start justify-between gap-3 flex-wrap"
+          >
             <div
-              class="space-y-4"
-              :aria-busy="loading"
+              data-testid="last-sync"
+              class="min-w-0 flex flex-col gap-0.5"
             >
-              <!-- Tarjetas -->
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <AdminStatCard
-                  v-for="c in cards"
-                  :key="c.key"
-                  :data-testid="`card-${c.key}`"
-                  :label="t(`admin.costs.${c.key}`)"
-                  :value="c.value"
-                  :sub="loading ? '' : c.sub"
-                  :loading="loading"
-                />
-              </div>
-
-              <!-- Sincronización -->
-              <div
-                class="bg-bg-3 border border-line rounded-lg p-[14px_16px] flex items-start justify-between gap-3 flex-wrap"
+              <template v-if="lastSync">
+                <p
+                  class="text-[14px] font-semibold"
+                  :class="lastSync.failed ? 'text-failed-fg' : 'text-ink'"
+                >
+                  {{ lastSync.text }}
+                </p>
+                <p class="text-[12px] text-ink-3 font-time tnum">
+                  {{ lastSync.window }}
+                </p>
+                <p
+                  v-if="lastSync.error"
+                  class="text-[12px] text-failed-fg break-words"
+                >
+                  {{ lastSync.error }}
+                </p>
+              </template>
+              <p
+                v-else
+                class="text-[14px] text-ink-2"
               >
-                <div
-                  data-testid="last-sync"
-                  class="min-w-0 flex flex-col gap-0.5"
-                >
-                  <template v-if="lastSync">
-                    <p
-                      class="text-[14px] font-semibold"
-                      :class="lastSync.failed ? 'text-failed-fg' : 'text-ink'"
-                    >
-                      {{ lastSync.text }}
-                    </p>
-                    <p class="text-[12px] text-ink-3 font-time tnum">
-                      {{ lastSync.window }}
-                    </p>
-                    <p
-                      v-if="lastSync.error"
-                      class="text-[12px] text-failed-fg break-words"
-                    >
-                      {{ lastSync.error }}
-                    </p>
-                  </template>
-                  <p
-                    v-else
-                    class="text-[14px] text-ink-2"
-                  >
-                    {{ t('admin.costs.neverSynced') }}
-                  </p>
-                  <p
-                    v-if="syncNotice"
-                    data-testid="sync-notice"
-                    role="status"
-                    class="text-[13px] mt-1"
-                    :class="syncNotice.kind === 'ok' ? 'text-olive' : 'text-failed-fg'"
-                  >
-                    {{ syncNotice.text }}
-                  </p>
-                </div>
-                <BtnPrimary
-                  data-testid="sync-now"
-                  type="button"
-                  class="disabled:opacity-50 disabled:cursor-not-allowed"
-                  :disabled="syncing"
-                  @click="syncNow"
-                >
-                  {{ t('admin.costs.syncNow') }}
-                </BtnPrimary>
-              </div>
-
-              <TwilioCostsTourTable
-                :tours="summary.tours"
-                :currency="summary.currency"
-                :truncated="summary.tours_truncated"
-              />
+                {{ t('admin.costs.neverSynced') }}
+              </p>
+              <p
+                v-if="syncNotice"
+                data-testid="sync-notice"
+                role="status"
+                class="text-[13px] mt-1"
+                :class="syncNotice.kind === 'ok' ? 'text-olive' : 'text-failed-fg'"
+              >
+                {{ syncNotice.text }}
+              </p>
             </div>
-          </template>
-        </AdminState>
+            <BtnPrimary
+              data-testid="sync-now"
+              type="button"
+              class="disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="syncing"
+              @click="syncNow"
+            >
+              {{ t('admin.costs.syncNow') }}
+            </BtnPrimary>
+          </div>
 
-        <CollapsibleSection
-          v-model:open="discrepanciesOpen"
-          :title="t('admin.costs.discrepancies.sectionTitle')"
-          :count="summary?.open_discrepancies.total ?? null"
-          data-testid="discrepancies-section"
-        >
-          <TwilioDiscrepanciesPanel
-            ref="discrepanciesPanel"
-            :currency="currency"
-            :tour="props.tour"
-            :tour-name="tourName"
-            @acknowledged="onAcknowledged"
-            @clear-tour="emit('clearTour')"
+          <TwilioCostsTourTable
+            :tours="summary.tours"
+            :currency="summary.currency"
+            :truncated="summary.tours_truncated"
           />
-        </CollapsibleSection>
-      </div>
-    </div>
-  </div>
+        </div>
+      </template>
+    </AdminState>
+
+    <CollapsibleSection
+      v-model:open="discrepanciesOpen"
+      :title="t('admin.costs.discrepancies.sectionTitle')"
+      :count="summary?.open_discrepancies.total ?? null"
+      data-testid="discrepancies-section"
+    >
+      <TwilioDiscrepanciesPanel
+        ref="discrepanciesPanel"
+        :currency="currency"
+        :tour="props.tour"
+        :tour-name="tourName"
+        @acknowledged="onAcknowledged"
+        @clear-tour="emit('clearTour')"
+      />
+    </CollapsibleSection>
+  </section>
 </template>

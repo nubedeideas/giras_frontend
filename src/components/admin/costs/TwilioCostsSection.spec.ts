@@ -2,13 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { DateTime } from 'luxon'
 import i18n from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { jsonResponse } from '@/test/http'
 import { adminSummary, discrepancy, normSpaces as norm } from '@/test/twilioCosts'
-import TwilioCostsTab from './TwilioCostsTab.vue'
-
+import TwilioCostsSection from './TwilioCostsSection.vue'
 
 const panelReload = vi.fn()
 const DiscrepanciesStub = defineComponent({
@@ -43,8 +41,13 @@ function summaryCalls(fn: ReturnType<typeof routeFetch>): string[] {
   return fn.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/summary/'))
 }
 
+const MONTH = '2026-12'
+
 async function mountTab(props: { tour?: string | null; openDiscrepancies?: boolean } = {}) {
-  const w = mount(TwilioCostsTab, { props, global: { plugins: [i18n], stubs } })
+  const w = mount(TwilioCostsSection, {
+    props: { month: MONTH, ...props },
+    global: { plugins: [i18n], stubs },
+  })
   await flushPromises()
   return w
 }
@@ -57,39 +60,26 @@ beforeEach(() => {
   panelReload.mockClear()
   const auth = useAuthStore()
   auth.user = { email: 'me@x.es', is_superuser: true } as typeof auth.user
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T10:00:00Z'))
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
-describe('TwilioCostsTab', () => {
-  it('month navigation stops at current month', async () => {
+describe('TwilioCostsSection', () => {
+  it('pide el mes de la prop y recarga al cambiarlo (sin selector propio)', async () => {
     const fn = routeFetch()
     const w = await mountTab()
-    const now = DateTime.utc().startOf('month')
-    const prev = now.minus({ months: 1 })
+    expect(summaryCalls(fn)).toEqual([expect.stringContaining('month=2026-12')])
+    expect(w.find('[data-testid="month-picker"]').exists()).toBe(false)
+    expect(w.get('#costs-twilio-title').text()).toBe('Twilio (WhatsApp)')
 
-    expect(summaryCalls(fn)[0]).toContain(`month=${now.toFormat('yyyy-MM')}`)
-    expect(w.get('[data-testid="month-label"]').text()).toBe(
-      now.setLocale('es').toFormat('LLLL yyyy')
-    )
-    expect(w.get('[data-testid="month-next"]').attributes('disabled')).toBeDefined()
-
-    await w.get('[data-testid="month-prev"]').trigger('click')
+    await w.setProps({ month: '2026-11' })
     await flushPromises()
-    expect(summaryCalls(fn)[1]).toContain(`month=${prev.toFormat('yyyy-MM')}`)
-    expect(w.get('[data-testid="month-next"]').attributes('disabled')).toBeUndefined()
-
-    await w.get('[data-testid="month-next"]').trigger('click')
-    await flushPromises()
-    expect(summaryCalls(fn)[2]).toContain(`month=${now.toFormat('yyyy-MM')}`)
-    expect(w.get('[data-testid="month-next"]').attributes('disabled')).toBeDefined()
-
-    // Deshabilitado: no navega ni pide más.
-    await w.get('[data-testid="month-next"]').trigger('click')
-    await flushPromises()
-    expect(summaryCalls(fn)).toHaveLength(3)
+    expect(summaryCalls(fn)[1]).toContain('month=2026-11')
   })
 
   it('renders cards and last sync', async () => {
@@ -136,7 +126,10 @@ describe('TwilioCostsTab', () => {
   })
 
   it('sync now 202 toast and reload', async () => {
+    // Además de la fecha, los temporizadores (recarga a los 30 s).
+    vi.useRealTimers()
     vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z'))
     const fn = routeFetch()
     const w = await mountTab({ openDiscrepancies: true })
     expect(summaryCalls(fn)).toHaveLength(1)
@@ -254,15 +247,6 @@ describe('TwilioCostsTab', () => {
     expect(w.find('[data-testid="discrepancies-stub"]').exists()).toBe(true)
   })
 
-  it('cambiar de mes con el MonthPicker de la cabecera recarga el resumen', async () => {
-    const fn = routeFetch()
-    const w = await mountTab()
-    expect(w.get('[data-testid="admin-page-header"]').text()).toContain('Costes')
-    await w.get('[data-testid="admin-page-header"] [data-testid="month-prev"]').trigger('click')
-    await flushPromises()
-    expect(summaryCalls(fn)).toHaveLength(2)
-  })
-
   it('al cambiar de mes las tarjetas pasan a esqueleto y no enseñan cifras del mes anterior', async () => {
     let release: (r: Response) => void = () => {}
     let calls = 0
@@ -276,7 +260,7 @@ describe('TwilioCostsTab', () => {
     const w = await mountTab()
     expect(norm(w.get('[data-testid="card-totalMonth"]').text())).toContain('6,00 US$')
 
-    await w.get('[data-testid="month-prev"]').trigger('click')
+    await w.setProps({ month: '2026-11' })
     await flushPromises()
     const card = w.get('[data-testid="card-totalMonth"]')
     expect(card.find('[data-testid="stat-loading"]').exists()).toBe(true)

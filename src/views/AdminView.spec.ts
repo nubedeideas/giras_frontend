@@ -8,7 +8,7 @@ import i18n from '@/i18n'
 import AdminView from './AdminView.vue'
 
 const CostsStub = defineComponent({
-  name: 'TwilioCostsTab',
+  name: 'CostsTab',
   props: {
     tour: { type: String, default: null },
     openDiscrepancies: { type: Boolean, default: false },
@@ -26,7 +26,7 @@ const TAB_STUBS = {
   CustomPoolsTab: { template: '<div data-test="tab-pools" />' },
   UsageTab: { template: '<div data-test="tab-usage" />' },
   AllowlistTab: { template: '<div data-test="tab-allowlist" />' },
-  TwilioCostsTab: CostsStub,
+  CostsTab: CostsStub,
 }
 
 async function mountAt(path: string) {
