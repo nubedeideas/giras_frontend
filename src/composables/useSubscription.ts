@@ -2,8 +2,19 @@ import { apiClient } from '@/utils/apiClient'
 import type { Paginated } from '@/types'
 import type { BillingPeriod, PlanCode, SubscriptionStatus } from './useAdminSubscriptions'
 import type { PoolState, PoolSummary, PoolTour } from './useAdminCustomPools'
-import type { NotificationUsageEntry } from './useAdminNotificationUsage'
 import type { PaymentListItem } from './useAdminPayments'
+
+/** Reserva de cupo de WhatsApp del historial (`GET /api/tours/{uuid}/subscription/history/`). */
+export interface NotificationUsageEntry {
+  uuid: string
+  recipients_count: number
+  plan_code: PlanCode
+  channel: string
+  notifications_used_before: number
+  notifications_used_after: number
+  notification_limit: number
+  created_at: string
+}
 
 export interface SubscriptionPlanRef {
   uuid: string

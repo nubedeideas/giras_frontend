@@ -9,7 +9,7 @@ import PlansTab from '@/components/admin/PlansTab.vue'
 import CustomPoolsTab from '@/components/admin/CustomPoolsTab.vue'
 import BillingTab from '@/components/admin/billing/BillingTab.vue'
 import PaymentProvidersTab from '@/components/admin/PaymentProvidersTab.vue'
-import UsageLogTab from '@/components/admin/UsageLogTab.vue'
+import UsageTab from '@/components/admin/usage/UsageTab.vue'
 import AllowlistTab from '@/components/admin/AllowlistTab.vue'
 import TwilioCostsTab from '@/components/admin/TwilioCostsTab.vue'
 import { useNoIndex } from '@/composables/usePageMeta'
@@ -89,7 +89,7 @@ async function signOut() {
             router.replace({ path: '/admin', query: { tab: 'costs', section: 'discrepancies' } })
           "
         />
-        <UsageLogTab v-else-if="activeTab === 'usage'" />
+        <UsageTab v-else-if="activeTab === 'usage'" />
         <PlansTab v-else-if="activeTab === 'plans'" />
         <CustomPoolsTab v-else-if="activeTab === 'pools'" />
         <PaymentProvidersTab v-else-if="activeTab === 'providers'" />

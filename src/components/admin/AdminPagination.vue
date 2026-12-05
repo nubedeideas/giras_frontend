@@ -3,7 +3,14 @@ import { useI18n } from 'vue-i18n'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 
 const { t } = useI18n()
-defineProps<{ count: number; next: string | null; previous: string | null; pageSize?: number }>()
+defineProps<{
+  count: number
+  next: string | null
+  previous: string | null
+  pageSize?: number
+  /** Carga en curso: los botones no responden (evita pedir la página N del filtro anterior). */
+  disabled?: boolean
+}>()
 const emit = defineEmits<{ prev: []; next: [] }>()
 </script>
 
@@ -21,7 +28,8 @@ const emit = defineEmits<{ prev: []; next: [] }>()
         small
         type="button"
         class="disabled:opacity-50 disabled:cursor-not-allowed"
-        :disabled="!previous"
+        :disabled="disabled || !previous"
+        data-testid="admin-pagination-prev"
         @click="emit('prev')"
       >
         {{ t('admin.pagination.prev') }}
@@ -30,7 +38,8 @@ const emit = defineEmits<{ prev: []; next: [] }>()
         small
         type="button"
         class="disabled:opacity-50 disabled:cursor-not-allowed"
-        :disabled="!next"
+        :disabled="disabled || !next"
+        data-testid="admin-pagination-next"
         @click="emit('next')"
       >
         {{ t('admin.pagination.next') }}

@@ -8,12 +8,12 @@ import {
   useSubscription,
   type ClientSubscription,
   type MyCustomPlan,
+  type NotificationUsageEntry,
   type SubscriptionUsage,
 } from '@/composables/useSubscription'
-import type { NotificationUsageEntry } from '@/composables/useAdminNotificationUsage'
 import type { PaymentListItem } from '@/composables/useAdminPayments'
 import { toArray } from '@/utils/pagination'
-import UsageLogCard from '@/components/admin/UsageLogCard.vue'
+import SubscriptionHistoryCard from '@/components/settings/SubscriptionHistoryCard.vue'
 import ChoosePlanModal from '@/components/modals/ChoosePlanModal.vue'
 import CustomPlanSummary from '@/components/settings/CustomPlanSummary.vue'
 
@@ -376,7 +376,7 @@ const barColor = computed(() => {
             v-else
             class="space-y-1.5"
           >
-            <UsageLogCard
+            <SubscriptionHistoryCard
               v-for="entry in history"
               :key="entry.uuid"
               :entry="entry"

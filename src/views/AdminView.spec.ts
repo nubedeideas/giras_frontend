@@ -24,7 +24,7 @@ const TAB_STUBS = {
   PaymentProvidersTab: { template: '<div data-test="tab-providers" />' },
   PlansTab: { template: '<div data-test="tab-plans" />' },
   CustomPoolsTab: { template: '<div data-test="tab-pools" />' },
-  UsageLogTab: { template: '<div data-test="tab-usage" />' },
+  UsageTab: { template: '<div data-test="tab-usage" />' },
   AllowlistTab: { template: '<div data-test="tab-allowlist" />' },
   TwilioCostsTab: CostsStub,
 }
@@ -120,6 +120,13 @@ describe('AdminView', () => {
     w.getComponent(CostsStub).vm.$emit('clearTour')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ tab: 'costs', section: 'discrepancies' })
+  })
+
+  it('?tab=usage&user=u&tour=t abre Logs de uso conservando la preselección', async () => {
+    const { w, router } = await mountAt('/admin?tab=usage&user=u&tour=t')
+    expect(w.find('[data-test="tab-usage"]').exists()).toBe(true)
+    expect(router.currentRoute.value.query).toEqual({ tab: 'usage', user: 'u', tour: 't' })
+    expect(w.get('[data-testid="admin-nav-usage"]').text()).toBe('Logs de uso')
   })
 
   it('la sidebar cambia de pestaña con replace', async () => {

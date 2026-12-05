@@ -107,6 +107,11 @@ async function load(url?: string, { silent = false } = {}) {
   lastUrl = url
   if (!silent) loading.value = true
   loadError.value = ''
+  if (!url && !silent) {
+    // Primera página de un filtro nuevo: las URLs de paginación del filtro anterior ya no valen.
+    next.value = null
+    previous.value = null
+  }
   try {
     const data = await api.list(
       url ?? {
@@ -394,6 +399,7 @@ onBeforeUnmount(() => {
           :next="next"
           :previous="previous"
           :page-size="ADMIN_TOURS_PAGE_SIZE"
+          :disabled="loading"
           @next="load(next!)"
           @prev="load(previous!)"
         />

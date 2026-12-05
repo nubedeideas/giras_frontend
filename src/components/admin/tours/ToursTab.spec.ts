@@ -188,6 +188,40 @@ describe('ToursTab', () => {
     expect(rows.map((r) => r.attributes('data-uuid'))).toEqual(['NEW'])
   })
 
+  it('cambiar de filtro anula la paginación del anterior mientras carga', async () => {
+    const page2 = 'http://api.test/api/admin/tours/?page=2&page_size=20&state=active'
+    let releaseNew: (r: Response) => void = () => undefined
+    const { listCalls } = stub((url) => {
+      if (url.searchParams.get('state') === 'all') {
+        return new Promise<Response>((resolve) => {
+          releaseNew = resolve
+        })
+      }
+      return page(
+        Array.from({ length: 20 }, (_, i) => adminTourItem({ uuid: `T${i}` })),
+        { count: 21, next: page2 }
+      )
+    })
+    const w = mountTab()
+    await flushPromises()
+    const next = () => w.get('[data-testid="admin-pagination-next"]')
+    expect(next().attributes('disabled')).toBeUndefined()
+
+    await w.get('[data-testid="admin-tours-state"]').setValue('all')
+    await flushPromises()
+    // Durante la carga del filtro nuevo, «Siguiente» no puede pedir la página 2 del anterior.
+    expect(next().attributes('disabled')).toBeDefined()
+    await next().trigger('click')
+    await flushPromises()
+    expect(listCalls().some((u) => u.toString() === page2)).toBe(false)
+
+    releaseNew(page([adminTourItem({ uuid: 'NEW' })], { count: 1 }))
+    await flushPromises()
+    expect(w.find('[data-testid="admin-pagination-next"]').exists()).toBe(false)
+    const rows = w.findAll('[data-testid="admin-tour-row"]')
+    expect(rows.map((r) => r.attributes('data-uuid'))).toEqual(['NEW'])
+  })
+
   it('error con «Reintentar» que repite la última URL (misma página)', async () => {
     const page2 = 'http://api.test/api/admin/tours/?page=2&page_size=20&state=active'
     let failPage2 = true
