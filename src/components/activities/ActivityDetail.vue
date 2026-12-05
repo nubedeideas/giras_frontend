@@ -21,6 +21,7 @@ import NotificationCard from '@/components/activities/NotificationCard.vue'
 import ShowDayAlertStatus from '@/components/activities/ShowDayAlertStatus.vue'
 import ActivityRecipientsPanel from '@/components/activities/ActivityRecipientsPanel.vue'
 import UrgentNoticeModal from '@/components/activities/UrgentNoticeModal.vue'
+import WhatsAppPreviewModal from '@/components/activities/WhatsAppPreviewModal.vue'
 import { useToursStore } from '@/stores/tours'
 import { SHOW_ACTIVITY_CODE } from '@/utils/showDayAlert'
 import { useTours } from '@/composables/useTours'
@@ -83,6 +84,10 @@ watch(
     showUrgent.value = false
   }
 )
+
+// «Simular WhatsApp» (fase C): solo admins de la gira, como el panel de destinatarios. Si cambia
+// la actividad con el modal abierto, el modal recarga con su guardia de respuesta obsoleta.
+const showWaPreview = ref(false)
 
 const actionLoading = ref(false)
 const actionError = ref('')
@@ -744,7 +749,34 @@ async function confirmDelete() {
         />
 
         <!-- Notifications -->
-        <GlassBlock title="Notificaciones">
+        <GlassBlock>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase">
+              {{ t('activities.notificationsBlock') }}
+            </p>
+            <BtnSecondary
+              v-if="isTourAdmin"
+              small
+              type="button"
+              data-test="wa-preview-open"
+              @click="showWaPreview = true"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+              </svg>
+              {{ t('waPreview.button') }}
+            </BtnSecondary>
+          </div>
           <div class="space-y-2">
             <!-- Loading -->
             <div
@@ -861,6 +893,14 @@ async function confirmDelete() {
       :activity-type-name="activity.activity_type?.name"
       @close="showUrgent = false"
       @sent="() => loadNotifications()"
+    />
+
+    <!-- Simular WhatsApp (fase C) -->
+    <WhatsAppPreviewModal
+      v-if="activity && isTourAdmin"
+      :show="showWaPreview"
+      :activity-uuid="activity.uuid"
+      @close="showWaPreview = false"
     />
 
     <!-- Edit modal -->
