@@ -1,10 +1,13 @@
 import i18n from '@/i18n'
 import { apiClient, buildQuery } from '@/utils/apiClient'
+import type { AdminPeriod, CostsPeriodQuery } from '@/utils/adminPeriod'
 
 /**
  * Costes de IA (Gemini) y uso de Chartmetric del Panel Admin (spec 2026-12-04 panel admin v2,
- * §3.7 y contrato §5). Solo `IsSuperUser`. Meses en UTC; importes en USD (4-6 decimales, como
- * string), sin conversión (`*_eur` y `usd_eur_rate` vienen a `null`: no hay tipo de cambio).
+ * §3.7 y contrato §5; periodo de la spec 2026-12-06 panel admin ajustes, §3.3). Solo `IsSuperUser`.
+ * Periodo: `?month=AAAA-MM` o `?from=AAAA-MM-DD&to=AAAA-MM-DD` (días UTC incluidos); sin nada, el
+ * mes en curso del servidor. Importes en USD (4-6 decimales, como string), sin conversión (`*_eur`
+ * y `usd_eur_rate` vienen a `null`: no hay tipo de cambio).
  * Twilio sigue en `/api/admin/twilio-costs/*` (`useAdminTwilioCosts`).
  */
 
@@ -57,13 +60,16 @@ export interface AdminAiTopTour {
   cost_usd: string
 }
 
-/** `GET /api/admin/costs/ai/?month=AAAA-MM`. */
+/** `GET /api/admin/costs/ai/?month=AAAA-MM` o `?from&to`. */
 export interface AdminAiCosts {
-  month: string
+  /** `AAAA-MM` en modo mes; `null` en rango. */
+  month: string | null
+  period: AdminPeriod
   usd_eur_rate: string | null
   /** Primera fila `live` de `AIUsageLog`; `null` = aún sin registro (las de backfill sí cuentan). */
   tracking_since: string | null
   totals: AdminAiCostsTotals
+  /** Coste del periodo anterior del mismo largo (`period.previous`), no siempre un mes. */
   previous_month_cost_usd: string
   by_feature: AdminAiFeatureRow[]
   by_model: AdminAiModelRow[]
@@ -78,54 +84,65 @@ export interface AdminChartmetricEndpointRow {
   rate_limited: number
 }
 
-/** `GET /api/admin/costs/chartmetric/?month=AAAA-MM`. */
+/** `GET /api/admin/costs/chartmetric/?month=AAAA-MM` o `?from&to`. */
 export interface AdminChartmetricUsage {
-  month: string
+  /** `AAAA-MM` en modo mes; `null` en rango. */
+  month: string | null
+  period: AdminPeriod
   /** `false` sin token de Chartmetric en el entorno. */
   configured: boolean
   tracking_since: string | null
   totals: { calls: number; errors: number; rate_limited: number }
+  /** Llamadas del periodo anterior del mismo largo (`period.previous`). */
   previous_month_calls: number
   by_endpoint: AdminChartmetricEndpointRow[]
   /** Días UTC (`AAAA-MM-DD`) con llamadas; los días sin llamadas pueden no venir. */
   daily: { date: string; calls: number }[]
-  /** `null` = `CHARTMETRIC_MONTHLY_FEE_USD` sin configurar. */
+  /**
+   * Cuota imputada al periodo (prorrateada por días de cada mes con llamadas o en curso);
+   * `"0.0000"` si no se imputa nada, `null` solo si la cuota no está configurada.
+   */
+  fee_usd: string | null
+  /** `CHARTMETRIC_MONTHLY_FEE_USD`; `null` = sin configurar. */
+  fee_configured_usd: string | null
+  /** Obsoleto (spec 2026-12-06 §3.3): usar `fee_usd` y `fee_configured_usd`. */
   monthly_fee_usd: string | null
   monthly_fee_eur: string | null
-  /** Cuota / llamadas; `null` sin cuota o sin llamadas. */
+  /** Cuota imputada / llamadas; `null` sin cuota imputada o sin llamadas. */
   cost_per_call_usd: string | null
 }
 
-function monthUrl(path: string, month?: string): string {
-  const qs = buildQuery({ month })
+function periodUrl(path: string, period?: CostsPeriodQuery): string {
+  const qs = buildQuery({ ...period })
   return `${path}${qs ? `?${qs}` : ''}`
 }
 
-/** URL de los costes de IA de un mes (`AAAA-MM`, UTC); sin mes, el backend usa el actual. */
-export function aiCostsUrl(month?: string): string {
-  return monthUrl('/admin/costs/ai/', month)
+/** URL de los costes de IA de un periodo; sin periodo, el backend usa el mes en curso (UTC). */
+export function aiCostsUrl(period?: CostsPeriodQuery): string {
+  return periodUrl('/admin/costs/ai/', period)
 }
 
-/** URL del uso de Chartmetric de un mes (`AAAA-MM`, UTC); sin mes, el actual. */
-export function chartmetricUsageUrl(month?: string): string {
-  return monthUrl('/admin/costs/chartmetric/', month)
+/** URL del uso de Chartmetric de un periodo; sin periodo, el mes en curso (UTC). */
+export function chartmetricUsageUrl(period?: CostsPeriodQuery): string {
+  return periodUrl('/admin/costs/chartmetric/', period)
 }
 
 export function useAdminCosts() {
-  // 400 plano `invalid_month`: nunca el código crudo.
-  const invalidMonth = () => ({ 400: i18n.global.t('admin.costs.invalidMonth') })
+  // 400 plano `invalid_month` / `invalid_range` / `invalid_date` / `invalid_value`: todos son del
+  // periodo; nunca el código ni el texto crudo.
+  const invalidPeriod = () => ({ 400: i18n.global.t('admin.costs.invalidPeriod') })
 
-  function ai(month?: string): Promise<AdminAiCosts> {
-    return apiClient.get<AdminAiCosts>(aiCostsUrl(month), {
+  function ai(period?: CostsPeriodQuery): Promise<AdminAiCosts> {
+    return apiClient.get<AdminAiCosts>(aiCostsUrl(period), {
       fallback: i18n.global.t('admin.costs.ai.error'),
-      statusMessages: invalidMonth(),
+      statusMessages: invalidPeriod(),
     })
   }
 
-  function chartmetric(month?: string): Promise<AdminChartmetricUsage> {
-    return apiClient.get<AdminChartmetricUsage>(chartmetricUsageUrl(month), {
+  function chartmetric(period?: CostsPeriodQuery): Promise<AdminChartmetricUsage> {
+    return apiClient.get<AdminChartmetricUsage>(chartmetricUsageUrl(period), {
       fallback: i18n.global.t('admin.costs.chartmetric.error'),
-      statusMessages: invalidMonth(),
+      statusMessages: invalidPeriod(),
     })
   }
 

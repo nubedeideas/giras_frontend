@@ -45,7 +45,7 @@ const MONTH = '2026-12'
 
 async function mountTab(props: { tour?: string | null; openDiscrepancies?: boolean } = {}) {
   const w = mount(TwilioCostsSection, {
-    props: { month: MONTH, ...props },
+    props: { period: { kind: 'month' as const, month: MONTH }, ...props },
     global: { plugins: [i18n], stubs },
   })
   await flushPromises()
@@ -77,7 +77,7 @@ describe('TwilioCostsSection', () => {
     expect(w.find('[data-testid="month-picker"]').exists()).toBe(false)
     expect(w.get('#costs-twilio-title').text()).toBe('Twilio (WhatsApp)')
 
-    await w.setProps({ month: '2026-11' })
+    await w.setProps({ period: { kind: 'month', month: '2026-11' } })
     await flushPromises()
     expect(summaryCalls(fn)[1]).toContain('month=2026-11')
   })
@@ -260,7 +260,7 @@ describe('TwilioCostsSection', () => {
     const w = await mountTab()
     expect(norm(w.get('[data-testid="card-totalMonth"]').text())).toContain('6,00 US$')
 
-    await w.setProps({ month: '2026-11' })
+    await w.setProps({ period: { kind: 'month', month: '2026-11' } })
     await flushPromises()
     const card = w.get('[data-testid="card-totalMonth"]')
     expect(card.find('[data-testid="stat-loading"]').exists()).toBe(true)

@@ -3,6 +3,7 @@
  * rango de días UTC, lectura de los filtros de la query y orden de la tabla de usuarios.
  */
 import { DateTime } from 'luxon'
+import { rangeError } from '@/utils/adminPeriod'
 import {
   ADMIN_USAGE_CHANNELS,
   ADMIN_USAGE_ORIGINS,
@@ -37,15 +38,12 @@ export function isUsageDay(value: unknown): value is string {
 
 /**
  * Error del rango antes de pedir nada: `inverted` si `from > to`, `tooLong` si pasa de 366 días
- * (contando los dos extremos). `null` si es válido.
+ * (contando los dos extremos). `null` si es válido. La lógica vive en `utils/adminPeriod.ts`
+ * (`rangeError`), compartida con Costes; Logs de uso no rechaza fechas futuras.
  */
 export function usageRangeError(from: string, to: string): 'inverted' | 'tooLong' | null {
-  const a = DateTime.fromFormat(from, DAY_FORMAT, { zone: 'utc' })
-  const b = DateTime.fromFormat(to, DAY_FORMAT, { zone: 'utc' })
-  if (!a.isValid || !b.isValid) return null
-  if (a > b) return 'inverted'
-  const days = Math.round(b.diff(a, 'days').days) + 1
-  return days > USAGE_MAX_DAYS ? 'tooLong' : null
+  const error = rangeError(from, to)
+  return error === 'future' ? null : error
 }
 
 export interface UsageQueryFilters {

@@ -1,5 +1,6 @@
 import i18n from '@/i18n'
-import { apiClient } from '@/utils/apiClient'
+import { apiClient, buildQuery } from '@/utils/apiClient'
+import type { AdminPeriod, CostsPeriodQuery } from '@/utils/adminPeriod'
 import type { Paginated } from '@/types'
 import type {
   Amount,
@@ -49,14 +50,16 @@ export interface TwilioCostsTourRow {
   margin_pct: number | null
 }
 
-// GET /api/admin/twilio-costs/summary/
+// GET /api/admin/twilio-costs/summary/?month=AAAA-MM o ?from&to (spec 2026-12-06 §3.3)
 export interface AdminTwilioCostsSummary {
-  /** `AAAA-MM` (UTC). */
-  month: string
+  /** `AAAA-MM` (UTC) en modo mes; `null` en rango. */
+  month: string | null
+  /** Ausente en un backend anterior a la spec 2026-12-06 (solo por mes). */
+  period?: AdminPeriod
   currency: string
   last_sync: TwilioCostsLastSync | null
   totals: {
-    /** Salientes del mes. */
+    /** Salientes del periodo. */
     messages: number
     amount: Amount
     attributed_amount: Amount
@@ -66,6 +69,7 @@ export interface AdminTwilioCostsSummary {
     inbound_amount: Amount
     pending_price_messages: number
   }
+  /** Periodo anterior del mismo largo (`period.previous`). */
   previous_month_amount: Amount
   open_discrepancies: { total: number; by_kind: Partial<Record<DiscrepancyKind, number>> }
   tours: TwilioCostsTourRow[]
@@ -114,10 +118,12 @@ const BASE = '/admin/twilio-costs'
 
 const tr = (key: string) => i18n.global.t(key)
 
-function getSummary(month?: string): Promise<AdminTwilioCostsSummary> {
-  const qs = month ? `?${new URLSearchParams({ month }).toString()}` : ''
-  return apiClient.get<AdminTwilioCostsSummary>(`${BASE}/summary/${qs}`, {
+/** Sin periodo, el backend usa el mes en curso (UTC). Los 400 son siempre del periodo. */
+function getSummary(period?: CostsPeriodQuery): Promise<AdminTwilioCostsSummary> {
+  const qs = buildQuery({ ...period })
+  return apiClient.get<AdminTwilioCostsSummary>(`${BASE}/summary/${qs ? `?${qs}` : ''}`, {
     fallback: tr('admin.costs.error'),
+    statusMessages: { 400: tr('admin.costs.invalidPeriod') },
   })
 }
 

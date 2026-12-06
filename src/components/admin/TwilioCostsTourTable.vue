@@ -9,6 +9,8 @@ const props = defineProps<{
   tours: TwilioCostsTourRow[]
   currency: string
   truncated: boolean
+  /** Rango de días (spec 2026-12-06 §4.1): «del periodo» en lugar de «del mes». */
+  range?: boolean
 }>()
 
 const { t, locale } = useI18n()
@@ -63,6 +65,16 @@ function pct(value: number | null): string {
   }).format(value)} %`
 }
 
+/** Clave «del periodo» en rango para las que dicen «del mes». */
+const PERIOD_LABELS: Record<string, string> = {
+  'admin.costs.table.costMonth': 'admin.costs.table.costPeriod',
+  'admin.costs.table.messagesMonth': 'admin.costs.table.messagesPeriod',
+  'admin.costs.table.empty': 'admin.costs.table.emptyPeriod',
+}
+function label(key: string): string {
+  return props.range ? (PERIOD_LABELS[key] ?? key) : key
+}
+
 const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
 </script>
 
@@ -86,7 +98,7 @@ const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
           :aria-pressed="sortKey === s.key"
           @click="sortKey = s.key"
         >
-          {{ t(s.label) }}
+          {{ t(label(s.label)) }}
         </button>
       </div>
     </div>
@@ -95,7 +107,7 @@ const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
       v-if="!tours.length"
       class="text-[14px] text-ink-4 text-center py-4"
     >
-      {{ t('admin.costs.table.empty') }}
+      {{ t(label('admin.costs.table.empty')) }}
     </p>
 
     <div
@@ -121,10 +133,10 @@ const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
               {{ t('admin.costs.table.usage') }}
             </th>
             <th :class="[th, 'text-right']">
-              {{ t('admin.costs.table.messagesMonth') }}
+              {{ t(label('admin.costs.table.messagesMonth')) }}
             </th>
             <th :class="[th, 'text-right']">
-              {{ t('admin.costs.table.costMonth') }}
+              {{ t(label('admin.costs.table.costMonth')) }}
             </th>
             <th :class="[th, 'text-right']">
               {{ t('admin.costs.table.costTotal') }}

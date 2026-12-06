@@ -21,19 +21,39 @@ const page = (results: unknown[], next: string | null = null) => ({
 })
 
 describe('useAdminTwilioCosts', () => {
-  it('summary with and without month', async () => {
-    const fetchMock = mockFetch(jsonResponse(adminSummary()), jsonResponse(adminSummary()))
+  it('summary sin periodo, con mes y con rango', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse(adminSummary()),
+      jsonResponse(adminSummary()),
+      jsonResponse(adminSummary())
+    )
     const api = useAdminTwilioCosts()
 
     await api.getSummary()
-    await api.getSummary('2026-10')
+    await api.getSummary({ month: '2026-10' })
+    await api.getSummary({ from: '2026-11-16', to: '2026-12-15' })
 
     expect(callAt(fetchMock, 0).url).toBe('http://api.test/api/admin/twilio-costs/summary/')
     expect(callAt(fetchMock, 1).url).toBe(
       'http://api.test/api/admin/twilio-costs/summary/?month=2026-10'
     )
+    expect(callAt(fetchMock, 2).url).toBe(
+      'http://api.test/api/admin/twilio-costs/summary/?from=2026-11-16&to=2026-12-15'
+    )
     expect(callAt(fetchMock, 0).headers.Authorization).toBe('Bearer access')
   })
+
+  it.each(['invalid_month', 'invalid_range', 'invalid_date', 'invalid_value'])(
+    'summary: 400 %s con mensaje i18n, sin el código ni el texto crudo',
+    async (code) => {
+      mockFetch(jsonResponse({ error: 'Raw backend text', code }, 400))
+      const err = await useAdminTwilioCosts()
+        .getSummary({ from: '2026-12-01', to: '2026-12-31' })
+        .catch((e) => e)
+      expect(err.message).toBe('Ese periodo no es válido')
+      expect(err.message).not.toContain(code)
+    }
+  )
 
   it('lists discrepancies with repeated kind and follows next', async () => {
     const nextUrl = 'http://api.test/api/admin/twilio-costs/discrepancies/?page=2&status=all'

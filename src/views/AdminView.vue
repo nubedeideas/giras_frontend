@@ -48,6 +48,16 @@ const openDiscrepancies = computed(
   () => !!costsTour.value || route.query.section === 'discrepancies'
 )
 
+/** Quita `tour` de Costes conservando el periodo (`month` o `from`/`to`). */
+function clearCostsTour() {
+  const query: Record<string, string> = { tab: 'costs', section: 'discrepancies' }
+  for (const key of ['month', 'from', 'to']) {
+    const value = route.query[key]
+    if (typeof value === 'string' && value) query[key] = value
+  }
+  router.replace({ path: '/admin', query })
+}
+
 async function signOut() {
   await auth.logout()
   router.push('/login')
@@ -85,9 +95,7 @@ async function signOut() {
           v-else-if="activeTab === 'costs'"
           :tour="costsTour"
           :open-discrepancies="openDiscrepancies"
-          @clear-tour="
-            router.replace({ path: '/admin', query: { tab: 'costs', section: 'discrepancies' } })
-          "
+          @clear-tour="clearCostsTour"
         />
         <UsageTab v-else-if="activeTab === 'usage'" />
         <PlansTab v-else-if="activeTab === 'plans'" />
