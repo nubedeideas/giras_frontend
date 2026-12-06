@@ -728,6 +728,13 @@ export default {
       back: 'Back',
       manualCreated: '{name} has been added to your contacts',
     },
+    form: {
+      loading: 'Loading contact…',
+      loadError: "Couldn't load the contact.",
+    },
+    phones: {
+      primaryHelp: 'Receives WhatsApp notifications',
+    },
     search: 'Search contacts...',
     addContact: 'Add',
     noContacts: 'No contacts',

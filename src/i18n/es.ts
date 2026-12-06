@@ -734,6 +734,13 @@ export default {
       back: 'Volver',
       manualCreated: '{name} se ha añadido a tus contactos',
     },
+    form: {
+      loading: 'Cargando contacto…',
+      loadError: 'No se ha podido cargar el contacto.',
+    },
+    phones: {
+      primaryHelp: 'Recibe los avisos por WhatsApp',
+    },
     search: 'Buscar contactos...',
     addContact: 'Agregar',
     noContacts: 'Sin contactos',
