@@ -96,6 +96,28 @@ export const NOT_IN_TOUR_CODES = [
   'event_not_in_tour',
 ] as const
 
+/** 400 de `send` sin ningún destinatario pendiente de envío. */
+export const NO_PENDING_RECIPIENTS = 'no_pending_recipients'
+/** 400 de borrar una notificación que hay que cancelar antes. */
+export const CANCEL_BEFORE_DELETE = 'cancel_before_delete'
+
+/**
+ * Uuids de contactos rechazados por un 400 `contact_not_in_tour`: el backend los manda en
+ * `details.contacts` (→ `fieldErrors.contacts`, o `fieldErrors.details.contacts` en plano).
+ * Lista vacía si el error es otro.
+ */
+export function rejectedContactUuids(e: unknown): string[] {
+  if (!(e instanceof ApiError) || !e.fieldErrors) return []
+  if (!apiErrorCodes(e).includes('contact_not_in_tour')) return []
+  const fe = e.fieldErrors as Record<string, unknown>
+  const nested = fe.details
+  const nestedContacts =
+    nested && typeof nested === 'object' && !Array.isArray(nested)
+      ? (nested as Record<string, unknown>).contacts
+      : undefined
+  return [...new Set([...asStrings(fe.contacts), ...asStrings(nestedContacts)])]
+}
+
 /** Códigos en cualquiera de las formas: `details.code` (lista) o `code` plano como texto. */
 function anyErrorCodes(e: ApiError): string[] {
   const codes = apiErrorCodes(e)
@@ -111,7 +133,8 @@ function anyErrorCodes(e: ApiError): string[] {
  *
  * - Cupo (`plan_limit_reached`, `plan_limit_unavailable`) y `scheduled_after_activity` primero:
  *   el cupo agotado también llega como 403.
- * - `notification_sending` (409) y `*_not_in_tour` (400).
+ * - `notification_sending` (409), `*_not_in_tour`, `no_pending_recipients` y
+ *   `cancel_before_delete` (400).
  * - Cualquier otro 403: solo el TM gestiona (regla de Oscar, 2026-12-06).
  * - 404: la notificación ya no existe o no la ve (p. ej. `mark_as_read` sin ninguna visible).
  */
@@ -124,6 +147,8 @@ export function notificationManageErrorKey(e: unknown): string | null {
   if (codes.includes(NOTIFICATION_SENDING)) return `notif.errors.${NOTIFICATION_SENDING}`
   const notInTour = NOT_IN_TOUR_CODES.find((code) => codes.includes(code))
   if (notInTour) return `notif.errors.${notInTour}`
+  if (codes.includes(NO_PENDING_RECIPIENTS)) return `notif.errors.${NO_PENDING_RECIPIENTS}`
+  if (codes.includes(CANCEL_BEFORE_DELETE)) return `notif.errors.${CANCEL_BEFORE_DELETE}`
   if (e.status === 403) return 'notif.errors.notTourManager'
   if (e.status === 404) return 'notif.errors.notFound'
   return null

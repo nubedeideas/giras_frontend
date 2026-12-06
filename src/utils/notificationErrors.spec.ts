@@ -9,6 +9,7 @@ import {
   isQuotaRetryPending,
   isQuotaUnavailableError,
   notificationManageErrorKey,
+  rejectedContactUuids,
   SCHEDULED_AFTER_ACTIVITY,
 } from './notificationErrors'
 import { isStaleNotice } from './notices'
@@ -155,11 +156,48 @@ describe('notificationManageErrorKey', () => {
     )
   })
 
+  it('400 no_pending_recipients (send) y cancel_before_delete (borrar)', () => {
+    expect(notificationManageErrorKey(wrapped(400, ['no_pending_recipients']))).toBe(
+      'notif.errors.no_pending_recipients'
+    )
+    expect(notificationManageErrorKey(wrapped(400, ['cancel_before_delete']))).toBe(
+      'notif.errors.cancel_before_delete'
+    )
+  })
+
   it('404 (mark_as_read sin ninguna visible) y 400 sin código conocido', () => {
     expect(notificationManageErrorKey(new ApiError(404, { detail: 'No encontrado' }))).toBe(
       'notif.errors.notFound'
     )
     expect(notificationManageErrorKey(wrapped(400, ['otro_codigo']))).toBeNull()
     expect(notificationManageErrorKey(new Error('x'))).toBeNull()
+  })
+})
+
+describe('rejectedContactUuids', () => {
+  it('lee details.contacts de contact_not_in_tour (envuelto y plano)', () => {
+    const wrappedErr = new ApiError(400, {
+      success: false,
+      error: {
+        message: 'x',
+        status_code: 400,
+        details: { contact_uuids: ['x'], contacts: ['C1', 'C2'], code: ['contact_not_in_tour'] },
+      },
+    })
+    expect(rejectedContactUuids(wrappedErr)).toEqual(['C1', 'C2'])
+    const flat = new ApiError(400, {
+      error: 'x',
+      details: { contacts: ['C3'], code: ['contact_not_in_tour'] },
+    })
+    expect(rejectedContactUuids(flat)).toEqual(['C3'])
+  })
+
+  it('otro código u otro error: lista vacía', () => {
+    const other = new ApiError(400, {
+      success: false,
+      error: { message: 'x', status_code: 400, details: { contacts: ['C1'], code: ['otro'] } },
+    })
+    expect(rejectedContactUuids(other)).toEqual([])
+    expect(rejectedContactUuids(new Error('x'))).toEqual([])
   })
 })

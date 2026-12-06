@@ -7,6 +7,7 @@ import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { useActivitiesStore } from '@/stores/activities'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore } from '@/stores/auth'
 import type { Tour } from '@/types'
 import type { Activity } from '@/composables/useActivities'
 import ActivityDetail from './ActivityDetail.vue'
@@ -254,6 +255,14 @@ describe('ActivityDetail › crear notificación (solo el TM, 2026-12-06)', () =
     const w = await mountAs(true)
     expect(w.find('[data-testid="create-notification"]').exists()).toBe(true)
     expect(w.findComponent({ name: 'CreateNotificationModal' }).exists()).toBe(true)
+  })
+
+  it('staff de Giras sin ser TM: botón y modales de creación', async () => {
+    useAuthStore().user = { uuid: 'U1', is_staff: true } as ReturnType<typeof useAuthStore>['user']
+    const w = await mountAs(false)
+    expect(w.find('[data-testid="create-notification"]').exists()).toBe(true)
+    expect(w.findComponent({ name: 'CreateNotificationModal' }).exists()).toBe(true)
+    expect(w.findComponent({ name: 'AddContactsToNotificationModal' }).exists()).toBe(true)
   })
 
   it('resto del crew: ni botón ni modal de creación', async () => {

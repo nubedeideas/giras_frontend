@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canManageNotification, isTourManagerOf } from './notificationAccess'
+import { canCreateNotificationIn, canManageNotification, isTourManagerOf } from './notificationAccess'
 
 describe('canManageNotification', () => {
   it('manda el `can_manage` del backend cuando viene', () => {
@@ -31,5 +31,20 @@ describe('isTourManagerOf', () => {
   it('sin gira no hay TM', () => {
     expect(isTourManagerOf(tours, null)).toBe(false)
     expect(isTourManagerOf(tours, undefined)).toBe(false)
+  })
+})
+
+describe('canCreateNotificationIn', () => {
+  const tours = [
+    { uuid: 'T1', current_user_is_admin: true },
+    { uuid: 'T2', current_user_is_admin: false },
+  ]
+
+  it('TM de la gira o staff', () => {
+    expect(canCreateNotificationIn(tours, 'T1', false)).toBe(true)
+    expect(canCreateNotificationIn(tours, 'T2', false)).toBe(false)
+    expect(canCreateNotificationIn(tours, 'T2', true)).toBe(true)
+    expect(canCreateNotificationIn(tours, null, true)).toBe(true)
+    expect(canCreateNotificationIn(tours, null, undefined)).toBe(false)
   })
 })

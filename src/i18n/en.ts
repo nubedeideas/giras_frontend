@@ -533,8 +533,32 @@ export default {
       cancel: "We couldn't cancel the notification. Try again.",
       delete: "We couldn't delete the notification. Try again.",
       create: "We couldn't create the notification. Check the details and try again.",
+      no_pending_recipients:
+        'There are no recipients left waiting to be sent to. Add contacts to be able to send it.',
+      cancel_before_delete: 'Cancel the notification before deleting it.',
+      addContacts: "We couldn't add the contacts. Try again.",
+      contactsUnticked:
+        "We've unticked {n} contact who isn't on the tour. Nobody was added: save again. | We've unticked {n} contacts who aren't on the tour. Nobody was added: save again.",
     },
     readOnly: "Read only: the tour's tour manager manages it.",
+    groupContacts: {
+      title: 'Manage contacts',
+      selected: '{n} selected | {n} selected',
+      byRole: 'Select by role',
+      search: 'Search contacts…',
+      noResults: 'No results',
+      noContactInfo: 'No contact details',
+      notInTour: 'Not on the tour',
+      save: 'Save',
+      saving: 'Saving…',
+      cancel: 'Cancel',
+      close: 'Close',
+      loadError: "We couldn't load the contacts. Try again.",
+      saveError: "We couldn't save the changes. Try again.",
+      nothingSaved: 'No changes were saved.',
+      addedNotRemoved:
+        '{n} contact was added, but none were removed. | {n} contacts were added, but none were removed.',
+    },
   },
 
   inbox: {
@@ -4921,6 +4945,8 @@ export default {
   },
   activities: {
     notificationsBlock: 'Notifications',
+    noNotifications: 'No notifications yet',
+    createNotification: 'Create notification',
     panel: {
       title: 'Activities',
       add: 'Add',

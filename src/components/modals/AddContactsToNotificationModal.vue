@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { notificationManageErrorKey } from '@/utils/notificationErrors'
+import { notificationManageErrorKey, rejectedContactUuids } from '@/utils/notificationErrors'
 import AppModal from '@/components/ui/AppModal.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useNotifications, type ContactListItem, type NotificationChannel } from '@/composables/useNotifications'
 import { useNotificationGroups, type NotificationGroupListItem } from '@/composables/useNotificationGroups'
 
@@ -13,6 +14,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; added: [] }>()
 
+const { t } = useI18n()
 const api = useNotifications()
 const groupsApi = useNotificationGroups()
 
@@ -23,6 +25,8 @@ const search = ref('')
 const selected = ref<Set<string>>(new Set())
 const saving = ref(false)
 const saveError = ref('')
+/** Rechazados por un 400 `contact_not_in_tour` (`details.contacts`): se desmarcan y se señalan. */
+const rejected = ref<Set<string>>(new Set())
 
 // ─── Notification groups ("Aplicar grupo" shortcut) ──────────────────────────
 
@@ -110,6 +114,7 @@ watch(
   async (v) => {
     if (v) {
       selected.value = new Set()
+      rejected.value = new Set()
       search.value = ''
       saveError.value = ''
       await Promise.all([loadContacts(), loadGroups()])
@@ -123,7 +128,7 @@ async function loadContacts() {
   try {
     contacts.value = await api.listGlobalContacts()
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : 'Error al cargar contactos'
+    loadError.value = t('notif.groupContacts.loadError')
   } finally {
     loading.value = false
   }
@@ -145,19 +150,27 @@ function missingContactInfo(c: ContactListItem): boolean {
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
-const { t } = useI18n()
-
 async function addSelected() {
   if (selected.value.size === 0) return
   saving.value = true
   saveError.value = ''
+  rejected.value = new Set()
   try {
     await api.addContacts(props.notificationUuid, Array.from(selected.value))
     emit('added')
     emit('close')
   } catch (e) {
-    const key = notificationManageErrorKey(e)
-    saveError.value = key ? t(key) : e instanceof Error ? e.message : 'Error al agregar contactos'
+    // El backend no añade ninguno si alguno es ajeno: se desmarcan los rechazados para que el
+    // reintento lleve solo los válidos.
+    const bad = rejectedContactUuids(e)
+    if (bad.length) {
+      rejected.value = new Set(bad)
+      bad.forEach((uuid) => selected.value.delete(uuid))
+      selected.value = new Set(selected.value)
+    }
+    saveError.value = bad.length
+      ? t('notif.errors.contactsUnticked', bad.length)
+      : t(notificationManageErrorKey(e) ?? 'notif.errors.addContacts')
   } finally {
     saving.value = false
   }
@@ -383,6 +396,7 @@ async function addSelected() {
           :key="c.uuid"
           class="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg border-none text-left transition-colors cursor-pointer"
           :class="selected.has(c.uuid) ? 'bg-acid-dim' : 'bg-transparent hover:bg-glass'"
+          :data-rejected="rejected.has(c.uuid) ? 'true' : undefined"
           @click="toggle(c.uuid)"
         >
           <!-- Checkbox -->
@@ -416,6 +430,13 @@ async function addSelected() {
                 class="text-[12px] font-semibold px-1 py-0.5 rounded flex-shrink-0"
                 :style="{ background: c.role.color + '22', color: c.role.color }"
               >{{ c.role.name }}</span>
+              <StatusBadge
+                v-if="rejected.has(c.uuid)"
+                status="failed"
+                size="sm"
+                class="flex-shrink-0"
+                :label="t('notif.groupContacts.notInTour')"
+              />
             </div>
             <p class="text-[12px] text-ink-3 truncate">
               <span v-if="c.primary_email">{{ c.primary_email }}</span>
@@ -452,6 +473,7 @@ async function addSelected() {
         class="flex-1 py-2.5 rounded-lg font-semibold text-[14px] border-none cursor-pointer transition-all"
         :class="saving || selected.size === 0 ? 'bg-glass text-ink-4 cursor-not-allowed' : 'bg-acid text-ink'"
         :disabled="saving || selected.size === 0"
+        data-test="add-selected"
         @click="addSelected"
       >
         {{ saving ? 'Agregando…' : `Agregar ${selected.size > 0 ? selected.size : ''} contacto${selected.size !== 1 ? 's' : ''}` }}

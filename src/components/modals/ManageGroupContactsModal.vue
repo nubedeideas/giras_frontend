@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppModal from '@/components/ui/AppModal.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useNotifications, type ContactListItem } from '@/composables/useNotifications'
 import { useNotificationGroups } from '@/composables/useNotificationGroups'
+import { notificationManageErrorKey, rejectedContactUuids } from '@/utils/notificationErrors'
 
 const props = defineProps<{ show: boolean; groupUuid: string | null }>()
 const emit = defineEmits<{ close: []; saved: [contactCount: number] }>()
 
+const { t } = useI18n()
 const notifApi = useNotifications()
 const groupsApi = useNotificationGroups()
 
@@ -19,6 +23,13 @@ const search = ref('')
 const selected = ref<Set<string>>(new Set())
 const saving = ref(false)
 const saveError = ref('')
+/** Contactos que el backend rechazó por no ser de la gira (400 `contact_not_in_tour`). */
+const rejected = ref<Set<string>>(new Set())
+/**
+ * Total del grupo si un guardado se aplicó a medias (el `add` salió y el `remove` no): al cerrar
+ * se emite `saved` con él para que el padre no se quede con el recuento viejo.
+ */
+const partialTotal = ref<number | null>(null)
 
 // ─── Roles ────────────────────────────────────────────────────────────────────
 
@@ -78,6 +89,8 @@ watch(
     if (show && uuid) {
       search.value = ''
       saveError.value = ''
+      rejected.value = new Set()
+      partialTotal.value = null
       await load(uuid)
     }
   },
@@ -96,7 +109,7 @@ async function load(uuid: string) {
     selected.value = new Set(originalUuids.value)
     contacts.value = allContacts
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : 'Error al cargar contactos'
+    loadError.value = t(notificationManageErrorKey(e) ?? 'notif.groupContacts.loadError')
   } finally {
     loading.value = false
   }
@@ -112,49 +125,80 @@ function toggle(uuid: string) {
 
 // ─── Save (diff against original membership) ─────────────────────────────────
 
+function close() {
+  if (partialTotal.value !== null) emit('saved', partialTotal.value)
+  else emit('close')
+}
+
+function errorText(e: unknown, fallbackKey: string): string {
+  return t(notificationManageErrorKey(e) ?? fallbackKey)
+}
+
+/**
+ * Se aplica en serie: primero `add`, luego `remove`. Un 400 en `add` no añade ninguno (el
+ * backend valida antes de tocar el grupo), así que no se llega a quitar nada; si falla el
+ * `remove`, las altas ya están hechas y se dice así.
+ */
 async function save() {
   if (!props.groupUuid) return
   saving.value = true
   saveError.value = ''
-  try {
-    const toAdd = [...selected.value].filter((uuid) => !originalUuids.value.has(uuid))
-    const toRemove = [...originalUuids.value].filter((uuid) => !selected.value.has(uuid))
-    let total = originalUuids.value.size
-    if (toAdd.length > 0) {
+  rejected.value = new Set()
+  const toAdd = [...selected.value].filter((uuid) => !originalUuids.value.has(uuid))
+  const toRemove = [...originalUuids.value].filter((uuid) => !selected.value.has(uuid))
+  let total = originalUuids.value.size
+  if (toAdd.length > 0) {
+    try {
       const res = await groupsApi.addContacts(props.groupUuid, toAdd)
       total = res.total_contacts
+    } catch (e) {
+      rejected.value = new Set(rejectedContactUuids(e))
+      saveError.value = `${errorText(e, 'notif.groupContacts.saveError')} ${t('notif.groupContacts.nothingSaved')}`
+      saving.value = false
+      return
     }
-    if (toRemove.length > 0) {
+    // Las altas ya están en el grupo: un reintento solo debe repetir las bajas.
+    originalUuids.value = new Set([...originalUuids.value, ...toAdd])
+    partialTotal.value = total
+  }
+  if (toRemove.length > 0) {
+    try {
       const res = await groupsApi.removeContacts(props.groupUuid, toRemove)
       total = res.total_contacts
+    } catch (e) {
+      const base = errorText(e, 'notif.groupContacts.saveError')
+      saveError.value =
+        toAdd.length > 0 ? `${base} ${t('notif.groupContacts.addedNotRemoved', toAdd.length)}` : base
+      saving.value = false
+      return
     }
-    emit('saved', total)
-  } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Error al guardar los cambios'
-  } finally {
-    saving.value = false
   }
+  saving.value = false
+  partialTotal.value = null
+  emit('saved', total)
 }
 </script>
 
 <template>
   <AppModal
     :show="show"
-    @close="emit('close')"
+    @close="close"
   >
     <!-- Header -->
     <div class="flex items-start justify-between mb-4">
       <div>
         <p class="text-base font-bold text-ink tracking-[-0.2px]">
-          Gestionar Contactos
+          {{ t('notif.groupContacts.title') }}
         </p>
         <p class="text-[12px] text-ink-3 mt-0.5">
-          {{ groupName }} · {{ selected.size }} seleccionado{{ selected.size !== 1 ? 's' : '' }}
+          {{ groupName }} · {{ t('notif.groupContacts.selected', selected.size) }}
         </p>
       </div>
       <button
+        type="button"
         class="w-7 h-7 flex items-center justify-center rounded-lg border border-line bg-glass text-ink-2 cursor-pointer hover:bg-glass-hover flex-shrink-0"
-        @click="emit('close')"
+        :aria-label="t('notif.groupContacts.close')"
+        @click="close"
       >
         <svg
           width="12"
@@ -187,7 +231,7 @@ async function save() {
       class="mb-3"
     >
       <p class="text-[11px] font-semibold text-ink-2 uppercase tracking-[0.5px] mb-1.5">
-        Seleccionar por rol
+        {{ t('notif.groupContacts.byRole') }}
       </p>
       <div class="flex flex-wrap gap-1.5">
         <button
@@ -260,7 +304,7 @@ async function save() {
       <input
         v-model="search"
         class="w-full bg-glass border border-line rounded-lg pl-8 pr-3 py-[7px] text-[14px] text-ink placeholder:text-ink-4 outline-none focus:border-line-2 transition-colors"
-        placeholder="Buscar contactos…"
+        :placeholder="t('notif.groupContacts.search')"
       >
     </div>
 
@@ -300,15 +344,19 @@ async function save() {
         v-else-if="filtered.length === 0"
         class="text-[13px] text-ink-4 py-4 text-center"
       >
-        Sin resultados
+        {{ t('notif.groupContacts.noResults') }}
       </p>
 
       <template v-else>
         <button
           v-for="c in filtered"
           :key="c.uuid"
-          class="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg border-none text-left transition-colors cursor-pointer"
-          :class="selected.has(c.uuid) ? 'bg-acid-dim' : 'bg-transparent hover:bg-glass'"
+          class="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg border text-left transition-colors cursor-pointer"
+          :class="[
+            selected.has(c.uuid) ? 'bg-acid-dim' : 'bg-transparent hover:bg-glass',
+            rejected.has(c.uuid) ? 'border-failed-fg' : 'border-transparent',
+          ]"
+          :data-rejected="rejected.has(c.uuid) ? 'true' : undefined"
           @click="toggle(c.uuid)"
         >
           <span
@@ -340,6 +388,13 @@ async function save() {
                 class="text-[12px] font-semibold px-1 py-0.5 rounded flex-shrink-0"
                 :style="{ background: c.role.color + '22', color: c.role.color }"
               >{{ c.role.name }}</span>
+              <StatusBadge
+                v-if="rejected.has(c.uuid)"
+                status="failed"
+                size="sm"
+                class="flex-shrink-0"
+                :label="t('notif.groupContacts.notInTour')"
+              />
             </div>
             <p class="text-[12px] text-ink-3 truncate">
               <span v-if="c.primary_email">{{ c.primary_email }}</span>
@@ -348,7 +403,7 @@ async function save() {
               <span
                 v-if="!c.primary_email && !c.primary_phone"
                 class="text-ink-4"
-              >Sin contacto</span>
+              >{{ t('notif.groupContacts.noContactInfo') }}</span>
             </p>
           </div>
         </button>
@@ -359,6 +414,8 @@ async function save() {
     <p
       v-if="saveError"
       class="text-[13px] text-failed-fg mt-2"
+      role="alert"
+      data-test="save-error"
     >
       {{ saveError }}
     </p>
@@ -369,15 +426,17 @@ async function save() {
         class="flex-1 py-2.5 rounded-lg font-semibold text-[14px] border-none cursor-pointer transition-all"
         :class="saving ? 'bg-glass text-ink-4 cursor-not-allowed' : 'bg-acid text-ink'"
         :disabled="saving"
+        data-test="save"
         @click="save"
       >
-        {{ saving ? 'Guardando…' : 'Guardar' }}
+        {{ saving ? t('notif.groupContacts.saving') : t('notif.groupContacts.save') }}
       </button>
       <button
+        type="button"
         class="px-4 py-2.5 rounded-lg font-semibold text-[14px] bg-glass border border-line text-ink-2 cursor-pointer hover:bg-glass-hover transition-colors"
-        @click="emit('close')"
+        @click="close"
       >
-        Cancelar
+        {{ partialTotal !== null ? t('notif.groupContacts.close') : t('notif.groupContacts.cancel') }}
       </button>
     </div>
   </AppModal>

@@ -23,7 +23,8 @@ import ActivityRecipientsPanel from '@/components/activities/ActivityRecipientsP
 import UrgentNoticeModal from '@/components/activities/UrgentNoticeModal.vue'
 import WhatsAppPreviewModal from '@/components/activities/WhatsAppPreviewModal.vue'
 import { useToursStore } from '@/stores/tours'
-import { isTourManagerOf } from '@/utils/notificationAccess'
+import { canCreateNotificationIn, isTourManagerOf } from '@/utils/notificationAccess'
+import { useAuthStore } from '@/stores/auth'
 import { SHOW_ACTIVITY_CODE } from '@/utils/showDayAlert'
 import { useTours } from '@/composables/useTours'
 import { activityConfirmationSummary } from '@/utils/confirmations'
@@ -60,9 +61,14 @@ const sourceIsCalendar = computed(() => {
 // Bloque "Destinatarios": solo para admins de la gira de la actividad (el listado de giras trae
 // `current_user_is_admin`; el backend da 403 al resto).
 const toursStore = useToursStore()
-// Solo el TM gestiona notificaciones (regla de Oscar, 2026-12-06): también decide si se ve
-// «Crear notificación» y es el respaldo de `can_manage` en cada `NotificationCard`.
+// Solo el TM gestiona notificaciones (regla de Oscar, 2026-12-06), además del staff de Giras.
 const isTourAdmin = computed(() => isTourManagerOf(toursStore.tours, activity.value?.tour))
+// El staff de Giras también gestiona notificaciones (coherente con el backend): «Crear
+// notificación», sus modales y el respaldo de `can_manage` de cada tarjeta.
+const authStore = useAuthStore()
+const canManageNotifs = computed(() =>
+  canCreateNotificationIn(toursStore.tours, activity.value?.tour, authStore.user?.is_staff)
+)
 
 // "Aviso urgente" (R2, C2.4): solo admins y solo en actividades que siguen vivas y no han
 // terminado. Mismo criterio que `activity_past` del backend: `end_at` pasado o, sin `end_at`,
@@ -837,7 +843,7 @@ async function confirmDelete() {
               :notification="notif"
               :activity-uuid="activity.uuid"
               :activity-scheduled-at="activity.scheduled_at"
-              :is-tour-manager="isTourAdmin"
+              :is-tour-manager="canManageNotifs"
               @refresh="loadNotifications"
             />
 
@@ -846,12 +852,12 @@ async function confirmDelete() {
               v-if="!loadingNotifs && !notifsError && notifications.length === 0"
               class="text-[13px] text-ink-4 text-center py-2"
             >
-              Sin notificaciones creadas
+              {{ t('activities.noNotifications') }}
             </p>
 
-            <!-- Create button: solo el TM de la gira -->
+            <!-- Create button: TM de la gira o staff -->
             <button
-              v-if="isTourAdmin"
+              v-if="canManageNotifs"
               data-testid="create-notification"
               class="w-full flex items-center justify-center gap-1.5 py-2 min-h-[44px] lg:min-h-0 rounded-lg border border-dashed border-line text-[13px] font-medium text-ink-3 hover:text-ink hover:border-line-2 cursor-pointer bg-transparent transition-colors"
               @click="showCreateNotif = true"
@@ -878,7 +884,7 @@ async function confirmDelete() {
                   y2="12"
                 />
               </svg>
-              Crear notificación
+              {{ t('activities.createNotification') }}
             </button>
           </div>
         </GlassBlock>
@@ -915,7 +921,7 @@ async function confirmDelete() {
 
     <!-- Create notification modal -->
     <CreateNotificationModal
-      v-if="isTourAdmin"
+      v-if="canManageNotifs"
       :show="showCreateNotif"
       :activity="activity"
       @close="showCreateNotif = false"
@@ -925,7 +931,7 @@ async function confirmDelete() {
 
     <!-- Add contacts to freshly created notification -->
     <AddContactsToNotificationModal
-      v-if="isTourAdmin"
+      v-if="canManageNotifs"
       :show="showAddContactsForNew"
       :notification-uuid="newNotifUuid"
       :channel="newNotifChannel"

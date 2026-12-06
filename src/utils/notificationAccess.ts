@@ -27,3 +27,15 @@ export function isTourManagerOf(
   if (!tourUuid) return false
   return tours.some((tour) => tour.uuid === tourUuid && tour.current_user_is_admin === true)
 }
+
+/**
+ * ¿Puede crear notificaciones en la actividad de `tourUuid`? El TM de la gira o el staff de Giras
+ * (`is_staff`), igual que el backend (staff ve y gestiona). Sin gira, solo el staff.
+ */
+export function canCreateNotificationIn(
+  tours: Pick<TourListItem, 'uuid' | 'current_user_is_admin'>[],
+  tourUuid: string | null | undefined,
+  isStaff: boolean | null | undefined
+): boolean {
+  return isStaff === true || isTourManagerOf(tours, tourUuid)
+}
