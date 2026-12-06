@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { ApiError, apiClient, apiErrorMessage } from './apiClient'
+import { ApiError, apiClient, apiErrorMessage, errorLines } from './apiClient'
 import { callAt, jsonResponse, mockFetch } from '@/test/http'
 
 beforeEach(() => {
@@ -125,5 +125,21 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage(500, '<html>', { fallback: 'Error al cargar giras' })).toBe(
       'Error al cargar giras'
     )
+  })
+})
+
+describe('errorLines con details.code', () => {
+  it('no pinta la lista de códigos como una línea para el usuario', () => {
+    const data = {
+      success: false,
+      error: {
+        message: 'No se puede editar',
+        status_code: 400,
+        details: { code: ['notification_locked'], title: ['Demasiado largo'] },
+      },
+    }
+    const lines = errorLines(data)
+    expect(lines.some((l) => l.includes('notification_locked'))).toBe(false)
+    expect(lines).toContain('title: Demasiado largo')
   })
 })

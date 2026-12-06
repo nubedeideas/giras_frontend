@@ -91,6 +91,8 @@ export function errorLines(data: unknown): string[] {
   const fields = extractFieldErrors(data)
   if (fields) {
     for (const [key, val] of Object.entries(fields)) {
+      // `code` es metadato para el código (lista de códigos), nunca una línea para el usuario.
+      if (META_KEYS.has(key)) continue
       const values = Array.isArray(val) ? val : [val]
       for (const v of values) {
         const s = firstString(v)
