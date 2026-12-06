@@ -102,7 +102,8 @@ export interface AdminUserDetail extends Omit<AdminUserListItem, 'billing'> {
 export interface AdminUserFilters {
   search?: string
   scope?: AdminUserScope
-  plan?: PlanCode
+  /** Código de plan libre: el backend devuelve lista vacía si no existe. */
+  plan?: string
   /** Solo usuarios con algún pago contado (no de prueba). */
   has_payments?: boolean
   ordering?: AdminUserOrdering

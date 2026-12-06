@@ -52,10 +52,12 @@ async function load() {
     user.value = data
   } catch (e) {
     if (id !== request) return
+    // Nunca el `e.message` crudo (puede traer el inglés de DRF): texto i18n propio salvo el 404.
+    if (!(e instanceof ApiError && e.status === 404)) console.error('[AdminUserDetail] detalle', e)
     loadError.value =
       e instanceof ApiError && e.status === 404
         ? t('admin.users.notFound')
-        : t('admin.users.detailError', { error: e instanceof Error ? e.message : String(e) })
+        : t('admin.users.detailError')
   } finally {
     if (id === request) loading.value = false
   }

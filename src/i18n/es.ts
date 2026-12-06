@@ -2431,7 +2431,7 @@ export default {
       lastLogin: 'Último acceso {date}',
       selectUser: 'Elige un usuario para ver su facturación y sus giras',
       error: 'No se han podido cargar los usuarios',
-      detailError: 'No se ha podido cargar el usuario: {error}',
+      detailError: 'No se ha podido cargar el usuario. Inténtalo de nuevo.',
       notFound: 'Este usuario no existe',
       empty: 'No hay usuarios con estos filtros',
       detail: {

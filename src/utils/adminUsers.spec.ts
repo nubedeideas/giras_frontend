@@ -36,18 +36,25 @@ describe('parseUsersQuery', () => {
   it('valores desconocidos o repetidos caen en el valor por defecto', () => {
     const q = parseUsersQuery({
       scope: 'nope',
-      plan: 'gold',
       ordering: 'paid',
       has_payments: '1',
       user: ['a', 'b'],
     })
     expect(q).toMatchObject({
       scope: 'clients',
-      plan: '',
       ordering: 'email',
       hasPayments: false,
       user: '',
     })
+  })
+})
+
+describe('parseUsersQuery: plan', () => {
+  it('acepta cualquier código no vacío (planes nuevos incluidos); vacío o repetido, sin plan', () => {
+    expect(parseUsersQuery({ plan: 'enterprise' }).plan).toBe('enterprise')
+    expect(parseUsersQuery({ plan: 'starter' }).plan).toBe('starter')
+    expect(parseUsersQuery({ plan: ' ' }).plan).toBe('')
+    expect(parseUsersQuery({ plan: ['free', 'custom'] }).plan).toBe('')
   })
 })
 

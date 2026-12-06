@@ -2417,7 +2417,7 @@ export default {
       lastLogin: 'Last login {date}',
       selectUser: 'Pick a user to see their billing and tours',
       error: 'Could not load the users',
-      detailError: 'Could not load the user: {error}',
+      detailError: 'Could not load the user. Please try again.',
       notFound: 'This user does not exist',
       empty: 'No users match these filters',
       detail: {

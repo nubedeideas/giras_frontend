@@ -182,7 +182,7 @@ describe('UsersTab', () => {
     expect(router.currentRoute.value.query.scope).toBeUndefined()
   })
 
-  it('filtros en la URL de entrada; valores desconocidos no llegan al backend', async () => {
+  it('filtros en la URL de entrada; scope/ordering desconocidos no llegan, el plan sí (planes nuevos)', async () => {
     const { listCalls } = stub(() => page([]))
     await mountAt('/admin?tab=users&scope=all&plan=free&ordering=-tours&has_payments=true&search=x')
     expect(params(listCalls()[0])).toEqual({
@@ -199,6 +199,7 @@ describe('UsersTab', () => {
     expect(params(second.listCalls()[0])).toEqual({
       page_size: '20',
       scope: 'clients',
+      plan: 'gold',
       ordering: 'email',
     })
   })

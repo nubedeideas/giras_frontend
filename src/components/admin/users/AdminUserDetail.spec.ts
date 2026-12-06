@@ -233,6 +233,22 @@ describe('AdminUserDetail', () => {
     expect(ok.find('[data-testid="admin-user-card-paid"]').exists()).toBe(true)
   })
 
+  it('error que no es 404: texto i18n genérico, nunca el mensaje crudo del backend', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    stub({
+      detail: () =>
+        jsonResponse(
+          { success: false, error: { message: 'Internal server error boom', status_code: 500 } },
+          500
+        ),
+    })
+    const { w } = await mountDetail()
+    const err = w.get('[data-testid="admin-state-error"]').text()
+    expect(err).toContain('No se ha podido cargar el usuario. Inténtalo de nuevo.')
+    expect(err).not.toContain('boom')
+    spy.mockRestore()
+  })
+
   it('guardia de respuesta obsoleta: cambiar de usuario no pinta el anterior', async () => {
     let resolveOld!: (r: Response) => void
     stub({

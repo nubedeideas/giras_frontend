@@ -21,7 +21,6 @@ import {
   type AdminUserScope,
 } from '@/composables/useAdminUsers'
 import { useAdminPlans, type Plan } from '@/composables/useAdminPlans'
-import type { PlanCode } from '@/composables/useAdminSubscriptions'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { parseUsersQuery } from '@/utils/adminUsers'
 
@@ -64,7 +63,7 @@ const plans = ref<Plan[]>([])
 const scopeOptions = computed(() =>
   ADMIN_USER_SCOPES.map((s) => ({ value: s, label: t(`admin.users.${SCOPE_KEYS[s]}`) }))
 )
-const planOptions = computed<{ value: PlanCode | ''; label: string }[]>(() => [
+const planOptions = computed<{ value: string; label: string }[]>(() => [
   { value: '', label: t('admin.common.allPlans') },
   ...plans.value.map((p) => ({ value: p.code, label: p.name })),
 ])
@@ -79,7 +78,7 @@ const scope = computed({
 })
 const plan = computed({
   get: () => filters.value.plan,
-  set: (v: PlanCode | '') => setQuery({ plan: v || undefined }),
+  set: (v: string) => setQuery({ plan: v || undefined }),
 })
 const ordering = computed({
   get: () => filters.value.ordering,

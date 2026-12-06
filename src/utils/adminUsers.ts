@@ -4,7 +4,6 @@
  */
 import { DateTime } from 'luxon'
 import type { LocationQuery } from 'vue-router'
-import type { PlanCode } from '@/composables/useAdminSubscriptions'
 import {
   ADMIN_USER_ORDERINGS,
   ADMIN_USER_SCOPES,
@@ -12,12 +11,14 @@ import {
   type AdminUserScope,
 } from '@/composables/useAdminUsers'
 
-const PLAN_CODES: PlanCode[] = ['free', 'starter', 'premium', 'custom']
-
 export interface AdminUsersQuery {
   search: string
   scope: AdminUserScope
-  plan: PlanCode | ''
+  /**
+   * Código de plan tal cual: no se valida contra una lista fija para no descartar planes nuevos
+   * (un código que no existe devuelve una lista vacía, no un 400).
+   */
+  plan: string
   ordering: AdminUserOrdering
   hasPayments: boolean
   /** Usuario abierto en el detalle (`?user=`). */
@@ -29,8 +30,9 @@ function single(value: unknown): string {
 }
 
 /**
- * Lee los filtros de `?search&scope&plan&ordering&has_payments&user`. Un valor desconocido cae en
- * el valor por defecto (clientes, sin plan, por email) en vez de llegar al backend como 400.
+ * Lee los filtros de `?search&scope&plan&ordering&has_payments&user`. Un `scope` u `ordering`
+ * desconocido cae en el valor por defecto (clientes, por email) en vez de llegar al backend como
+ * 400; el `plan` se pasa tal cual.
  */
 export function parseUsersQuery(query: LocationQuery): AdminUsersQuery {
   const scope = single(query.scope)
@@ -39,7 +41,7 @@ export function parseUsersQuery(query: LocationQuery): AdminUsersQuery {
   return {
     search: single(query.search).trim(),
     scope: (ADMIN_USER_SCOPES as string[]).includes(scope) ? (scope as AdminUserScope) : 'clients',
-    plan: (PLAN_CODES as string[]).includes(plan) ? (plan as PlanCode) : '',
+    plan: plan.trim(),
     ordering: (ADMIN_USER_ORDERINGS as string[]).includes(ordering)
       ? (ordering as AdminUserOrdering)
       : 'email',
