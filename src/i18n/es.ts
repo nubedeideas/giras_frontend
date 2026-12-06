@@ -463,6 +463,11 @@ export default {
     brand: 'GIRAS · TU AGENDA',
     pastDays: 'Días anteriores ({count})',
     pastBadge: 'Pasado',
+    tourEnd: 'Fin de gira',
+    farewell: {
+      title: 'Fin de gira',
+      body: 'Gracias por usar Giras en esta gira. ¡Hasta la próxima!',
+    },
     modePill: {
       live: 'En gira',
       upcoming: 'Próximamente',
@@ -5061,6 +5066,8 @@ export default {
       estimated: 'Estimada {time}',
       aircraft: 'Avión {type}',
       source: 'Datos de Cirium · actualizado {when}',
+      localNote: 'Horas locales de cada aeropuerto',
+      duration: 'Duración del vuelo: {duration}',
       status: {
         scheduled: 'Programado',
         active: 'En vuelo',
@@ -5077,6 +5084,11 @@ export default {
       route: 'Ver ruta en Maps',
       plate: 'Matrícula',
       driver: 'Conductor',
+      etaApprox: '≈ {time}',
+      etaAria: 'Llegada estimada {time}',
+      originUnknown: 'Origen por confirmar',
+      destinationMap: 'Ver destino en el mapa',
+      trip: 'Trayecto: {value}',
     },
     venue: {
       hotelDistance: 'A {min} ({km}) de {hotel}',

@@ -443,4 +443,100 @@ describe('CrewPortalView', () => {
     await flushPromises()
     expect(w.find('[data-testid="crew-past"]').exists()).toBe(false)
   })
+
+  describe('fin de gira (AJ13-AJ15)', () => {
+    // Gira 181 de dev: 3-7 dic, ventana de 7 días, hoy 6 dic → rango 6-12 dic.
+    function endingPortal(today: string, over: Record<string, unknown> = {}) {
+      const days = ['06', '07', '08', '09', '10', '11', '12'].map((d) => ({
+        date: `2026-12-${d}`,
+        is_today: `2026-12-${d}` === today,
+        activities:
+          d === '06'
+            ? [act({ uuid: 'show6', start_local: '2026-12-06T21:00:00+01:00' })]
+            : d === '09'
+              ? [act({ uuid: 'late9', start_local: '2026-12-09T10:00:00+01:00' })]
+              : [],
+      }))
+      return portal({
+        tour: { ...portal().tour, start_date: '2026-12-03', end_date: '2026-12-07' },
+        today,
+        mode: 'live',
+        range: { from: '2026-12-06', to: '2026-12-12' },
+        days: days.filter((d) => d.date >= today),
+        ...over,
+      })
+    }
+
+    it('live: pinta 6 y 7, no los vacíos de después; el 9 con actividades sí', async () => {
+      mockFetch(jsonResponse(endingPortal('2026-12-06')))
+      const w = mountView()
+      await flushPromises()
+      const sections = w.findAll('[data-testid="crew-day"]:not([data-past])')
+      expect(sections).toHaveLength(3)
+      expect(sections.map((s) => s.get('h3').text())).toEqual([
+        expect.stringContaining('6 de diciembre'),
+        expect.stringContaining('7 de diciembre'),
+        expect.stringContaining('9 de diciembre'),
+      ])
+      // Solo el último día lleva la pill, aunque esté vacío.
+      expect(sections[1].get('[data-testid="crew-tour-end"]').text()).toBe('Fin de gira')
+      expect(sections[1].find('[data-testid="crew-day-empty"]').exists()).toBe(true)
+      expect(w.findAll('[data-testid="crew-tour-end"]')).toHaveLength(1)
+      // La víspera del final: sin despedida.
+      expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+    })
+
+    it('despedida desde el último día (7) y después (9), antes de Documentos', async () => {
+      for (const today of ['2026-12-07', '2026-12-09']) {
+        mockFetch(jsonResponse(endingPortal(today)))
+        const w = mountView()
+        await flushPromises()
+        const farewell = w.get('[data-testid="crew-farewell"]')
+        expect(farewell.text()).toContain('Fin de gira')
+        expect(farewell.text()).toContain(es.crewPortal.farewell.body)
+        expect(farewell.get('span[aria-hidden="true"]').text()).toBe('👋')
+        const html = w.html()
+        expect(html.indexOf('data-testid="crew-farewell"')).toBeLessThan(
+          html.indexOf('data-testid="crew-documents"')
+        )
+        w.unmount()
+      }
+    })
+
+    it('la pill de fin también en los días anteriores', async () => {
+      mockFetch(
+        jsonResponse(
+          endingPortal('2026-12-09', {
+            past_days: [
+              {
+                date: '2026-12-07',
+                is_today: false,
+                activities: [act({ uuid: 'end7', start_local: '2026-12-07T21:00:00+01:00' })],
+              },
+            ],
+          })
+        )
+      )
+      const w = mountView()
+      await flushPromises()
+      const past = w.get('#crew-past-days')
+      expect(past.get('[data-testid="crew-tour-end"]').text()).toBe('Fin de gira')
+    })
+
+    it('upcoming: nunca la despedida', async () => {
+      mockFetch(
+        jsonResponse(
+          portal({
+            mode: 'upcoming',
+            today: '2026-11-15',
+            range: { from: '2026-11-20', to: '2026-11-26' },
+            days: [{ date: '2026-11-20', is_today: false, activities: [act()] }],
+          })
+        )
+      )
+      const w = mountView()
+      await flushPromises()
+      expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+    })
+  })
 })

@@ -21,9 +21,11 @@ const props = withDefaults(
     dateLine: string
     isToday?: boolean
     pill?: string
+    /** Segunda pill (p. ej. «Fin de gira» el último día) */
+    extraPill?: string
     zoneText?: string
   }>(),
-  { subtitle: '', isToday: false, pill: '', zoneText: '' }
+  { subtitle: '', isToday: false, pill: '', extraPill: '', zoneText: '' }
 )
 
 const { t } = useI18n()
@@ -106,7 +108,7 @@ watch(
       {{ dateLine }}
     </p>
     <div
-      v-if="pill || zoneText"
+      v-if="pill || extraPill || zoneText"
       class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2"
     >
       <Pill
@@ -115,6 +117,13 @@ watch(
         variant="n"
       >
         {{ pill }}
+      </Pill>
+      <Pill
+        v-if="extraPill"
+        data-testid="header-extra-pill"
+        variant="n"
+      >
+        {{ extraPill }}
       </Pill>
       <span
         v-if="zoneText"
