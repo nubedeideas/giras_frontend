@@ -1,76 +1,56 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAdminCosts, type AdminAiCosts } from '@/composables/useAdminCosts'
 import { formatMoney, formatMoneyDelta } from '@/utils/money'
 import { aiFeatureKey, formatCount, formatPricePerM } from '@/utils/adminCosts'
+import { formatPeriodDay, type CostsPeriod } from '@/utils/adminPeriod'
+import {
+  useCostsPeriodSection,
+  type ServerPeriodInfo,
+} from '@/composables/useCostsPeriodSection'
 import AdminState from '@/components/admin/AdminState.vue'
 import AdminStatCard from '@/components/admin/AdminStatCard.vue'
 import TrackingSinceNote from '@/components/admin/costs/TrackingSinceNote.vue'
 
 /**
- * Sección IA (Gemini) de Costes (spec panel admin v2, §4.7): tarjetas del mes, tablas por
- * función, por modelo y top 20 giras. El mes (`AAAA-MM`, UTC) lo manda `CostsTab`; la carga es
- * independiente de las otras secciones (un error aquí no las tapa).
+ * Sección IA (Gemini) de Costes (spec panel admin v2, §4.7; periodo de la spec 2026-12-06 panel
+ * admin ajustes, §4.1): tarjetas del periodo, tablas por función, por modelo y top 20 giras. El
+ * periodo (mes o rango de días UTC) lo manda `CostsTab`; la carga es independiente de las otras
+ * secciones (un error aquí no las tapa).
  */
-/** `month`: `null` hasta conocer el mes del servidor (primera carga sin `?month=`). */
-const props = defineProps<{ month: string | null; serverMonth?: string | null }>()
-const emit = defineEmits<{ serverMonth: [month: string] }>()
+const props = defineProps<{
+  /** `null` hasta conocer el periodo del servidor (primera carga sin periodo). */
+  period: CostsPeriod | null
+  serverPeriod?: CostsPeriod | null
+}>()
+const emit = defineEmits<{ serverPeriod: [info: ServerPeriodInfo]; invalidPeriod: [key: string] }>()
 
 const { t, locale } = useI18n()
 const api = useAdminCosts()
 
 const TOP_TOURS = 20
 
-const data = ref<AdminAiCosts | null>(null)
-const loading = ref(false)
-const loadError = ref('')
-let request = 0
-/** Mes de la última petición: «Reintentar» repite esa. */
-let lastMonth: string | undefined = props.month ?? undefined
-
-/** `target` sin valor = sin `?month=` (mes en curso del servidor, UTC). */
-async function load(target: string | undefined = props.month ?? undefined) {
-  const id = ++request
-  lastMonth = target
-  loading.value = true
-  loadError.value = ''
-  try {
-    const res = await api.ai(target)
-    if (id !== request) return
-    data.value = res
-    if (target === undefined) emit('serverMonth', res.month)
-  } catch (e) {
-    if (id !== request) return
-    data.value = null
-    loadError.value = e instanceof Error && e.message ? e.message : t('admin.costs.ai.error')
-  } finally {
-    if (id === request) loading.value = false
-  }
-}
-
-watch(
-  () => props.month,
-  (m) => {
-    if (!m) return
-    // `CostsTab` acaba de adoptar el mes del servidor: la petición sin `month` ya es (o será) de
-    // ese mes y no se repite; si falló, «Reintentar» pedirá ya ese mes. Otro mes (elegido por el
-    // usuario) sí carga.
-    if (lastMonth === undefined && m === props.serverMonth) {
-      lastMonth = m
-      return
-    }
-    void load(m)
-  }
-)
-onMounted(() => load())
-onBeforeUnmount(() => {
-  request++
+const { data, loading, loadError, retry } = useCostsPeriodSection<AdminAiCosts>({
+  period: () => props.period,
+  serverPeriod: () => props.serverPeriod,
+  fetch: (query) => api.ai(query),
+  fallbackError: () => t('admin.costs.ai.error'),
+  onServerPeriod: (info) => emit('serverPeriod', info),
+  onInvalidPeriod: (key) => emit('invalidPeriod', key),
 })
 
-function retry() {
-  void load(lastMonth)
-}
+const isRange = computed(() => data.value?.period?.kind === 'range')
+
+/** `title` con las fechas del periodo anterior. */
+const previousTitle = computed(() => {
+  const prev = data.value?.period?.previous
+  if (!prev) return ''
+  return t('admin.costs.period.previousTitle', {
+    from: formatPeriodDay(prev.from, locale.value),
+    to: formatPeriodDay(prev.to, locale.value),
+  })
+})
 
 const usd = (amount: string | null | undefined) => formatMoney(amount, 'USD', locale.value)
 const count = (n: number) => formatCount(n, locale.value)
@@ -86,24 +66,36 @@ const notTracking = computed(
 const cards = computed(() => {
   const s = data.value
   if (!s) {
-    return (['cost', 'calls', 'tokens'] as const).map((key) => ({ key, value: '', sub: '' }))
+    return (['cost', 'calls', 'tokens'] as const).map((key) => ({
+      key,
+      label: t(`admin.costs.ai.${key}`),
+      value: '',
+      sub: '',
+      subTitle: '',
+    }))
   }
   const x = s.totals
   return [
     {
       key: 'cost' as const,
+      label: t(isRange.value ? 'admin.costs.ai.costPeriod' : 'admin.costs.ai.cost'),
       value: usd(x.cost_usd),
-      sub: t('admin.costs.vsPrevious', {
+      sub: t(isRange.value ? 'admin.costs.period.vsPrevious' : 'admin.costs.vsPrevious', {
         delta: formatMoneyDelta(x.cost_usd, s.previous_month_cost_usd, 'USD', locale.value),
       }),
+      subTitle: previousTitle.value,
     },
     {
       key: 'calls' as const,
+      label: t('admin.costs.ai.calls'),
+      subTitle: '',
       value: count(x.calls),
       sub: t('admin.costs.ai.failedCalls', { n: count(x.failed_calls) }, x.failed_calls),
     },
     {
       key: 'tokens' as const,
+      label: t('admin.costs.ai.tokens'),
+      subTitle: '',
       value: count(x.input_tokens + x.output_tokens + x.thoughts_tokens),
       // El razonamiento (`thoughts`) se cobra como salida: va sumado a la salida.
       sub: t('admin.costs.ai.tokensSub', {
@@ -161,9 +153,10 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
             v-for="c in cards"
             :key="c.key"
             :data-testid="`ai-card-${c.key}`"
-            :label="t(`admin.costs.ai.${c.key}`)"
+            :label="c.label"
             :value="c.value"
             :sub="cardsLoading ? '' : c.sub"
+            :sub-title="c.subTitle"
             :loading="cardsLoading"
           />
         </div>
@@ -178,7 +171,7 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
           data-testid="ai-no-calls"
           class="text-center py-6 text-ink-2 text-[14px]"
         >
-          {{ t('admin.costs.ai.noCalls') }}
+          {{ t(isRange ? 'admin.costs.ai.noCallsPeriod' : 'admin.costs.ai.noCalls') }}
         </p>
         <template v-else>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
@@ -324,7 +317,7 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
               data-testid="ai-top-tours-empty"
               class="text-[14px] text-ink-2"
             >
-              {{ t('admin.costs.ai.noTours') }}
+              {{ t(isRange ? 'admin.costs.ai.noToursPeriod' : 'admin.costs.ai.noTours') }}
             </p>
             <div
               v-else

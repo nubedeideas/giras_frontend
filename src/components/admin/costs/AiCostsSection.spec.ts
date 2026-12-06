@@ -21,7 +21,10 @@ function stubFetch(handler: (month: string | null) => Response | Promise<Respons
 }
 
 async function mountSection(month = '2026-12') {
-  const w = mount(AiCostsSection, { props: { month }, global: { plugins: [i18n] } })
+  const w = mount(AiCostsSection, {
+    props: { period: { kind: 'month' as const, month } },
+    global: { plugins: [i18n] },
+  })
   await flushPromises()
   return w
 }
@@ -163,7 +166,10 @@ describe('AiCostsSection', () => {
     )
     const w = await mountSection('2026-11')
     const err = w.get('[data-testid="admin-state-error"]')
-    expect(err.text()).toContain('El mes elegido no es válido')
+    expect(err.text()).toContain('Ese periodo no es válido')
+    expect(err.text()).not.toContain('Mes futuro')
+    // Un 400 con periodo explícito se avisa a `CostsTab` (vuelve al mes del servidor).
+    expect(w.emitted('invalidPeriod')).toEqual([['m:2026-11']])
     expect(err.text()).not.toContain('invalid_month')
 
     fail = false
@@ -183,14 +189,14 @@ describe('AiCostsSection', () => {
       })
     })
     const w = await mountSection()
-    await w.setProps({ month: '2026-11' })
+    await w.setProps({ period: { kind: 'month', month: '2026-11' } })
     await flushPromises()
     expect(w.get('[data-testid="ai-card-cost"]').find('[data-testid="stat-loading"]').exists()).toBe(
       true
     )
     expect(w.find('[data-testid="ai-by-feature"]').exists()).toBe(false)
 
-    await w.setProps({ month: '2026-10' })
+    await w.setProps({ period: { kind: 'month', month: '2026-10' } })
     await flushPromises()
     pending['2026-10'](
       jsonResponse(aiCosts({ month: '2026-10', totals: { ...aiCosts().totals, calls: 7 } }))

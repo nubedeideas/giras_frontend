@@ -1,4 +1,47 @@
+import { DateTime } from 'luxon'
 import type { AdminAiCosts, AdminChartmetricUsage } from '@/composables/useAdminCosts'
+import type { AdminPeriod } from '@/utils/adminPeriod'
+
+/** Día del servidor de los fixtures (fijo: nada depende del reloj del runner). */
+export const SERVER_TODAY = '2026-12-15'
+
+const DAY = 'yyyy-MM-dd'
+
+/** Bloque `period` en modo mes; `today` = `SERVER_TODAY` salvo que se indique otro. */
+export function monthPeriod(month: string, today?: string): AdminPeriod {
+  const start = DateTime.fromFormat(month, 'yyyy-MM', { zone: 'utc' })
+  const end = start.endOf('month')
+  const prev = start.minus({ months: 1 })
+  const last = end.toFormat(DAY)
+  return {
+    kind: 'month',
+    month,
+    from: start.toFormat(DAY),
+    to: last,
+    days: end.day,
+    today: today ?? SERVER_TODAY,
+    previous: { from: prev.toFormat(DAY), to: prev.endOf('month').toFormat(DAY) },
+  }
+}
+
+/** Bloque `period` en modo rango (periodo anterior del mismo largo, contiguo). */
+export function rangePeriod(from: string, to: string, today = SERVER_TODAY): AdminPeriod {
+  const a = DateTime.fromFormat(from, DAY, { zone: 'utc' })
+  const b = DateTime.fromFormat(to, DAY, { zone: 'utc' })
+  const days = Math.round(b.diff(a, 'days').days) + 1
+  return {
+    kind: 'range',
+    month: null,
+    from,
+    to,
+    days,
+    today,
+    previous: {
+      from: a.minus({ days }).toFormat(DAY),
+      to: a.minus({ days: 1 }).toFormat(DAY),
+    },
+  }
+}
 
 /**
  * `GET /api/admin/costs/ai/` (contrato §5 de la spec del panel admin v2): diciembre de 2026 con
@@ -19,6 +62,7 @@ export function aiCosts(over: Partial<AdminAiCosts> = {}): AdminAiCosts {
       cost_usd: '0.045000',
       cost_eur: null,
     },
+    period: monthPeriod(over.month ?? '2026-12'),
     previous_month_cost_usd: '0.015000',
     by_feature: [
       { feature: 'import', calls: 8, total_tokens: 100000, cost_usd: '0.030000' },
@@ -70,6 +114,7 @@ export function chartmetricUsage(over: Partial<AdminChartmetricUsage> = {}): Adm
     configured: true,
     tracking_since: '2026-12-05T09:00:00Z',
     totals: { calls: 40, errors: 3, rate_limited: 1 },
+    period: monthPeriod(over.month ?? '2026-12'),
     previous_month_calls: 25,
     by_endpoint: [
       { endpoint: 'GET /search', calls: 10, errors: 0, rate_limited: 0 },
@@ -79,7 +124,9 @@ export function chartmetricUsage(over: Partial<AdminChartmetricUsage> = {}): Adm
       { date: '2026-12-05', calls: 10 },
       { date: '2026-12-07', calls: 30 },
     ],
-    monthly_fee_usd: '23.00',
+    fee_usd: '23.0000',
+    fee_configured_usd: '23.0000',
+    monthly_fee_usd: '23.0000',
     monthly_fee_eur: null,
     cost_per_call_usd: '0.5750',
     ...over,

@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DateTime } from 'luxon'
+import { formatPeriodDay, type CostsPeriod } from '@/utils/adminPeriod'
+import {
+  useCostsPeriodSection,
+  type ServerPeriodInfo,
+} from '@/composables/useCostsPeriodSection'
 import {
   useAdminTwilioCosts,
   type AdminTwilioCostsSummary,
@@ -18,20 +23,26 @@ import TwilioCostsTourTable from '@/components/admin/TwilioCostsTourTable.vue'
 import TwilioDiscrepanciesPanel from '@/components/admin/TwilioDiscrepanciesPanel.vue'
 
 /**
- * Sección Twilio (WhatsApp) de Costes (spec panel admin v2, §4.7): tarjetas, sincronización,
- * tabla por gira y discrepancias plegables. El mes (`AAAA-MM`, UTC) lo manda `CostsTab`.
+ * Sección Twilio (WhatsApp) de Costes (spec panel admin v2, §4.7; periodo de la spec 2026-12-06
+ * panel admin ajustes, §4.1): tarjetas, sincronización, tabla por gira y discrepancias plegables.
+ * El periodo (mes o rango de días UTC) lo manda `CostsTab`. Con un backend sin bloque `period`
+ * (anterior a la spec) se comporta por mes como antes.
  * `tour`: uuid de `?tour=` (enlace desde Informes), filtro inicial de discrepancias.
  * `openDiscrepancies`: despliega el bloque de discrepancias (`?tour=` o `?section=discrepancies`).
  */
 const props = defineProps<{
-  /** `null` hasta conocer el mes del servidor: la primera carga va sin `?month=`. */
-  month: string | null
-  /** Mes del servidor adoptado por `CostsTab` (el de la primera respuesta). */
-  serverMonth?: string | null
+  /** `null` hasta conocer el periodo del servidor: la primera carga va sin periodo. */
+  period: CostsPeriod | null
+  /** Periodo por defecto del servidor adoptado por `CostsTab` (el de la primera respuesta). */
+  serverPeriod?: CostsPeriod | null
   tour?: string | null
   openDiscrepancies?: boolean
 }>()
-const emit = defineEmits<{ clearTour: []; serverMonth: [month: string] }>()
+const emit = defineEmits<{
+  clearTour: []
+  serverPeriod: [info: ServerPeriodInfo]
+  invalidPeriod: [key: string]
+}>()
 
 const { t, locale } = useI18n()
 const api = useAdminTwilioCosts()
@@ -47,23 +58,6 @@ const tourName = computed(() => {
 /** Recarga del resumen después de encolar una sincronización. */
 const RELOAD_AFTER_SYNC_MS = 30_000
 
-// ─── Mes (UTC, como la factura de Twilio) ─────────────────────────────────────
-
-watch(
-  () => props.month,
-  (m) => {
-    if (!m) return
-    // `CostsTab` acaba de adoptar el mes del servidor: la petición sin `month` ya es (o será) de
-    // ese mes y no se repite; si falló, «Reintentar» pedirá ya ese mes. Otro mes (elegido por el
-    // usuario) sí carga.
-    if (lastMonth === undefined && m === props.serverMonth) {
-      lastMonth = m
-      return
-    }
-    void load(m)
-  }
-)
-
 // ─── Discrepancias (bloque plegable, cerrado salvo que llegue `?tour=` o `?section=`) ──────
 
 const discrepanciesOpen = ref(!!props.openDiscrepancies || !!props.tour)
@@ -76,38 +70,23 @@ watch(
 
 // ─── Resumen ──────────────────────────────────────────────────────────────────
 
-const summary = ref<AdminTwilioCostsSummary | null>(null)
-const loading = ref(false)
-const loadError = ref('')
-let requestId = 0
-/** Mes de la última petición: «Reintentar» repite esa. */
-let lastMonth: string | undefined = props.month ?? undefined
+const {
+  data: summary,
+  loading,
+  loadError,
+  load,
+  retry,
+} = useCostsPeriodSection<AdminTwilioCostsSummary>({
+  period: () => props.period,
+  serverPeriod: () => props.serverPeriod,
+  fetch: (query) => api.getSummary(query),
+  fallbackError: () => t('admin.costs.error'),
+  onServerPeriod: (info) => emit('serverPeriod', info),
+  onInvalidPeriod: (key) => emit('invalidPeriod', key),
+})
 
-/** `target` sin valor = sin `?month=` (mes en curso del servidor, UTC). */
-async function load(target: string | undefined = props.month ?? undefined) {
-  const id = ++requestId
-  lastMonth = target
-  loading.value = true
-  loadError.value = ''
-  try {
-    const data = await api.getSummary(target)
-    if (id !== requestId) return
-    summary.value = data
-    if (target === undefined) emit('serverMonth', data.month)
-  } catch (e) {
-    if (id !== requestId) return
-    summary.value = null
-    loadError.value = e instanceof Error && e.message ? e.message : t('admin.costs.error')
-  } finally {
-    if (id === requestId) loading.value = false
-  }
-}
-
-onMounted(() => load())
-
-function retry() {
-  void load(lastMonth)
-}
+/** Rango de días (solo con un backend que devuelve `period`). */
+const isRange = computed(() => summary.value?.period?.kind === 'range')
 
 const currency = computed(() => summary.value?.currency ?? 'USD')
 
@@ -115,16 +94,36 @@ function money(amount: string | null): string {
   return formatMoney(amount, currency.value, locale.value)
 }
 
-const cards = computed(() => {
+/** `title` con las fechas del periodo anterior (solo con bloque `period`). */
+const previousTitle = computed(() => {
+  const prev = summary.value?.period?.previous
+  if (!prev) return ''
+  return t('admin.costs.period.previousTitle', {
+    from: formatPeriodDay(prev.from, locale.value),
+    to: formatPeriodDay(prev.to, locale.value),
+  })
+})
+
+interface Card {
+  key: string
+  label?: string
+  value: string
+  sub: string
+  subTitle?: string
+}
+
+const cards = computed<Card[]>(() => {
   const s = summary.value
   if (!s) return []
   return [
     {
       key: 'totalMonth',
+      label: t(isRange.value ? 'admin.costs.totalPeriod' : 'admin.costs.totalMonth'),
       value: money(s.totals.amount),
-      sub: t('admin.costs.vsPrevious', {
+      sub: t(isRange.value ? 'admin.costs.period.vsPrevious' : 'admin.costs.vsPrevious', {
         delta: formatMoneyDelta(s.totals.amount, s.previous_month_amount, s.currency, locale.value),
       }),
+      subTitle: previousTitle.value,
     },
     { key: 'messages', value: String(s.totals.messages), sub: '' },
     {
@@ -198,7 +197,6 @@ async function syncNow() {
 
 onBeforeUnmount(() => {
   if (reloadTimer) clearTimeout(reloadTimer)
-  requestId++
 })
 
 /**
@@ -251,9 +249,10 @@ function onAcknowledged(item: TwilioDiscrepancy, previousStatus: TwilioDiscrepan
               v-for="c in cards"
               :key="c.key"
               :data-testid="`card-${c.key}`"
-              :label="t(`admin.costs.${c.key}`)"
+              :label="c.label ?? t(`admin.costs.${c.key}`)"
               :value="c.value"
               :sub="loading ? '' : c.sub"
+              :sub-title="c.subTitle"
               :loading="loading"
             />
           </div>
@@ -314,6 +313,7 @@ function onAcknowledged(item: TwilioDiscrepancy, previousStatus: TwilioDiscrepan
             :tours="summary.tours"
             :currency="summary.currency"
             :truncated="summary.tours_truncated"
+            :range="isRange"
           />
         </div>
       </template>

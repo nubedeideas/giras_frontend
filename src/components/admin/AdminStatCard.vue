@@ -9,11 +9,13 @@ withDefaults(
     label: string
     value: string | number
     sub?: string
+    /** `title` de la línea secundaria (por defecto, el propio `sub`). */
+    subTitle?: string
     note?: string
     tone?: 'default' | 'positive' | 'negative'
     loading?: boolean
   }>(),
-  { sub: '', note: '', tone: 'default', loading: false }
+  { sub: '', subTitle: '', note: '', tone: 'default', loading: false }
 )
 
 // Una sola clase de color por tono (sin clase fija que pise a la condicional).
@@ -55,7 +57,7 @@ const TONE = {
       v-if="sub"
       data-testid="stat-sub"
       class="text-[12px] text-ink-3 truncate"
-      :title="sub"
+      :title="subTitle || sub"
     >
       {{ sub }}
     </p>
