@@ -205,9 +205,9 @@ describe('ActivityEnrichment › vuelo', () => {
       expect(w.find('[data-test="flight-arrival-day"]').exists()).toBe(false)
       // Duración entre +01:00 y +00:00: 09:30 CET → 10:45 WET son 2 h 15 min.
       expect(text(w, 'route-rail-label')).toBe('2 h 15 min')
-      expect(w.get('[data-test="route-rail-label"]').attributes('aria-label')).toBe(
-        'Duración del vuelo: 2 h 15 min'
-      )
+      expect(w.get('[data-test="route-rail-label"]').attributes('aria-hidden')).toBe('true')
+      expect(w.get('[data-test="route-rail-label"]').attributes('aria-label')).toBeUndefined()
+      expect(text(w, 'route-rail-label-sr')).toBe('Duración del vuelo: 2 h 15 min')
       // Sin abreviaturas de zona: ni se piden ni salen en el texto.
       expect(zoneAbbr).not.toHaveBeenCalled()
       expect(w.text()).not.toMatch(/\b(CET|WET|GMT|UTC)\b|hora de/)
@@ -408,8 +408,12 @@ describe('ActivityEnrichment › traslado', () => {
       const w = mountWith(transferEnrichment(timed), 'compact')
       const eta = w.get('[data-test="transfer-eta"]')
       expect(eta.text()).toBe('≈ 07:19H')
-      expect(eta.attributes('aria-label')).toBe('Llegada estimada 07:19H')
-      expect(eta.attributes('title')).toBe('Llegada estimada 07:19H')
+      expect(eta.attributes('aria-hidden')).toBe('true')
+      expect(eta.attributes('aria-label')).toBeUndefined()
+      expect(eta.attributes('title')).toBe('Llegada estimada: 07:19H')
+      const sr = w.get('[data-test="transfer-eta-sr"]')
+      expect(sr.text()).toBe('Llegada estimada: 07:19H')
+      expect(sr.classes()).toContain('sr-only')
       expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
     })
 
@@ -438,6 +442,36 @@ describe('ActivityEnrichment › traslado', () => {
         w.get('[data-test="transfer-destination"] [data-test="transfer-estimated"]').text()
       ).toBe('aproximado')
       expectExternalLinks(w)
+    })
+
+    it('sin destino ni hora: «Destino por confirmar» bajo la etiqueta', () => {
+      const w = mountWith(
+        transferEnrichment({
+          ...timed,
+          estimated_arrival_local: null,
+          destination: { name: '', address: '', maps_url: null, estimated: false },
+          route_url: null,
+        }),
+        'compact'
+      )
+      const destination = w.get('[data-test="transfer-destination"]')
+      expect(destination.text()).toContain('Destino')
+      expect(text(w, 'transfer-destination-unknown')).toBe('Destino por confirmar')
+      expect(w.get('[data-test="transfer-destination-unknown"]').classes()).toContain('text-ink-2')
+      expect(w.find('[data-test="transfer-eta"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
+    })
+
+    it('null en las horas (backend): sin horas ni estimada, sin romper', () => {
+      const w = mountWith(
+        transferEnrichment({ start_local: null, end_local: null, estimated_arrival_local: null }),
+        'compact'
+      )
+      expect(w.find('[data-test="transfer-start-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-eta"]').exists()).toBe(false)
+      expect(text(w, 'transfer-destination')).toContain('Palau Sant Jordi')
+      expect(w.find('[data-test="transfer-destination-unknown"]').exists()).toBe(false)
     })
 
     it('backend anterior (sin start_local): sin horas en el bloque; solo la distancia', () => {

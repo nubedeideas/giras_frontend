@@ -171,13 +171,18 @@ const etaTime = computed(() =>
             class="font-time tnum text-[20px] leading-tight text-ink"
             data-test="transfer-end-time"
           >{{ endTime }}</span>
-          <span
-            v-else-if="etaTime"
-            class="w-fit font-time tnum text-[20px] leading-tight text-ink"
-            :title="t('enrichment.transfer.etaAria', { time: etaTime })"
-            :aria-label="t('enrichment.transfer.etaAria', { time: etaTime })"
-            data-test="transfer-eta"
-          >{{ t('enrichment.transfer.etaApprox', { time: etaTime }) }}</span>
+          <template v-else-if="etaTime">
+            <span
+              class="w-fit font-time tnum text-[20px] leading-tight text-ink"
+              :title="t('enrichment.transfer.etaAria', { time: etaTime })"
+              aria-hidden="true"
+              data-test="transfer-eta"
+            >{{ t('enrichment.transfer.etaApprox', { time: etaTime }) }}</span>
+            <span
+              class="sr-only"
+              data-test="transfer-eta-sr"
+            >{{ t('enrichment.transfer.etaAria', { time: etaTime }) }}</span>
+          </template>
           <template v-if="destination">
             <a
               v-if="destination.href"
@@ -200,6 +205,11 @@ const etaTime = computed(() =>
               data-test="transfer-estimated"
             >{{ t('enrichment.transfer.estimated') }}</span>
           </template>
+          <span
+            v-else
+            class="text-[15px] text-ink-2"
+            data-test="transfer-destination-unknown"
+          >{{ t('enrichment.transfer.destinationUnknown') }}</span>
         </div>
       </template>
     </RouteRail>
