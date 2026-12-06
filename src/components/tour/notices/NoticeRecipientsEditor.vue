@@ -228,6 +228,13 @@ onUnmounted(() => {
           >
             {{ unreachableLabel() }}
           </p>
+          <span
+            v-else-if="channel === 'whatsapp' && p.duplicate_phone_of"
+            class="inline-block mt-0.5 text-[12px] font-semibold px-1.5 py-0.5 rounded-full bg-off-bg text-off-fg max-w-full truncate"
+            data-test="notice-person-same-phone"
+          >
+            {{ t('notices.recipients.samePhoneAs', { name: p.duplicate_phone_of }) }}
+          </span>
         </div>
         <button
           v-if="p.contact_uuid"

@@ -293,7 +293,7 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
       if (path === '/contacts/google-contacts/import/' && method === 'POST') {
         const custom = opts.importReply?.(++importCalls)
         if (custom) return custom
-        const items = (body?.contacts ?? []) as { resource_name: string }[]
+        const items = (body?.contacts ?? []) as { resource_name: string; primary_phone?: string }[]
         const nf = new Set((opts.notFound ?? []).map((k) => `people/c${k}`))
         return jsonResponse({
           results: items
@@ -304,6 +304,8 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
                 resource_name: i.resource_name,
                 contact_uuid: key,
                 status: key === 'B' ? 'existing' : 'created',
+                // B ya estaba importado: el backend no aplica el teléfono elegido.
+                primary_phone_ignored: key === 'B' && !!i.primary_phone,
               }
             }),
           failed: items
@@ -421,6 +423,68 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
     expect(w.text()).toContain('¡Contactos importados!')
     expect(w.text()).toContain('2 contactos añadidos')
     expect(w.find('[data-test="import-link-error"]').exists()).toBe(false)
+  })
+
+  it('varios teléfonos: preselecciona el principal, solo manda primary_phone con más de uno y avisa', async () => {
+    const phones = [
+      { phone: '+34915550000', label: 'work', status: 'not_mobile' },
+      { phone: '+34600000001', label: 'mobile', status: 'valid' },
+    ]
+    const log = setupGoogle({
+      list: [
+        gItem('A', 'A'),
+        gItem('B', 'B', { primary_phone: '+34600000001', phones }),
+        gItem('C', null, { primary_phone: '+34600000001', phones }),
+        gItem('D', null, {
+          primary_phone: '+34611111111',
+          phones: [{ phone: '+34611111111', label: 'mobile', status: 'valid' }],
+        }),
+      ],
+    })
+    const w = await openSelecting()
+    expect(row(w, 'C').get('[data-test="import-phones-count"]').text()).toBe('2 teléfonos')
+    expect(row(w, 'D').find('[data-test="import-phones-count"]').exists()).toBe(false)
+    // El selector sale solo al seleccionar la fila.
+    expect(w.find('[data-test="google-phone-picker"]').exists()).toBe(false)
+    expect(w.find('[data-test="google-multi-phone-warning"]').exists()).toBe(false)
+
+    await row(w, 'B').trigger('click')
+    await row(w, 'C').trigger('click')
+    await row(w, 'D').trigger('click')
+    const pickers = w.findAll('[data-test="google-phone-picker"]')
+    expect(pickers).toHaveLength(2)
+    const radios = pickers[1].findAll('input[type="radio"]')
+    expect((radios[1].element as HTMLInputElement).checked).toBe(true)
+    expect(pickers[1].text()).toContain('Fijo: WhatsApp no llegará')
+    expect(w.get('[data-test="google-multi-phone-warning"]').text()).toBe(
+      '2 contactos seleccionados tienen varios teléfonos: revisa cuál recibe los avisos'
+    )
+
+    // C: el TM elige el fijo.
+    await radios[0].setValue(true)
+    await clickImport(w)
+    const body = log.find((c) => c.path === '/contacts/google-contacts/import/')?.body
+    expect(body).toEqual({
+      contacts: [
+        { resource_name: 'people/cB', role_uuid: null, primary_phone: '+34600000001' },
+        { resource_name: 'people/cC', role_uuid: null, primary_phone: '+34915550000' },
+        { resource_name: 'people/cD', role_uuid: null },
+      ],
+    })
+    expect(w.get('[data-test="import-primary-ignored"]').text()).toBe(
+      'En 1 contacto ya importado no se ha cambiado el teléfono principal: cámbialo desde su ficha.'
+    )
+  })
+
+  it('sin `phones` (backend anterior) no manda primary_phone ni avisa', async () => {
+    const log = setupGoogle()
+    const w = await openSelecting()
+    await row(w, 'C').trigger('click')
+    expect(w.find('[data-test="google-multi-phone-warning"]').exists()).toBe(false)
+    await clickImport(w)
+    expect(w.find('[data-test="import-primary-ignored"]').exists()).toBe(false)
+    const body = log.find((c) => c.path === '/contacts/google-contacts/import/')?.body
+    expect(body).toEqual({ contacts: [{ resource_name: 'people/cC', role_uuid: null }] })
   })
 
   it('suma en el aviso los no importados (not_found) y los vínculos fallidos', async () => {

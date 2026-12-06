@@ -8,6 +8,8 @@
  * ningún valor.
  */
 import type { Contact, ContactEmail, ContactPhone, EmailLabel, PhoneLabel } from '@/types'
+import { ApiError } from '@/utils/apiClient'
+import { apiErrorCodes } from '@/utils/notificationErrors'
 
 let nextId = 0
 /** Clave local para el `v-for` (no se envía). */
@@ -97,4 +99,24 @@ export function newPhoneRow(): ContactPhone {
 
 export function newEmailRow(): ContactEmail {
   return { id: localId(), email: '', label: 'work', is_primary: false }
+}
+
+/**
+ * Clave i18n del error de `set-primary-phone` (spec 2026-12-06 §5). El backend (F1, 59d39e4) da
+ * un 400 envuelto con `details.phone = ["<mensaje>"]`: el código de DRF (`phone_not_found`,
+ * `invalid_phone`) no viaja en el JSON. Se acepta si algún día llega en `details.code` y, si no,
+ * se deduce: un 400 sobre `phone` con un teléfono que la ficha marcaba `invalid` es
+ * `invalid_phone`; cualquier otro, `phone_not_found` (la ficha estaba desactualizada). Nunca se
+ * enseña el código ni el texto crudo.
+ */
+export function setPrimaryPhoneErrorKey(e: unknown, chosenStatus?: string): string {
+  const codes = apiErrorCodes(e)
+  if (codes.includes('phone_not_found')) return 'contacts.phones.errors.phone_not_found'
+  if (codes.includes('invalid_phone')) return 'contacts.phones.errors.invalid_phone'
+  if (e instanceof ApiError && e.status === 400 && e.fieldErrors && 'phone' in e.fieldErrors) {
+    return chosenStatus === 'invalid'
+      ? 'contacts.phones.errors.invalid_phone'
+      : 'contacts.phones.errors.phone_not_found'
+  }
+  return 'contacts.phones.errors.generic'
 }

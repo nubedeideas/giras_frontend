@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Contact } from '@/types'
-import { buildEmailRows, buildPhoneRows, phonesPayload, samePhone } from './contactForm'
+import { ApiError } from './apiClient'
+import {
+  buildEmailRows,
+  buildPhoneRows,
+  phonesPayload,
+  samePhone,
+  setPrimaryPhoneErrorKey,
+} from './contactForm'
 
 function c(over: Partial<Contact>): Contact {
   return {
@@ -45,5 +52,35 @@ describe('contactForm', () => {
     expect(phonesPayload(rows)).toEqual([
       { phone: '+34600000003', label: 'other', is_primary: true },
     ])
+  })
+})
+
+describe('setPrimaryPhoneErrorKey', () => {
+  const wrapped = (details: Record<string, unknown>) =>
+    new ApiError(400, { success: false, error: { message: 'x', status_code: 400, details } })
+
+  it('código en details.code (lista)', () => {
+    expect(setPrimaryPhoneErrorKey(wrapped({ phone: ['m'], code: ['invalid_phone'] }))).toBe(
+      'contacts.phones.errors.invalid_phone'
+    )
+    expect(setPrimaryPhoneErrorKey(wrapped({ phone: ['m'], code: ['phone_not_found'] }))).toBe(
+      'contacts.phones.errors.phone_not_found'
+    )
+  })
+
+  it('solo el mensaje en details.phone: se deduce por el estado del teléfono elegido', () => {
+    expect(setPrimaryPhoneErrorKey(wrapped({ phone: ['m'] }), 'valid')).toBe(
+      'contacts.phones.errors.phone_not_found'
+    )
+    expect(setPrimaryPhoneErrorKey(wrapped({ phone: ['m'] }), 'invalid')).toBe(
+      'contacts.phones.errors.invalid_phone'
+    )
+  })
+
+  it('el resto, genérico', () => {
+    expect(setPrimaryPhoneErrorKey(new ApiError(500, { detail: 'x' }))).toBe(
+      'contacts.phones.errors.generic'
+    )
+    expect(setPrimaryPhoneErrorKey(new Error('x'))).toBe('contacts.phones.errors.generic')
   })
 })

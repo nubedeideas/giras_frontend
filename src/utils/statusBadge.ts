@@ -208,3 +208,14 @@ export function flightBadge(
       return null
   }
 }
+
+/**
+ * Spec 2026-12-06 §4.1: estado de un teléfono para WhatsApp (`phone_options[].status` y
+ * `GooglePhone.status`). Móvil válido → `sent`; fijo (WhatsApp no llegará) → `pending`; no
+ * válido (o desconocido) → `failed`.
+ */
+export function phoneStatusBadge(status: string): BadgeStatus {
+  if (status === 'valid') return 'sent'
+  if (status === 'not_mobile') return 'pending'
+  return 'failed'
+}

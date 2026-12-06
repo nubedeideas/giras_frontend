@@ -9,7 +9,9 @@ const props = defineProps<{
     NotificationRecipient,
     'status' | 'confirmed_at' | 'delivered_at' | 'read_at' | 'error_message'
   > &
-    Partial<Pick<NotificationRecipient, 'reminder_count' | 'last_reminder_error'>>
+    Partial<
+      Pick<NotificationRecipient, 'reminder_count' | 'last_reminder_error' | 'duplicate_of_name'>
+    >
   confirmable: boolean
 }>()
 
@@ -25,11 +27,16 @@ const CHIP_CLASS: Record<RecipientChipKind, string> = {
   sent: 'bg-scheduled-bg text-scheduled-fg',
   delivered: 'bg-wa-bg text-wa-fg',
   read: 'bg-sent-bg text-sent-fg',
+  duplicate: 'bg-off-bg text-off-fg',
 }
 
 const label = computed(() => t(`confirmations.${kind.value}`))
 
 const subtitle = computed(() => {
+  if (kind.value === 'duplicate') {
+    const name = props.recipient.duplicate_of_name
+    return name ? t('confirmations.duplicateOf', { name }) : ''
+  }
   if (kind.value !== 'pending') return ''
   const parts: string[] = []
   const detail = pendingDetail(props.recipient)
@@ -40,6 +47,8 @@ const subtitle = computed(() => {
 })
 
 const tooltip = computed(() => {
+  // Un omitido por mismo número no se ha intentado enviar: su `error_message` no aporta.
+  if (kind.value === 'duplicate') return subtitle.value || undefined
   const lines: string[] = []
   if (props.recipient.error_message) {
     lines.push(props.recipient.error_message)

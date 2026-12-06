@@ -518,6 +518,10 @@ export default {
     quotaRetryPending: "Pending retry: we couldn't check the quota.",
     scheduledAfterActivity: 'The reminder time must be before the activity starts.',
     templateSystemReadOnly: 'System template, not editable',
+    duplicatePhoneCount: '{n} sharing a number',
+    errors: {
+      duplicate_phone: 'That number has already received this notification.',
+    },
   },
 
   inbox: {
@@ -727,6 +731,12 @@ export default {
       importError: "We couldn't import the contacts. Please try again.",
       back: 'Back',
       manualCreated: '{name} has been added to your contacts',
+      phonesCount: '{n} numbers',
+      pickPrimary: 'Number for notifications',
+      multiPhoneWarning:
+        '{n} selected contact has several numbers: check which one gets notifications | {n} selected contacts have several numbers: check which one gets notifications',
+      primaryIgnored:
+        '{n} already imported contact kept its main number: change it from the contact card. | {n} already imported contacts kept their main number: change it from the contact card.',
     },
     form: {
       loading: 'Loading contact…',
@@ -734,6 +744,27 @@ export default {
     },
     phones: {
       primaryHelp: 'Receives WhatsApp notifications',
+      useForNotices: 'Use for notifications',
+      status: {
+        valid: 'Mobile',
+        not_mobile: "Landline: WhatsApp won't arrive",
+        invalid: 'Invalid',
+      },
+      labels: {
+        mobile: 'Mobile',
+        work: 'Work',
+        home: 'Home',
+        fax: 'Fax',
+        other: 'Other',
+      },
+      errors: {
+        phone_not_found: 'That number is no longer on this contact. Reload it.',
+        invalid_phone: "That number isn't valid for WhatsApp.",
+        generic: "Couldn't change the main number.",
+      },
+    },
+    history: {
+      skippedDuplicate: 'Not sent: delivered to {name} (same number)',
     },
     search: 'Search contacts...',
     addContact: 'Add',
@@ -904,6 +935,8 @@ export default {
     remindedTimes: 'Reminded {n} time | Reminded {n} times',
     lastReminderError: 'Last reminder failed: {error}',
     badge: '{confirmed}/{total} confirmed',
+    duplicate: 'Same number',
+    duplicateOf: 'Sent to {name}',
     activitySummary: 'Confirmations: {confirmed} of {total}',
     remindButton: 'Remind the missing ones',
     remindChecking: 'Checking…',
@@ -921,6 +954,8 @@ export default {
       max_reminders: 'Already got {max} reminders ({n})',
       no_phone: 'No phone number ({n})',
       not_delivered: 'Did not get the original message ({n})',
+      duplicate_phone:
+        '{n} shares a number with another recipient | {n} share a number with another recipient',
     },
     throttled: 'You have sent many reminders in a row. Try again later.',
     remindError: 'The reminder could not be sent',
@@ -3676,6 +3711,9 @@ export default {
         in_app:
           '{n} person without a Giras account will not see it. | {n} people without a Giras account will not see it.',
       },
+      duplicatePhone:
+        '{n} person shares a number: each number gets the notice once | {n} people share a number: each number gets the notice once',
+      samePhoneAs: 'Same number as {name}',
     },
     status: {
       pending: 'Pending',

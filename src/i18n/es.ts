@@ -524,6 +524,10 @@ export default {
     quotaRetryPending: 'Pendiente de reintento: no se pudo comprobar el cupo.',
     scheduledAfterActivity: 'La hora del recordatorio debe ser anterior al inicio de la actividad.',
     templateSystemReadOnly: 'Plantilla del sistema, no editable',
+    duplicatePhoneCount: '{n} con el mismo número',
+    errors: {
+      duplicate_phone: 'Ese número ya ha recibido esta notificación.',
+    },
   },
 
   inbox: {
@@ -733,6 +737,12 @@ export default {
       importError: 'No hemos podido importar los contactos. Inténtalo de nuevo.',
       back: 'Volver',
       manualCreated: '{name} se ha añadido a tus contactos',
+      phonesCount: '{n} teléfonos',
+      pickPrimary: 'Teléfono para los avisos',
+      multiPhoneWarning:
+        '{n} contacto seleccionado tiene varios teléfonos: revisa cuál recibe los avisos | {n} contactos seleccionados tienen varios teléfonos: revisa cuál recibe los avisos',
+      primaryIgnored:
+        'En {n} contacto ya importado no se ha cambiado el teléfono principal: cámbialo desde su ficha. | En {n} contactos ya importados no se ha cambiado el teléfono principal: cámbialo desde su ficha.',
     },
     form: {
       loading: 'Cargando contacto…',
@@ -740,6 +750,27 @@ export default {
     },
     phones: {
       primaryHelp: 'Recibe los avisos por WhatsApp',
+      useForNotices: 'Usar para los avisos',
+      status: {
+        valid: 'Móvil',
+        not_mobile: 'Fijo: WhatsApp no llegará',
+        invalid: 'No válido',
+      },
+      labels: {
+        mobile: 'Móvil',
+        work: 'Trabajo',
+        home: 'Casa',
+        fax: 'Fax',
+        other: 'Otro',
+      },
+      errors: {
+        phone_not_found: 'Ese teléfono ya no está en el contacto. Recarga la ficha.',
+        invalid_phone: 'Ese teléfono no es válido para WhatsApp.',
+        generic: 'No se ha podido cambiar el teléfono principal.',
+      },
+    },
+    history: {
+      skippedDuplicate: 'No enviado: le llegó a {name} (mismo número)',
     },
     search: 'Buscar contactos...',
     addContact: 'Agregar',
@@ -911,6 +942,8 @@ export default {
     delivered: 'Entregado',
     read: 'Leído',
     remindedTimes: 'Recordado {n} vez | Recordado {n} veces',
+    duplicate: 'Mismo número',
+    duplicateOf: 'Lo recibe {name}',
     lastReminderError: 'Último recordatorio fallido: {error}',
     badge: '{confirmed}/{total} confirmados',
     activitySummary: 'Confirmaciones: {confirmed} de {total}',
@@ -931,6 +964,8 @@ export default {
       max_reminders: 'Ya recibieron {max} recordatorios ({n})',
       no_phone: 'Sin teléfono ({n})',
       not_delivered: 'No les llegó el mensaje original ({n})',
+      duplicate_phone:
+        '{n} comparte número con otro destinatario | {n} comparten número con otro destinatario',
     },
     throttled: 'Has enviado muchos recordatorios seguidos. Inténtalo más tarde.',
     remindError: 'No se ha podido enviar el recordatorio',
@@ -3698,6 +3733,9 @@ export default {
         in_app:
           '{n} persona sin cuenta en Giras no lo verá. | {n} personas sin cuenta en Giras no lo verán.',
       },
+      duplicatePhone:
+        '{n} persona comparte número: el aviso llega una sola vez a cada número | {n} personas comparten número: el aviso llega una sola vez a cada número',
+      samePhoneAs: 'Mismo número que {name}',
     },
     status: {
       pending: 'Pendiente',

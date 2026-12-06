@@ -3,6 +3,7 @@ import { ApiError } from '@/utils/apiClient'
 import {
   apiErrorCodes,
   hasApiErrorCode,
+  isDuplicatePhoneError,
   isPausedByAdminError,
   isPlanLimitError,
   isQuotaRetryPending,
@@ -95,5 +96,23 @@ describe('notificationErrors', () => {
       })
     expect(isStaleNotice(wrapped('plan_limit_reached'))).toBe(false)
     expect(isStaleNotice(wrapped('notice_not_pending'))).toBe(true)
+  })
+})
+
+describe('isDuplicatePhoneError', () => {
+  it('409 plano con code y envuelto con details.code', () => {
+    expect(
+      isDuplicatePhoneError(new ApiError(409, { error: 'Ya enviado', code: 'duplicate_phone' }))
+    ).toBe(true)
+    expect(
+      isDuplicatePhoneError(
+        new ApiError(409, {
+          success: false,
+          error: { message: 'x', status_code: 409, details: { code: ['duplicate_phone'] } },
+        })
+      )
+    ).toBe(true)
+    expect(isDuplicatePhoneError(new ApiError(409, { error: 'x', code: 'otro' }))).toBe(false)
+    expect(isDuplicatePhoneError(new Error('duplicate_phone'))).toBe(false)
   })
 })

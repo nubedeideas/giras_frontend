@@ -45,12 +45,17 @@ watch(
 // Los límites vienen en la respuesta (settings del backend), no se fijan en el texto.
 function exclusionLines(result: RemindUnconfirmedResult): string[] {
   const excluded: RemindUnconfirmedExcluded = result.excluded
-  return EXPLAINED_EXCLUSIONS.filter((k) => excluded[k] > 0).map((k) =>
-    t(`confirmations.excluded.${k}`, {
-      n: excluded[k],
-      max: result.max_reminders_per_recipient,
-      minutes: result.min_interval_minutes,
-    })
+  return EXPLAINED_EXCLUSIONS.filter((k) => (excluded[k] ?? 0) > 0).map((k) =>
+    // Tercer argumento: plural de las claves con «|» (`duplicate_phone`); el resto lo ignora.
+    t(
+      `confirmations.excluded.${k}`,
+      {
+        n: excluded[k],
+        max: result.max_reminders_per_recipient,
+        minutes: result.min_interval_minutes,
+      },
+      excluded[k] ?? 0
+    )
   )
 }
 
