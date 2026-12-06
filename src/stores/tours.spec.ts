@@ -372,3 +372,171 @@ describe('tours store: solo giras donde eres TM (acceso solo TM)', () => {
     expect(store.accessNotice).toBeNull()
   })
 })
+
+describe('tours store: openTourAsStaff (F5-f del panel admin)', () => {
+  const page = (...results: unknown[]) => ({ count: results.length, next: null, previous: null, results })
+
+  function detail(uuid: string) {
+    return {
+      ...listItem(uuid, { current_user_is_admin: true, owner_email: 'cliente@x.es' }),
+      settings: {},
+      owner: {
+        uuid: 'U9',
+        email: 'cliente@x.es',
+        first_name: 'Ana',
+        last_name: 'López',
+        full_name: 'Ana López',
+        avatar: null,
+      },
+    }
+  }
+
+  it('carga el detalle, la activa marcada como soporte y no la duplica', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    const fn = mockFetch(jsonResponse(page(listItem('OWN'))), jsonResponse(detail('X')))
+    const store = useToursStore()
+    await store.loadTours()
+
+    const opened = await store.openTourAsStaff('X')
+    expect(String(fn.mock.calls[1][0])).toMatch(/\/tours\/X\/$/)
+    expect(opened.viaStaff).toBe(true)
+    expect(opened.owner_name).toBe('Ana López')
+    expect(store.activeTour?.uuid).toBe('X')
+    expect(store.tours.map((t) => t.uuid)).toEqual(['OWN', 'X'])
+
+    // Otra vez: solo la activa, sin pedirla ni duplicarla.
+    store.setActiveTour(store.tours[0].id)
+    await store.openTourAsStaff('X')
+    expect(fn).toHaveBeenCalledTimes(2)
+    expect(store.activeTour?.uuid).toBe('X')
+    expect(store.tours.filter((t) => t.uuid === 'X')).toHaveLength(1)
+  })
+
+  it('una gira propia ya en la lista solo se activa, sin marca de soporte', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    const fn = mockFetch(jsonResponse(page(listItem('OWN'))))
+    const store = useToursStore()
+    await store.loadTours()
+    await store.openTourAsStaff('OWN')
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(store.activeTour?.uuid).toBe('OWN')
+    expect(store.activeTour?.viaStaff).toBeFalsy()
+  })
+
+  it('con 404 no cambia la gira activa ni la lista', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    mockFetch(
+      jsonResponse(page(listItem('OWN'))),
+      jsonResponse({ detail: 'No encontrado.' }, 404)
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    store.setActiveTour(store.tours[0].id)
+    await expect(store.openTourAsStaff('X')).rejects.toMatchObject({ status: 404 })
+    expect(store.activeTour?.uuid).toBe('OWN')
+    expect(store.tours.map((t) => t.uuid)).toEqual(['OWN'])
+    expect(store.accessNotice).toBeNull()
+  })
+
+  it('sobrevive a loadTours() (el listado no la trae) y «Cerrar» la quita', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    mockFetch(
+      jsonResponse(page(listItem('OWN'))),
+      jsonResponse(detail('X')),
+      jsonResponse(page(listItem('OWN')))
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    await store.openTourAsStaff('X')
+    await store.loadTours()
+    expect(store.tours.map((t) => [t.uuid, !!t.viaStaff])).toEqual([
+      ['OWN', false],
+      ['X', true],
+    ])
+    expect(store.activeTour?.uuid).toBe('X')
+
+    store.closeStaffTour('X')
+    expect(store.tours.map((t) => t.uuid)).toEqual(['OWN'])
+    expect(store.activeTour).toBeNull()
+    // «Cerrar» no quita giras propias.
+    store.closeStaffTour('OWN')
+    expect(store.tours.map((t) => t.uuid)).toEqual(['OWN'])
+  })
+
+  it('al recargar (store nuevo) la gira de soporte no está', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    mockFetch(jsonResponse(page(listItem('OWN'))), jsonResponse(detail('X')))
+    await useToursStore().loadTours()
+    await useToursStore().openTourAsStaff('X')
+
+    setActivePinia(createPinia())
+    mockFetch(jsonResponse(page(listItem('OWN'))))
+    const fresh = useToursStore()
+    await fresh.loadTours()
+    expect(fresh.tours.map((t) => t.uuid)).toEqual(['OWN'])
+    expect(fresh.activeTour).toBeNull()
+  })
+
+  it('logout sin recargar: la siguiente sesión no hereda la gira de soporte ni la activa', async () => {
+    const auth = useAuthStore()
+    auth.user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    auth.accessToken = 'access'
+    mockFetch(
+      jsonResponse(page(listItem('OWN'))),
+      jsonResponse(detail('X')),
+      new Response(null, { status: 204 })
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    await store.openTourAsStaff('X')
+    await auth.logout()
+    expect(store.tours).toEqual([])
+    expect(store.activeTourId).toBeNull()
+    expect(store.activeTour).toBeNull()
+
+    // Entra otra persona en la misma pestaña.
+    auth.user = { email: 'otra@giras.pro', is_staff: false } as AuthUser
+    mockFetch(jsonResponse(page(listItem('SUYA', { owner_email: 'otra@giras.pro' }))))
+    await store.loadTours()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['SUYA'])
+    expect(store.activeTour).toBeNull()
+  })
+
+  it('loadTours descarta las giras de soporte si el usuario actual no es staff', async () => {
+    const auth = useAuthStore()
+    auth.user = { email: 'staff@giras.pro', is_superuser: true } as AuthUser
+    mockFetch(jsonResponse(page(listItem('OWN'))), jsonResponse(detail('X')))
+    const store = useToursStore()
+    await store.loadTours()
+    await store.openTourAsStaff('X')
+    expect(store.isSupportTour(store.activeTour)).toBe(true)
+
+    auth.user = { email: 'otra@giras.pro', is_staff: false, is_superuser: false } as AuthUser
+    expect(store.isSupportTour(store.activeTour)).toBe(false)
+    mockFetch(jsonResponse(page(listItem('OWN'))))
+    await store.loadTours()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['OWN'])
+    expect(store.activeTour).toBeNull()
+  })
+
+  it('una respuesta en vuelo de la sesión anterior no escribe tras el reset', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    let resolveList!: (r: Response) => void
+    let resolveDetail!: (r: Response) => void
+    const fn = mockFetch()
+    fn.mockImplementationOnce(() => new Promise((r) => (resolveList = r)))
+    fn.mockImplementationOnce(() => new Promise((r) => (resolveDetail = r)))
+    const store = useToursStore()
+    const listing = store.loadTours()
+    const opening = store.openTourAsStaff('X')
+    await Promise.resolve()
+    store.reset()
+    resolveList(jsonResponse(page(listItem('OWN'))))
+    resolveDetail(jsonResponse(detail('X')))
+    await listing
+    await expect(opening).rejects.toThrow()
+    expect(store.tours).toEqual([])
+    expect(store.activeTourId).toBeNull()
+    expect(store.loading).toBe(false)
+  })
+})

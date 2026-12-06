@@ -6,9 +6,10 @@ import { DateTime } from 'luxon'
 /**
  * Selector de mes `AAAA-MM` con ‹ ›. `max` (por defecto, el mes UTC en curso) limita el avance:
  * los meses futuros no se pueden elegir. Lo usan Costes y Facturación del Panel Admin.
+ * `disabled` bloquea ‹ y › (p. ej. mientras no se conoce el mes del servidor).
  */
 const model = defineModel<string>({ required: true })
-const props = defineProps<{ max?: string }>()
+const props = defineProps<{ max?: string; disabled?: boolean }>()
 
 const { t, locale } = useI18n()
 
@@ -44,13 +45,14 @@ const canGoNext = computed(() => current.value.toFormat(FORMAT) < maxMonth.value
 const label = computed(() => current.value.setLocale(locale.value).toFormat('LLLL yyyy'))
 
 function prev() {
+  if (props.disabled) return
   refreshNow()
   model.value = current.value.minus({ months: 1 }).toFormat(FORMAT)
 }
 
 function next() {
   refreshNow()
-  if (!canGoNext.value) return
+  if (props.disabled || !canGoNext.value) return
   model.value = current.value.plus({ months: 1 }).toFormat(FORMAT)
 }
 
@@ -72,6 +74,7 @@ const BTN =
       data-testid="month-prev"
       :class="BTN"
       :aria-label="t('common.monthPicker.prev')"
+      :disabled="disabled"
       @click="prev"
     >
       <span aria-hidden="true">‹</span>
@@ -86,7 +89,7 @@ const BTN =
       data-testid="month-next"
       :class="BTN"
       :aria-label="t('common.monthPicker.next')"
-      :disabled="!canGoNext"
+      :disabled="disabled || !canGoNext"
       @click="next"
     >
       <span aria-hidden="true">›</span>

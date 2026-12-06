@@ -11,18 +11,18 @@ import {
   type Subscription,
   type SubscriptionStatus,
 } from '@/composables/useAdminSubscriptions'
-import { formatMoney } from '@/utils/money'
 import type { BadgeStatus } from '@/utils/statusBadge'
 
 /**
- * Bloque «Plan» del detalle de gira del admin: plan, estado de la suscripción, pagos y total
- * pagado con moneda; Cambiar plan / Activar / Cancelar siguen llamando a
- * `/api/admin/subscriptions/{uuid}/...` (lógica que vivía en `SubscriptionCard`).
+ * Bloque «Plan» del detalle de gira del admin: plan, estado de la suscripción y pagos. Lo pagado
+ * vive en la card «Plan pagado» de la cabecera (sin pagos de prueba ni monedas mezcladas).
+ * Cambiar plan / Activar / Cancelar siguen llamando a `/api/admin/subscriptions/{uuid}/...`
+ * (lógica que vivía en `SubscriptionCard`).
  */
 const props = defineProps<{ subscription: Subscription | null }>()
 const emit = defineEmits<{ changed: []; changePlan: [] }>()
 
-const { t, te, locale } = useI18n()
+const { t, te } = useI18n()
 const api = useAdminSubscriptions()
 
 const busy = ref(false)
@@ -51,12 +51,6 @@ const planLabel = computed(() => {
   if (!plan) return ''
   const key = `admin.plan.${plan.code}`
   return te(key) ? t(key) : plan.name
-})
-
-/** `total_paid` es la suma de pagos `completed`, en la moneda del plan (la de sus cobros). */
-const totalPaid = computed(() => {
-  const s = props.subscription
-  return s ? formatMoney(s.total_paid, s.plan.currency, locale.value) : ''
 })
 
 async function activate() {
@@ -127,19 +121,7 @@ async function cancel() {
         <dd class="text-ink font-time tnum">
           {{ subscription.payments_count }}
         </dd>
-        <dt class="text-ink-2">
-          {{ t('admin.subscriptions.totalPaidLabel') }}
-        </dt>
-        <dd
-          class="text-ink font-time tnum"
-          data-testid="admin-tour-total-paid"
-        >
-          {{ totalPaid }}
-        </dd>
       </dl>
-      <p class="mt-1 text-[12px] text-ink-3">
-        {{ t('admin.subscriptions.totalPaidNote') }}
-      </p>
 
       <p
         v-if="error"

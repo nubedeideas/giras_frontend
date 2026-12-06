@@ -10,6 +10,9 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import AdminTourPlanBlock from '@/components/admin/tours/AdminTourPlanBlock.vue'
 import PauseTourModal from '@/components/admin/tours/PauseTourModal.vue'
+import AdminOpenInAppButton from '@/components/admin/tours/AdminOpenInAppButton.vue'
+import AdminTourMoneyCards from '@/components/admin/tours/AdminTourMoneyCards.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   useAdminTours,
   type AdminTourDetail,
@@ -34,6 +37,10 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const api = useAdminTours()
+const auth = useAuthStore()
+
+/** F5-f: «Abrir en la app» solo para staff (el panel ya exige superusuario). */
+const canOpenInApp = computed(() => !!(auth.user?.is_staff || auth.user?.is_superuser))
 
 const tour = ref<AdminTourDetail | null>(null)
 const loading = ref(false)
@@ -177,47 +184,60 @@ function openResume() {
         @retry="load()"
       >
         <template v-if="tour">
-          <!-- Cabecera -->
-          <div class="flex items-start gap-3 mb-4">
-            <ArtistAvatar
-              :image-url="tour.artist_image_url"
-              :name="tour.artist_name || tour.name"
-              :size="56"
-            />
-            <div class="flex-1 min-w-0">
-              <h2 class="text-[18px] font-bold text-ink leading-tight break-words">
-                {{ tour.name }}
-              </h2>
-              <p class="text-[14px] text-ink-2 truncate">
-                {{ tour.artist_name }}
-              </p>
-              <p
-                class="text-[13px] text-ink-2 truncate"
-                data-testid="admin-tour-owner"
-              >
-                {{ tour.owner.full_name ? `${tour.owner.full_name} · ` : '' }}{{ tour.owner.email }}
-              </p>
-              <div class="mt-1.5 flex flex-wrap gap-1.5">
-                <StatusBadge
-                  :status="adminTourBadge(tour.admin_state)"
-                  :label="t(`admin.tours.state.${tour.admin_state}`)"
-                  size="sm"
-                />
-                <!-- Suscripción inactiva ya implica no poder enviar: sustituye a «Supera el cupo». -->
-                <StatusBadge
-                  v-if="tour.quota.blocked"
-                  status="failed"
-                  :label="t('admin.tours.blocked')"
-                  size="sm"
-                />
-                <StatusBadge
-                  v-else-if="tour.exceeds_quota"
-                  status="pending"
-                  :label="t('admin.tours.exceeds')"
-                  size="sm"
+          <!-- Cabecera: identidad y, al lado (o debajo si el panel es estrecho), las cards de dinero -->
+          <div class="flex flex-wrap items-start gap-3 mb-4">
+            <div class="flex items-start gap-3 flex-1 min-w-[240px]">
+              <ArtistAvatar
+                :image-url="tour.artist_image_url"
+                :name="tour.artist_name || tour.name"
+                :size="56"
+              />
+              <div class="flex-1 min-w-0">
+                <h2 class="text-[18px] font-bold text-ink leading-tight break-words">
+                  {{ tour.name }}
+                </h2>
+                <p class="text-[14px] text-ink-2 truncate">
+                  {{ tour.artist_name }}
+                </p>
+                <p
+                  class="text-[13px] text-ink-2 truncate"
+                  data-testid="admin-tour-owner"
+                >
+                  {{ tour.owner.full_name ? `${tour.owner.full_name} · ` : '' }}{{ tour.owner.email }}
+                </p>
+                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                  <StatusBadge
+                    :status="adminTourBadge(tour.admin_state)"
+                    :label="t(`admin.tours.state.${tour.admin_state}`)"
+                    size="sm"
+                  />
+                  <!-- Suscripción inactiva ya implica no poder enviar: sustituye a «Supera el cupo». -->
+                  <StatusBadge
+                    v-if="tour.quota.blocked"
+                    status="failed"
+                    :label="t('admin.tours.blocked')"
+                    size="sm"
+                  />
+                  <StatusBadge
+                    v-else-if="tour.exceeds_quota"
+                    status="pending"
+                    :label="t('admin.tours.exceeds')"
+                    size="sm"
+                  />
+                </div>
+                <AdminOpenInAppButton
+                  v-if="canOpenInApp"
+                  class="mt-2.5"
+                  :uuid="tour.uuid"
                 />
               </div>
             </div>
+            <AdminTourMoneyCards
+              v-if="tour.billing || tour.costs"
+              :billing="tour.billing"
+              :costs="tour.costs"
+              :loading="loading"
+            />
           </div>
 
           <GlassBlock>

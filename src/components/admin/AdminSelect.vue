@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 /** Desplegable de filtro de las pestañas del admin; `label` (nombre accesible) obligatorio (no hay `<label>`). */
 const model = defineModel<T>({ required: true })
-defineProps<{ options: { value: T; label: string }[]; label: string }>()
+defineProps<{ options: { value: T; label: string; disabled?: boolean }[]; label: string }>()
 </script>
 
 <template>
@@ -14,6 +14,7 @@ defineProps<{ options: { value: T; label: string }[]; label: string }>()
       v-for="o in options"
       :key="o.value"
       :value="o.value"
+      :disabled="o.disabled"
     >
       {{ o.label }}
     </option>

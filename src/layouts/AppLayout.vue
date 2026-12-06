@@ -5,6 +5,7 @@ import AppSidebar from '@/components/AppSidebar.vue'
 import MobileNav from '@/components/MobileNav.vue'
 import SubscriptionUsageBanner from '@/components/SubscriptionUsageBanner.vue'
 import DashboardHeader from '@/components/DashboardHeader.vue'
+import StaffTourBanner from '@/components/StaffTourBanner.vue'
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard.vue'
 import PlanIntentHost from '@/components/billing/PlanIntentHost.vue'
 import { useToursStore } from '@/stores/tours'
@@ -101,6 +102,7 @@ onMounted(async () => {
 
       <div class="flex-1 overflow-hidden flex flex-col">
         <DashboardHeader />
+        <StaffTourBanner />
         <!-- En /home el dashboard ya enseña el aviso de cupo; en la vuelta del pago el cupo
              del plan anterior confundiría -->
         <SubscriptionUsageBanner v-if="route.name !== 'home' && route.name !== 'billing-return'" />

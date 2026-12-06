@@ -5,6 +5,7 @@ import { redirectTo } from '@/utils/navigation'
 import { oauthRedirectUri, randomLoginState, savePending } from '@/utils/googleOAuth'
 import { useGoogleStore } from '@/stores/google'
 import { useInboxStore } from '@/stores/inbox'
+import { useToursStore } from '@/stores/tours'
 import { clearPlanIntent } from '@/utils/planIntent'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -120,6 +121,8 @@ export const useAuthStore = defineStore('auth', () => {
     // El estado de Google es del usuario que sale: no puede verlo el siguiente.
     useGoogleStore().reset()
     useInboxStore().reset()
+    // Giras y gira activa también: la de soporte (F5-f) no puede pasar a la siguiente sesión.
+    useToursStore().reset()
     user.value = null
     accessToken.value = null
     refreshToken.value = null

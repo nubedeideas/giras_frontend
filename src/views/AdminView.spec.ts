@@ -122,6 +122,27 @@ describe('AdminView', () => {
     expect(router.currentRoute.value.query).toEqual({ tab: 'costs', section: 'discrepancies' })
   })
 
+  it('quitar el filtro de gira conserva el periodo de Costes (month o from/to)', async () => {
+    const { w, router } = await mountAt('/admin?tab=costs&tour=u&from=2026-11-16&to=2026-12-15')
+    w.getComponent(CostsStub).vm.$emit('clearTour')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({
+      tab: 'costs',
+      section: 'discrepancies',
+      from: '2026-11-16',
+      to: '2026-12-15',
+    })
+
+    const month = await mountAt('/admin?tab=costs&tour=u&month=2026-10')
+    month.w.getComponent(CostsStub).vm.$emit('clearTour')
+    await flushPromises()
+    expect(month.router.currentRoute.value.query).toEqual({
+      tab: 'costs',
+      section: 'discrepancies',
+      month: '2026-10',
+    })
+  })
+
   it('?tab=usage&user=u&tour=t abre Logs de uso conservando la preselección', async () => {
     const { w, router } = await mountAt('/admin?tab=usage&user=u&tour=t')
     expect(w.find('[data-test="tab-usage"]').exists()).toBe(true)

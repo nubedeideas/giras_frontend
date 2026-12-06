@@ -1,75 +1,50 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DateTime } from 'luxon'
 import { useAdminCosts, type AdminChartmetricUsage } from '@/composables/useAdminCosts'
 import { formatMoney } from '@/utils/money'
 import { dailySeries, formatCount, formatCountDelta, formatShare } from '@/utils/adminCosts'
+import {
+  bucketDaily,
+  formatPeriodDay,
+  type BucketUnit,
+  type CostsPeriod,
+  type PeriodBar,
+} from '@/utils/adminPeriod'
+import {
+  useCostsPeriodSection,
+  type ServerPeriodInfo,
+} from '@/composables/useCostsPeriodSection'
 import AdminState from '@/components/admin/AdminState.vue'
 import AdminStatCard from '@/components/admin/AdminStatCard.vue'
 import TrackingSinceNote from '@/components/admin/costs/TrackingSinceNote.vue'
 
 /**
- * Sección Chartmetric de Costes (spec panel admin v2, §4.7): tarjetas del mes, tabla por endpoint
- * y serie diaria con barras CSS. El mes (`AAAA-MM`, UTC) lo manda `CostsTab`; carga independiente.
+ * Sección Chartmetric de Costes (spec panel admin v2, §4.7; periodo de la spec 2026-12-06 panel
+ * admin ajustes, §4.1): tarjetas del periodo, tabla por endpoint y serie con barras CSS (por día,
+ * semana o mes según el largo, `bucketDaily`). El periodo lo manda `CostsTab`; carga independiente.
+ * La cuota mensual se prorratea por días en un rango (`fee_usd`); `monthly_fee_usd` está obsoleto.
  */
-/** `month`: `null` hasta conocer el mes del servidor (primera carga sin `?month=`). */
-const props = defineProps<{ month: string | null; serverMonth?: string | null }>()
-const emit = defineEmits<{ serverMonth: [month: string] }>()
+const props = defineProps<{
+  /** `null` hasta conocer el periodo del servidor (primera carga sin periodo). */
+  period: CostsPeriod | null
+  serverPeriod?: CostsPeriod | null
+}>()
+const emit = defineEmits<{ serverPeriod: [info: ServerPeriodInfo]; invalidPeriod: [key: string] }>()
 
 const { t, locale } = useI18n()
 const api = useAdminCosts()
 
-const data = ref<AdminChartmetricUsage | null>(null)
-const loading = ref(false)
-const loadError = ref('')
-let request = 0
-/** Mes de la última petición: «Reintentar» repite esa. */
-let lastMonth: string | undefined = props.month ?? undefined
-
-/** `target` sin valor = sin `?month=` (mes en curso del servidor, UTC). */
-async function load(target: string | undefined = props.month ?? undefined) {
-  const id = ++request
-  lastMonth = target
-  loading.value = true
-  loadError.value = ''
-  try {
-    const res = await api.chartmetric(target)
-    if (id !== request) return
-    data.value = res
-    if (target === undefined) emit('serverMonth', res.month)
-  } catch (e) {
-    if (id !== request) return
-    data.value = null
-    loadError.value =
-      e instanceof Error && e.message ? e.message : t('admin.costs.chartmetric.error')
-  } finally {
-    if (id === request) loading.value = false
-  }
-}
-
-watch(
-  () => props.month,
-  (m) => {
-    if (!m) return
-    // `CostsTab` acaba de adoptar el mes del servidor: la petición sin `month` ya es (o será) de
-    // ese mes y no se repite; si falló, «Reintentar» pedirá ya ese mes. Otro mes (elegido por el
-    // usuario) sí carga.
-    if (lastMonth === undefined && m === props.serverMonth) {
-      lastMonth = m
-      return
-    }
-    void load(m)
-  }
-)
-onMounted(() => load())
-onBeforeUnmount(() => {
-  request++
+const { data, loading, loadError, retry } = useCostsPeriodSection<AdminChartmetricUsage>({
+  period: () => props.period,
+  serverPeriod: () => props.serverPeriod,
+  fetch: (query) => api.chartmetric(query),
+  fallbackError: () => t('admin.costs.chartmetric.error'),
+  onServerPeriod: (info) => emit('serverPeriod', info),
+  onInvalidPeriod: (key) => emit('invalidPeriod', key),
 })
 
-function retry() {
-  void load(lastMonth)
-}
+const isRange = computed(() => data.value?.period?.kind === 'range')
 
 const usd = (amount: string | null | undefined) => formatMoney(amount, 'USD', locale.value)
 const count = (n: number) => formatCount(n, locale.value)
@@ -81,50 +56,98 @@ const notConfigured = computed(
 
 const cardsLoading = computed(() => loading.value || !data.value)
 
-const cards = computed(() => {
+/** `title` con las fechas del periodo anterior. */
+const previousTitle = computed(() => {
+  const prev = data.value?.period?.previous
+  if (!prev) return ''
+  return t('admin.costs.period.previousTitle', {
+    from: formatPeriodDay(prev.from, locale.value),
+    to: formatPeriodDay(prev.to, locale.value),
+  })
+})
+
+type CardKey = 'calls' | 'errors' | 'rateLimited' | 'costPerCall'
+interface Card {
+  key: CardKey
+  label: string
+  value: string
+  sub: string
+  subTitle: string
+  tone: 'default' | 'negative'
+}
+
+/**
+ * Tarjeta de coste por llamada: «Cuota sin configurar» solo sin cuota en el entorno
+ * (`fee_configured_usd` nulo); con cuota y nada imputado (`fee_usd` 0, p. ej. un mes pasado sin
+ * llamadas), «Sin cuota imputada»; en un rango, la cuota se prorratea por días.
+ */
+function feeCard(s: AdminChartmetricUsage): Pick<Card, 'value' | 'sub'> {
+  if (s.fee_configured_usd === null) {
+    return { value: '—', sub: t('admin.costs.chartmetric.feeMissing') }
+  }
+  if (s.fee_usd === null || Number(s.fee_usd) === 0) {
+    return { value: '—', sub: t('admin.costs.chartmetric.noFeeImputed') }
+  }
+  return {
+    value:
+      s.cost_per_call_usd === null
+        ? '—'
+        : // 4 decimales: 0,0149 no puede salir como 0,01.
+          formatMoney(s.cost_per_call_usd, 'USD', locale.value, 4),
+    sub: isRange.value
+      ? t('admin.costs.chartmetric.feeProrated', { fee: usd(s.fee_configured_usd) })
+      : t('admin.costs.chartmetric.feeSub', { fee: usd(s.fee_usd) }),
+  }
+}
+
+const cards = computed<Card[]>(() => {
   const s = data.value
   if (!s) {
     return (['calls', 'errors', 'rateLimited', 'costPerCall'] as const).map((key) => ({
       key,
+      label: t(`admin.costs.chartmetric.${key}`),
       value: '',
       sub: '',
+      subTitle: '',
       tone: 'default' as const,
     }))
   }
   const x = s.totals
-  const feeMissing = s.monthly_fee_usd === null
   return [
     {
-      key: 'calls' as const,
+      key: 'calls',
+      label: t(
+        isRange.value ? 'admin.costs.chartmetric.callsPeriod' : 'admin.costs.chartmetric.calls'
+      ),
       value: count(x.calls),
-      sub: t('admin.costs.vsPrevious', {
+      sub: t(isRange.value ? 'admin.costs.period.vsPrevious' : 'admin.costs.vsPrevious', {
         delta: formatCountDelta(x.calls, s.previous_month_calls, locale.value),
       }),
-      tone: 'default' as const,
+      subTitle: previousTitle.value,
+      tone: 'default',
     },
     {
-      key: 'errors' as const,
+      key: 'errors',
+      label: t('admin.costs.chartmetric.errors'),
       value: count(x.errors),
       sub: '',
-      tone: x.errors > 0 ? ('negative' as const) : ('default' as const),
+      subTitle: '',
+      tone: x.errors > 0 ? 'negative' : 'default',
     },
     {
-      key: 'rateLimited' as const,
+      key: 'rateLimited',
+      label: t('admin.costs.chartmetric.rateLimited'),
       value: count(x.rate_limited),
       sub: '',
-      tone: x.rate_limited > 0 ? ('negative' as const) : ('default' as const),
+      subTitle: '',
+      tone: x.rate_limited > 0 ? 'negative' : 'default',
     },
     {
-      key: 'costPerCall' as const,
-      value:
-        feeMissing || s.cost_per_call_usd === null
-          ? '—'
-          : // 4 decimales: 0,0149 no puede salir como 0,01.
-            formatMoney(s.cost_per_call_usd, 'USD', locale.value, 4),
-      sub: feeMissing
-        ? t('admin.costs.chartmetric.feeMissing')
-        : t('admin.costs.chartmetric.feeSub', { fee: usd(s.monthly_fee_usd) }),
-      tone: 'default' as const,
+      key: 'costPerCall',
+      label: t('admin.costs.chartmetric.costPerCall'),
+      ...feeCard(s),
+      subTitle: '',
+      tone: 'default',
     },
   ]
 })
@@ -135,15 +158,55 @@ const endpoints = computed(() => {
   return [...s.by_endpoint].sort((a, b) => b.calls - a.calls)
 })
 
-const bars = computed(() => (data.value ? dailySeries(data.value.month, data.value.daily) : []))
+/**
+ * Serie del periodo: por día hasta 62 días, por semana ISO hasta 186 y por mes el resto. En el
+ * periodo en curso se corta en hoy (UTC, del servidor) para no pintar días futuros vacíos.
+ */
+const series = computed<{ unit: BucketUnit; bars: PeriodBar[] }>(() => {
+  const s = data.value
+  if (!s) return { unit: 'day', bars: [] }
+  const p = s.period
+  if (p) {
+    const to = p.today && p.today < p.to ? p.today : p.to
+    return bucketDaily(s.daily, p.from, to < p.from ? p.from : to)
+  }
+  // Backend sin bloque `period`: la serie del mes como antes.
+  const days = s.month ? dailySeries(s.month, s.daily) : []
+  return {
+    unit: 'day',
+    bars: days.map((d) => ({ from: d.date, to: d.date, calls: d.calls, pct: d.pct })),
+  }
+})
+const bars = computed(() => series.value.bars)
 
-function dayLabel(date: string): string {
-  const d = DateTime.fromISO(date, { zone: 'utc' })
-  return d.isValid ? d.setLocale(locale.value).toFormat('d LLL') : date
+const SERIES_TITLE: Record<BucketUnit, string> = {
+  day: 'admin.costs.chartmetric.daily',
+  week: 'admin.costs.chartmetric.weekly',
+  month: 'admin.costs.chartmetric.monthly',
+}
+const SERIES_COLUMN: Record<BucketUnit, string> = {
+  day: 'admin.costs.chartmetric.columns.day',
+  week: 'admin.costs.chartmetric.columns.week',
+  month: 'admin.costs.chartmetric.columns.month',
 }
 
-function barTitle(date: string, calls: number): string {
-  return t('admin.costs.chartmetric.dailyBar', { date: dayLabel(date), n: count(calls) }, calls)
+function barLabel(bar: PeriodBar): string {
+  const unit = series.value.unit
+  if (unit === 'month') return formatPeriodDay(bar.from, locale.value, 'LLL yyyy')
+  if (unit === 'week' && bar.from !== bar.to) {
+    const a = formatPeriodDay(bar.from, locale.value, 'd LLL')
+    const b = formatPeriodDay(bar.to, locale.value, 'd LLL')
+    return `${a} – ${b}`
+  }
+  return formatPeriodDay(bar.from, locale.value, 'd LLL')
+}
+
+function barTitle(bar: PeriodBar): string {
+  return t(
+    'admin.costs.chartmetric.dailyBar',
+    { date: barLabel(bar), n: count(bar.calls) },
+    bar.calls
+  )
 }
 
 const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
@@ -198,9 +261,10 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
             v-for="c in cards"
             :key="c.key"
             :data-testid="`chartmetric-card-${c.key}`"
-            :label="t(`admin.costs.chartmetric.${c.key}`)"
+            :label="c.label"
             :value="c.value"
             :sub="cardsLoading ? '' : c.sub"
+            :sub-title="c.subTitle"
             :tone="c.tone"
             :loading="cardsLoading"
           />
@@ -216,7 +280,9 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
           data-testid="chartmetric-no-calls"
           class="text-center py-6 text-ink-2 text-[14px]"
         >
-          {{ t('admin.costs.chartmetric.noCalls') }}
+          {{
+            t(isRange ? 'admin.costs.chartmetric.noCallsPeriod' : 'admin.costs.chartmetric.noCalls')
+          }}
         </p>
         <div
           v-else
@@ -302,7 +368,7 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
           <!-- Por día -->
           <div :class="box">
             <p :class="eyebrow">
-              {{ t('admin.costs.chartmetric.daily') }}
+              {{ t(SERIES_TITLE[series.unit]) }}
             </p>
             <div
               class="flex items-end gap-px h-28"
@@ -311,9 +377,9 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
             >
               <div
                 v-for="bar in bars"
-                :key="bar.date"
+                :key="bar.from"
                 class="flex-1 min-w-0 h-full flex items-end"
-                :title="barTitle(bar.date, bar.calls)"
+                :title="barTitle(bar)"
               >
                 <div
                   data-testid="chartmetric-daily-bar"
@@ -328,19 +394,19 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
               class="flex justify-between mt-1 text-[12px] text-ink-3 font-time tnum"
               aria-hidden="true"
             >
-              <span>{{ dayLabel(bars[0].date) }}</span>
-              <span>{{ dayLabel(bars[bars.length - 1].date) }}</span>
+              <span>{{ barLabel(bars[0]) }}</span>
+              <span>{{ barLabel(bars[bars.length - 1]) }}</span>
             </div>
             <!-- Los mismos datos para lectores de pantalla. -->
             <table
               class="sr-only"
               data-testid="chartmetric-daily-table"
             >
-              <caption>{{ t('admin.costs.chartmetric.daily') }}</caption>
+              <caption>{{ t(SERIES_TITLE[series.unit]) }}</caption>
               <thead>
                 <tr>
                   <th scope="col">
-                    {{ t('admin.costs.chartmetric.columns.day') }}
+                    {{ t(SERIES_COLUMN[series.unit]) }}
                   </th>
                   <th scope="col">
                     {{ t('admin.costs.chartmetric.columns.calls') }}
@@ -350,10 +416,10 @@ const eyebrow = 'text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.
               <tbody>
                 <tr
                   v-for="bar in bars"
-                  :key="bar.date"
+                  :key="bar.from"
                 >
                   <th scope="row">
-                    {{ dayLabel(bar.date) }}
+                    {{ barLabel(bar) }}
                   </th>
                   <td>{{ bar.calls }}</td>
                 </tr>

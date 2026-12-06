@@ -85,6 +85,52 @@ export interface AdminTourEstimate {
   cost_usd: string
 }
 
+/** Estado de lo pagado por la gira (`billing.status`, spec 2026-12-06 §3.4). */
+export type TourBillingStatus =
+  | 'paid'
+  | 'free'
+  | 'unpaid'
+  | 'custom_pool'
+  | 'custom_no_pool'
+  | 'no_subscription'
+
+/**
+ * `billing` del detalle de gira: lo pagado, neto en EUR, sin pagos de prueba. Con `custom_pool`
+ * es lo pagado por el periodo Custom vigente, compartido entre `tours_sharing` giras (sin prorrateo).
+ */
+export interface AdminTourBilling {
+  currency: 'EUR'
+  status: TourBillingStatus
+  paid_net_eur: string
+  refunded_eur: string
+  payments: number
+  test_payments_excluded: number
+  /** Neto `completed` en monedas distintas de EUR, sin convertir. */
+  unconverted: { currency: string; amount: string }[]
+  last_payment_at: string | null
+  plan: { code: PlanCode; name: string; price: string; currency: string } | null
+  custom_pool: {
+    uuid: string
+    state: 'pending_payment' | 'scheduled' | 'active' | 'expired' | 'cancelled'
+    valid_from: string | null
+    valid_until: string | null
+    price: string
+    currency: string
+    tours_sharing: number
+  } | null
+}
+
+/** `costs` del detalle de gira: gasto real de por vida en USD (Twilio + IA, sin cuotas fijas). */
+export interface AdminTourCosts {
+  currency: 'USD'
+  total_usd: string
+  twilio_usd: string
+  ai_usd: string
+  pending_price_messages: number
+  ai_tracking_since: string | null
+  excludes: ('chartmetric' | 'infra')[]
+}
+
 /** `GET /api/admin/tours/{uuid}/`. */
 export interface AdminTourDetail extends Omit<AdminTourListItem, 'subscription'> {
   created_at: string
@@ -97,6 +143,9 @@ export interface AdminTourDetail extends Omit<AdminTourListItem, 'subscription'>
   twilio: { messages_total: number; amount_total_usd: string }
   /** `null` hasta que exista el registro de uso de IA (F5). */
   ai: { calls_total: number; cost_usd: string } | null
+  /** Panel admin ajustes F3: opcionales para tolerar un backend anterior (sin cards). */
+  billing?: AdminTourBilling | null
+  costs?: AdminTourCosts | null
 }
 
 /** `GET /api/admin/tours/stats/`. */

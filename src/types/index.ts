@@ -184,6 +184,13 @@ export interface Tour {
   notifications_paused_by_admin?: boolean
   members_count?: number
   events_count?: number
+  /**
+   * F5-f del panel admin: gira ajena que el staff abrió desde Giras activas («Abrir en la app»).
+   * Solo en memoria: `GET /tours/` no la devuelve y desaparece al recargar.
+   */
+  viaStaff?: boolean
+  /** Nombre del owner (`owner.full_name` del detalle). Solo para el aviso de soporte. */
+  owner_name?: string
   // Google Calendar assignment
   default_calendar_id?: number | null
   // Default notification group (fallback recipients when an Activity is created without a rule)

@@ -5,6 +5,7 @@ import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { adminTourDetail } from '@/test/adminTours'
 import type { AdminTourDetail as Detail } from '@/composables/useAdminTours'
+import { useAuthStore, type AuthUser } from '@/stores/auth'
 import AdminTourDetail from './AdminTourDetail.vue'
 
 type Handler = (url: string, method: string, body: unknown) => Response | Promise<Response>
@@ -59,13 +60,40 @@ describe('AdminTourDetail', () => {
     expect(w.get('[data-testid="admin-tour-owner"]').text()).toBe('Ana López · ana@x.es')
     expect(w.get('[data-testid="admin-tour-estimate-total"]').text()).toBe('152')
     expect(w.get('[data-testid="admin-tour-estimate-cost"]').text()).toMatch(/^3,80\sUS\$$/)
-    expect(w.get('[data-testid="admin-tour-total-paid"]').text()).toMatch(/^300,00\s€$/)
+    // «Total pagado» sale del bloque Plan: la cifra está en la card de la cabecera.
+    expect(w.find('[data-testid="admin-tour-total-paid"]').exists()).toBe(false)
+    expect(w.get('[data-testid="admin-tour-plan-block"]').text()).not.toContain('Total pagado')
     expect(w.get('[data-testid="admin-tour-cost-twilio"]').text()).toMatch(
       /^340 mensajes · 8,50\sUS\$$/
     )
     expect(w.get('[data-testid="admin-tour-cost-ai"]').text()).toBe('Sin registro todavía')
     expect(w.get('[data-testid="admin-tour-notif-state"]').text()).toBe('Avisos activos')
     expect(w.find('[data-testid="admin-tour-resume"]').exists()).toBe(false)
+  })
+
+  it('pinta las cards de dinero en la cabecera', async () => {
+    stub({ '/admin/tours/T1/': () => jsonResponse(adminTourDetail()) })
+    const w = mountDetail()
+    await flushPromises()
+    const cards = w.get('[data-testid="admin-tour-money-cards"]')
+    expect(cards.element.parentElement?.className).toContain('flex-wrap')
+    expect(cards.get('[data-testid="admin-tour-money-paid"]').text()).toContain('Plan pagado')
+    expect(cards.get('[data-testid="admin-tour-money-costs"]').text()).toContain('Costes')
+  })
+
+  it('backend sin billing ni costs: sin cards y sin errores', async () => {
+    stub({
+      '/admin/tours/T1/': () => {
+        const old = adminTourDetail()
+        delete old.billing
+        delete old.costs
+        return jsonResponse(old)
+      },
+    })
+    const w = mountDetail()
+    await flushPromises()
+    expect(w.find('[data-testid="admin-tour-money-cards"]').exists()).toBe(false)
+    expect(w.get('[data-testid="admin-tour-owner"]').text()).toBe('Ana López · ana@x.es')
   })
 
   it('IA con registro: llamadas e importe en USD', async () => {
@@ -325,5 +353,30 @@ describe('AdminTourDetail', () => {
     await flushPromises()
     expect(w.text()).toContain('Gira dos')
     expect(w.text()).not.toContain('Gira uno')
+  })
+
+  describe('«Abrir en la app» (F5-f)', () => {
+    it('solo se ve para staff o superusuario', async () => {
+      stub({ '/admin/tours/T1/': () => jsonResponse(adminTourDetail()) })
+      const auth = useAuthStore()
+      auth.user = { email: 'tm@x.es', is_staff: false, is_superuser: false } as AuthUser
+      const w = mount(AdminTourDetail, {
+        props: { uuid: 'T1' },
+        global: {
+          plugins: [i18n],
+          stubs: { ChangeSubscriptionPlanModal: true, AdminOpenInAppButton: true },
+        },
+      })
+      await flushPromises()
+      expect(w.find('admin-open-in-app-button-stub').exists()).toBe(false)
+
+      auth.user = { email: 'staff@x.es', is_staff: true, is_superuser: false } as AuthUser
+      await flushPromises()
+      expect(w.get('admin-open-in-app-button-stub').attributes('uuid')).toBe('T1')
+
+      auth.user = { email: 'root@x.es', is_staff: false, is_superuser: true } as AuthUser
+      await flushPromises()
+      expect(w.find('admin-open-in-app-button-stub').exists()).toBe(true)
+    })
   })
 })

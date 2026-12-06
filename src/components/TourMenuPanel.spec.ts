@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore, type AuthUser } from '@/stores/auth'
 import type { Tour } from '@/types'
 import { jsonResponse } from '@/test/http'
 import TourMenuPanel from './TourMenuPanel.vue'
@@ -171,5 +172,53 @@ describe('TourMenuPanel: clic fuera', () => {
     const w = mountPanel()
     await w.get('[data-testid="tour-menu-backdrop"]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
+  })
+})
+
+describe('TourMenuPanel: gira abierta como soporte (F5-f)', () => {
+  it('marca «Soporte», sin Cal ni Eliminar, y «Cerrar» la quita de la lista', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    setupFetch()
+    const store = useToursStore()
+    store.tours[0].current_user_is_admin = true
+    store.tours[1].current_user_is_admin = true
+    store.tours[1].viaStaff = true
+    store.setActiveTour(2)
+    const w = mountPanel()
+    expect(w.findAll('[data-testid="tour-menu-support-badge"]')).toHaveLength(1)
+    expect(w.get('[data-testid="tour-menu-support-badge"]').text()).toBe('Soporte')
+    expect(w.get('[data-testid="tour-menu-support-badge"]').attributes('data-status')).toBe('off')
+    expect(w.find('[data-testid="tour-menu-active-support-badge"]').exists()).toBe(true)
+    // Cal y Eliminar solo en la propia; Editar en las dos.
+    expect(w.findAll('[data-testid="tour-menu-calendar"]')).toHaveLength(1)
+    expect(w.findAll('[data-testid="tour-menu-delete"]')).toHaveLength(1)
+    expect(w.findAll('[data-testid="tour-menu-edit"]')).toHaveLength(2)
+
+    const close = w.get('[data-testid="tour-menu-close-support"]')
+    expect(close.text()).toBe('Cerrar')
+    expect(close.classes()).toContain('min-h-[44px]')
+    await close.trigger('click')
+    expect(store.tours.map((t) => t.uuid)).toEqual(['A'])
+    expect(store.activeTour).toBeNull()
+    expect(w.find('[data-testid="tour-menu-close-support"]').exists()).toBe(false)
+  })
+
+  it('sin ser staff no hay marca ni «Cerrar» aunque la gira venga marcada', () => {
+    useAuthStore().user = { email: 'otra@giras.pro', is_staff: false } as AuthUser
+    setupFetch()
+    const store = useToursStore()
+    store.tours[1].viaStaff = true
+    store.setActiveTour(2)
+    const w = mountPanel()
+    expect(w.find('[data-testid="tour-menu-support-badge"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tour-menu-active-support-badge"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tour-menu-close-support"]').exists()).toBe(false)
+  })
+
+  it('sin giras de soporte no hay marca ni «Cerrar»', () => {
+    setupFetch()
+    const w = mountPanel()
+    expect(w.find('[data-testid="tour-menu-support-badge"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tour-menu-close-support"]').exists()).toBe(false)
   })
 })

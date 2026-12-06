@@ -1,4 +1,6 @@
 import type {
+  AdminTourBilling,
+  AdminTourCosts,
   AdminTourDetail,
   AdminTourListItem,
   AdminTourStats,
@@ -60,6 +62,37 @@ export function adminSubscription(over: Partial<Subscription> = {}): Subscriptio
   }
 }
 
+/** `billing` del detalle de gira (spec 2026-12-06 panel admin ajustes §3.4). */
+export function adminTourBilling(over: Partial<AdminTourBilling> = {}): AdminTourBilling {
+  return {
+    currency: 'EUR',
+    status: 'paid',
+    paid_net_eur: '300.00',
+    refunded_eur: '0.00',
+    payments: 1,
+    test_payments_excluded: 0,
+    unconverted: [],
+    last_payment_at: '2026-10-01T09:05:00Z',
+    plan: { code: 'premium', name: 'Premium', price: '300.00', currency: 'EUR' },
+    custom_pool: null,
+    ...over,
+  }
+}
+
+/** `costs` del detalle de gira (spec 2026-12-06 panel admin ajustes §3.4). */
+export function adminTourCosts(over: Partial<AdminTourCosts> = {}): AdminTourCosts {
+  return {
+    currency: 'USD',
+    total_usd: '8.5041',
+    twilio_usd: '8.5000',
+    ai_usd: '0.0041',
+    pending_price_messages: 0,
+    ai_tracking_since: '2026-12-01T00:00:00Z',
+    excludes: ['chartmetric', 'infra'],
+    ...over,
+  }
+}
+
 /** `GET /api/admin/tours/{uuid}/`. */
 export function adminTourDetail(over: Partial<AdminTourDetail> = {}): AdminTourDetail {
   return {
@@ -86,6 +119,8 @@ export function adminTourDetail(over: Partial<AdminTourDetail> = {}): AdminTourD
     },
     twilio: { messages_total: 340, amount_total_usd: '8.5000' },
     ai: null,
+    billing: adminTourBilling(),
+    costs: adminTourCosts(),
     ...over,
   }
 }
