@@ -4,11 +4,7 @@ import { useI18n } from 'vue-i18n'
 import AppModal from '@/components/ui/AppModal.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { notificationBadge } from '@/utils/statusBadge'
-import {
-  hasApiErrorCode,
-  isQuotaRetryPending,
-  SCHEDULED_AFTER_ACTIVITY,
-} from '@/utils/notificationErrors'
+import { isQuotaRetryPending, notificationManageErrorKey } from '@/utils/notificationErrors'
 import RecipientStatusChip from '@/components/activities/RecipientStatusChip.vue'
 import { sortRecipientsForConfirmation } from '@/utils/confirmations'
 import {
@@ -160,8 +156,10 @@ async function save() {
     emit('saved')
     emit('close')
   } catch (e) {
-    saveError.value = hasApiErrorCode(e, SCHEDULED_AFTER_ACTIVITY)
-      ? t('notif.scheduledAfterActivity')
+    // `scheduled_after_activity`, 403 (no eres TM), `notification_sending`... con texto propio.
+    const key = notificationManageErrorKey(e)
+    saveError.value = key
+      ? t(key)
       : e instanceof Error
         ? e.message
         : 'Error al guardar notificación'

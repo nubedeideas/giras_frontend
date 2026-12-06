@@ -85,3 +85,46 @@ export function isDuplicatePhoneError(e: unknown): boolean {
   const data = e.data as Record<string, unknown> | null
   return !!data && typeof data === 'object' && data.code === DUPLICATE_PHONE
 }
+
+/** 409 de `send-whatsapp/<contact>` (y acciones de envío): el masivo está en marcha. */
+export const NOTIFICATION_SENDING = 'notification_sending'
+
+/** 400 de crear o de añadir destinatarios con algo que no es de la gira (`details.code` lista). */
+export const NOT_IN_TOUR_CODES = [
+  'contact_not_in_tour',
+  'activity_not_in_tour',
+  'event_not_in_tour',
+] as const
+
+/** Códigos en cualquiera de las formas: `details.code` (lista) o `code` plano como texto. */
+function anyErrorCodes(e: ApiError): string[] {
+  const codes = apiErrorCodes(e)
+  const data = e.data as Record<string, unknown> | null
+  if (data && typeof data === 'object' && typeof data.code === 'string') codes.push(data.code)
+  return codes
+}
+
+/**
+ * Clave i18n del error de una acción de gestión de notificaciones (crear, editar, enviar,
+ * cancelar, borrar, destinatarios, recordatorio, marcar como leída), o `null` si no hay una
+ * específica y el llamante debe pintar su texto genérico. Nunca devuelve el código crudo.
+ *
+ * - Cupo (`plan_limit_reached`, `plan_limit_unavailable`) y `scheduled_after_activity` primero:
+ *   el cupo agotado también llega como 403.
+ * - `notification_sending` (409) y `*_not_in_tour` (400).
+ * - Cualquier otro 403: solo el TM gestiona (regla de Oscar, 2026-12-06).
+ * - 404: la notificación ya no existe o no la ve (p. ej. `mark_as_read` sin ninguna visible).
+ */
+export function notificationManageErrorKey(e: unknown): string | null {
+  if (!(e instanceof ApiError)) return null
+  const codes = anyErrorCodes(e)
+  if (codes.includes(PLAN_LIMIT_REACHED)) return 'notif.planLimitReached'
+  if (codes.includes(PLAN_LIMIT_UNAVAILABLE)) return 'notif.quotaUnavailable'
+  if (codes.includes(SCHEDULED_AFTER_ACTIVITY)) return 'notif.scheduledAfterActivity'
+  if (codes.includes(NOTIFICATION_SENDING)) return `notif.errors.${NOTIFICATION_SENDING}`
+  const notInTour = NOT_IN_TOUR_CODES.find((code) => codes.includes(code))
+  if (notInTour) return `notif.errors.${notInTour}`
+  if (e.status === 403) return 'notif.errors.notTourManager'
+  if (e.status === 404) return 'notif.errors.notFound'
+  return null
+}

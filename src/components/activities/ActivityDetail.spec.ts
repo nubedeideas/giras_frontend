@@ -242,3 +242,24 @@ describe('ActivityDetail › Simular WhatsApp (fase C)', () => {
     expect(w.findComponent({ name: 'WhatsAppPreviewModal' }).exists()).toBe(false)
   })
 })
+
+describe('ActivityDetail › crear notificación (solo el TM, 2026-12-06)', () => {
+  async function mountAs(isAdmin: boolean) {
+    const tours = useToursStore()
+    tours.tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: isAdmin } as Tour]
+    return mountActivity({ tour: 'T1' })
+  }
+
+  it('TM de la gira: botón «Crear notificación» y su modal', async () => {
+    const w = await mountAs(true)
+    expect(w.find('[data-testid="create-notification"]').exists()).toBe(true)
+    expect(w.findComponent({ name: 'CreateNotificationModal' }).exists()).toBe(true)
+  })
+
+  it('resto del crew: ni botón ni modal de creación', async () => {
+    const w = await mountAs(false)
+    expect(w.find('[data-testid="create-notification"]').exists()).toBe(false)
+    expect(w.findComponent({ name: 'CreateNotificationModal' }).exists()).toBe(false)
+    expect(w.findComponent({ name: 'AddContactsToNotificationModal' }).exists()).toBe(false)
+  })
+})

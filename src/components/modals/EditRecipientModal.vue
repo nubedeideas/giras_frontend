@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { notificationManageErrorKey } from '@/utils/notificationErrors'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useNotifications, type NotificationRecipient } from '@/composables/useNotifications'
 import { useContacts } from '@/composables/useContacts'
@@ -11,6 +13,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; updated: []; removed: [] }>()
 
+const { t } = useI18n()
 const notifApi = useNotifications()
 const contactsApi = useContacts()
 
@@ -80,7 +83,8 @@ async function remove() {
     emit('removed')
     emit('close')
   } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Error al quitar contacto'
+    const key = notificationManageErrorKey(e)
+    saveError.value = key ? t(key) : e instanceof Error ? e.message : 'Error al quitar contacto'
     showRemoveConfirm.value = false
   } finally {
     removing.value = false

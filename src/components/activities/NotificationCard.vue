@@ -9,7 +9,8 @@ import {
   type NotificationRecipient,
 } from '@/composables/useNotifications'
 import { formatInZone, browserZone } from '@/utils/datetime'
-import { isPlanLimitError, isQuotaUnavailableError } from '@/utils/notificationErrors'
+import { notificationManageErrorKey } from '@/utils/notificationErrors'
+import { canManageNotification } from '@/utils/notificationAccess'
 import AddContactsToNotificationModal from '@/components/modals/AddContactsToNotificationModal.vue'
 import EditRecipientModal from '@/components/modals/EditRecipientModal.vue'
 import EditNotificationModal from '@/components/modals/EditNotificationModal.vue'
@@ -28,6 +29,11 @@ const props = defineProps<{
   activityUuid: string
   /** `scheduled_at` de la actividad: si ya pasó, el backend no admite recordatorios. */
   activityScheduledAt?: string | null
+  /**
+   * El usuario es TM de la gira de la actividad. Solo cuenta si la notificación no trae
+   * `can_manage` (backend anterior al 2026-12-06): ver `canManageNotification`.
+   */
+  isTourManager: boolean
 }>()
 const emit = defineEmits<{ refresh: [] }>()
 
@@ -91,9 +97,19 @@ const n = computed(() => props.notification)
 const showConfirmBadge = computed(
   () => props.notification.confirmable && props.notification.status === 'sent'
 )
-const canRemind = computed(() =>
-  canRemindUnconfirmed(props.notification, isActivityPast(props.activityScheduledAt))
+// Solo el TM gestiona (regla de Oscar, 2026-12-06): el resto del crew ve la tarjeta en modo
+// consulta, sin acciones ni edición de destinatarios.
+const canManage = computed(() => canManageNotification(props.notification, props.isTourManager))
+
+const canRemind = computed(
+  () =>
+    canManage.value &&
+    canRemindUnconfirmed(props.notification, isActivityPast(props.activityScheduledAt))
 )
+
+function actionErrorText(e: unknown, fallbackKey: string): string {
+  return t(notificationManageErrorKey(e) ?? fallbackKey)
+}
 
 let reloadTimer: ReturnType<typeof setTimeout> | null = null
 function onReminderQueued() {
@@ -116,13 +132,7 @@ async function send() {
     await api.sendNotification(n.value.uuid)
     emit('refresh')
   } catch (e) {
-    actionError.value = isPlanLimitError(e)
-      ? t('notif.planLimitReached')
-      : isQuotaUnavailableError(e)
-        ? t('notif.quotaUnavailable')
-        : e instanceof Error
-          ? e.message
-          : 'Error al enviar'
+    actionError.value = actionErrorText(e, 'notif.errors.send')
   } finally {
     actionLoading.value = false
   }
@@ -135,7 +145,7 @@ async function cancel() {
     await api.cancelNotification(n.value.uuid)
     emit('refresh')
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Error al cancelar'
+    actionError.value = actionErrorText(e, 'notif.errors.cancel')
   } finally {
     actionLoading.value = false
   }
@@ -148,7 +158,7 @@ async function doDelete() {
     await api.deleteNotification(n.value.uuid)
     emit('refresh')
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Error al eliminar'
+    actionError.value = actionErrorText(e, 'notif.errors.delete')
     showDeleteConfirm.value = false
   } finally {
     actionLoading.value = false
@@ -161,11 +171,21 @@ async function onContactsAdded() {
   emit('refresh')
 }
 
-const canSend = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value.status))
-const canCancel = computed(() => ['draft', 'scheduled'].includes(n.value.status))
-const canDelete = computed(() => !['sending', 'sent'].includes(n.value.status))
-const canAddContacts = computed(() => ['draft', 'scheduled'].includes(n.value.status))
-const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value.status))
+const canSend = computed(
+  () => canManage.value && ['draft', 'scheduled', 'failed'].includes(n.value.status)
+)
+const canCancel = computed(() => canManage.value && ['draft', 'scheduled'].includes(n.value.status))
+const canDelete = computed(() => canManage.value && !['sending', 'sent'].includes(n.value.status))
+const canAddContacts = computed(
+  () => canManage.value && ['draft', 'scheduled'].includes(n.value.status)
+)
+const canEdit = computed(
+  () => canManage.value && ['draft', 'scheduled', 'failed'].includes(n.value.status)
+)
+
+function openRecipient(r: NotificationRecipient) {
+  if (canManage.value) editingRecipient.value = r
+}
 </script>
 
 <template>
@@ -295,11 +315,15 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
           v-else
           class="space-y-0.5 max-h-36 overflow-y-auto"
         >
-          <button
+          <component
+            :is="canManage ? 'button' : 'div'"
             v-for="(r, i) in sortedRecipients"
             :key="r.contact_uuid || r.email || r.phone || i"
-            class="w-full flex items-center gap-2 py-1.5 px-1.5 rounded-lg border-none bg-transparent text-left cursor-pointer hover:bg-glass transition-colors group"
-            @click="editingRecipient = r"
+            :type="canManage ? 'button' : undefined"
+            data-testid="notification-recipient"
+            class="w-full flex items-center gap-2 py-1.5 px-1.5 rounded-lg border-none bg-transparent text-left transition-colors group"
+            :class="canManage ? 'cursor-pointer hover:bg-glass' : 'cursor-default'"
+            @click="openRecipient(r)"
           >
             <!-- Status dot -->
             <span
@@ -319,9 +343,10 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
             <RecipientStatusChip
               :recipient="r"
               :confirmable="notification.confirmable"
-              class="group-hover:hidden"
+              :class="canManage ? 'group-hover:hidden' : ''"
             />
             <svg
+              v-if="canManage"
               class="hidden group-hover:block flex-shrink-0 text-ink-3"
               width="10"
               height="10"
@@ -335,7 +360,7 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
             </svg>
-          </button>
+          </component>
         </div>
       </div>
 
@@ -348,7 +373,18 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
           {{ actionError }}
         </p>
 
-        <div class="flex flex-wrap gap-1.5">
+        <p
+          v-if="!canManage"
+          class="text-[13px] text-ink-2"
+          data-testid="notification-read-only"
+        >
+          {{ t('notif.readOnly') }}
+        </p>
+
+        <div
+          v-if="canManage"
+          class="flex flex-wrap gap-1.5"
+        >
           <!-- Edit -->
           <button
             v-if="canEdit"
@@ -509,6 +545,7 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
 
     <!-- Modals -->
     <AddContactsToNotificationModal
+      v-if="canManage"
       :show="showAddContacts"
       :notification-uuid="notification.uuid"
       :channel="notification.channel"
@@ -517,6 +554,7 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
     />
 
     <EditNotificationModal
+      v-if="canManage"
       :show="showEdit"
       :notification-uuid="notification.uuid"
       @close="showEdit = false"
@@ -524,6 +562,7 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
     />
 
     <EditRecipientModal
+      v-if="canManage"
       :show="!!editingRecipient"
       :recipient="editingRecipient"
       :notification-uuid="notification.uuid"

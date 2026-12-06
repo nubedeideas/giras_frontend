@@ -8,6 +8,7 @@ import {
   isPlanLimitError,
   isQuotaRetryPending,
   isQuotaUnavailableError,
+  notificationManageErrorKey,
   SCHEDULED_AFTER_ACTIVITY,
 } from './notificationErrors'
 import { isStaleNotice } from './notices'
@@ -114,5 +115,51 @@ describe('isDuplicatePhoneError', () => {
     ).toBe(true)
     expect(isDuplicatePhoneError(new ApiError(409, { error: 'x', code: 'otro' }))).toBe(false)
     expect(isDuplicatePhoneError(new Error('duplicate_phone'))).toBe(false)
+  })
+})
+
+describe('notificationManageErrorKey', () => {
+  const wrapped = (status: number, code?: string[]) =>
+    new ApiError(status, {
+      success: false,
+      error: { message: 'x', status_code: status, details: code ? { code } : {} },
+    })
+
+  it('403 sin código: solo el TM gestiona', () => {
+    expect(notificationManageErrorKey(wrapped(403))).toBe('notif.errors.notTourManager')
+    expect(notificationManageErrorKey(new ApiError(403, { detail: 'Solo el tour manager…' }))).toBe(
+      'notif.errors.notTourManager'
+    )
+  })
+
+  it('403 por cupo sigue siendo cupo, no permiso', () => {
+    expect(notificationManageErrorKey(wrapped(403, ['plan_limit_reached']))).toBe(
+      'notif.planLimitReached'
+    )
+  })
+
+  it('409 notification_sending con `code` plano como texto', () => {
+    const e = new ApiError(409, { error: 'Se está enviando', code: 'notification_sending' })
+    expect(notificationManageErrorKey(e)).toBe('notif.errors.notification_sending')
+  })
+
+  it('400 *_not_in_tour con `details.code` como lista', () => {
+    expect(notificationManageErrorKey(wrapped(400, ['contact_not_in_tour']))).toBe(
+      'notif.errors.contact_not_in_tour'
+    )
+    expect(notificationManageErrorKey(wrapped(400, ['activity_not_in_tour']))).toBe(
+      'notif.errors.activity_not_in_tour'
+    )
+    expect(notificationManageErrorKey(wrapped(400, ['event_not_in_tour']))).toBe(
+      'notif.errors.event_not_in_tour'
+    )
+  })
+
+  it('404 (mark_as_read sin ninguna visible) y 400 sin código conocido', () => {
+    expect(notificationManageErrorKey(new ApiError(404, { detail: 'No encontrado' }))).toBe(
+      'notif.errors.notFound'
+    )
+    expect(notificationManageErrorKey(wrapped(400, ['otro_codigo']))).toBeNull()
+    expect(notificationManageErrorKey(new Error('x'))).toBeNull()
   })
 })

@@ -86,6 +86,13 @@ export interface Notification {
   duplicate_phone_count?: number
   /** WhatsApp con template aprobada (con SID) que lleva botón "Confirmar". */
   confirmable: boolean
+  /**
+   * El usuario es TM de la gira (o staff) y puede gestionarla: editar, enviar, cancelar,
+   * programar, borrar, cambiar canal, destinatarios, marcar como leída. Desde el backend del
+   * 2026-12-06 (`NotificationSerializer`/`NotificationListSerializer.get_can_manage`); opcional
+   * para convivir con uno anterior: leer con `canManageNotification` (`utils/notificationAccess`).
+   */
+  can_manage?: boolean
   created_at: string
   updated_at: string
 }
@@ -105,6 +112,13 @@ export interface NotificationListItem {
   duplicate_phone_count?: number
   /** WhatsApp con template aprobada (con SID) que lleva botón "Confirmar". */
   confirmable: boolean
+  /**
+   * El usuario es TM de la gira (o staff) y puede gestionarla: editar, enviar, cancelar,
+   * programar, borrar, cambiar canal, destinatarios, marcar como leída. Desde el backend del
+   * 2026-12-06 (`NotificationSerializer`/`NotificationListSerializer.get_can_manage`); opcional
+   * para convivir con uno anterior: leer con `canManageNotification` (`utils/notificationAccess`).
+   */
+  can_manage?: boolean
   scheduled_for: string | null
   send_timezone: string
   sent_at: string | null

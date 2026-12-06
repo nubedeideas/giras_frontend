@@ -23,6 +23,7 @@ import ActivityRecipientsPanel from '@/components/activities/ActivityRecipientsP
 import UrgentNoticeModal from '@/components/activities/UrgentNoticeModal.vue'
 import WhatsAppPreviewModal from '@/components/activities/WhatsAppPreviewModal.vue'
 import { useToursStore } from '@/stores/tours'
+import { isTourManagerOf } from '@/utils/notificationAccess'
 import { SHOW_ACTIVITY_CODE } from '@/utils/showDayAlert'
 import { useTours } from '@/composables/useTours'
 import { activityConfirmationSummary } from '@/utils/confirmations'
@@ -59,11 +60,9 @@ const sourceIsCalendar = computed(() => {
 // Bloque "Destinatarios": solo para admins de la gira de la actividad (el listado de giras trae
 // `current_user_is_admin`; el backend da 403 al resto).
 const toursStore = useToursStore()
-const isTourAdmin = computed(() => {
-  const tourUuid = activity.value?.tour
-  if (!tourUuid) return false
-  return !!toursStore.tours.find((x) => x.uuid === tourUuid)?.current_user_is_admin
-})
+// Solo el TM gestiona notificaciones (regla de Oscar, 2026-12-06): también decide si se ve
+// «Crear notificación» y es el respaldo de `can_manage` en cada `NotificationCard`.
+const isTourAdmin = computed(() => isTourManagerOf(toursStore.tours, activity.value?.tour))
 
 // "Aviso urgente" (R2, C2.4): solo admins y solo en actividades que siguen vivas y no han
 // terminado. Mismo criterio que `activity_past` del backend: `end_at` pasado o, sin `end_at`,
@@ -838,6 +837,7 @@ async function confirmDelete() {
               :notification="notif"
               :activity-uuid="activity.uuid"
               :activity-scheduled-at="activity.scheduled_at"
+              :is-tour-manager="isTourAdmin"
               @refresh="loadNotifications"
             />
 
@@ -849,8 +849,10 @@ async function confirmDelete() {
               Sin notificaciones creadas
             </p>
 
-            <!-- Create button -->
+            <!-- Create button: solo el TM de la gira -->
             <button
+              v-if="isTourAdmin"
+              data-testid="create-notification"
               class="w-full flex items-center justify-center gap-1.5 py-2 min-h-[44px] lg:min-h-0 rounded-lg border border-dashed border-line text-[13px] font-medium text-ink-3 hover:text-ink hover:border-line-2 cursor-pointer bg-transparent transition-colors"
               @click="showCreateNotif = true"
             >
@@ -913,6 +915,7 @@ async function confirmDelete() {
 
     <!-- Create notification modal -->
     <CreateNotificationModal
+      v-if="isTourAdmin"
       :show="showCreateNotif"
       :activity="activity"
       @close="showCreateNotif = false"
@@ -922,6 +925,7 @@ async function confirmDelete() {
 
     <!-- Add contacts to freshly created notification -->
     <AddContactsToNotificationModal
+      v-if="isTourAdmin"
       :show="showAddContactsForNew"
       :notification-uuid="newNotifUuid"
       :channel="newNotifChannel"

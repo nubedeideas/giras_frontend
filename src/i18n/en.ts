@@ -522,7 +522,19 @@ export default {
     errors: {
       // Waits for the direct send to a contact (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'That number has already received this notification.',
+      notTourManager: 'Only the tour manager can manage this notification.',
+      notification_sending:
+        'This notification is being sent right now. Wait until it finishes and try again.',
+      contact_not_in_tour: 'Some of the contacts are no longer on the tour. Remove them and try again.',
+      activity_not_in_tour: "That activity doesn't belong to the notification's tour.",
+      event_not_in_tour: "That event doesn't belong to the notification's tour.",
+      notFound: "This notification no longer exists or you don't have access to it.",
+      send: "We couldn't send the notification. Try again.",
+      cancel: "We couldn't cancel the notification. Try again.",
+      delete: "We couldn't delete the notification. Try again.",
+      create: "We couldn't create the notification. Check the details and try again.",
     },
+    readOnly: "Read only: the tour's tour manager manages it.",
   },
 
   inbox: {

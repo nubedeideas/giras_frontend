@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { notificationManageErrorKey } from '@/utils/notificationErrors'
 import AppModal from '@/components/ui/AppModal.vue'
 import { useNotifications, type ContactListItem, type NotificationChannel } from '@/composables/useNotifications'
 import { useNotificationGroups, type NotificationGroupListItem } from '@/composables/useNotificationGroups'
@@ -143,6 +145,8 @@ function missingContactInfo(c: ContactListItem): boolean {
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
+const { t } = useI18n()
+
 async function addSelected() {
   if (selected.value.size === 0) return
   saving.value = true
@@ -152,7 +156,8 @@ async function addSelected() {
     emit('added')
     emit('close')
   } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Error al agregar contactos'
+    const key = notificationManageErrorKey(e)
+    saveError.value = key ? t(key) : e instanceof Error ? e.message : 'Error al agregar contactos'
   } finally {
     saving.value = false
   }

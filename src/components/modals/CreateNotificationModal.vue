@@ -14,6 +14,8 @@ import {
   type NotificationTemplateListItem,
 } from '@/composables/useNotificationTemplates'
 import type { Activity } from '@/composables/useActivities'
+import { ApiError } from '@/utils/apiClient'
+import { notificationManageErrorKey } from '@/utils/notificationErrors'
 import {
   browserZone,
   inputValueToIso,
@@ -168,7 +170,12 @@ async function save() {
     emit('created', notif.uuid)
     step.value = 'done'
   } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Error al crear notificación'
+    // 403 (no eres TM), `*_not_in_tour`, cupo...: texto propio; un 400 sin código conocido
+    // tampoco pinta el mensaje crudo de DRF.
+    const key =
+      notificationManageErrorKey(e) ??
+      (e instanceof ApiError && e.status === 400 ? 'notif.errors.create' : null)
+    saveError.value = key ? tr(key) : e instanceof Error ? e.message : tr('notif.errors.create')
   } finally {
     saving.value = false
   }

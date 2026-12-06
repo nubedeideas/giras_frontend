@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { isPlanLimitError } from '@/utils/notificationErrors'
+import { isPlanLimitError, notificationManageErrorKey } from '@/utils/notificationErrors'
+import { ApiError } from '@/utils/apiClient'
 import AppModal from '@/components/ui/AppModal.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
@@ -67,9 +68,16 @@ function markNobody(result: RemindUnconfirmedResult) {
 
 /** Muestra el error y, si es definitivo (400 con código bloqueante), desactiva el botón. */
 function handleError(e: unknown) {
+  // 403 sin cupo agotado = no eres TM; 404 = ya no existe. Sin el código crudo ni el inglés.
+  const accessKey =
+    e instanceof ApiError && (e.status === 403 || e.status === 404)
+      ? notificationManageErrorKey(e)
+      : null
   const message = isPlanLimitError(e)
     ? t('notif.planLimitReached')
-    : remindErrorMessage(e, t('confirmations.throttled'), t('confirmations.remindError'))
+    : accessKey
+      ? t(accessKey)
+      : remindErrorMessage(e, t('confirmations.throttled'), t('confirmations.remindError'))
   if (isBlockingRemindError(e)) {
     blockedReason.value = message
     error.value = ''
