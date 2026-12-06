@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DetailPane from './DetailPane.vue'
 import MobileDetailOverlay from './MobileDetailOverlay.vue'
@@ -39,5 +39,40 @@ describe('MobileDetailOverlay', () => {
       expect(body.classes()).toContain(cls)
     }
     expect(w.get('[data-testid="detail"]').element.parentElement).toBe(body.element)
+    w.unmount()
+  })
+
+  describe('bloqueo del scroll del fondo', () => {
+    const mountOverlay = (show = true) =>
+      mount(MobileDetailOverlay, { props: { show }, global: { stubs: { teleport: true } } })
+
+    afterEach(() => {
+      document.body.style.overflow = ''
+    })
+
+    it('pasar de un overlay a otro: desmontar el viejo no desbloquea; el último restaura', () => {
+      const first = mountOverlay()
+      expect(document.body.style.overflow).toBe('hidden')
+      const second = mountOverlay()
+      first.unmount()
+      expect(document.body.style.overflow).toBe('hidden')
+      second.unmount()
+      expect(document.body.style.overflow).toBe('')
+    })
+
+    it('cerrar (show=false) libera su bloqueo una sola vez', async () => {
+      const first = mountOverlay()
+      const second = mountOverlay()
+      await first.setProps({ show: false })
+      expect(document.body.style.overflow).toBe('hidden')
+      first.unmount()
+      expect(document.body.style.overflow).toBe('hidden')
+      await second.setProps({ show: false })
+      expect(document.body.style.overflow).toBe('')
+      second.unmount()
+      const closed = mountOverlay(false)
+      expect(document.body.style.overflow).toBe('')
+      closed.unmount()
+    })
   })
 })

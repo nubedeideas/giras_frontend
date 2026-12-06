@@ -1,3 +1,10 @@
+<script lang="ts">
+// Overlays abiertos con el scroll del fondo bloqueado, compartido entre instancias: al pasar de un
+// overlay a otro (detalle de usuario → gira), el desmontaje del viejo llega después de que el
+// nuevo bloquee; solo se restaura el `overflow` cuando no queda ninguno.
+let lockCount = 0
+</script>
+
 <script setup lang="ts">
 import { watch, onUnmounted } from 'vue'
 
@@ -6,17 +13,29 @@ const emit = defineEmits<{ close: [] }>()
 
 // Lock background scroll while the overlay is open (prevents scroll-through
 // behind the fixed panel on iOS Safari).
+let locked = false
+
+function lock() {
+  if (locked) return
+  locked = true
+  lockCount++
+  document.body.style.overflow = 'hidden'
+}
+
+function unlock() {
+  if (!locked) return
+  locked = false
+  lockCount = Math.max(0, lockCount - 1)
+  if (lockCount === 0) document.body.style.overflow = ''
+}
+
 watch(
   () => props.show,
-  (show) => {
-    document.body.style.overflow = show ? 'hidden' : ''
-  },
+  (show) => (show ? lock() : unlock()),
   { immediate: true },
 )
 
-onUnmounted(() => {
-  document.body.style.overflow = ''
-})
+onUnmounted(unlock)
 </script>
 
 <template>

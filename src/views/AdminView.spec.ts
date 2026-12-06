@@ -20,6 +20,7 @@ const CostsStub = defineComponent({
 
 const TAB_STUBS = {
   ToursTab: { template: '<div data-test="tab-tours" />' },
+  UsersTab: { template: '<div data-test="tab-users" />' },
   BillingTab: { template: '<div data-test="tab-payments" />' },
   PaymentProvidersTab: { template: '<div data-test="tab-providers" />' },
   PlansTab: { template: '<div data-test="tab-plans" />' },
@@ -165,5 +166,30 @@ describe('AdminView', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.tab).toBe('allowlist')
     expect(w.find('[data-test="tab-allowlist"]').exists()).toBe(true)
+  })
+
+  it('?tab=users&user=u abre Usuarios en el grupo Negocio, tras Giras activas', async () => {
+    const { w, router } = await mountAt('/admin?tab=users&user=u')
+    expect(w.find('[data-test="tab-users"]').exists()).toBe(true)
+    expect(router.currentRoute.value.query).toEqual({ tab: 'users', user: 'u' })
+    const business = w.get('[data-testid="admin-sidebar"]')
+    const item = business.get('[data-testid="admin-nav-users"]')
+    expect(item.text()).toBe('Usuarios')
+    expect(item.attributes('aria-current')).toBe('page')
+    const order = business.findAll('[data-testid^="admin-nav-"]').map((n) => n.attributes('data-testid'))
+    expect(order.indexOf('admin-nav-users')).toBe(order.indexOf('admin-nav-tours') + 1)
+  })
+
+  it('?tab=tours&tour=t abre Giras activas sin tocar la query; ?tour= solo llega a Costes con tab=costs', async () => {
+    const { w, router } = await mountAt('/admin?tab=tours&tour=t')
+    expect(w.find('[data-test="tab-tours"]').exists()).toBe(true)
+    expect(router.currentRoute.value.query).toEqual({ tab: 'tours', tour: 't' })
+
+    // Al pasar a Costes con la sidebar, la query se limpia y Costes no hereda la gira.
+    await w.get('[data-testid="admin-nav-costs"]').trigger('click')
+    await flushPromises()
+    const costs = w.get('[data-test="tab-costs"]')
+    expect(costs.attributes('data-tour')).toBeUndefined()
+    expect(costs.attributes('data-open')).toBe('false')
   })
 })

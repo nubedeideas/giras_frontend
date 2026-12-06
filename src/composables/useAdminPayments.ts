@@ -49,6 +49,9 @@ export interface PaymentFilters {
   provider?: PaymentProviderCode
   is_test?: boolean
   kind?: PaymentKind
+  /** Uuid del pagador (`Payment.user`), spec 2026-12-06 §3.5. */
+  user?: string
+  page_size?: number
 }
 
 /** POST /api/admin/payments/{uuid}/refund/ */

@@ -7,7 +7,8 @@ import { formatMoney } from '@/utils/money'
 
 /**
  * Nivel 1 de Logs de uso (spec panel admin v2, §4.6): una fila por usuario con sus envíos por
- * canal, fallidos, cupo y costes. Orden por columna en cliente; clic → sus giras.
+ * canal, fallidos, cupo y costes. Orden por columna en cliente; clic → sus giras. El enlace
+ * «Facturación» de cada fila abre su detalle en la pestaña Usuarios (spec 2026-12-06 §4.3).
  */
 const props = defineProps<{ rows: AdminUsageUserRow[]; truncated: boolean }>()
 const emit = defineEmits<{ select: [user: AdminUsageUser] }>()
@@ -52,6 +53,8 @@ function usd(amount: string | null): string {
 
 const th = 'font-semibold py-1.5 px-2 whitespace-nowrap'
 const td = 'py-2 px-2 text-right font-time tnum'
+const link =
+  'inline-flex items-center min-h-[44px] lg:min-h-0 font-semibold text-olive hover:text-olive-strong no-underline whitespace-nowrap rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive'
 </script>
 
 <template>
@@ -86,6 +89,9 @@ const td = 'py-2 px-2 text-right font-time tnum'
                   aria-hidden="true"
                 >{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
               </button>
+            </th>
+            <th :class="[th, 'text-right']">
+              <span class="sr-only">{{ t('admin.usage.billingLink') }}</span>
             </th>
           </tr>
         </thead>
@@ -157,6 +163,16 @@ const td = 'py-2 px-2 text-right font-time tnum'
               data-testid="usage-user-ai"
             >
               {{ row.ai_cost_usd === null ? t('admin.usage.aiNoTracking') : usd(row.ai_cost_usd) }}
+            </td>
+            <td class="py-1 px-2 text-right">
+              <RouterLink
+                :to="{ path: '/admin', query: { tab: 'users', user: row.user.uuid } }"
+                :class="link"
+                data-testid="usage-user-billing"
+                @click.stop
+              >
+                {{ t('admin.usage.billingLink') }}
+              </RouterLink>
             </td>
           </tr>
         </tbody>

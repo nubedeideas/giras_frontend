@@ -442,4 +442,23 @@ describe('UsageTab', () => {
     expect(w.text()).toContain('Ningún usuario coincide con la búsqueda')
     expect(w.text()).toContain('No hay envíos con estos filtros')
   })
+
+  it('«Facturación» por usuario y en sus giras enlaza a Usuarios (?tab=users&user=)', async () => {
+    stubFetch()
+    const { w, router } = await mountAt('/admin?tab=usage')
+    const link = w.get('[data-testid="usage-user-row"]').get('[data-testid="usage-user-billing"]')
+    expect(link.text()).toBe('Facturación')
+    const href = new URL(link.attributes('href') ?? '', 'http://x')
+    expect(Object.fromEntries(href.searchParams)).toEqual({ tab: 'users', user: 'U1' })
+
+    // El clic va a Usuarios, no abre las giras del nivel 2.
+    await link.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ tab: 'users', user: 'U1' })
+
+    const { w: level2 } = await mountAt('/admin?tab=usage&user=U1')
+    const toursLink = level2.get('[data-testid="usage-tours-billing"]')
+    const toursHref = new URL(toursLink.attributes('href') ?? '', 'http://x')
+    expect(Object.fromEntries(toursHref.searchParams)).toEqual({ tab: 'users', user: 'U1' })
+  })
 })

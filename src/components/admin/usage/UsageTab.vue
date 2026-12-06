@@ -386,6 +386,7 @@ const dateInput =
                 v-if="userUuid"
                 :rows="tours"
                 :selected-tour="filters.tour"
+                :user-uuid="userUuid"
                 @select="toggleTour"
               />
               <UsageUsersTable

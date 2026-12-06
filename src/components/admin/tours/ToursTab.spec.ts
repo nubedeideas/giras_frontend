@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { stubMatchMedia } from '@/test/reminders'
 import { adminTourItem, adminTourStats } from '@/test/adminTours'
 import type { AdminTourListItem } from '@/composables/useAdminTours'
+import MobileDetailOverlay from '@/components/ui/MobileDetailOverlay.vue'
 import ToursTab from './ToursTab.vue'
 
 const ANA = { uuid: 'U1', email: 'ana@x.es', full_name: 'Ana López' }
@@ -54,9 +56,17 @@ const DetailStub = {
   template: '<div data-test="detail" :data-uuid="uuid" />',
 }
 
-function mountTab() {
+let router: ReturnType<typeof createRouter>
+
+async function mountTab(path = '/admin?tab=tours') {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/admin', component: { template: '<div />' } }],
+  })
+  await router.push(path)
+  await router.isReady()
   return mount(ToursTab, {
-    global: { plugins: [i18n], stubs: { AdminTourDetail: DetailStub } },
+    global: { plugins: [i18n, router], stubs: { AdminTourDetail: DetailStub } },
   })
 }
 
@@ -95,7 +105,7 @@ describe('ToursTab', () => {
         }),
       ])
     )
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
 
     const params = Object.fromEntries(listCalls()[0].searchParams)
@@ -126,7 +136,7 @@ describe('ToursTab', () => {
 
   it('cifras de cabecera desde stats', async () => {
     stub(() => page([]))
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     const values = w
       .get('[data-testid="admin-tours-stats"]')
@@ -137,7 +147,7 @@ describe('ToursTab', () => {
 
   it('filtros a la query: estado, plan (de /admin/plans/), usuario y orden', async () => {
     const { listCalls } = stub(() => page([adminTourItem({ owner: ANA })]))
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
 
     const planOptions = w.get('[data-testid="admin-tours-plan"]').findAll('option')
@@ -178,7 +188,7 @@ describe('ToursTab', () => {
       }
       return page([adminTourItem({ uuid: 'NEW', name: 'Gira nueva' })])
     })
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     await w.get('[data-testid="admin-tours-state"]').setValue('all')
     await flushPromises()
@@ -202,7 +212,7 @@ describe('ToursTab', () => {
         { count: 21, next: page2 }
       )
     })
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     const next = () => w.get('[data-testid="admin-pagination-next"]')
     expect(next().attributes('disabled')).toBeUndefined()
@@ -235,7 +245,7 @@ describe('ToursTab', () => {
         { count: 21, next: page2 }
       )
     })
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     const navButtons = w.findAll('nav button')
     const next = navButtons[navButtons.length - 1]
@@ -253,17 +263,18 @@ describe('ToursTab', () => {
 
   it('vacío con su texto', async () => {
     stub(() => page([]))
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     expect(w.get('[data-testid="admin-state-empty"]').text()).toBe('No hay giras con estos filtros')
   })
 
   it('elegir una fila abre el detalle; al cambiar algo recarga la lista y las cifras', async () => {
     const { fn, listCalls } = stub(() => page([adminTourItem({ uuid: 'T1' })]))
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     expect(w.find('[data-testid="admin-tours-select-hint"]').exists()).toBe(true)
     await w.get('[data-testid="admin-tour-row"]').trigger('click')
+    await flushPromises()
     expect(w.get('[data-test="detail"]').attributes('data-uuid')).toBe('T1')
     expect(w.get('[data-testid="admin-tour-row"]').attributes('aria-current')).toBe('true')
 
@@ -285,7 +296,7 @@ describe('ToursTab', () => {
         }),
       ])
     )
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     const row = w.get('[data-testid="admin-tour-row"]')
     expect(row.get('[data-testid="admin-tour-quota"]').text()).toBe('0 de 0 WhatsApp')
@@ -302,7 +313,7 @@ describe('ToursTab', () => {
         }),
       ])
     )
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     const row = w.get('[data-testid="admin-tour-row"]')
     const badge = row.get('[data-testid="admin-tour-blocked"]')
@@ -316,9 +327,10 @@ describe('ToursTab', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     let fail = false
     stub(() => (fail ? jsonResponse({}, 500) : page([adminTourItem({ uuid: 'T1' })])))
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     await w.get('[data-testid="admin-tour-row"]').trigger('click')
+    await flushPromises()
     fail = true
     w.getComponent(DetailStub).vm.$emit('changed')
     await flushPromises()
@@ -341,13 +353,14 @@ describe('ToursTab', () => {
         { count: 20 }
       )
     })
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     // Ir a la página 2 a mano (la primera respuesta no trae `next` para este caso).
     const tab = w.vm as unknown as { $: { setupState: { load: (u?: string) => Promise<void> } } }
     await tab.$.setupState.load(page2)
     await flushPromises()
     await w.get('[data-testid="admin-tour-row"]').trigger('click')
+    await flushPromises()
     gone = true
     w.getComponent(DetailStub).vm.$emit('changed')
     await flushPromises()
@@ -361,10 +374,11 @@ describe('ToursTab', () => {
     const { fn, listCalls } = stub(() =>
       page([adminTourItem({ uuid: 'T1' }), adminTourItem({ uuid: 'T2', name: 'Otra' })])
     )
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     const rows = w.findAll('[data-testid="admin-tour-row"]')
     await rows[0].trigger('click')
+    await flushPromises()
     let resolve: (v: unknown) => void = () => undefined
     const pending = new Promise((r) => {
       resolve = r
@@ -372,6 +386,7 @@ describe('ToursTab', () => {
     w.getComponent(DetailStub).vm.$emit('actionStarted', pending)
     // Se elige otra fila: el detalle de T1 se desmonta antes de la respuesta.
     await rows[1].trigger('click')
+    await flushPromises()
     expect(w.get('[data-test="detail"]').attributes('data-uuid')).toBe('T2')
     const statsCalls = () => fn.mock.calls.filter(([u]) => String(u).includes('/tours/stats/'))
     const before = statsCalls().length
@@ -383,11 +398,50 @@ describe('ToursTab', () => {
 
   it('acción con changed=false: no recarga', async () => {
     const { listCalls } = stub(() => page([adminTourItem({ uuid: 'T1' })]))
-    const w = mountTab()
+    const w = await mountTab()
     await flushPromises()
     await w.get('[data-testid="admin-tour-row"]').trigger('click')
+    await flushPromises()
     w.getComponent(DetailStub).vm.$emit('actionStarted', Promise.resolve({ changed: false }))
     await flushPromises()
     expect(listCalls()).toHaveLength(1)
+  })
+
+  it('?tour= abre el detalle de una gira que no está en la página actual', async () => {
+    stub(() => page([adminTourItem({ uuid: 'T1' })]))
+    const w = await mountTab('/admin?tab=tours&tour=T9')
+    await flushPromises()
+    expect(w.get('[data-test="detail"]').attributes('data-uuid')).toBe('T9')
+    expect(w.find('[data-testid="admin-tours-select-hint"]').exists()).toBe(false)
+    expect(w.get('[data-testid="admin-tour-row"]').attributes('aria-current')).toBeUndefined()
+
+    // Cambiar la query (otro enlace) cambia la gira abierta.
+    await router.replace('/admin?tab=tours&tour=T1')
+    await flushPromises()
+    expect(w.get('[data-test="detail"]').attributes('data-uuid')).toBe('T1')
+    expect(w.get('[data-testid="admin-tour-row"]').attributes('aria-current')).toBe('true')
+  })
+
+  it('elegir una fila escribe ?tour= conservando el resto de la query', async () => {
+    stub(() => page([adminTourItem({ uuid: 'T1' })]))
+    const w = await mountTab('/admin?tab=tours')
+    await flushPromises()
+    await w.get('[data-testid="admin-tour-row"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ tab: 'tours', tour: 'T1' })
+  })
+
+  it('en móvil, cerrar el detalle quita tour de la query', async () => {
+    stubMatchMedia(true)
+    stub(() => page([adminTourItem({ uuid: 'T1' })]))
+    const w = await mountTab('/admin?tab=tours&tour=T9')
+    await flushPromises()
+    const overlay = w.getComponent(MobileDetailOverlay)
+    expect(overlay.props('show')).toBe(true)
+    overlay.vm.$emit('close')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ tab: 'tours' })
+    expect(w.getComponent(MobileDetailOverlay).props('show')).toBe(false)
+    w.unmount()
   })
 })

@@ -11,6 +11,7 @@ import BillingTab from '@/components/admin/billing/BillingTab.vue'
 import CostsTab from '@/components/admin/costs/CostsTab.vue'
 import PaymentProvidersTab from '@/components/admin/PaymentProvidersTab.vue'
 import UsageTab from '@/components/admin/usage/UsageTab.vue'
+import UsersTab from '@/components/admin/users/UsersTab.vue'
 import AllowlistTab from '@/components/admin/AllowlistTab.vue'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { resolveAdminTab, type AdminTab } from '@/utils/adminTabs'
@@ -39,9 +40,14 @@ function selectTab(tab: AdminTab) {
   router.replace({ path: '/admin', query: { tab } })
 }
 
-/** `?tour=` solo lo usa Costes (enlace "N discrepancias abiertas" de Informes). */
+/**
+ * `?tour=` lo leen varias pestañas: Giras activas (gira abierta), Logs de uso (filtro de envíos) y
+ * Costes (enlace "N discrepancias abiertas" de Informes). A Costes solo le llega con `tab=costs`.
+ */
 const costsTour = computed(() =>
-  typeof route.query.tour === 'string' && route.query.tour ? route.query.tour : null
+  activeTab.value === 'costs' && typeof route.query.tour === 'string' && route.query.tour
+    ? route.query.tour
+    : null
 )
 /** Discrepancias desplegadas: llega `?tour=` o `?section=discrepancies` (aviso del inbox). */
 const openDiscrepancies = computed(
@@ -90,6 +96,7 @@ async function signOut() {
         data-testid="admin-content"
       >
         <ToursTab v-if="activeTab === 'tours'" />
+        <UsersTab v-else-if="activeTab === 'users'" />
         <BillingTab v-else-if="activeTab === 'payments'" />
         <CostsTab
           v-else-if="activeTab === 'costs'"
