@@ -1040,6 +1040,22 @@ export default {
 
   errors: {
     paused_by_admin: 'Esta gira la ha pausado el equipo de Giras y no puedes reanudarla.',
+    tm_only:
+      'Solo el tour manager de esta gira puede hacer esto. El resto del equipo la consulta con su enlace personal.',
+    crew_only_account:
+      'Tu cuenta es del equipo de una gira: no puedes crear giras. Consulta la tuya con tu enlace personal.',
+  },
+
+  crewAccess: {
+    brand: 'GIRAS · ACCESO DEL EQUIPO',
+    title: 'Tu acceso es con tu enlace',
+    body: 'En Giras solo el tour manager entra en la app y gestiona la gira. Tú consultas tu agenda y el day sheet desde tu enlace personal, en modo solo lectura.',
+    open: 'Abrir mi enlace',
+    noLink: 'Pide tu enlace a tu tour manager',
+    empty: 'No tienes enlaces activos. Pide el tuyo a tu tour manager.',
+    error: 'No hemos podido cargar tus giras.',
+    retry: 'Reintentar',
+    logout: 'Cerrar sesión',
   },
 
   notifPause: {
@@ -3316,7 +3332,7 @@ export default {
       email: 'Email',
       in_app: 'Aviso en la app',
       inAppHint:
-        'Solo lo reciben quienes tienen cuenta en Giras y son miembros de la gira. El crew sin cuenta no lo verá.',
+        'Solo lo reciben los tour managers de la gira. El resto del equipo no lo verá.',
     },
     summary: {
       none: 'Sin recordatorios',

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/utils/apiClient'
 import {
+  accessErrorKey,
   apiErrorCodes,
   hasApiErrorCode,
+  isCrewOnlyAccount,
   isDuplicatePhoneError,
   isPausedByAdminError,
   isPlanLimitError,
   isQuotaRetryPending,
   isQuotaUnavailableError,
+  isTmOnly,
   notificationManageErrorKey,
   rejectedContactUuids,
   SCHEDULED_AFTER_ACTIVITY,
@@ -199,5 +202,32 @@ describe('rejectedContactUuids', () => {
     })
     expect(rejectedContactUuids(other)).toEqual([])
     expect(rejectedContactUuids(new Error('x'))).toEqual([])
+  })
+})
+
+describe('acceso solo TM: tm_only y crew_only_account', () => {
+  function wrapped(code: string) {
+    return new ApiError(403, {
+      success: false,
+      error: {
+        message: 'Error en la solicitud',
+        status_code: 403,
+        details: { permission: ['Solo el tour manager...'], code: [code] },
+      },
+    })
+  }
+
+  it('isTmOnly lee la forma envuelta (details.code como lista)', () => {
+    expect(isTmOnly(wrapped('tm_only'))).toBe(true)
+    expect(isTmOnly(wrapped('plan_limit_reached'))).toBe(false)
+    expect(isTmOnly(new ApiError(403, { detail: 'Forbidden' }))).toBe(false)
+    expect(isTmOnly(new Error('tm_only'))).toBe(false)
+  })
+
+  it('isCrewOnlyAccount y accessErrorKey dan claves i18n, nunca el código crudo', () => {
+    expect(isCrewOnlyAccount(wrapped('crew_only_account'))).toBe(true)
+    expect(accessErrorKey(wrapped('tm_only'))).toBe('errors.tm_only')
+    expect(accessErrorKey(wrapped('crew_only_account'))).toBe('errors.crew_only_account')
+    expect(accessErrorKey(new ApiError(403, { detail: 'x' }))).toBeNull()
   })
 })

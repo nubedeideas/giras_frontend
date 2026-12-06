@@ -48,9 +48,9 @@ describe('tours store: current_user_is_admin (C1)', () => {
     )
     const store = useToursStore()
     await store.loadTours()
+    // T2 (`current_user_is_admin: false`) no llega al store: solo giras donde eres TM.
     expect(store.tours.map((t) => [t.uuid, t.current_user_is_admin])).toEqual([
       ['T1', true],
-      ['T2', false],
       ['T3', true],
     ])
   })
@@ -302,5 +302,73 @@ describe('tours store: refreshTour (F5b-1, D-F5b-5)', () => {
     expect(updated.default_calendar_id).toBe(7)
     expect(store.tours[0].default_calendar_id).toBe(7)
     expect(store.tours[0].id).toBe(id)
+  })
+})
+
+describe('tours store: solo giras donde eres TM (acceso solo TM)', () => {
+  it('el filtro descarta current_user_is_admin: false y conserva las que no lo traen', async () => {
+    useAuthStore().user = { email: 'otro@giras.pro' } as AuthUser
+    mockFetch(
+      jsonResponse({
+        count: 3,
+        next: null,
+        previous: null,
+        results: [
+          listItem('T1', { current_user_is_admin: true }),
+          listItem('T2', { current_user_is_admin: false }),
+          listItem('T3'),
+        ],
+      })
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['T1', 'T3'])
+  })
+
+  it('refreshTour con 403 tm_only quita la gira, la deselecciona y deja el aviso', async () => {
+    mockFetch(
+      jsonResponse({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [listItem('T1', { current_user_is_admin: true }), listItem('T2')],
+      }),
+      jsonResponse(
+        {
+          success: false,
+          error: {
+            message: 'Error en la solicitud',
+            status_code: 403,
+            details: {
+              permission: ['Solo el tour manager de la gira puede acceder a esto.'],
+              code: ['tm_only'],
+            },
+          },
+        },
+        403
+      )
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    store.setActiveTourByUuid('T1')
+    await expect(store.refreshTour('T1')).rejects.toThrow()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['T2'])
+    expect(store.activeTour).toBeNull()
+    expect(store.accessNotice).toBe('errors.tm_only')
+    // Elegir otra gira quita el aviso.
+    store.setActiveTourByUuid('T2')
+    expect(store.accessNotice).toBeNull()
+  })
+
+  it('refreshTour con otro error no toca el store', async () => {
+    mockFetch(
+      jsonResponse({ count: 1, next: null, previous: null, results: [listItem('T1')] }),
+      jsonResponse({ detail: 'boom' }, 500)
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    await expect(store.refreshTour('T1')).rejects.toThrow()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['T1'])
+    expect(store.accessNotice).toBeNull()
   })
 })

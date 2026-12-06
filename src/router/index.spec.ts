@@ -273,3 +273,106 @@ describe('intención de plan desde la landing (F7)', () => {
     }
   })
 })
+
+describe('acceso solo TM: cuentas crew-only', () => {
+  function withAuth(state: { appAccess?: 'full' | 'crew_only'; isLoggedIn?: boolean }) {
+    const original = useAuthStore.getMockImplementation()!
+    const loggedIn = state.isLoggedIn ?? true
+    useAuthStore.mockImplementation(() => ({
+      accessToken: 'access',
+      user: loggedIn ? ({ email: 'me@x.es', app_access: state.appAccess } as never) : null,
+      isDemoMode: false,
+      isLoggedIn: loggedIn,
+      isCrewOnly: state.appAccess === 'crew_only',
+      fetchMe,
+    }))
+    return () => useAuthStore.mockImplementation(original)
+  }
+
+  it.each(['/home', '/events', '/tour', '/settings', '/admin', '/tours/T1/day-sheet/2026-12-04'])(
+    'crew-only: %s redirige a /crew-access',
+    async (path) => {
+      const restore = withAuth({ appAccess: 'crew_only' })
+      try {
+        const router = makeRouter()
+        await router.push(path)
+        expect(router.currentRoute.value.name).toBe('crew-access')
+      } finally {
+        restore()
+      }
+    }
+  )
+
+  it('crew-only: login y landing acaban en /crew-access (vía /home)', async () => {
+    const restore = withAuth({ appAccess: 'crew_only' })
+    try {
+      const router = makeRouter()
+      await router.push('/login')
+      expect(router.currentRoute.value.path).toBe('/crew-access')
+      await router.push('/')
+      expect(router.currentRoute.value.path).toBe('/crew-access')
+    } finally {
+      restore()
+    }
+  })
+
+  it('crew-only: las páginas públicas siguen abiertas', async () => {
+    const restore = withAuth({ appAccess: 'crew_only' })
+    try {
+      const router = makeRouter()
+      await router.push('/soporte')
+      expect(router.currentRoute.value.name).toBe('support')
+    } finally {
+      restore()
+    }
+  })
+
+  it('crew-only: /crew/:token no llama a fetchMe ni a la guarda de sesión', async () => {
+    const restore = withAuth({ appAccess: 'crew_only' })
+    try {
+      const router = makeRouter()
+      await router.push(`/crew/${TOKEN}`)
+      expect(router.currentRoute.value.name).toBe('crew-portal')
+      expect(fetchMe).not.toHaveBeenCalled()
+      expect(useAuthStore).not.toHaveBeenCalled()
+    } finally {
+      restore()
+    }
+  })
+
+  it.each([['full' as const], [undefined]])(
+    'app_access %s: /crew-access redirige a /home y /home se queda',
+    async (appAccess) => {
+      const restore = withAuth({ appAccess })
+      try {
+        const router = makeRouter()
+        await router.push('/crew-access')
+        expect(router.currentRoute.value.path).toBe('/home')
+        await router.push('/events')
+        expect(router.currentRoute.value.path).toBe('/events')
+      } finally {
+        restore()
+      }
+    }
+  )
+
+  it('sin sesión, /crew-access va a /login', async () => {
+    const restore = withAuth({ isLoggedIn: false })
+    try {
+      const router = makeRouter()
+      await router.push('/crew-access')
+      expect(router.currentRoute.value.path).toBe('/login')
+    } finally {
+      restore()
+    }
+  })
+
+  it('/crew-access carga CrewAccessView fuera de AppLayout', async () => {
+    const route = routes.find((r) => r.name === 'crew-access')
+    expect(route?.path).toBe('/crew-access')
+    expect(route?.meta).toEqual({ requiresAuth: true, crewOnly: true })
+    const loaded = await (route!.component as () => Promise<{ default: unknown }>)()
+    const view = await import('@/views/CrewAccessView.vue')
+    expect(loaded.default).toBe(view.default)
+  })
+})

@@ -14,6 +14,7 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import TourPosterField from '@/components/tour/TourPosterField.vue'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
+import { accessErrorKey } from '@/utils/notificationErrors'
 
 const emit = defineEmits<{ next: [tourId: number] }>()
 
@@ -185,7 +186,12 @@ async function submit() {
     }
     emit('next', tour.id)
   } catch (e) {
-    submitError.value = e instanceof Error ? e.message : t('onboarding.tour.createError')
+    const accessKey = accessErrorKey(e)
+    submitError.value = accessKey
+      ? t(accessKey)
+      : e instanceof Error
+        ? e.message
+        : t('onboarding.tour.createError')
   } finally {
     submitting.value = false
   }

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { useDaySheet, type DaySheetMode } from '@/composables/useDaySheet'
+import { useToursStore } from '@/stores/tours'
 import CrewHeader from '@/components/crew/CrewHeader.vue'
 import DaySheetKeyTimes from '@/components/daysheet/DaySheetKeyTimes.vue'
 import DaySheetTimeline from '@/components/daysheet/DaySheetTimeline.vue'
@@ -65,6 +66,8 @@ const errorText = computed(() => {
   const code = error.value
   if (!code) return ''
   if (mode.value === 'tour' && code === 'invalid') return t('daySheet.errors.tour_not_found')
+  // Miembro de la gira sin ser su TM: la consulta con su enlace personal.
+  if (code === 'tm_only') return t('errors.tm_only')
   return t(`daySheet.errors.${code}`)
 })
 
@@ -120,6 +123,13 @@ onMounted(() => {
   window.addEventListener('resize', updateActive, { passive: true })
 })
 onBeforeUnmount(() => window.removeEventListener('resize', updateActive))
+
+// 403 `tm_only` en modo tour: la gira tampoco puede seguir en el selector de la app.
+watch(error, (code) => {
+  if (code === 'tm_only' && mode.value === 'tour' && tourUuid.value) {
+    useToursStore().forgetTour(tourUuid.value)
+  }
+})
 
 // Al pintar (o recargar) el día, la pestaña se ajusta a la geometría nueva sin esperar a un scroll.
 watch(sheet, updateActive, { flush: 'post' })

@@ -120,3 +120,54 @@ describe('intención de plan y errorCode (F7)', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('app_access (acceso solo TM)', () => {
+  const ME = { uuid: 'u1', email: 'crew@x.es', is_superuser: false }
+
+  function stubMe(body: Record<string, unknown>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }))
+    )
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('fetchMe con app_access crew_only marca isCrewOnly', async () => {
+    localStorage.setItem('gs_access_token', 'a')
+    stubMe({ ...ME, app_access: 'crew_only' })
+    const auth = useAuthStore()
+    await auth.fetchMe()
+    expect(auth.isCrewOnly).toBe(true)
+  })
+
+  it.each([['full'], [undefined]])('app_access %s (o ausente) no es crew-only', async (v) => {
+    localStorage.setItem('gs_access_token', 'a')
+    stubMe(v === undefined ? ME : { ...ME, app_access: v })
+    const auth = useAuthStore()
+    await auth.fetchMe()
+    expect(auth.user?.email).toBe('crew@x.es')
+    expect(auth.isCrewOnly).toBe(false)
+  })
+
+  it('loginWithGoogle toma app_access de la respuesta del login', async () => {
+    stubMe({
+      access_token: 'a',
+      refresh_token: 'r',
+      expires_in: 3600,
+      user: { ...ME, app_access: 'crew_only' },
+    })
+    const auth = useAuthStore()
+    await auth.loginWithGoogle('code', 'https://giras.pro/auth/callback')
+    expect(auth.isCrewOnly).toBe(true)
+  })
+
+  it('la demo es full', () => {
+    const auth = useAuthStore()
+    auth.loginDemo()
+    expect(auth.user?.app_access).toBe('full')
+    expect(auth.isCrewOnly).toBe(false)
+  })
+})

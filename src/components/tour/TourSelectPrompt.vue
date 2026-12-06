@@ -38,6 +38,14 @@ function onCompactChange(e: Event) {
     v-if="compact"
     class="px-4 py-6"
   >
+    <p
+      v-if="toursStore.accessNotice"
+      data-testid="tour-access-notice"
+      role="status"
+      class="mb-3 text-[14px] text-pending-fg bg-pending-bg rounded px-3 py-2"
+    >
+      {{ t(toursStore.accessNotice) }}
+    </p>
     <template v-if="toursStore.activeTours.length > 0">
       <label class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase block mb-1.5">
         {{ t('home.selectLabel') }}
@@ -153,6 +161,16 @@ function onCompactChange(e: Event) {
           {{ t('home.subheading') }}
         </p>
       </div>
+
+      <!-- 403 tm_only: la gira que estaba elegida ya no es tuya como TM -->
+      <p
+        v-if="toursStore.accessNotice"
+        data-testid="tour-access-notice"
+        role="status"
+        class="w-full max-w-sm text-[14px] text-pending-fg bg-pending-bg rounded px-3 py-2"
+      >
+        {{ t(toursStore.accessNotice) }}
+      </p>
 
       <!-- Tour picker -->
       <div class="w-full max-w-sm bg-bg-3 border border-line rounded-2xl p-5 shadow-[0_4px_20px_var(--shadow-sm)]">

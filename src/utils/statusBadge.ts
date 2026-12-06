@@ -150,6 +150,14 @@ export function crewLinkBadge(state: string): BadgeStatus {
 }
 
 /**
+ * Acceso del crew (`GET /tours/crew-access/`, spec 2026-12-06-acceso-solo-tm): enlace listo →
+ * `sent`; sin enlace (`no_link`, o cualquier otro) → `off`.
+ */
+export function crewAccessBadge(state: string): BadgeStatus {
+  return state === 'active' ? 'sent' : 'off'
+}
+
+/**
  * Plan Custom anual (anexo de pagos 2026-12-02, §4.2): estado del pool del cliente. Activo →
  * `sent`; renovación pagada por adelantado → `scheduled`; pendiente de pago → `pending`; vencido →
  * `failed`; cancelado (o desconocido) → `off`.

@@ -68,8 +68,10 @@ async function loadDetail(uuid: string | undefined) {
   try {
     const full = await toursApi.getTour(uuid)
     if (req === detailRequest) tourDetail.value = full
-  } catch {
-    // Sin detalle se queda el fallback.
+  } catch (e) {
+    // 403 `tm_only`: ya no eres TM de la gira; se quita del store y el selector lo explica.
+    // Cualquier otro fallo: sin detalle se queda el fallback.
+    if (req === detailRequest) toursStore.handleTourAccessError(uuid, e)
   } finally {
     if (req === detailRequest) detailSettledFor.value = uuid
   }
@@ -87,8 +89,9 @@ async function refreshDetail(uuid: string | undefined) {
   try {
     const full = await toursApi.getTour(uuid)
     if (req === detailRequest) tourDetail.value = keepNewerArtistSnapshot(full)
-  } catch {
-    // Se queda el detalle anterior.
+  } catch (e) {
+    // Se queda el detalle anterior (salvo 403 `tm_only`: la gira sale del store).
+    if (req === detailRequest) toursStore.handleTourAccessError(uuid, e)
   } finally {
     if (req === detailRequest) detailSettledFor.value = uuid
   }
