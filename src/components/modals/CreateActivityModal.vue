@@ -260,7 +260,7 @@ async function submit() {
 
     emit('close')
   } catch (e) {
-    error.value = activitySaveErrorMessage(e, tr, 'Error al crear actividad')
+    error.value = activitySaveErrorMessage(e, tr, tr('activityForm.errors.createGeneric'))
   } finally {
     saving.value = false
   }

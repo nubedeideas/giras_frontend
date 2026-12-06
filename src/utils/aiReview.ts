@@ -1,4 +1,5 @@
 import { ApiError } from '@/utils/apiClient'
+import { accessErrorKey } from '@/utils/notificationErrors'
 import {
   apiErrorCode,
   reminderErrorMessage,
@@ -82,12 +83,22 @@ export function roleBucketName(key: string, t: Translate, fallback = ''): string
   return s === k ? fallback || key : s
 }
 
+/** Códigos de 400 del alta/edición de actividad con texto propio en `activityForm.errors`. */
+const ACTIVITY_SAVE_CODES: ReadonlySet<string> = new Set(['tour_required', 'event_not_in_tour'])
+
 /**
- * Error al crear o editar una actividad: 400 `activity_type_invalid` (el tipo no es de la gira ni
- * se puede traducir por código al del owner) con texto propio; si no, el mensaje legible del
- * `ApiError`.
+ * Error al crear o editar una actividad, siempre en i18n: 400 `activity_type_invalid` (el tipo no
+ * es de la gira ni se puede traducir por código al del owner), `tour_required` y
+ * `event_not_in_tour` con texto propio; 403 `tm_only` con el de acceso. Un 400 sin código conocido
+ * da `fallback` (nunca `e.message`: puede traer el inglés crudo de DRF); el resto, el mensaje
+ * legible del `ApiError` o `fallback`.
  */
 export function activitySaveErrorMessage(e: unknown, t: Translate, fallback: string): string {
-  if (apiErrorCode(e) === 'activity_type_invalid') return t('reminders.errors.activity_type_invalid')
+  const code = apiErrorCode(e)
+  if (code === 'activity_type_invalid') return t('reminders.errors.activity_type_invalid')
+  if (code && ACTIVITY_SAVE_CODES.has(code)) return t(`activityForm.errors.${code}`)
+  const accessKey = accessErrorKey(e)
+  if (accessKey) return t(accessKey)
+  if (e instanceof ApiError && e.status === 400) return fallback
   return e instanceof Error && e.message ? e.message : fallback
 }

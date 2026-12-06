@@ -1069,6 +1069,12 @@ export default {
   },
 
   activityForm: {
+    errors: {
+      tour_required: 'Choose the tour for the activity.',
+      event_not_in_tour: "That event doesn't belong to this tour.",
+      createGeneric: "We couldn't create the activity. Check the details and try again.",
+      saveGeneric: "We couldn't save the changes. Check the details and try again.",
+    },
     invalidTime: "The date or time isn't valid.",
     timeInZone: 'Local time ({zone})',
     participants: {

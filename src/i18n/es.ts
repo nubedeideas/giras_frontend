@@ -1079,6 +1079,12 @@ export default {
   },
 
   activityForm: {
+    errors: {
+      tour_required: 'Elige la gira de la actividad.',
+      event_not_in_tour: 'Ese evento no pertenece a esta gira.',
+      createGeneric: 'No se ha podido crear la actividad. Revisa los datos e inténtalo de nuevo.',
+      saveGeneric: 'No se han podido guardar los cambios. Revisa los datos e inténtalo de nuevo.',
+    },
     invalidTime: 'La fecha o la hora no son válidas.',
     timeInZone: 'Hora local ({zone})',
     participants: {

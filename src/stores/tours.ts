@@ -151,7 +151,8 @@ export const useToursStore = defineStore('tours', () => {
     try {
       const items = await api.listTours()
       // Solo giras donde eres TM: el backend ya solo manda esas (spec 2026-12-06-acceso-solo-tm);
-      // el filtro es defensivo. Sin el campo (backend anterior) la gira se queda.
+      // el filtro es defensivo. Sin el campo (backend anterior) la gira se queda. El staff es TM
+      // de cualquier gira (`current_user_is_admin: true`), pero el listado no se le amplía.
       tours.value = items.filter((t) => t.current_user_is_admin !== false).map(toTour)
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Error al cargar giras'
