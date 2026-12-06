@@ -23,6 +23,7 @@ import ContactAvatar from '@/components/contacts/ContactAvatar.vue'
 import GooglePhonePicker from '@/components/contacts/GooglePhonePicker.vue'
 import {
   countPrimaryPhoneIgnored,
+  canPickPrimaryPhone,
   defaultPrimaryPhone,
   googleImportItem,
   hasSeveralPhones,
@@ -143,7 +144,7 @@ const multiPhoneSelected = computed(
   () =>
     selectedNames.value.filter((name) => {
       const c = contactsByName.value.get(name)
-      return !!c && hasSeveralPhones(c)
+      return !!c && canPickPrimaryPhone(c)
     }).length
 )
 
@@ -928,7 +929,7 @@ async function confirmFileImport() {
                   </div>
                 </div>
                 <div
-                  v-if="hasSeveralPhones(c) && contactState[c.resource_name]?.selected && statusOf(c) !== 'inTour'"
+                  v-if="canPickPrimaryPhone(c) && contactState[c.resource_name]?.selected && statusOf(c) !== 'inTour'"
                   class="px-2.5 pb-2 pl-[52px] border-b border-line bg-glass-active"
                 >
                   <GooglePhonePicker

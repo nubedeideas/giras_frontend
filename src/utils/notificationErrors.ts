@@ -72,6 +72,10 @@ export function isPausedByAdminError(e: unknown): boolean {
 export const DUPLICATE_PHONE = 'duplicate_phone'
 
 /**
+ * Sin consumidor todavía a propósito: espera al envío directo a un contacto
+ * (`send-whatsapp/<contact>`), que hoy no tiene botón en el front. Cuando lo tenga, su error se
+ * pinta con `notif.errors.duplicate_phone` (ya en ES y EN). No borrar.
+ *
  * El contrato lo da en plano (`{error, code: "duplicate_phone"}`, `code` como texto, que
  * `fieldErrors` no recoge); también se acepta envuelto en `details.code`.
  */

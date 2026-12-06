@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GooglePhone } from '@/composables/useGoogleContactsImport'
 import {
+  canPickPrimaryPhone,
   countPrimaryPhoneIgnored,
   defaultPrimaryPhone,
   googleImportItem,
@@ -31,6 +32,16 @@ describe('googlePhones', () => {
     expect(googleImportItem({ ...c, phones: [TWO[1]] }, { roleUuid: '', primaryPhone: 'x' })).toEqual(
       { resource_name: 'people/c1', role_uuid: null }
     )
+  })
+
+  it('ya importado (contact_uuid, también sin vincular): ni selector ni primary_phone', () => {
+    const c = { resource_name: 'people/c1', primary_phone: '+34600000001', phones: TWO }
+    expect(canPickPrimaryPhone(c)).toBe(true)
+    expect(canPickPrimaryPhone({ ...c, contact_uuid: null })).toBe(true)
+    expect(canPickPrimaryPhone({ ...c, contact_uuid: 'C1' })).toBe(false)
+    expect(
+      googleImportItem({ ...c, contact_uuid: 'C1' }, { roleUuid: 'R', primaryPhone: '+34915550000' })
+    ).toEqual({ resource_name: 'people/c1', role_uuid: 'R' })
   })
 
   it('cuenta los primary_phone_ignored', () => {

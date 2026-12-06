@@ -433,6 +433,7 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
     const log = setupGoogle({
       list: [
         gItem('A', 'A'),
+        // B: ya importado sin vincular a esta gira (`unlinked`): el backend ignoraría el principal.
         gItem('B', 'B', { primary_phone: '+34600000001', phones }),
         gItem('C', null, { primary_phone: '+34600000001', phones }),
         gItem('D', null, {
@@ -442,6 +443,7 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
       ],
     })
     const w = await openSelecting()
+    expect(row(w, 'B').find('[data-test="import-unlinked"]').exists()).toBe(true)
     expect(row(w, 'C').get('[data-test="import-phones-count"]').text()).toBe('2 teléfonos')
     expect(row(w, 'D').find('[data-test="import-phones-count"]').exists()).toBe(false)
     // El selector sale solo al seleccionar la fila.
@@ -451,13 +453,15 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
     await row(w, 'B').trigger('click')
     await row(w, 'C').trigger('click')
     await row(w, 'D').trigger('click')
+    // Solo C: B ya está importado (ni selector ni aviso).
     const pickers = w.findAll('[data-test="google-phone-picker"]')
-    expect(pickers).toHaveLength(2)
-    const radios = pickers[1].findAll('input[type="radio"]')
+    expect(pickers).toHaveLength(1)
+    expect(row(w, 'B').find('[data-test="google-phone-picker"]').exists()).toBe(false)
+    const radios = pickers[0].findAll('input[type="radio"]')
     expect((radios[1].element as HTMLInputElement).checked).toBe(true)
-    expect(pickers[1].text()).toContain('Fijo: WhatsApp no llegará')
+    expect(pickers[0].text()).toContain('Fijo: WhatsApp no llegará')
     expect(w.get('[data-test="google-multi-phone-warning"]').text()).toBe(
-      '2 contactos seleccionados tienen varios teléfonos: revisa cuál recibe los avisos'
+      '1 contacto seleccionado tiene varios teléfonos: revisa cuál recibe los avisos'
     )
 
     // C: el TM elige el fijo.
@@ -466,14 +470,12 @@ describe('ImportContactsModal (Google: lista en vivo e importación)', () => {
     const body = log.find((c) => c.path === '/contacts/google-contacts/import/')?.body
     expect(body).toEqual({
       contacts: [
-        { resource_name: 'people/cB', role_uuid: null, primary_phone: '+34600000001' },
+        { resource_name: 'people/cB', role_uuid: null },
         { resource_name: 'people/cC', role_uuid: null, primary_phone: '+34915550000' },
         { resource_name: 'people/cD', role_uuid: null },
       ],
     })
-    expect(w.get('[data-test="import-primary-ignored"]').text()).toBe(
-      'En 1 contacto ya importado no se ha cambiado el teléfono principal: cámbialo desde su ficha.'
-    )
+    expect(w.find('[data-test="import-primary-ignored"]').exists()).toBe(false)
   })
 
   it('sin `phones` (backend anterior) no manda primary_phone ni avisa', async () => {

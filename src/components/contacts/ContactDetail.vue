@@ -38,6 +38,8 @@ async function loadDetail() {
   const id = ++detailRequest
   detail.value = null
   phoneError.value = ''
+  // Un «Usar para los avisos» en vuelo del contacto anterior no bloquea los botones de este.
+  settingPhone.value = null
   try {
     const c = await contactsApi.getContact(props.contact.uuid)
     if (id !== detailRequest) return
@@ -64,9 +66,10 @@ async function useForNotices(option: PhoneOption) {
   phoneError.value = ''
   try {
     const updated = await contactsApi.setPrimaryPhone(uuid, option.phone)
+    // El store va por uuid: se actualiza aunque ya se esté viendo otro contacto.
+    contactStore.updateContact(uuid, updated)
     if (id !== detailRequest) return
     detail.value = updated
-    contactStore.updateContact(uuid, updated)
   } catch (e) {
     if (id !== detailRequest) return
     phoneError.value = t(setPrimaryPhoneErrorKey(e, option.status))
@@ -356,7 +359,7 @@ const EMAIL_LABEL: Record<string, string> = {
                     {{ t('contacts.phones.primaryHelp') }}
                   </p>
                   <BtnSecondary
-                    v-else-if="phoneOptions.length > 1"
+                    v-else-if="phoneOptions.length > 1 && opt.status !== 'invalid'"
                     small
                     class="min-h-[44px] lg:min-h-0"
                     :disabled="settingPhone !== null"

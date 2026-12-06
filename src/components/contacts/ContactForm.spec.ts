@@ -174,6 +174,9 @@ describe('ContactForm', () => {
       'No se ha podido cargar el contacto.'
     )
     expect(w.text()).not.toContain('boom')
+    expect(w.get('[data-testid="contact-form-error"] [role="alert"]').text()).toBe(
+      'No se ha podido cargar el contacto.'
+    )
     const save = w.get('[data-testid="contact-form-save"]')
     expect(save.attributes('disabled')).toBeDefined()
     await save.trigger('click')
@@ -222,5 +225,71 @@ describe('ContactForm', () => {
     await flushPromises()
     expect(store.contacts[0].first_name).toBe('Ana María')
     expect(store.contacts[0].phones).toHaveLength(1)
+  })
+
+  it('un 400 al guardar enseña el texto i18n, nunca el mensaje crudo; otro error, el genérico', async () => {
+    let status = 400
+    stubApi({ c1: () => jsonResponse(detailA('c1')) }, () =>
+      jsonResponse(
+        {
+          success: false,
+          error: {
+            message: 'Validation error',
+            status_code: status,
+            details: { phones: ['Enter a valid phone number.'] },
+          },
+        },
+        status
+      )
+    )
+    const w = mount(ContactForm, {
+      props: { contact: listItem('c1') },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    await w.get('[data-testid="contact-form-save"]').trigger('click')
+    await flushPromises()
+    const err = w.get('[data-testid="contact-form-save-error"]')
+    expect(err.attributes('role')).toBe('alert')
+    expect(err.text()).toBe(
+      'No se ha podido guardar el contacto. Revisa los datos e inténtalo de nuevo.'
+    )
+    expect(w.text()).not.toContain('Validation error')
+    expect(w.text()).not.toContain('Enter a valid phone number.')
+    expect(w.emitted('saved')).toBeUndefined()
+
+    status = 500
+    await w.get('[data-testid="contact-form-save"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="contact-form-save-error"]').text()).toBe(
+      'No se ha podido guardar el contacto. Inténtalo de nuevo.'
+    )
+  })
+
+  it('Guardar y Cancelar por i18n; aria-label del principal y de quitar por fila', async () => {
+    stubApi({ c1: () => jsonResponse(detailA('c1')) })
+    i18n.global.locale.value = 'en'
+    const w = mount(ContactForm, {
+      props: { contact: listItem('c1') },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(w.get('[data-testid="contact-form-save"]').text()).toBe('Save')
+    expect(w.text()).toContain('Cancel')
+    const primary = w.findAll('[data-testid="contact-form-phone-primary"]')
+    expect(primary.map((b) => b.attributes('aria-label'))).toEqual([
+      'Receives WhatsApp notifications',
+      'Use for notifications',
+    ])
+    expect(primary.map((b) => b.attributes('aria-pressed'))).toEqual(['true', 'false'])
+    const remove = w.findAll('[data-testid="contact-form-phone-remove"]')
+    expect(remove.map((b) => b.attributes('aria-label'))).toEqual([
+      'Remove number 1',
+      'Remove number 2',
+    ])
+    await primary[1].trigger('click')
+    expect(
+      w.findAll('[data-testid="contact-form-phone-primary"]').map((b) => b.attributes('aria-label'))
+    ).toEqual(['Use for notifications', 'Receives WhatsApp notifications'])
   })
 })

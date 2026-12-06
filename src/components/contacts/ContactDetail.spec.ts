@@ -60,6 +60,9 @@ function stubApi(opts: { detail?: Handler; setPrimary?: Handler; history?: unkno
     if (path === '/contacts/c1/') {
       return opts.detail ? opts.detail(init ?? {}) : jsonResponse(detail())
     }
+    if (path === '/contacts/c2/') {
+      return jsonResponse(detail({ uuid: 'c2', first_name: 'Luis', full_name: 'Luis Pérez' }))
+    }
     return jsonResponse({}, 404)
   })
   vi.stubGlobal('fetch', fn)
@@ -152,6 +155,84 @@ describe('ContactDetail: teléfono para los avisos', () => {
     expect(err).toBe('Ese teléfono ya no está en el contacto. Recarga la ficha.')
     expect(w.text()).not.toContain('phone_not_found')
     expect(w.text()).not.toContain('Ese teléfono no es de este contacto.')
+  })
+
+  it('con details.code manda el código: invalid_phone aunque la ficha lo diera por válido', async () => {
+    stubApi({
+      setPrimary: () =>
+        jsonResponse(
+          {
+            success: false,
+            error: {
+              message: 'Error de validación',
+              status_code: 400,
+              details: { phone: ['Teléfono no válido.'], code: ['invalid_phone'] },
+            },
+          },
+          400
+        ),
+    })
+    const w = mountDetail()
+    await flushPromises()
+    await w.get('[data-testid="contact-use-for-notices"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="contact-phone-error"]').text()).toBe(
+      'Ese teléfono no es válido para WhatsApp.'
+    )
+    expect(w.text()).not.toContain('invalid_phone')
+  })
+
+  it('un teléfono no válido no ofrece «Usar para los avisos»', async () => {
+    stubApi({
+      detail: () =>
+        jsonResponse(
+          detail({
+            phone_options: [
+              { phone: '+34600000001', label: '', is_primary: true, status: 'valid' },
+              { phone: '123', label: 'other', is_primary: false, status: 'invalid' },
+              { phone: '+34915550000', label: 'work', is_primary: false, status: 'not_mobile' },
+            ],
+          })
+        ),
+    })
+    const w = mountDetail()
+    await flushPromises()
+    const rows = w.findAll('[data-testid="contact-phone-option"]')
+    expect(rows).toHaveLength(3)
+    expect(rows[1].text()).toContain('No válido')
+    expect(rows[1].find('[data-testid="contact-use-for-notices"]').exists()).toBe(false)
+    expect(rows[2].find('[data-testid="contact-use-for-notices"]').exists()).toBe(true)
+  })
+
+  it('cambiar de contacto con la petición en vuelo: botones libres y el store se actualiza igual', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    stubApi({
+      setPrimary: async () => {
+        await gate
+        return jsonResponse(SWAPPED)
+      },
+    })
+    const store = useContactsStore()
+    store.contacts = [listItem(), listItem({ uuid: 'c2', first_name: 'Luis', full_name: 'Luis Pérez' })]
+    const w = mountDetail()
+    await flushPromises()
+    await w.get('[data-testid="contact-use-for-notices"]').trigger('click')
+    expect(w.get('[data-testid="contact-use-for-notices"]').attributes('disabled')).toBeDefined()
+
+    await w.setProps({ contact: store.contacts[1] })
+    await flushPromises()
+    expect(w.get('[data-testid="contact-use-for-notices"]').attributes('disabled')).toBeUndefined()
+
+    release()
+    await flushPromises()
+    // La ficha sigue siendo la de c2 (sin el intercambio de c1) y el store de c1 se actualiza.
+    const rows = w.findAll('[data-testid="contact-phone-option"]')
+    expect(rows[0].text()).toContain('+34600000001')
+    expect(rows[0].text()).toContain('Recibe los avisos por WhatsApp')
+    expect(w.get('[data-testid="contact-use-for-notices"]').attributes('disabled')).toBeUndefined()
+    expect(store.contacts[0].primary_phone).toBe('+34915550000')
+    expect(store.contacts[1].primary_phone).toBe('+34600000001')
   })
 
   it('un 500 enseña el texto genérico', async () => {

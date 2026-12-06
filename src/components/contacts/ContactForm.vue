@@ -15,6 +15,7 @@ import {
 } from '@/utils/contactForm'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import { ApiError } from '@/utils/apiClient'
 
 // `contact` llega de la lista (`ContactListSerializer`, sin `phones` ni `emails`). El formulario
 // se monta con el detalle (`GET /contacts/{uuid}/`): editar con el objeto de la lista mandaba
@@ -195,7 +196,10 @@ async function save() {
     store.updateContact(props.contact.uuid, updated)
     emit('saved')
   } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Error al guardar contacto'
+    // Nunca el mensaje crudo del backend (puede traer el inglés de DRF).
+    saveError.value = t(
+      e instanceof ApiError && e.status === 400 ? 'contacts.form.saveError' : 'contacts.form.saveFailed'
+    )
   } finally {
     saving.value = false
   }
@@ -263,20 +267,22 @@ async function save() {
           >
             <polyline points="20 6 9 17 4 12" />
           </svg>
-          {{ saving ? 'Guardando…' : 'Guardar' }}
+          {{ saving ? t('contacts.form.saving') : t('contacts.form.save') }}
         </BtnPrimary>
         <BtnSecondary
           small
           @click="emit('cancel')"
         >
-          Cancelar
+          {{ t('contacts.form.cancel') }}
         </BtnSecondary>
       </div>
       <div
         v-if="saveError"
-        class="mt-2 rounded-lg border border-[#FCA5A5] bg-failed-bg px-3 py-2"
+        class="mt-2 rounded-lg bg-failed-bg px-3 py-2"
+        role="alert"
+        data-testid="contact-form-save-error"
       >
-        <p class="text-[13px] text-failed-fg whitespace-pre-line font-mono">
+        <p class="text-[13px] text-failed-fg">
           {{ saveError }}
         </p>
       </div>
@@ -303,7 +309,10 @@ async function save() {
       class="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-5 text-center"
       data-testid="contact-form-error"
     >
-      <p class="text-[14px] text-failed-fg">
+      <p
+        class="text-[14px] text-failed-fg"
+        role="alert"
+      >
         {{ t('contacts.form.loadError') }}
       </p>
       <BtnSecondary
@@ -466,41 +475,49 @@ async function save() {
             class="flex-1 min-w-0 bg-glass border border-line rounded px-2.5 py-1.5 text-ink text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors"
           >
 
-          <!-- Primary toggle -->
+          <!-- Primary toggle: área de 44 px bajo 1024 px, el círculo visible sigue siendo de 20 px -->
           <button
             type="button"
-            class="w-5 h-5 rounded-full flex-shrink-0 border-[1.5px] transition-all cursor-pointer"
-            :class="
-              ph.is_primary
-                ? 'bg-acid border-acid'
-                : 'bg-transparent border-line-2 hover:border-olive'
+            class="group w-11 h-11 lg:w-6 lg:h-6 flex items-center justify-center flex-shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            :title="ph.is_primary ? t('contacts.phones.primaryHelp') : t('contacts.phones.useForNotices')"
+            :aria-label="
+              ph.is_primary ? t('contacts.phones.primaryHelp') : t('contacts.phones.useForNotices')
             "
-            :title="t('contacts.phones.primaryHelp')"
-            :aria-label="t('contacts.phones.primaryHelp')"
             :aria-pressed="ph.is_primary"
+            data-testid="contact-form-phone-primary"
             @click="setPrimaryPhone(idx)"
           >
-            <svg
-              v-if="ph.is_primary"
-              width="8"
-              height="8"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#000"
-              stroke-width="3.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="mx-auto"
+            <span
+              class="w-5 h-5 rounded-full border-[1.5px] transition-all flex items-center justify-center"
+              :class="
+                ph.is_primary
+                  ? 'bg-acid border-acid text-night'
+                  : 'bg-transparent border-line-2 group-hover:border-olive'
+              "
             >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
+              <svg
+                v-if="ph.is_primary"
+                width="8"
+                height="8"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
           </button>
 
           <!-- Remove -->
           <button
             v-if="form.phones.length > 1"
             type="button"
-            class="w-5 h-5 flex items-center justify-center text-ink-4 hover:text-failed-fg transition-colors cursor-pointer flex-shrink-0 border-none bg-transparent"
+            class="w-11 h-11 lg:w-5 lg:h-5 flex items-center justify-center text-ink-4 hover:text-failed-fg transition-colors cursor-pointer flex-shrink-0 border-none bg-transparent"
+            :aria-label="t('contacts.form.removePhone', { n: idx + 1 })"
+            data-testid="contact-form-phone-remove"
             @click="removePhone(idx)"
           >
             <svg

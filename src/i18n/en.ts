@@ -520,6 +520,7 @@ export default {
     templateSystemReadOnly: 'System template, not editable',
     duplicatePhoneCount: '{n} sharing a number',
     errors: {
+      // Waits for the direct send to a contact (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'That number has already received this notification.',
     },
   },
@@ -741,6 +742,12 @@ export default {
     form: {
       loading: 'Loading contact…',
       loadError: "Couldn't load the contact.",
+      save: 'Save',
+      saving: 'Saving…',
+      cancel: 'Cancel',
+      saveError: "Couldn't save the contact. Check the details and try again.",
+      saveFailed: "Couldn't save the contact. Try again.",
+      removePhone: 'Remove number {n}',
     },
     phones: {
       primaryHelp: 'Receives WhatsApp notifications',

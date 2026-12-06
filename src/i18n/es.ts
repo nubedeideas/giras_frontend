@@ -526,6 +526,7 @@ export default {
     templateSystemReadOnly: 'Plantilla del sistema, no editable',
     duplicatePhoneCount: '{n} con el mismo número',
     errors: {
+      // Espera al envío directo a contacto (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'Ese número ya ha recibido esta notificación.',
     },
   },
@@ -747,6 +748,12 @@ export default {
     form: {
       loading: 'Cargando contacto…',
       loadError: 'No se ha podido cargar el contacto.',
+      save: 'Guardar',
+      saving: 'Guardando…',
+      cancel: 'Cancelar',
+      saveError: 'No se ha podido guardar el contacto. Revisa los datos e inténtalo de nuevo.',
+      saveFailed: 'No se ha podido guardar el contacto. Inténtalo de nuevo.',
+      removePhone: 'Quitar el teléfono {n}',
     },
     phones: {
       primaryHelp: 'Recibe los avisos por WhatsApp',
