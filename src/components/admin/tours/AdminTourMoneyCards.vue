@@ -54,14 +54,12 @@ const paidSub = computed(() => {
     ? [t('admin.tours.money.refunded', { amount: money(b.refunded_eur, 'EUR') })]
     : []
   switch (b.status) {
-    case 'paid':
-      return [
-        planName.value,
-        t('admin.tours.money.payments', { n: b.payments }, b.payments),
-        ...refunded,
-      ]
-        .filter(Boolean)
-        .join(' · ')
+    case 'paid': {
+      // Con 0 pagos en EUR (solo pagos en otra divisa, ver `unconverted`) no se pinta «0 pagos».
+      const payments =
+        b.payments > 0 ? t('admin.tours.money.payments', { n: b.payments }, b.payments) : ''
+      return [planName.value, payments, ...refunded].filter(Boolean).join(' · ') || DASH
+    }
     case 'custom_pool': {
       const n = b.custom_pool?.tours_sharing ?? 0
       return [t('admin.tours.money.status.customPool', { n }, n), ...refunded].join(' · ')
@@ -69,7 +67,8 @@ const paidSub = computed(() => {
     case 'free':
       return t('admin.tours.money.status.free')
     case 'unpaid':
-      return t('admin.tours.money.status.unpaid')
+      // Pagó y se le devolvió todo: el reembolso se ve igual que en `paid`.
+      return [t('admin.tours.money.status.unpaid'), ...refunded].join(' · ')
     case 'custom_no_pool':
       return t('admin.tours.money.status.customNoPool')
     case 'no_subscription':

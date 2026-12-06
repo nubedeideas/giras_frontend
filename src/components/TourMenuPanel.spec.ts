@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore, type AuthUser } from '@/stores/auth'
 import type { Tour } from '@/types'
 import { jsonResponse } from '@/test/http'
 import TourMenuPanel from './TourMenuPanel.vue'
@@ -176,6 +177,7 @@ describe('TourMenuPanel: clic fuera', () => {
 
 describe('TourMenuPanel: gira abierta como soporte (F5-f)', () => {
   it('marca «Soporte», sin Cal ni Eliminar, y «Cerrar» la quita de la lista', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
     setupFetch()
     const store = useToursStore()
     store.tours[0].current_user_is_admin = true
@@ -198,6 +200,18 @@ describe('TourMenuPanel: gira abierta como soporte (F5-f)', () => {
     await close.trigger('click')
     expect(store.tours.map((t) => t.uuid)).toEqual(['A'])
     expect(store.activeTour).toBeNull()
+    expect(w.find('[data-testid="tour-menu-close-support"]').exists()).toBe(false)
+  })
+
+  it('sin ser staff no hay marca ni «Cerrar» aunque la gira venga marcada', () => {
+    useAuthStore().user = { email: 'otra@giras.pro', is_staff: false } as AuthUser
+    setupFetch()
+    const store = useToursStore()
+    store.tours[1].viaStaff = true
+    store.setActiveTour(2)
+    const w = mountPanel()
+    expect(w.find('[data-testid="tour-menu-support-badge"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tour-menu-active-support-badge"]').exists()).toBe(false)
     expect(w.find('[data-testid="tour-menu-close-support"]').exists()).toBe(false)
   })
 

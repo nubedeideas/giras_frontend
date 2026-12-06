@@ -30,7 +30,7 @@ const ariaLabel = computed(() =>
   tour.value
     ? t('header.tourSelect', {
       tour: `${tour.value.artist_name} · ${tour.value.name}${
-        tour.value.viaStaff ? ` (${t('tours.support')})` : ''
+        toursStore.isSupportTour(tour.value) ? ` (${t('tours.support')})` : ''
       }`,
       status: statusLabel.value,
     })
@@ -89,7 +89,7 @@ function onClick(e: MouseEvent) {
       />
       <!-- F5-f: gira abierta como soporte desde el Panel Admin -->
       <StatusBadge
-        v-if="tour.viaStaff"
+        v-if="toursStore.isSupportTour(tour)"
         class="hidden sm:inline-flex"
         status="off"
         :label="t('tours.support')"

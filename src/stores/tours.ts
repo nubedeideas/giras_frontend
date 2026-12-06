@@ -128,8 +128,18 @@ export const useToursStore = defineStore('tours', () => {
    * se quitó del store. La pinta el selector de gira (`TourSelectPrompt`) hasta elegir otra.
    */
   const accessNotice = ref<string | null>(null)
+  // Sube en `reset()` (logout): una respuesta en vuelo del usuario anterior no escribe la lista.
+  let epoch = 0
 
   // ── Computed ──────────────────────────────────────────────────────────────
+
+  /** Staff o superusuario: los únicos que pueden tener giras abiertas como soporte (F5-f). */
+  const isStaffUser = computed(() => !!(auth.user?.is_staff || auth.user?.is_superuser))
+
+  /** Gira abierta como soporte y el usuario actual es staff: banner, badge y «Cerrar». */
+  function isSupportTour(tour: Tour | null | undefined): boolean {
+    return !!tour?.viaStaff && isStaffUser.value
+  }
 
   const activeTours = computed(() => tours.value)
 
@@ -150,10 +160,12 @@ export const useToursStore = defineStore('tours', () => {
   // ── Load ──────────────────────────────────────────────────────────────────
 
   async function loadTours() {
+    const current = epoch
     loading.value = true
     error.value = null
     try {
       const items = await api.listTours()
+      if (current !== epoch) return
       // Solo giras donde eres TM: el backend ya solo manda esas (spec 2026-12-06-acceso-solo-tm);
       // el filtro es defensivo. Sin el campo (backend anterior) la gira se queda. El staff es TM
       // de cualquier gira (`current_user_is_admin: true`), pero el listado no se le amplía.
@@ -161,16 +173,28 @@ export const useToursStore = defineStore('tours', () => {
         .filter((t) => t.current_user_is_admin !== false)
         .map((t) => mapTour(t, auth.user?.email, tours.value.find((x) => x.uuid === t.uuid)))
       // Las giras abiertas como soporte (F5-f) no vienen en el listado: se conservan al final
-      // mientras dure la sesión. Si una ya llega en el listado, queda como gira propia.
-      const staffTours = tours.value.filter(
-        (t) => t.viaStaff && !listed.some((x) => x.uuid === t.uuid)
-      )
+      // mientras dure la sesión. Si una ya llega en el listado, queda como gira propia. Solo para
+      // staff: otra sesión en la misma pestaña nunca hereda la gira de soporte.
+      const staffTours = isStaffUser.value
+        ? tours.value.filter((t) => t.viaStaff && !listed.some((x) => x.uuid === t.uuid))
+        : []
       tours.value = [...listed, ...staffTours]
     } catch (e) {
+      if (current !== epoch) return
       error.value = e instanceof Error ? e.message : 'Error al cargar giras'
     } finally {
-      loading.value = false
+      if (current === epoch) loading.value = false
     }
+  }
+
+  /** Logout (`auth.clearSession`): la lista y la gira activa son del usuario que sale. */
+  function reset() {
+    epoch++
+    tours.value = []
+    activeTourId.value = null
+    loading.value = false
+    error.value = null
+    accessNotice.value = null
   }
 
   // ── Selection ─────────────────────────────────────────────────────────────
@@ -222,7 +246,10 @@ export const useToursStore = defineStore('tours', () => {
       setActiveTour(existing.id)
       return existing
     }
+    const current = epoch
     const full = await api.getTour(uuid)
+    // La sesión cambió mientras cargaba: no se añade a la lista del siguiente usuario.
+    if (current !== epoch) throw new Error('session_changed')
     // Puede haber llegado mientras tanto (p. ej. un `loadTours()` en paralelo).
     const already = tours.value.find((t) => t.uuid === uuid)
     if (already) {
@@ -376,7 +403,10 @@ export const useToursStore = defineStore('tours', () => {
     loading,
     error,
     accessNotice,
+    isStaffUser,
+    isSupportTour,
     loadTours,
+    reset,
     setActiveTour,
     forgetTour,
     handleTourAccessError,

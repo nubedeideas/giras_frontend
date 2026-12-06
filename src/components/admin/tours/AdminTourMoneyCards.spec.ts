@@ -96,6 +96,49 @@ describe('AdminTourMoneyCards', () => {
     )
   })
 
+  it('paid con 0 pagos en EUR y solo pagos en otra divisa: sin «0 pagos»', () => {
+    const w = mountCards(
+      adminTourBilling({
+        status: 'paid',
+        payments: 0,
+        paid_net_eur: '0.00',
+        unconverted: [{ currency: 'USD', amount: '99.00' }],
+      })
+    )
+    expect(paidCard(w).get('[data-testid="stat-sub"]').text()).toBe('Premium')
+    expect(paidCard(w).text()).not.toContain('0 pagos')
+    expect(paidCard(w).get('[data-testid="stat-note"]').text()).toBe(
+      `Fuera del total: ${usd('99.00')}`
+    )
+  })
+
+  it('paid con 0 pagos y sin plan: «—» en la línea secundaria', () => {
+    const w = mountCards(
+      adminTourBilling({
+        status: 'paid',
+        payments: 0,
+        plan: null,
+        unconverted: [{ currency: 'USD', amount: '99.00' }],
+      })
+    )
+    expect(paidCard(w).get('[data-testid="stat-sub"]').text()).toBe('—')
+  })
+
+  it('unpaid con reembolso: «Sin pagos · Reembolsado X»', () => {
+    const w = mountCards(
+      adminTourBilling({
+        status: 'unpaid',
+        payments: 0,
+        paid_net_eur: '0.00',
+        refunded_eur: '300.00',
+      })
+    )
+    expect(paidCard(w).get('[data-testid="stat-value"]').text()).toBe('—')
+    expect(paidCard(w).get('[data-testid="stat-sub"]').text()).toBe(
+      `Sin pagos · Reembolsado ${eur('300.00')}`
+    )
+  })
+
   it('costes: total en USD, desglose, excludes en el title y sin nota por defecto', () => {
     const w = mountCards()
     const card = costsCard(w)

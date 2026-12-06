@@ -4,6 +4,8 @@ import { PENDING_KEY } from '@/utils/googleOAuth'
 import { peekPlanIntent, savePlanIntent } from '@/utils/planIntent'
 import { useAuthStore } from './auth'
 import { useGoogleStore } from './google'
+import { useToursStore } from './tours'
+import type { Tour } from '@/types'
 
 const STATUS = {
   connected: true,
@@ -37,6 +39,21 @@ describe('estado de Google al cambiar de sesión', () => {
     auth.accessToken = 'a'
     await auth.logout()
     expect(useGoogleStore().status).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('logout reinicia las giras y la gira activa (incluida la de soporte)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    const tours = useToursStore()
+    tours.tours = [{ id: 7, uuid: 'X', viaStaff: true } as Tour]
+    tours.setActiveTour(7)
+    tours.accessNotice = 'errors.tm_only'
+    const auth = useAuthStore()
+    auth.accessToken = 'a'
+    await auth.logout()
+    expect(tours.tours).toEqual([])
+    expect(tours.activeTourId).toBeNull()
+    expect(tours.accessNotice).toBeNull()
     vi.unstubAllGlobals()
   })
 

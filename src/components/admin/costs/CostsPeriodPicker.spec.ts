@@ -45,6 +45,21 @@ describe('CostsPeriodPicker', () => {
     expect(w.find('[data-testid="month-picker"]').exists()).toBe(true)
   })
 
+  it('el MonthPicker está deshabilitado hasta tener el día del servidor', async () => {
+    const w = mountPicker({ modelValue: { kind: 'month', month: '2026-12' }, today: null })
+    const prev = w.get('[data-testid="month-prev"]')
+    const next = w.get('[data-testid="month-next"]')
+    expect(prev.attributes('disabled')).toBeDefined()
+    expect(next.attributes('disabled')).toBeDefined()
+    await prev.trigger('click')
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+
+    await w.setProps({ today: TODAY, maxMonth: '2026-12' })
+    expect(w.get('[data-testid="month-prev"]').attributes('disabled')).toBeUndefined()
+    await w.get('[data-testid="month-prev"]').trigger('click')
+    expect(last(w.emitted('update:modelValue'))).toEqual([{ kind: 'month', month: '2026-11' }])
+  })
+
   it('al elegir un atajo emite el rango calculado con el día del servidor', async () => {
     const w = mountPicker({ modelValue: { kind: 'month', month: '2026-12' }, today: TODAY })
     expect(enabledOptions(w)).toEqual(['month', 'last30', 'last90', 'ytd', 'custom'])

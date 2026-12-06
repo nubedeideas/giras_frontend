@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore, type AuthUser } from '@/stores/auth'
 import type { Tour } from '@/types'
 import TourSelect from './TourSelect.vue'
 
@@ -85,6 +86,7 @@ describe('TourSelect', () => {
 
 describe('TourSelect: gira de soporte (F5-f)', () => {
   it('marca «Soporte» en sm+ solo si la gira activa es de soporte', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
     const tours = useToursStore()
     tours.tours = [TOUR, { ...TOUR, id: 2, uuid: 'T2', viaStaff: true }]
     tours.setActiveTour(2)
@@ -98,5 +100,15 @@ describe('TourSelect: gira de soporte (F5-f)', () => {
     tours.setActiveTour(1)
     await w.vm.$nextTick()
     expect(w.find('[data-test="tour-select-support"]').exists()).toBe(false)
+  })
+
+  it('sin ser staff no marca «Soporte» aunque la gira venga marcada', () => {
+    useAuthStore().user = { email: 'otra@giras.pro', is_staff: false } as AuthUser
+    const tours = useToursStore()
+    tours.tours = [{ ...TOUR, viaStaff: true }]
+    tours.setActiveTour(1)
+    const w = mountSelect()
+    expect(w.find('[data-test="tour-select-support"]').exists()).toBe(false)
+    expect(w.get('[data-test="tour-select"]').attributes('aria-label')).not.toContain('Soporte')
   })
 })

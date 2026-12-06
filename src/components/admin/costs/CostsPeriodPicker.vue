@@ -19,7 +19,7 @@ import {
  * `MonthPicker`, tope = mes del servidor), Últimos 30 días, Últimos 90 días, Este año o
  * Personalizado (dos fechas, máximo 366 días). Los atajos salen del día del servidor (`today`,
  * `period.today` de la primera respuesta), nunca del reloj del navegador: hasta tenerlo solo está
- * activo «Mes». Un rango personalizado inválido se marca en línea y no se emite.
+ * activo «Mes», y con el `MonthPicker` deshabilitado (su tope es el mes del navegador). Un rango personalizado inválido se marca en línea y no se emite.
  */
 const model = defineModel<CostsPeriod>({ required: true })
 const props = defineProps<{
@@ -136,6 +136,7 @@ const dateInput =
       v-if="preset === 'month'"
       v-model="monthModel"
       :max="maxMonth ?? undefined"
+      :disabled="!today"
     />
     <template v-else-if="preset === 'custom'">
       <input

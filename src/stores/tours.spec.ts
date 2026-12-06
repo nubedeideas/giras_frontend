@@ -476,4 +476,67 @@ describe('tours store: openTourAsStaff (F5-f del panel admin)', () => {
     expect(fresh.tours.map((t) => t.uuid)).toEqual(['OWN'])
     expect(fresh.activeTour).toBeNull()
   })
+
+  it('logout sin recargar: la siguiente sesión no hereda la gira de soporte ni la activa', async () => {
+    const auth = useAuthStore()
+    auth.user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    auth.accessToken = 'access'
+    mockFetch(
+      jsonResponse(page(listItem('OWN'))),
+      jsonResponse(detail('X')),
+      new Response(null, { status: 204 })
+    )
+    const store = useToursStore()
+    await store.loadTours()
+    await store.openTourAsStaff('X')
+    await auth.logout()
+    expect(store.tours).toEqual([])
+    expect(store.activeTourId).toBeNull()
+    expect(store.activeTour).toBeNull()
+
+    // Entra otra persona en la misma pestaña.
+    auth.user = { email: 'otra@giras.pro', is_staff: false } as AuthUser
+    mockFetch(jsonResponse(page(listItem('SUYA', { owner_email: 'otra@giras.pro' }))))
+    await store.loadTours()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['SUYA'])
+    expect(store.activeTour).toBeNull()
+  })
+
+  it('loadTours descarta las giras de soporte si el usuario actual no es staff', async () => {
+    const auth = useAuthStore()
+    auth.user = { email: 'staff@giras.pro', is_superuser: true } as AuthUser
+    mockFetch(jsonResponse(page(listItem('OWN'))), jsonResponse(detail('X')))
+    const store = useToursStore()
+    await store.loadTours()
+    await store.openTourAsStaff('X')
+    expect(store.isSupportTour(store.activeTour)).toBe(true)
+
+    auth.user = { email: 'otra@giras.pro', is_staff: false, is_superuser: false } as AuthUser
+    expect(store.isSupportTour(store.activeTour)).toBe(false)
+    mockFetch(jsonResponse(page(listItem('OWN'))))
+    await store.loadTours()
+    expect(store.tours.map((t) => t.uuid)).toEqual(['OWN'])
+    expect(store.activeTour).toBeNull()
+  })
+
+  it('una respuesta en vuelo de la sesión anterior no escribe tras el reset', async () => {
+    useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
+    let resolveList!: (r: Response) => void
+    let resolveDetail!: (r: Response) => void
+    const fn = mockFetch()
+    fn.mockImplementationOnce(() => new Promise((r) => (resolveList = r)))
+    fn.mockImplementationOnce(() => new Promise((r) => (resolveDetail = r)))
+    const store = useToursStore()
+    const listing = store.loadTours()
+    const opening = store.openTourAsStaff('X')
+    await Promise.resolve()
+    store.reset()
+    resolveList(jsonResponse(page(listItem('OWN'))))
+    resolveDetail(jsonResponse(detail('X')))
+    await listing
+    await expect(opening).rejects.toThrow()
+    expect(store.tours).toEqual([])
+    expect(store.activeTourId).toBeNull()
+    expect(store.loading).toBe(false)
+  })
 })

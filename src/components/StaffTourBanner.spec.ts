@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore, type AuthUser } from '@/stores/auth'
 import type { Tour } from '@/types'
 import StaffTourBanner from './StaffTourBanner.vue'
 
@@ -27,6 +28,7 @@ function tour(uuid: string, id: number, extra: Partial<Tour> = {}): Tour {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  useAuthStore().user = { email: 'staff@giras.pro', is_staff: true } as AuthUser
   i18n.global.locale.value = 'es'
 })
 
@@ -66,6 +68,15 @@ describe('StaffTourBanner (F5-f)', () => {
     const w = mount(StaffTourBanner, { global: { plugins: [i18n] } })
     expect(w.find('[data-test="staff-tour-banner"]').exists()).toBe(false)
     store.setActiveTour(1)
+    expect(w.find('[data-test="staff-tour-banner"]').exists()).toBe(false)
+  })
+
+  it('no aparece si el usuario no es staff aunque la gira activa venga marcada', () => {
+    useAuthStore().user = { email: 'otra@giras.pro', is_staff: false } as AuthUser
+    const store = useToursStore()
+    store.tours = [tour('X', 2, { viaStaff: true })]
+    store.setActiveTour(2)
+    const w = mount(StaffTourBanner, { global: { plugins: [i18n] } })
     expect(w.find('[data-test="staff-tour-banner"]').exists()).toBe(false)
   })
 })

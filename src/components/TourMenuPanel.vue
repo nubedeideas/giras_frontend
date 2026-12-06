@@ -273,7 +273,7 @@ async function confirmDelete(uuid: string) {
                     data-testid="tour-menu-paused-badge"
                   />
                   <StatusBadge
-                    v-if="toursStore.activeTour.viaStaff"
+                    v-if="toursStore.isSupportTour(toursStore.activeTour)"
                     status="off"
                     :label="t('tours.support')"
                     size="sm"
@@ -402,7 +402,7 @@ async function confirmDelete(uuid: string) {
                         size="sm"
                       />
                       <StatusBadge
-                        v-if="tour.viaStaff"
+                        v-if="toursStore.isSupportTour(tour)"
                         status="off"
                         :label="t('tours.support')"
                         size="sm"
@@ -526,7 +526,7 @@ async function confirmDelete(uuid: string) {
                   </button>
                   <!-- F5-f: la gira abierta como soporte se quita de la lista (solo en memoria) -->
                   <button
-                    v-if="tour.viaStaff"
+                    v-if="toursStore.isSupportTour(tour)"
                     type="button"
                     class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-2 transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     :aria-label="t('tours.closeSupportAria', { tour: `${tour.artist_name} — ${tour.name}` })"

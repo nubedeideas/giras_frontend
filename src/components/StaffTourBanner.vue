@@ -5,12 +5,15 @@ import { useToursStore } from '@/stores/tours'
 
 /**
  * F5-f del panel admin: aviso fijo bajo la cabecera mientras la gira activa se abrió como soporte
- * (`viaStaff`). Lo que cambie el staff afecta a la gira del cliente.
+ * (`viaStaff`) y el usuario es staff. Lo que cambie el staff afecta a la gira del cliente.
  */
 const { t } = useI18n()
 const toursStore = useToursStore()
 
-const tour = computed(() => (toursStore.activeTour?.viaStaff ? toursStore.activeTour : null))
+// Solo para staff: otra sesión que herede la gira por error nunca ve el aviso.
+const tour = computed(() =>
+  toursStore.isSupportTour(toursStore.activeTour) ? toursStore.activeTour : null
+)
 const owner = computed(() => tour.value?.owner_name || tour.value?.owner_email || '')
 </script>
 
