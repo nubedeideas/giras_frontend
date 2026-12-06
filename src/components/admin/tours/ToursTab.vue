@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import AdminPageHeader from '@/components/admin/AdminPageHeader.vue'
 import AdminPagination from '@/components/admin/AdminPagination.vue'
 import AdminSearchInput from '@/components/admin/AdminSearchInput.vue'
@@ -32,9 +33,12 @@ import { groupToursByOwner } from '@/utils/adminTours'
 /**
  * Pestaña «Giras activas» del Panel Admin (spec 2026-12-04 panel admin v2, §4.4): cifras de
  * cabecera, filtros, lista agrupada por usuario y detalle (panel derecho en escritorio, overlay
- * en móvil, como Contactos).
+ * en móvil, como Contactos). La gira abierta vive en `?tour=` (spec 2026-12-06 §4.4) para poder
+ * enlazarla desde Usuarios aunque no esté en la página ni en el filtro actual.
  */
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const api = useAdminTours()
 const plansApi = useAdminPlans()
 const usersApi = useAdminUsers()
@@ -219,10 +223,24 @@ watch([state, plan, owner, ordering], () => {
 })
 
 // ── Selección y detalle ──────────────────────────────────────────────────────
-const selected = ref<string | null>(null)
+const selected = computed(() =>
+  typeof route.query.tour === 'string' && route.query.tour ? route.query.tour : null
+)
+
+/** Reescribe `tour` en la query sin entrada nueva en el historial; `null` la quita. */
+function setTour(uuid: string | null) {
+  const query: LocationQueryRaw = { ...route.query }
+  if (uuid) query.tour = uuid
+  else delete query.tour
+  void router.replace({ path: route.path, query })
+}
 
 function select(uuid: string) {
-  selected.value = uuid
+  if (uuid !== selected.value) setTour(uuid)
+}
+
+function closeDetail() {
+  setTour(null)
 }
 
 /** Tras pausar, reanudar o cambiar el plan: recarga la página actual y las cifras. */
@@ -431,7 +449,7 @@ onBeforeUnmount(() => {
     <MobileDetailOverlay
       v-if="isMobile"
       :show="!!selected"
-      @close="selected = null"
+      @close="closeDetail"
     >
       <AdminTourDetail
         v-if="selected"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADMIN_TABS, resolveAdminTab } from './adminTabs'
+import { ADMIN_TAB_GROUPS, ADMIN_TAB_ICONS, ADMIN_TABS, resolveAdminTab } from './adminTabs'
 
 describe('resolveAdminTab', () => {
   it('acepta las claves actuales sin redirigir', () => {
@@ -24,5 +24,12 @@ describe('resolveAdminTab', () => {
     expect(resolveAdminTab(undefined)).toEqual({ tab: 'tours', redirect: false })
     expect(resolveAdminTab(['costs', 'plans'])).toEqual({ tab: 'tours', redirect: false })
     expect(resolveAdminTab('constructor')).toEqual({ tab: 'tours', redirect: false })
+  })
+
+  it('users va en Negocio justo después de tours y tiene icono', () => {
+    const business = ADMIN_TAB_GROUPS.find((g) => g.key === 'business')!
+    expect(business.tabs).toEqual(['tours', 'users', 'payments', 'costs', 'usage'])
+    expect(resolveAdminTab('users')).toEqual({ tab: 'users', redirect: false })
+    expect(ADMIN_TAB_ICONS.users).toContain('circle')
   })
 })

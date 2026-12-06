@@ -12,8 +12,10 @@ import { adminTourBadge } from '@/utils/statusBadge'
 /**
  * Nivel 2 de Logs de uso (spec panel admin v2, §4.6): las giras de un usuario con su estado,
  * fin, plan, cupo, envíos por canal, programados y costes. Clic en una gira → filtra los envíos.
+ * «Facturación» abre el detalle del usuario en la pestaña Usuarios (spec 2026-12-06 §4.3): todas
+ * las filas son del mismo dueño, así que el enlace va una vez en la cabecera del bloque.
  */
-defineProps<{ rows: AdminUsageTourRow[]; selectedTour: string }>()
+defineProps<{ rows: AdminUsageTourRow[]; selectedTour: string; userUuid: string }>()
 const emit = defineEmits<{ select: [tourUuid: string] }>()
 
 const { t, te, locale } = useI18n()
@@ -46,9 +48,18 @@ const td = 'py-2 px-2 text-right font-time tnum'
 
 <template>
   <div class="bg-bg-3 border border-line rounded-lg p-[14px_16px]">
-    <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase mb-2.5">
-      {{ t('admin.usage.tours') }}
-    </p>
+    <div class="flex items-center justify-between gap-2 mb-2.5">
+      <p class="text-[11px] font-bold text-ink-2 tracking-[1px] uppercase">
+        {{ t('admin.usage.tours') }}
+      </p>
+      <RouterLink
+        :to="{ path: '/admin', query: { tab: 'users', user: userUuid } }"
+        class="inline-flex items-center min-h-[44px] lg:min-h-0 text-[13px] font-semibold text-olive hover:text-olive-strong no-underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+        data-testid="usage-tours-billing"
+      >
+        {{ t('admin.usage.billingLink') }}
+      </RouterLink>
+    </div>
 
     <div class="overflow-x-auto -mx-2">
       <table
