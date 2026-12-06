@@ -272,6 +272,13 @@ async function confirmDelete(uuid: string) {
                     size="sm"
                     data-testid="tour-menu-paused-badge"
                   />
+                  <StatusBadge
+                    v-if="toursStore.activeTour.viaStaff"
+                    status="off"
+                    :label="t('tours.support')"
+                    size="sm"
+                    data-testid="tour-menu-active-support-badge"
+                  />
                 </div>
               </div>
               <button
@@ -394,6 +401,13 @@ async function confirmDelete(uuid: string) {
                         :label="statusLabel(tour.status)"
                         size="sm"
                       />
+                      <StatusBadge
+                        v-if="tour.viaStaff"
+                        status="off"
+                        :label="t('tours.support')"
+                        size="sm"
+                        data-testid="tour-menu-support-badge"
+                      />
                       <span
                         v-if="tour.members_count"
                         class="text-[12px] text-ink-4"
@@ -445,7 +459,7 @@ async function confirmDelete(uuid: string) {
                   </button>
                   <!-- F5b-1 (C6): "Google Calendar de la gira" solo para admins. -->
                   <button
-                    v-if="tour.current_user_is_admin"
+                    v-if="tour.current_user_is_admin && !tour.viaStaff"
                     class="flex items-center gap-1 text-[12px] transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     :class="tour.default_calendar_id ? 'text-acid hover:text-acid' : 'text-ink-3 hover:text-ink-2'"
                     data-testid="tour-menu-calendar"
@@ -489,7 +503,7 @@ async function confirmDelete(uuid: string) {
                     {{ tour.default_calendar_id ? 'Cal ●' : 'Cal' }}
                   </button>
                   <button
-                    v-if="tour.current_user_is_admin"
+                    v-if="tour.current_user_is_admin && !tour.viaStaff"
                     class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-failed-fg transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
                     data-testid="tour-menu-delete"
                     @click.stop="deletingUuid = tour.uuid; deleteError = ''"
@@ -509,6 +523,40 @@ async function confirmDelete(uuid: string) {
                       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
                     </svg>
                     {{ t('tours.delete') }}
+                  </button>
+                  <!-- F5-f: la gira abierta como soporte se quita de la lista (solo en memoria) -->
+                  <button
+                    v-if="tour.viaStaff"
+                    type="button"
+                    class="flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-2 transition-colors min-h-[44px] lg:min-h-0 px-2.5 lg:px-1.5 py-1 rounded hover:bg-glass cursor-pointer border-none bg-transparent"
+                    :aria-label="t('tours.closeSupportAria', { tour: `${tour.artist_name} — ${tour.name}` })"
+                    data-testid="tour-menu-close-support"
+                    @click.stop="toursStore.closeStaffTour(tour.uuid)"
+                  >
+                    <svg
+                      width="9"
+                      height="9"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <line
+                        x1="18"
+                        y1="6"
+                        x2="6"
+                        y2="18"
+                      /><line
+                        x1="6"
+                        y1="6"
+                        x2="18"
+                        y2="18"
+                      />
+                    </svg>
+                    {{ t('tours.closeSupport') }}
                   </button>
                 </div>
               </div>

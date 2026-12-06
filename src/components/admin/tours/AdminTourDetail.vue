@@ -10,6 +10,8 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import AdminTourPlanBlock from '@/components/admin/tours/AdminTourPlanBlock.vue'
 import PauseTourModal from '@/components/admin/tours/PauseTourModal.vue'
+import AdminOpenInAppButton from '@/components/admin/tours/AdminOpenInAppButton.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   useAdminTours,
   type AdminTourDetail,
@@ -34,6 +36,10 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const api = useAdminTours()
+const auth = useAuthStore()
+
+/** F5-f: «Abrir en la app» solo para staff (el panel ya exige superusuario). */
+const canOpenInApp = computed(() => !!(auth.user?.is_staff || auth.user?.is_superuser))
 
 const tour = ref<AdminTourDetail | null>(null)
 const loading = ref(false)
@@ -217,6 +223,11 @@ function openResume() {
                   size="sm"
                 />
               </div>
+              <AdminOpenInAppButton
+                v-if="canOpenInApp"
+                class="mt-2.5"
+                :uuid="tour.uuid"
+              />
             </div>
           </div>
 

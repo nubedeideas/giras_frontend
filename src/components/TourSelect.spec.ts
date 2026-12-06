@@ -82,3 +82,21 @@ describe('TourSelect', () => {
     expect(ev![0][0]).toHaveProperty('width')
   })
 })
+
+describe('TourSelect: gira de soporte (F5-f)', () => {
+  it('marca «Soporte» en sm+ solo si la gira activa es de soporte', async () => {
+    const tours = useToursStore()
+    tours.tours = [TOUR, { ...TOUR, id: 2, uuid: 'T2', viaStaff: true }]
+    tours.setActiveTour(2)
+    const w = mountSelect()
+    const badge = w.get('[data-test="tour-select-support"]')
+    expect(badge.text()).toBe('Soporte')
+    expect(badge.classes()).toContain('hidden')
+    expect(badge.classes()).toContain('sm:inline-flex')
+    expect(w.get('[data-test="tour-select"]').attributes('aria-label')).toContain('(Soporte)')
+
+    tours.setActiveTour(1)
+    await w.vm.$nextTick()
+    expect(w.find('[data-test="tour-select-support"]').exists()).toBe(false)
+  })
+})

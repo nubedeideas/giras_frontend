@@ -5,6 +5,7 @@ import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { adminTourDetail } from '@/test/adminTours'
 import type { AdminTourDetail as Detail } from '@/composables/useAdminTours'
+import { useAuthStore, type AuthUser } from '@/stores/auth'
 import AdminTourDetail from './AdminTourDetail.vue'
 
 type Handler = (url: string, method: string, body: unknown) => Response | Promise<Response>
@@ -325,5 +326,30 @@ describe('AdminTourDetail', () => {
     await flushPromises()
     expect(w.text()).toContain('Gira dos')
     expect(w.text()).not.toContain('Gira uno')
+  })
+
+  describe('«Abrir en la app» (F5-f)', () => {
+    it('solo se ve para staff o superusuario', async () => {
+      stub({ '/admin/tours/T1/': () => jsonResponse(adminTourDetail()) })
+      const auth = useAuthStore()
+      auth.user = { email: 'tm@x.es', is_staff: false, is_superuser: false } as AuthUser
+      const w = mount(AdminTourDetail, {
+        props: { uuid: 'T1' },
+        global: {
+          plugins: [i18n],
+          stubs: { ChangeSubscriptionPlanModal: true, AdminOpenInAppButton: true },
+        },
+      })
+      await flushPromises()
+      expect(w.find('admin-open-in-app-button-stub').exists()).toBe(false)
+
+      auth.user = { email: 'staff@x.es', is_staff: true, is_superuser: false } as AuthUser
+      await flushPromises()
+      expect(w.get('admin-open-in-app-button-stub').attributes('uuid')).toBe('T1')
+
+      auth.user = { email: 'root@x.es', is_staff: false, is_superuser: true } as AuthUser
+      await flushPromises()
+      expect(w.find('admin-open-in-app-button-stub').exists()).toBe(true)
+    })
   })
 })

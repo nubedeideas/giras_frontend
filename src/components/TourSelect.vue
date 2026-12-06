@@ -29,7 +29,9 @@ const statusLabel = computed(() =>
 const ariaLabel = computed(() =>
   tour.value
     ? t('header.tourSelect', {
-      tour: `${tour.value.artist_name} · ${tour.value.name}`,
+      tour: `${tour.value.artist_name} · ${tour.value.name}${
+        tour.value.viaStaff ? ` (${t('tours.support')})` : ''
+      }`,
       status: statusLabel.value,
     })
     : t('header.tourSelectNone')
@@ -84,6 +86,15 @@ function onClick(e: MouseEvent) {
         :status="tourBadge(tour.status)"
         :label="statusLabel"
         size="sm"
+      />
+      <!-- F5-f: gira abierta como soporte desde el Panel Admin -->
+      <StatusBadge
+        v-if="tour.viaStaff"
+        class="hidden sm:inline-flex"
+        status="off"
+        :label="t('tours.support')"
+        size="sm"
+        data-test="tour-select-support"
       />
     </template>
     <span

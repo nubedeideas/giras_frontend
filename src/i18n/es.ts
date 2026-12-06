@@ -63,6 +63,8 @@ export default {
     tourSelect: 'Gira: {tour}, {status}. Cambiar gira',
     tourSelectNone: 'Todas las Giras. Elegir gira',
     settings: 'Ajustes',
+    staffNotice: 'Estás viendo la gira de {owner} como soporte. Lo que cambies afecta a su gira.',
+    staffNoticeClose: 'Cerrar la gira de soporte',
   },
 
   dashboard: {
@@ -157,6 +159,9 @@ export default {
     edit: 'Editar',
     delete: 'Eliminar',
     deleteConfirm: '¿Eliminar esta gira?',
+    support: 'Soporte',
+    closeSupport: 'Cerrar',
+    closeSupportAria: 'Cerrar {tour} (gira abierta como soporte)',
     deleteError: 'No se ha podido eliminar la gira',
     deleteYes: 'Eliminar',
     noTours: 'Sin giras creadas',
@@ -2259,6 +2264,13 @@ export default {
     tours: {
       title: 'Giras activas',
       subtitle: 'Las giras de cada usuario con su cupo y los WhatsApp que quedan por salir',
+      openInApp: {
+        button: 'Abrir en la app',
+        opening: 'Abriendo…',
+        notFound: 'Esa gira ya no existe o se ha eliminado.',
+        forbidden: 'No tienes acceso a esa gira desde la app.',
+        error: 'No se ha podido abrir la gira. Inténtalo de nuevo.',
+      },
       state: {
         active: 'Activa',
         paused: 'En pausa',

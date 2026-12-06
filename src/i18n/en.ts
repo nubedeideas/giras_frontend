@@ -63,6 +63,8 @@ export default {
     tourSelect: 'Tour: {tour}, {status}. Change tour',
     tourSelectNone: 'All Tours. Choose tour',
     settings: 'Settings',
+    staffNotice: "You're viewing {owner}'s tour as support. Anything you change affects their tour.",
+    staffNoticeClose: 'Close the support tour',
   },
 
   dashboard: {
@@ -155,6 +157,9 @@ export default {
     edit: 'Edit',
     delete: 'Delete',
     deleteConfirm: 'Delete this tour?',
+    support: 'Support',
+    closeSupport: 'Close',
+    closeSupportAria: 'Close {tour} (tour opened as support)',
     deleteError: "Couldn't delete the tour",
     deleteYes: 'Delete',
     noTours: 'No tours yet',
@@ -2245,6 +2250,13 @@ export default {
     tours: {
       title: 'Active tours',
       subtitle: "Each user's tours with their quota and the WhatsApp messages still to go out",
+      openInApp: {
+        button: 'Open in the app',
+        opening: 'Opening…',
+        notFound: "That tour doesn't exist any more or has been deleted.",
+        forbidden: "You don't have access to that tour from the app.",
+        error: "Couldn't open the tour. Please try again.",
+      },
       state: {
         active: 'Active',
         paused: 'Paused',
