@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { Settings } from 'luxon'
 import i18n from '@/i18n'
@@ -9,7 +9,14 @@ import {
   transferEnrichment,
   venueEnrichment,
 } from '@/test/enrichment'
+import { zoneAbbr } from '@/utils/crewPortal'
 import ActivityEnrichment from './ActivityEnrichment.vue'
+
+// Espía sobre `zoneAbbr` (implementación real): el vuelo compacto no debe pedir abreviaturas.
+vi.mock('@/utils/crewPortal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/crewPortal')>()
+  return { ...actual, zoneAbbr: vi.fn(actual.zoneAbbr) }
+})
 
 const originalZone = Settings.defaultZone
 
@@ -151,11 +158,126 @@ describe('ActivityEnrichment › vuelo', () => {
     expect(text(w, 'flight-arrival-day')).toBe('sáb 5 dic')
   })
 
-  it('compacto: una línea con ruta, horas, terminal y puerta, más el badge', () => {
-    const w = mountWith(flightEnrichment(), 'compact')
-    expect(text(w, 'flight-compact-line')).toBe('MAD 09:30H → LIS 10:45H · T4 · Puerta K82')
-    expect(text(w, 'flight-status')).toBe('Programado')
-    expect(w.find('[data-test="flight-departure"]').exists()).toBe(false)
+  describe('compacto (dos bloques con raíl)', () => {
+    const transatlantic = {
+      departure: {
+        code: 'MAD',
+        city: 'Madrid',
+        name: '',
+        terminal: '',
+        gate: '',
+        local: '2026-12-04T23:30:00+01:00',
+        timezone: 'Europe/Madrid',
+      },
+      arrival: {
+        code: 'JFK',
+        city: 'Nueva York',
+        name: '',
+        terminal: '',
+        baggage: '',
+        local: '2026-12-05T08:10:00-05:00',
+        timezone: 'America/New_York',
+      },
+    }
+
+    it('cabecera, salida antes que llegada, horas con H, IATA + ciudad, terminal y cinta', () => {
+      vi.mocked(zoneAbbr).mockClear()
+      const w = mountWith(flightEnrichment(), 'compact')
+      expect(text(w, 'flight-heading')).toBe('IB3456 · Iberia')
+      expect(text(w, 'flight-status')).toBe('Programado')
+      const html = w.html()
+      expect(html.indexOf('data-test="flight-departure"')).toBeLessThan(
+        html.indexOf('data-test="flight-arrival"')
+      )
+      const dep = w.get('[data-test="flight-departure"]')
+      expect(dep.text()).toContain('Salida')
+      expect(dep.text()).toContain('MAD · Madrid')
+      expect(text(w, 'flight-departure-time')).toBe('09:30H')
+      expect(w.get('[data-test="flight-departure-time"]').classes()).toEqual(
+        expect.arrayContaining(['font-time', 'tnum', 'text-[20px]'])
+      )
+      expect(text(w, 'flight-departure-gate')).toBe('Terminal 4 · Puerta K82')
+      const arr = w.get('[data-test="flight-arrival"]')
+      expect(arr.text()).toContain('Llegada')
+      expect(arr.text()).toContain('LIS · Lisboa')
+      expect(text(w, 'flight-arrival-time')).toBe('10:45H')
+      expect(text(w, 'flight-arrival-belt')).toBe('Terminal 1 · Cinta 7')
+      expect(w.find('[data-test="flight-arrival-day"]').exists()).toBe(false)
+      // Duración entre +01:00 y +00:00: 09:30 CET → 10:45 WET son 2 h 15 min.
+      expect(text(w, 'route-rail-label')).toBe('2 h 15 min')
+      expect(w.get('[data-test="route-rail-label"]').attributes('aria-hidden')).toBe('true')
+      expect(w.get('[data-test="route-rail-label"]').attributes('aria-label')).toBeUndefined()
+      expect(text(w, 'route-rail-label-sr')).toBe('Duración del vuelo: 2 h 15 min')
+      // Sin abreviaturas de zona: ni se piden ni salen en el texto.
+      expect(zoneAbbr).not.toHaveBeenCalled()
+      expect(w.text()).not.toMatch(/\b(CET|WET|GMT|UTC)\b|hora de/)
+      expect(w.find('[data-test="flight-compact-line"]').exists()).toBe(false)
+    })
+
+    it('llegada otro día: «sáb 5 dic» junto a la hora', () => {
+      const w = mountWith(flightEnrichment(transatlantic), 'compact')
+      expect(text(w, 'flight-arrival-time')).toBe('08:10H')
+      expect(text(w, 'flight-arrival-day')).toBe('sáb 5 dic')
+      expect(text(w, 'route-rail-label')).toBe('14 h 40 min')
+    })
+
+    it('retraso: programada tachada y la estimada al lado', () => {
+      const w = mountWith(
+        flightEnrichment({
+          delay_departure_minutes: 35,
+          estimated_departure_local: '2026-12-04T10:05:00+01:00',
+        }),
+        'compact'
+      )
+      const scheduled = w.get('[data-test="flight-departure-time"]')
+      expect(scheduled.text()).toBe('09:30H')
+      expect(scheduled.classes()).toEqual(expect.arrayContaining(['line-through', 'text-ink-2']))
+      expect(text(w, 'flight-estimated')).toBe('Estimada 10:05H')
+      expect(text(w, 'flight-status')).toBe('Retraso +35 min')
+    })
+
+    it('sin hora de llegada: sin hora ni duración', () => {
+      const w = mountWith(
+        flightEnrichment({
+          arrival: {
+            code: 'LIS',
+            city: '',
+            name: '',
+            terminal: '',
+            baggage: '',
+            local: null,
+            timezone: null,
+          },
+        }),
+        'compact'
+      )
+      expect(w.find('[data-test="flight-arrival-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="route-rail-label"]').exists()).toBe(false)
+      expect(w.get('[data-test="flight-arrival"]').text()).toContain('LIS')
+    })
+
+    it('nota «Horas locales de cada aeropuerto» solo si alguna zona difiere', () => {
+      // Lisboa ≠ Madrid (cabecera en Madrid).
+      const differs = mountWith(flightEnrichment(), 'compact', 'Europe/Madrid')
+      expect(text(differs, 'flight-local-note')).toBe('Horas locales de cada aeropuerto')
+      expect(differs.findAll('[data-test="flight-local-note"]')).toHaveLength(1)
+
+      const sameZone = {
+        departure: { ...transatlantic.departure, local: '2026-12-04T09:30:00+01:00' },
+        arrival: {
+          ...transatlantic.arrival,
+          code: 'BCN',
+          city: 'Barcelona',
+          local: '2026-12-04T10:45:00+01:00',
+          timezone: 'Europe/Madrid',
+        },
+      }
+      const same = mountWith(flightEnrichment(sameZone), 'compact', 'Europe/Madrid')
+      expect(same.find('[data-test="flight-local-note"]').exists()).toBe(false)
+      // Mismas zonas entre sí, pero la salida en otra zona que la de la cabecera.
+      const header = mountWith(flightEnrichment(sameZone), 'compact', 'Europe/Lisbon')
+      expect(header.find('[data-test="flight-local-note"]').exists()).toBe(true)
+    })
   })
 })
 
@@ -216,11 +338,149 @@ describe('ActivityEnrichment › traslado', () => {
     }
   })
 
-  it('compacto: origen → destino, chip y enlace a la ruta', () => {
-    const w = mountWith(transferEnrichment(), 'compact')
-    expect(w.text()).toContain('Hotel Arts → Palau Sant Jordi')
-    expect(text(w, 'transfer-chip')).toBe('6,4 km · 15 min · Furgoneta')
+  it('full sin route_url (sin origen): «Ver destino en el mapa» y sin botón de ruta', () => {
+    const w = mountWith(
+      transferEnrichment({
+        origin: { name: '', address: '', maps_url: null, estimated: false },
+        destination: {
+          name: 'Palau Sant Jordi',
+          address: '',
+          maps_url: 'https://www.google.com/maps/search/?api=1&query=Palau%20Sant%20Jordi',
+          estimated: false,
+        },
+        route_url: null,
+      })
+    )
+    expect(w.find('[data-test="transfer-route"]').exists()).toBe(false)
+    const map = w.get('[data-test="transfer-destination-map"]')
+    expect(map.text()).toBe('Ver destino en el mapa')
+    expect(map.attributes('href')).toContain('maps/search/?api=1')
     expectExternalLinks(w)
+  })
+
+  describe('compacto (dos bloques con raíl)', () => {
+    const timed = {
+      start_local: '2026-12-04T07:00:00+01:00',
+      end_local: null,
+      estimated_arrival_local: '2026-12-04T07:19:00+01:00',
+      timezone: 'Europe/Madrid',
+      distance_km: 8.5,
+      duration_minutes: 19,
+    }
+
+    it('horas de origen y destino, lugares, raíl con distancia y duración, pie y ruta', () => {
+      const w = mountWith(
+        transferEnrichment({ ...timed, end_local: '2026-12-04T07:30:00+01:00' }),
+        'compact'
+      )
+      const html = w.html()
+      expect(html.indexOf('data-test="transfer-origin"')).toBeLessThan(
+        html.indexOf('data-test="transfer-destination"')
+      )
+      const origin = w.get('[data-test="transfer-origin"]')
+      expect(origin.text()).toContain('Origen')
+      expect(origin.text()).toContain('Hotel Arts')
+      expect(origin.text()).toContain('Carrer de la Marina 19, Barcelona')
+      expect(origin.find('[data-test="transfer-estimated"]').text()).toBe('aproximado')
+      expect(text(w, 'transfer-start-time')).toBe('07:00H')
+      expect(w.get('[data-test="transfer-start-time"]').classes()).toEqual(
+        expect.arrayContaining(['font-time', 'tnum'])
+      )
+      const destination = w.get('[data-test="transfer-destination"]')
+      expect(destination.text()).toContain('Palau Sant Jordi')
+      expect(destination.find('[data-test="transfer-estimated"]').exists()).toBe(false)
+      // Con hora de fin del TM, la estimada no se pinta.
+      expect(text(w, 'transfer-end-time')).toBe('07:30H')
+      expect(w.find('[data-test="transfer-eta"]').exists()).toBe(false)
+      expect(text(w, 'route-rail-label')).toBe('8,5 km · 19 min')
+      expect(text(w, 'transfer-vehicle')).toBe('Furgoneta')
+      expect(text(w, 'transfer-plate')).toBe('Matrícula: 1234ABC')
+      expect(w.get('[data-test="transfer-driver"] a').attributes('href')).toBe('tel:+34600000000')
+      const route = w.get('[data-test="transfer-route"]')
+      expect(route.text()).toBe('Ver ruta en Maps')
+      expect(route.attributes('target')).toBe('_blank')
+      expect(route.attributes('rel')).toBe('noopener noreferrer')
+      expect(w.find('[data-test="transfer-destination-map"]').exists()).toBe(false)
+      expectExternalLinks(w)
+    })
+
+    it('sin hora de fin: «≈ 07:19H» con su texto accesible', () => {
+      const w = mountWith(transferEnrichment(timed), 'compact')
+      const eta = w.get('[data-test="transfer-eta"]')
+      expect(eta.text()).toBe('≈ 07:19H')
+      expect(eta.attributes('aria-hidden')).toBe('true')
+      expect(eta.attributes('aria-label')).toBeUndefined()
+      expect(eta.attributes('title')).toBe('Llegada estimada: 07:19H')
+      const sr = w.get('[data-test="transfer-eta-sr"]')
+      expect(sr.text()).toBe('Llegada estimada: 07:19H')
+      expect(sr.classes()).toContain('sr-only')
+      expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
+    })
+
+    it('sin origen ni route_url: «Origen por confirmar» y «Ver destino en el mapa»', () => {
+      const w = mountWith(
+        transferEnrichment({
+          ...timed,
+          origin: { name: '', address: '', maps_url: null, estimated: false },
+          destination: {
+            name: 'Miami International Airport',
+            address: '',
+            maps_url: 'https://www.google.com/maps/search/?api=1&query=Miami',
+            estimated: true,
+          },
+          route_url: null,
+        }),
+        'compact'
+      )
+      expect(text(w, 'transfer-origin-unknown')).toBe('Origen por confirmar')
+      expect(w.get('[data-test="transfer-origin-unknown"]').classes()).toContain('text-ink-2')
+      expect(w.find('[data-test="transfer-route"]').exists()).toBe(false)
+      const map = w.get('[data-test="transfer-destination-map"]')
+      expect(map.text()).toBe('Ver destino en el mapa')
+      expect(map.attributes('href')).toBe('https://www.google.com/maps/search/?api=1&query=Miami')
+      expect(
+        w.get('[data-test="transfer-destination"] [data-test="transfer-estimated"]').text()
+      ).toBe('aproximado')
+      expectExternalLinks(w)
+    })
+
+    it('sin destino ni hora: «Destino por confirmar» bajo la etiqueta', () => {
+      const w = mountWith(
+        transferEnrichment({
+          ...timed,
+          estimated_arrival_local: null,
+          destination: { name: '', address: '', maps_url: null, estimated: false },
+          route_url: null,
+        }),
+        'compact'
+      )
+      const destination = w.get('[data-test="transfer-destination"]')
+      expect(destination.text()).toContain('Destino')
+      expect(text(w, 'transfer-destination-unknown')).toBe('Destino por confirmar')
+      expect(w.get('[data-test="transfer-destination-unknown"]').classes()).toContain('text-ink-2')
+      expect(w.find('[data-test="transfer-eta"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
+    })
+
+    it('null en las horas (backend): sin horas ni estimada, sin romper', () => {
+      const w = mountWith(
+        transferEnrichment({ start_local: null, end_local: null, estimated_arrival_local: null }),
+        'compact'
+      )
+      expect(w.find('[data-test="transfer-start-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-eta"]').exists()).toBe(false)
+      expect(text(w, 'transfer-destination')).toContain('Palau Sant Jordi')
+      expect(w.find('[data-test="transfer-destination-unknown"]').exists()).toBe(false)
+    })
+
+    it('backend anterior (sin start_local): sin horas en el bloque; solo la distancia', () => {
+      const w = mountWith(transferEnrichment({ duration_minutes: null }), 'compact')
+      expect(w.find('[data-test="transfer-start-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-end-time"]').exists()).toBe(false)
+      expect(w.find('[data-test="transfer-eta"]').exists()).toBe(false)
+      expect(text(w, 'route-rail-label')).toBe('6,4 km')
+    })
   })
 })
 

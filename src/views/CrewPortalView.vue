@@ -8,8 +8,10 @@ import { useCrewPortal, type CrewDay } from '@/composables/useCrewPortal'
 import Pill from '@/components/ui/Pill.vue'
 import CrewHeader from '@/components/crew/CrewHeader.vue'
 import CrewDaySection from '@/components/crew/CrewDaySection.vue'
+import CrewFarewellCard from '@/components/crew/CrewFarewellCard.vue'
 import { dateRange, fileSize, httpsUrl, longDate } from '@/utils/crewPortal'
 import { noonIso, zoneLabel } from '@/utils/daySheet'
+import { isAfterTourEnd, isTourEndDay, showFarewell } from '@/utils/tourEnd'
 
 // Vista pública sin layout ni sesión: no usa useAuthStore (el router tampoco, por meta.crew).
 const route = useRoute()
@@ -85,15 +87,26 @@ const pastDays = computed<CrewDay[]>(() => {
 })
 
 /**
- * Hoy y lo futuro: siempre visibles. Con la gira terminada, `range.to` puede llegar a hoy si la
- * gira es más corta que la ventana del portal: esos días vacíos no se pintan como actuales.
+ * Hoy y lo futuro. Con la gira terminada, `range.to` puede llegar a hoy si la gira es más corta
+ * que la ventana del portal: esos días vacíos no se pintan como actuales. En cualquier modo, los
+ * días vacíos después del último día de la gira tampoco (spec day sheet ajustes, AJ13); los que
+ * tienen actividades, sí. El último día se pinta aunque esté vacío.
  */
 const currentDays = computed<CrewDay[]>(() => {
   const p = portal.value
   if (!p) return []
   return p.days.filter(
-    (d) => d.date >= p.today && (p.mode !== 'finished' || d.activities.length > 0)
+    (d) =>
+      d.date >= p.today &&
+      (p.mode !== 'finished' || d.activities.length > 0) &&
+      (d.activities.length > 0 || !isAfterTourEnd(d.date, p.tour.end_date))
   )
+})
+
+/** Despedida desde el último día de la gira (`today ≥ end_date`), nunca antes (AJ15). */
+const farewell = computed(() => {
+  const p = portal.value
+  return !!p && showFarewell(p.today, p.tour.end_date)
 })
 
 const hasActivities = computed(() => currentDays.value.some((d) => d.activities.length))
@@ -273,6 +286,7 @@ const dateLine = computed(() => [dates.value, cities.value].filter(Boolean).join
               :token="token"
               :zone="portal.timezone"
               :can-open="canOpen(day)"
+              :is-tour-end="isTourEndDay(day.date, portal.tour.end_date)"
               past
             />
           </div>
@@ -285,6 +299,12 @@ const dateLine = computed(() => [dates.value, cities.value].filter(Boolean).join
           :token="token"
           :zone="portal.timezone"
           :can-open="canOpen(day)"
+          :is-tour-end="isTourEndDay(day.date, portal.tour.end_date)"
+        />
+
+        <CrewFarewellCard
+          v-if="farewell"
+          class="mb-4"
         />
 
         <!-- Documentos -->

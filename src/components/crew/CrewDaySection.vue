@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import type { CrewDay } from '@/composables/useCrewPortal'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import Pill from '@/components/ui/Pill.vue'
 import CrewActivityCard from '@/components/crew/CrewActivityCard.vue'
 import { fullDayLabel } from '@/utils/daySheet'
 
@@ -18,8 +19,10 @@ withDefaults(
     past?: boolean
     /** El backend deja abrir la vista del día (dentro de `range`); si no, sin enlace. */
     canOpen?: boolean
+    /** Último día de la gira: pill «Fin de gira» junto al título */
+    isTourEnd?: boolean
   }>(),
-  { past: false, canOpen: true }
+  { past: false, canOpen: true, isTourEnd: false }
 )
 
 const { t, locale } = useI18n()
@@ -46,6 +49,13 @@ const { t, locale } = useI18n()
           :label="t('crewPortal.pastBadge')"
           size="sm"
         />
+        <Pill
+          v-if="isTourEnd"
+          data-testid="crew-tour-end"
+          variant="n"
+        >
+          {{ t('crewPortal.tourEnd') }}
+        </Pill>
       </div>
       <RouterLink
         v-if="canOpen && day.activities.length"

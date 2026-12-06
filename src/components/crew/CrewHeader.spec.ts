@@ -70,6 +70,13 @@ describe('CrewHeader', () => {
     expect(w.get('[data-testid="header-today"]').text()).toBe('Hoy')
   })
 
+  it('segunda pill solo con extraPill', async () => {
+    const w = mountHeader({ pill: '', zoneText: '' })
+    expect(w.find('[data-testid="header-extra-pill"]').exists()).toBe(false)
+    await w.setProps({ extraPill: 'Fin de gira' })
+    expect(w.get('[data-testid="header-extra-pill"]').text()).toBe('Fin de gira')
+  })
+
   it('pinta el slot al final', () => {
     const w = mountHeader({}, '<p data-testid="slot-content">Aviso</p>')
     expect(w.get('[data-testid="slot-content"]').text()).toBe('Aviso')

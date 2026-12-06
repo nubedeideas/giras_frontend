@@ -8,6 +8,8 @@ import { clockLabel } from '@/utils/clock'
 import { zoneAbbr } from '@/utils/crewPortal'
 import { arrivesOtherDay, shortDayLabel } from '@/utils/enrichment'
 import { formatRelativeTime } from '@/utils/relativeTime'
+import { formatDurationBetween } from '@/utils/duration'
+import RouteRail from './RouteRail.vue'
 
 const props = withDefaults(
   defineProps<{ flight: FlightEnrichment; variant?: 'full' | 'compact'; zone?: string }>(),
@@ -84,38 +86,153 @@ const updatedLabel = computed(() => {
   return when ? t('enrichment.flight.source', { when }) : ''
 })
 
-// Compacto: «MAD 09:30H → LIS 10:45H · T4 · Puerta K82»
-const compactLine = computed(() => {
-  const start = [dep.value?.code || depPlace.value, delayed.value ? estTime.value : depTime.value]
-    .filter(Boolean)
-    .join(' ')
-  const end = [arr.value?.code || arrPlace.value, arrTime.value].filter(Boolean).join(' ')
-  const route = [start, end].filter(Boolean).join(' → ')
-  const extra = [
-    dep.value?.terminal ? `T${dep.value.terminal}` : '',
-    dep.value?.gate ? `${t('enrichment.flight.gate')} ${dep.value.gate}` : '',
-  ]
-  return [route, ...extra].filter(Boolean).join(' · ')
+// Compacto (AJ2/AJ3): salida y llegada en dos bloques unidos por el raíl, sin abreviaturas de
+// zona. Duración por diferencia de instantes (cada ISO trae su offset).
+const flightDuration = computed(() =>
+  dep.value?.local && arr.value?.local
+    ? formatDurationBetween(dep.value.local, arr.value.local) ?? ''
+    : ''
+)
+
+const durationAria = computed(() =>
+  flightDuration.value ? t('enrichment.flight.duration', { duration: flightDuration.value }) : ''
+)
+
+/** Una sola nota si alguna hora no está en la zona de la cabecera. */
+const showLocalNote = computed(() => {
+  const depTz = dep.value?.timezone || ''
+  const arrTz = arr.value?.timezone || ''
+  return (!!arrTz && !!depTz && arrTz !== depTz) || (!!depTz && depTz !== refZone.value)
 })
 </script>
 
 <template>
   <div
     v-if="variant === 'compact'"
-    class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2"
+    class="flex flex-col gap-2"
     data-test="enrichment-flight"
   >
-    <span
-      class="font-time tnum"
-      data-test="flight-compact-line"
-    >{{ compactLine }}</span>
-    <StatusBadge
-      v-if="badge"
-      :status="badge.status"
-      :label="badge.label"
-      size="sm"
-      data-test="flight-status"
-    />
+    <div
+      v-if="heading || badge"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <p
+        v-if="heading"
+        class="text-[15px] font-semibold text-ink"
+        data-test="flight-heading"
+      >
+        {{ heading }}
+      </p>
+      <StatusBadge
+        v-if="badge"
+        :status="badge.status"
+        :label="badge.label"
+        size="sm"
+        data-test="flight-status"
+      />
+    </div>
+
+    <RouteRail
+      icon="plane"
+      :middle-label="flightDuration"
+      :middle-aria="durationAria"
+    >
+      <template #start>
+        <div
+          class="bg-bg-2 border border-line rounded-sm p-2.5 flex flex-col gap-0.5 min-w-0"
+          data-test="flight-departure"
+        >
+          <span class="text-[11px] font-semibold text-ink-2 tracking-[0.5px] uppercase">{{ t('enrichment.flight.departure') }}</span>
+          <p
+            v-if="depTime"
+            class="flex flex-wrap items-baseline gap-x-2"
+          >
+            <span
+              class="font-time tnum text-[20px] leading-tight"
+              :class="delayed ? 'line-through text-ink-2' : 'text-ink'"
+              data-test="flight-departure-time"
+            >{{ depTime }}</span>
+            <Translation
+              v-if="delayed"
+              keypath="enrichment.flight.estimated"
+              tag="span"
+              class="text-[15px] text-ink"
+              data-test="flight-estimated"
+            >
+              <template #time>
+                <span class="font-time tnum">{{ estTime }}</span>
+              </template>
+            </Translation>
+          </p>
+          <p
+            v-if="dep?.code || depPlace"
+            class="text-[15px] break-words"
+          >
+            <span
+              v-if="dep?.code"
+              class="font-bold text-ink"
+            >{{ dep.code }}</span>
+            <span
+              v-if="depPlace"
+              :class="dep?.code ? 'text-ink-2' : 'font-bold text-ink'"
+            ><template v-if="dep?.code"> · </template>{{ depPlace }}</span>
+          </p>
+          <span
+            v-if="depGate"
+            class="text-[13px] text-ink-2"
+            data-test="flight-departure-gate"
+          >{{ depGate }}</span>
+        </div>
+      </template>
+      <template #end>
+        <div
+          class="bg-bg-2 border border-line rounded-sm p-2.5 flex flex-col gap-0.5 min-w-0"
+          data-test="flight-arrival"
+        >
+          <span class="text-[11px] font-semibold text-ink-2 tracking-[0.5px] uppercase">{{ t('enrichment.flight.arrival') }}</span>
+          <p
+            v-if="arrTime"
+            class="flex flex-wrap items-baseline gap-x-2"
+          >
+            <span
+              class="font-time tnum text-[20px] leading-tight text-ink"
+              data-test="flight-arrival-time"
+            >{{ arrTime }}</span>
+            <span
+              v-if="arrDay"
+              class="font-time tnum text-[13px] text-ink-2"
+              data-test="flight-arrival-day"
+            >{{ arrDay }}</span>
+          </p>
+          <p
+            v-if="arr?.code || arrPlace"
+            class="text-[15px] break-words"
+          >
+            <span
+              v-if="arr?.code"
+              class="font-bold text-ink"
+            >{{ arr.code }}</span>
+            <span
+              v-if="arrPlace"
+              :class="arr?.code ? 'text-ink-2' : 'font-bold text-ink'"
+            ><template v-if="arr?.code"> · </template>{{ arrPlace }}</span>
+          </p>
+          <span
+            v-if="arrBelt"
+            class="text-[13px] text-ink-2"
+            data-test="flight-arrival-belt"
+          >{{ arrBelt }}</span>
+        </div>
+      </template>
+    </RouteRail>
+
+    <p
+      v-if="showLocalNote"
+      class="text-[12px] text-ink-2"
+      data-test="flight-local-note"
+    >
+      {{ t('enrichment.flight.localNote') }}
+    </p>
   </div>
 
   <div
