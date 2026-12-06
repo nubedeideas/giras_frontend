@@ -67,3 +67,21 @@ export function isQuotaRetryPending(n: {
 export function isPausedByAdminError(e: unknown): boolean {
   return hasApiErrorCode(e, PAUSED_BY_ADMIN)
 }
+
+/** 409 de `send-whatsapp/<contact>`: ese número ya recibió la notificación (spec 2026-12-06). */
+export const DUPLICATE_PHONE = 'duplicate_phone'
+
+/**
+ * Sin consumidor todavía a propósito: espera al envío directo a un contacto
+ * (`send-whatsapp/<contact>`), que hoy no tiene botón en el front. Cuando lo tenga, su error se
+ * pinta con `notif.errors.duplicate_phone` (ya en ES y EN). No borrar.
+ *
+ * El contrato lo da en plano (`{error, code: "duplicate_phone"}`, `code` como texto, que
+ * `fieldErrors` no recoge); también se acepta envuelto en `details.code`.
+ */
+export function isDuplicatePhoneError(e: unknown): boolean {
+  if (hasApiErrorCode(e, DUPLICATE_PHONE)) return true
+  if (!(e instanceof ApiError)) return false
+  const data = e.data as Record<string, unknown> | null
+  return !!data && typeof data === 'object' && data.code === DUPLICATE_PHONE
+}

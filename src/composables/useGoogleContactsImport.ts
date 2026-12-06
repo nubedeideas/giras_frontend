@@ -13,6 +13,18 @@ export interface ImportRole {
   is_system: boolean
 }
 
+/** Estado de un teléfono para WhatsApp (`importer.phones.normalize_phone`). */
+export type PhoneStatus = 'valid' | 'not_mobile' | 'invalid'
+
+/** Un teléfono de un contacto de Google (`person_summary`, spec 2026-12-06 §3.1.3). */
+export interface GooglePhone {
+  /** E.164 si se puede normalizar; si no, el valor recortado. */
+  phone: string
+  /** `mobile` | `work` | `home` | `fax` | `other` | `''` (mapa `PHONE_LABELS` del backend). */
+  label: string
+  status: PhoneStatus
+}
+
 /**
  * Un contacto de la agenda de Google, leído en vivo de People API
  * (`GET /api/contacts/google-contacts/`, `GoogleContactItemSerializer`). No está guardado en
@@ -26,7 +38,13 @@ export interface GoogleContactItem {
   last_name: string
   /** `''` si no hay. */
   primary_email: string
+  /** Principal por defecto (primer móvil válido; si no, el primero) o `''`. Está en `phones`. */
   primary_phone: string
+  /**
+   * Todos los teléfonos, sin repetidos. Opcional hasta desplegar F1 (con el backend anterior no
+   * viene y el contacto se trata como de un solo teléfono).
+   */
+  phones?: GooglePhone[]
   company_name: string
   job_title: string
   /** Foto principal de Google (no la de iniciales por defecto); `''` si no hay. */
@@ -48,6 +66,8 @@ export interface GoogleContactsList {
 export interface GoogleImportItem {
   resource_name: string
   role_uuid?: string | null
+  /** Teléfono que recibe los avisos. Solo se manda si el contacto tiene más de un teléfono. */
+  primary_phone?: string
 }
 
 export type GoogleImportStatus = 'created' | 'updated' | 'restored' | 'existing'
@@ -56,6 +76,11 @@ export interface GoogleImportResultItem {
   resource_name: string
   contact_uuid: string
   status: GoogleImportStatus
+  /**
+   * Llegó `primary_phone` y no se aplicó (contacto ya importado, `existing`, o el número ya no
+   * está en Google). Opcional hasta desplegar F1.
+   */
+  primary_phone_ignored?: boolean
 }
 
 export interface GoogleImportFailure {

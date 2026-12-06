@@ -23,6 +23,11 @@ export type RecipientStatus =
   | 'confirmed'
   | 'failed'
   | 'bounced'
+  /** Omitido por compartir teléfono con otro destinatario (spec 2026-12-06, F2). */
+  | 'skipped'
+
+/** Motivo de un `skipped`; `''` en el resto de estados. */
+export type RecipientSkipReason = '' | 'duplicate_phone'
 
 // GET /api/notifications/{uuid}/contacts/ y `recipients` del detalle (NotificationRecipientSerializer)
 export interface NotificationRecipient {
@@ -46,6 +51,10 @@ export interface NotificationRecipient {
   last_reminded_at: string | null
   /** `''` si no hay. */
   last_reminder_error: string
+  /** `'duplicate_phone'` si `status === 'skipped'`. Opcional hasta desplegar F2. */
+  skip_reason?: RecipientSkipReason
+  /** Nombre del destinatario que sí recibió el mensaje en ese número (solo `skipped`). */
+  duplicate_of_name?: string | null
   created_at: string
 }
 
@@ -73,6 +82,8 @@ export interface Notification {
   sent_count: number
   failed_count: number
   confirmed_count: number
+  /** Destinatarios omitidos por compartir número (`skipped`/`duplicate_phone`). Desde F2. */
+  duplicate_phone_count?: number
   /** WhatsApp con template aprobada (con SID) que lleva botón "Confirmar". */
   confirmable: boolean
   created_at: string
@@ -87,8 +98,11 @@ export interface NotificationListItem {
   priority: NotificationPriority
   status: NotificationStatus
   sender_name: string | null
+  /** Sin los `skipped` (desde F2). */
   recipient_count: number
   confirmed_count: number
+  /** Destinatarios omitidos por compartir número (`skipped`/`duplicate_phone`). Desde F2. */
+  duplicate_phone_count?: number
   /** WhatsApp con template aprobada (con SID) que lleva botón "Confirmar". */
   confirmable: boolean
   scheduled_for: string | null
@@ -107,6 +121,8 @@ export interface RemindUnconfirmedExcluded {
   max_reminders: number
   /** Último envío hace menos de `min_interval_minutes`. */
   too_soon: number
+  /** Comparten número con otro elegible: solo se recuerda una vez por número. Desde F2. */
+  duplicate_phone?: number
 }
 
 export interface RemindUnconfirmedResult {

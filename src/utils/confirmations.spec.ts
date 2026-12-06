@@ -32,6 +32,28 @@ describe('recipientChipKind', () => {
   })
 })
 
+describe('recipientChipKind: mismo número', () => {
+  it('skipped → duplicate, con o sin botón de confirmar', () => {
+    expect(recipientChipKind(r('skipped'), true)).toBe('duplicate')
+    expect(recipientChipKind(r('skipped'), false)).toBe('duplicate')
+  })
+
+  it('los de mismo número van los últimos, detrás de los confirmados', () => {
+    const list = [
+      r('skipped'),
+      r('confirmed', { confirmed_at: 'x' }),
+      r('failed'),
+      r('sent'),
+    ]
+    expect(sortRecipientsForConfirmation(list, true).map((x) => x.status)).toEqual([
+      'sent',
+      'failed',
+      'confirmed',
+      'skipped',
+    ])
+  })
+})
+
 describe('sortRecipientsForConfirmation', () => {
   it('pendientes primero, luego fallidos y confirmados al final', () => {
     const list = [

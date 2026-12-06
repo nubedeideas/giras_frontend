@@ -787,7 +787,8 @@ function onEdit(row: ImportTeamRow | ImportActivityRow) {
 }
 
 function onEditorPatch(patch: ImportRowPatch) {
-  void patchRow(patch, { closeEditor: true })
+  // Elegir el teléfono para WhatsApp (F1c) no cierra el editor: la fila re-normalizada se ve en él.
+  void patchRow(patch, { closeEditor: !('primary_phone' in patch) })
 }
 
 // ─── Confirmar ────────────────────────────────────────────────────────────────

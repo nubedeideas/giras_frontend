@@ -54,6 +54,7 @@ function setupFetch(
     googleStatus?: number
     roles?: Record<string, string>
     importReply?: (n: number) => Response | null
+    phones?: Record<string, { phone: string; label: string; status: string }[]>
   } = {}
 ) {
   const log: Call[] = []
@@ -73,6 +74,9 @@ function setupFetch(
         gItem(k, opts.confirmed?.includes(k) ?? false, {
           photo_url: opts.photos?.[k] ?? '',
           role: opts.roles?.[k] ? { ...ROLE, uuid: opts.roles[k] } : null,
+          ...(opts.phones?.[k]
+            ? { phones: opts.phones[k], primary_phone: opts.phones[k][0].phone }
+            : {}),
         })
       )
       return jsonResponse({ results, total: results.length, truncated: false })
@@ -197,6 +201,38 @@ describe('OnbCrewStep: vincular contactos a la gira (F0 A4)', () => {
     expect(imp?.body).toEqual({ contacts: [{ resource_name: 'people/cOUT', role_uuid: null }] })
     const links = log.filter((c) => c.path.endsWith('/add_to_tour/')).map((c) => c.path)
     expect(links).toEqual(['/contacts/OUT/add_to_tour/'])
+  })
+
+  it('Google: un importado sin vincular con varios teléfonos no lleva selector, aviso ni primary_phone', async () => {
+    const two = [
+      { phone: '+34600000001', label: 'mobile', status: 'valid' },
+      { phone: '+34915550000', label: 'work', status: 'not_mobile' },
+    ]
+    const log = setupFetch({
+      googleContacts: ['OUT', 'NEW'],
+      confirmed: ['OUT'],
+      phones: { OUT: two, NEW: two },
+    })
+    const w = await mountStep()
+    await w.get('[data-testid="crew-sync"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="import-row-people/cOUT"]').text()).toContain(
+      'Importado, aún no está en esta gira'
+    )
+    await w.get('[data-testid="crew-select-all"]').trigger('click')
+    expect(w.findAll('[data-test="google-phone-picker"]')).toHaveLength(1)
+    expect(w.get('[data-test="google-multi-phone-warning"]').text()).toBe(
+      '1 contacto seleccionado tiene varios teléfonos: revisa cuál recibe los avisos'
+    )
+    await w.get('[data-testid="crew-import"]').trigger('click')
+    await flushPromises()
+    const imp = log.find((c) => c.path === '/contacts/google-contacts/import/')
+    expect(imp?.body).toEqual({
+      contacts: [
+        { resource_name: 'people/cOUT', role_uuid: null },
+        { resource_name: 'people/cNEW', role_uuid: null, primary_phone: '+34600000001' },
+      ],
+    })
   })
 
   it('Google: importa primero y vincula después con el rol; un fallo no para al resto', async () => {

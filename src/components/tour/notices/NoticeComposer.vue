@@ -96,6 +96,11 @@ const unreachable = computed(() => {
   return c.no_account
 })
 
+/** Personas que comparten número: el aviso llega una vez a cada número (solo WhatsApp). */
+const duplicatePhones = computed(() =>
+  props.channel === 'whatsapp' ? counts.value.duplicate_phone ?? 0 : 0
+)
+
 /** Cantidad de WhatsApp y cupo, sin importes: el coste en dinero solo lo ve el Super Admin. */
 const costText = computed(() => {
   const c = props.preview.cost
@@ -258,6 +263,13 @@ const blank = computed(() => new Set(blankRequiredTexts(props.drafts)))
         data-test="notice-unreachable"
       >
         {{ t(`notices.recipients.unreachable.${channel}`, { n: unreachable }, unreachable) }}
+      </p>
+      <p
+        v-if="duplicatePhones > 0"
+        class="text-[13px] text-ink-2 mb-1.5"
+        data-test="notice-duplicate-phone"
+      >
+        {{ t('notices.recipients.duplicatePhone', { n: duplicatePhones }, duplicatePhones) }}
       </p>
       <NoticeRecipientsEditor
         :people="preview.people"

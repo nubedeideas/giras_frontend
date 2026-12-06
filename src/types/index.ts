@@ -61,6 +61,17 @@ export interface ContactPhone {
   is_primary: boolean
 }
 
+/**
+ * `phone_options` del detalle del contacto (`GET /api/contacts/{uuid}/`, spec 2026-12-06 §5):
+ * todos sus teléfonos con el principal primero (`label: ''`). `status` es el de WhatsApp.
+ */
+export interface PhoneOption {
+  phone: string
+  label: PhoneLabel | ''
+  is_primary: boolean
+  status: 'valid' | 'not_mobile' | 'invalid'
+}
+
 /** ContactSocialMediaSerializer shape */
 export interface ContactSocialMedia {
   id: number
@@ -95,7 +106,10 @@ export interface Contact {
   role?: ContactRole
   groups?: ContactGroup[]
   emails?: ContactEmail[]
+  /** Desde F1 (forma A): solo los teléfonos que no son el principal. */
   phones?: ContactPhone[]
+  /** Solo en el detalle (`retrieve`, `update`, `set-primary-phone`), nunca en la lista. */
+  phone_options?: PhoneOption[]
   social_media?: ContactSocialMedia[]
   tour_relations?: ContactTourRelation[]
   primary_email: string

@@ -1,14 +1,28 @@
 <script setup lang="ts">
-import { reactive, computed, ref, onMounted } from 'vue'
+import { reactive, computed, ref, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Contact, EmailLabel, PhoneLabel } from '@/types'
 import { useContactsStore } from '@/stores/contacts'
 import { useContacts } from '@/composables/useContacts'
 import { useContactRoles, type ContactRole } from '@/composables/useContactRoles'
+import {
+  buildEmailRows,
+  buildPhoneRows,
+  emailsPayload,
+  newEmailRow,
+  newPhoneRow,
+  phonesPayload,
+} from '@/utils/contactForm'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import { ApiError } from '@/utils/apiClient'
 
+// `contact` llega de la lista (`ContactListSerializer`, sin `phones` ni `emails`). El formulario
+// se monta con el detalle (`GET /contacts/{uuid}/`): editar con el objeto de la lista mandaba
+// `phones=[principal]` y el backend borraba los teléfonos y emails extra (spec 2026-12-06, V7).
 const props = defineProps<{ contact: Contact }>()
 const emit = defineEmits<{ cancel: []; saved: [] }>()
+const { t } = useI18n()
 const store = useContactsStore()
 const contactsApi = useContacts()
 const rolesApi = useContactRoles()
@@ -16,6 +30,10 @@ const rolesApi = useContactRoles()
 const roles = ref<ContactRole[]>([])
 const saving = ref(false)
 const saveError = ref('')
+/** Detalle del contacto cargado: sin él no se puede guardar. */
+const detail = ref<Contact | null>(null)
+const detailLoading = ref(false)
+const detailError = ref(false)
 
 onMounted(async () => {
   try {
@@ -34,16 +52,8 @@ const form = reactive({
   company_name: props.contact.company_name ?? '',
   job_title: props.contact.job_title ?? '',
   role_uuid: props.contact.role?.uuid ?? '',
-  emails: (
-    props.contact.emails?.length
-      ? props.contact.emails
-      : [{ id: 1, email: props.contact.primary_email, label: 'work' as EmailLabel, is_primary: true }]
-  ).map((e) => ({ ...e })),
-  phones: (
-    props.contact.phones?.length
-      ? props.contact.phones
-      : [{ id: 1, phone: props.contact.primary_phone, label: 'mobile' as PhoneLabel, is_primary: true }]
-  ).map((p) => ({ ...p })),
+  emails: buildEmailRows(props.contact),
+  phones: buildPhoneRows(props.contact),
   city: props.contact.city ?? '',
   country: props.contact.country ?? '',
   website: props.contact.website ?? '',
@@ -51,6 +61,47 @@ const form = reactive({
   is_favorite: props.contact.is_favorite,
   is_emergency: props.contact.is_emergency,
 })
+
+function fillForm(c: Contact) {
+  form.contact_type = c.contact_type
+  form.first_name = c.first_name
+  form.last_name = c.last_name
+  form.company_name = c.company_name ?? ''
+  form.job_title = c.job_title ?? ''
+  form.role_uuid = c.role?.uuid ?? ''
+  form.emails = buildEmailRows(c)
+  form.phones = buildPhoneRows(c)
+  form.city = c.city ?? ''
+  form.country = c.country ?? ''
+  form.website = c.website ?? ''
+  form.notes = c.notes ?? ''
+  form.is_favorite = c.is_favorite
+  form.is_emergency = c.is_emergency
+}
+
+// Contador de petición: si el TM cambia de contacto a mitad de carga, la respuesta vieja se descarta.
+let request = 0
+
+async function loadDetail() {
+  const id = ++request
+  const uuid = props.contact.uuid
+  detail.value = null
+  detailError.value = false
+  detailLoading.value = true
+  try {
+    const c = await contactsApi.getContact(uuid)
+    if (id !== request) return
+    detail.value = c
+    fillForm(c)
+  } catch {
+    if (id !== request) return
+    detailError.value = true
+  } finally {
+    if (id === request) detailLoading.value = false
+  }
+}
+
+watch(() => props.contact.uuid, loadDetail, { immediate: true })
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
@@ -63,6 +114,7 @@ const initials = computed(
   () => (form.first_name.charAt(0) + form.last_name.charAt(0)).toUpperCase() || '?',
 )
 const isValid = computed(() => form.first_name.trim().length > 0)
+const canSave = computed(() => isValid.value && !saving.value && detail.value !== null)
 
 // ─── Label maps ───────────────────────────────────────────────────────────────
 
@@ -88,7 +140,7 @@ function setPrimaryEmail(idx: number) {
   form.emails.forEach((e, i) => (e.is_primary = i === idx))
 }
 function addEmail() {
-  form.emails.push({ id: Date.now(), email: '', label: 'work', is_primary: false })
+  form.emails.push(newEmailRow())
 }
 function removeEmail(idx: number) {
   if (form.emails.length <= 1) return
@@ -101,7 +153,7 @@ function setPrimaryPhone(idx: number) {
   form.phones.forEach((p, i) => (p.is_primary = i === idx))
 }
 function addPhone() {
-  form.phones.push({ id: Date.now(), phone: '', label: 'mobile', is_primary: false })
+  form.phones.push(newPhoneRow())
 }
 function removePhone(idx: number) {
   if (form.phones.length <= 1) return
@@ -113,13 +165,10 @@ function removePhone(idx: number) {
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
 async function save() {
-  if (saving.value) return
+  if (!canSave.value) return
   saving.value = true
   saveError.value = ''
   try {
-    const validEmails = form.emails.filter((e) => e.email.trim())
-    const validPhones = form.phones.filter((p) => p.phone.trim())
-
     // Build a plain object accepted by the backend (bypasses strict Contact typing
     // for write-only fields like role UUID and nested phones/emails).
     // Django CharField fields use blank=True (not null=True) — send '' to clear, not null.
@@ -131,8 +180,9 @@ async function save() {
       job_title: form.job_title.trim(),
       // Send uuid string so backend resolves it; empty string clears the role
       role: selectedRole.value ? selectedRole.value.uuid : '',
-      emails: validEmails,
-      phones: validPhones,
+      // Todos los valores, el principal marcado: el backend reemplaza las filas con esta lista.
+      emails: emailsPayload(form.emails),
+      phones: phonesPayload(form.phones),
       city: form.city.trim(),
       country: form.country.trim(),
       website: form.website.trim(),
@@ -142,10 +192,14 @@ async function save() {
     }
 
     const updated = await contactsApi.updateContact(props.contact.uuid, payload as never)
+    detail.value = updated
     store.updateContact(props.contact.uuid, updated)
     emit('saved')
   } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Error al guardar contacto'
+    // Nunca el mensaje crudo del backend (puede traer el inglés de DRF).
+    saveError.value = t(
+      e instanceof ApiError && e.status === 400 ? 'contacts.form.saveError' : 'contacts.form.saveFailed'
+    )
   } finally {
     saving.value = false
   }
@@ -196,7 +250,8 @@ async function save() {
       <div class="flex gap-2">
         <BtnPrimary
           small
-          :disabled="!isValid || saving"
+          :disabled="!canSave"
+          data-testid="contact-form-save"
           @click="save"
         >
           <svg
@@ -212,27 +267,67 @@ async function save() {
           >
             <polyline points="20 6 9 17 4 12" />
           </svg>
-          {{ saving ? 'Guardando…' : 'Guardar' }}
+          {{ saving ? t('contacts.form.saving') : t('contacts.form.save') }}
         </BtnPrimary>
         <BtnSecondary
           small
           @click="emit('cancel')"
         >
-          Cancelar
+          {{ t('contacts.form.cancel') }}
         </BtnSecondary>
       </div>
       <div
         v-if="saveError"
-        class="mt-2 rounded-lg border border-[#FCA5A5] bg-failed-bg px-3 py-2"
+        class="mt-2 rounded-lg bg-failed-bg px-3 py-2"
+        role="alert"
+        data-testid="contact-form-save-error"
       >
-        <p class="text-[13px] text-failed-fg whitespace-pre-line font-mono">
+        <p class="text-[13px] text-failed-fg">
           {{ saveError }}
         </p>
       </div>
     </div>
 
+    <!-- ─── Carga del detalle ───────────────────────────────────────────────── -->
+    <div
+      v-if="detailLoading"
+      class="flex-1 overflow-hidden px-6 py-5 space-y-3"
+      role="status"
+      data-testid="contact-form-loading"
+    >
+      <p class="sr-only">
+        {{ t('contacts.form.loading') }}
+      </p>
+      <div
+        v-for="i in 4"
+        :key="i"
+        class="h-[52px] rounded-lg bg-bg-2 border border-line animate-pulse"
+      />
+    </div>
+    <div
+      v-else-if="detailError"
+      class="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-5 text-center"
+      data-testid="contact-form-error"
+    >
+      <p
+        class="text-[14px] text-failed-fg"
+        role="alert"
+      >
+        {{ t('contacts.form.loadError') }}
+      </p>
+      <BtnSecondary
+        small
+        @click="loadDetail"
+      >
+        {{ t('contacts.retry') }}
+      </BtnSecondary>
+    </div>
+
     <!-- ─── Scrollable form body ───────────────────────────────────────────── -->
-    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+    <div
+      v-else
+      class="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+    >
       <!-- ── Tipo de contacto ── -->
       <div>
         <label class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase block mb-1.5">
@@ -350,10 +445,17 @@ async function save() {
         <div
           v-for="(ph, idx) in form.phones"
           :key="ph.id"
-          class="flex items-center gap-1.5"
+          class="flex flex-wrap items-center gap-1.5"
+          data-testid="contact-form-phone"
         >
+          <!-- El principal no guarda etiqueta: su selector se oculta (spec 2026-12-06, D3) -->
+          <span
+            v-if="ph.is_primary"
+            class="w-[78px] flex-shrink-0"
+          />
           <!-- Label select -->
           <select
+            v-else
             v-model="ph.label"
             class="w-[78px] flex-shrink-0 bg-glass border border-line rounded px-2 py-1.5 text-ink-3 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors appearance-none cursor-pointer"
           >
@@ -373,39 +475,49 @@ async function save() {
             class="flex-1 min-w-0 bg-glass border border-line rounded px-2.5 py-1.5 text-ink text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-olive transition-colors"
           >
 
-          <!-- Primary toggle -->
+          <!-- Primary toggle: área de 44 px bajo 1024 px, el círculo visible sigue siendo de 20 px -->
           <button
             type="button"
-            class="w-5 h-5 rounded-full flex-shrink-0 border-[1.5px] transition-all cursor-pointer"
-            :class="
-              ph.is_primary
-                ? 'bg-acid border-acid'
-                : 'bg-transparent border-line-2 hover:border-olive'
+            class="group w-11 h-11 lg:w-6 lg:h-6 flex items-center justify-center flex-shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            :title="ph.is_primary ? t('contacts.phones.primaryHelp') : t('contacts.phones.useForNotices')"
+            :aria-label="
+              ph.is_primary ? t('contacts.phones.primaryHelp') : t('contacts.phones.useForNotices')
             "
-            :title="ph.is_primary ? 'Principal' : 'Marcar como principal'"
+            :aria-pressed="ph.is_primary"
+            data-testid="contact-form-phone-primary"
             @click="setPrimaryPhone(idx)"
           >
-            <svg
-              v-if="ph.is_primary"
-              width="8"
-              height="8"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#000"
-              stroke-width="3.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="mx-auto"
+            <span
+              class="w-5 h-5 rounded-full border-[1.5px] transition-all flex items-center justify-center"
+              :class="
+                ph.is_primary
+                  ? 'bg-acid border-acid text-night'
+                  : 'bg-transparent border-line-2 group-hover:border-olive'
+              "
             >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
+              <svg
+                v-if="ph.is_primary"
+                width="8"
+                height="8"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
           </button>
 
           <!-- Remove -->
           <button
             v-if="form.phones.length > 1"
             type="button"
-            class="w-5 h-5 flex items-center justify-center text-ink-4 hover:text-failed-fg transition-colors cursor-pointer flex-shrink-0 border-none bg-transparent"
+            class="w-11 h-11 lg:w-5 lg:h-5 flex items-center justify-center text-ink-4 hover:text-failed-fg transition-colors cursor-pointer flex-shrink-0 border-none bg-transparent"
+            :aria-label="t('contacts.form.removePhone', { n: idx + 1 })"
+            data-testid="contact-form-phone-remove"
             @click="removePhone(idx)"
           >
             <svg
@@ -431,6 +543,13 @@ async function save() {
               />
             </svg>
           </button>
+          <p
+            v-if="ph.is_primary"
+            class="basis-full text-[12px] text-ink-2 pl-[84px]"
+            data-testid="contact-form-primary-help"
+          >
+            {{ t('contacts.phones.primaryHelp') }}
+          </p>
         </div>
 
         <button

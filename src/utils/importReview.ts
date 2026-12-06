@@ -844,6 +844,8 @@ const ERROR_CODES = new Set([
   'too_many_rows',
   'invalid_value',
   'tour_required',
+  // F1c (spec 2026-12-06 §4.3): `primary_phone` que no es uno de los teléfonos de la fila
+  'phone_not_in_row',
   // PATCH draft/ y confirm de actividades (F2 §3.6, §3.7)
   'invalid_action',
   'invalid_type',

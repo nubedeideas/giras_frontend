@@ -72,13 +72,22 @@ export interface NoticePreview {
   /** Posición de cada variable en la plantilla de WhatsApp (`{nombre: posición}`); `null` en email/in_app. */
   variable_positions?: Record<string, number | string> | null // el backend manda la posición como texto ("4")
   people: AudiencePerson[]
-  counts: { total: number; reachable: number; no_phone: number; no_email: number; no_account: number }
+  counts: {
+    total: number
+    reachable: number
+    no_phone: number
+    no_email: number
+    no_account: number
+    /** Alcanzables por WhatsApp que comparten número con otro (les llega una vez). Desde F2. */
+    duplicate_phone?: number
+  }
   /**
    * `remaining`: `null` (o negativo, legado) con plan ilimitado o sin suscripción.
    * `quota_exhausted`: el envío por WhatsApp se rechazaría ahora (409 `plan_limit_reached`);
    * siempre `false` sin WhatsApp.
    */
   cost: {
+    /** Mensajes de WhatsApp: un número repetido cuenta una vez (desde F2). */
     whatsapp: number
     /** Solo para el Super Admin: el backend lo omite al TM. No se pinta. */
     cost_usd?: number

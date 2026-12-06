@@ -16,6 +16,8 @@ export type ReportRecipientStatus =
   | 'confirmed'
   | 'failed'
   | 'bounced'
+  /** Omitido por compartir teléfono (spec 2026-12-06, F2): solo en `contact-history`. */
+  | 'skipped'
 // `pending` es un valor heredado que aparece en datos reales aunque no esté en STATUS_CHOICES.
 export type ReportNotificationStatus =
   | 'draft'
@@ -188,6 +190,10 @@ export interface ContactHistoryItem {
   /** `''` si no hay. */
   error_message: string
   reminder_count: number
+  /** `'duplicate_phone'` si `status === 'skipped'`. Opcional hasta desplegar F2. */
+  skip_reason?: '' | 'duplicate_phone'
+  /** Quién recibió el mensaje en ese número (solo `skipped`). */
+  duplicate_of_name?: string | null
 }
 
 export interface ReportsSummaryQuery {

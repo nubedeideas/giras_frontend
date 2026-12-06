@@ -2,13 +2,17 @@
 // Editor de una fila del equipo (F1 §4.2): nombre, apellidos, empresa, teléfono, email, rol,
 // "en el grupo" y "Dar por buena". Solo manda los campos cambiados, en un único PATCH.
 // F4 §4.4: en filas de una hoja de Google, origen "Hoja de Google · {pestaña} · fila {n}".
-import { computed, reactive, watch } from 'vue'
+// F1c (spec 2026-12-06 §4.3): con varios teléfonos, radios "Teléfono para WhatsApp" que mandan
+// `{client_id, primary_phone}` en cuanto se elige otro (elegir el actual no manda nada).
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { ContactRole } from '@/composables/useContactRoles'
 import type { ImportRowFields, ImportTeamRowPatch, ImportTeamRow } from '@/composables/useImportJobs'
 import { isSheetRow, rowDisplayName, sheetRowNumber } from '@/utils/importReview'
+import { phoneStatusBadge } from '@/utils/statusBadge'
 
 const props = withDefaults(
   defineProps<{ row: ImportTeamRow; roles?: ContactRole[]; saving?: boolean; error?: string }>(),
@@ -38,12 +42,44 @@ function fromRow(r: ImportTeamRow): Form {
 const form = reactive<Form>(fromRow(props.row))
 
 // La respuesta del PATCH sustituye la fila (teléfono normalizado, issues...): el formulario
-// vuelve a partir de ella. Se compara por valor: un PATCH de otra fila también sustituye el job
-// (y este objeto) y no debe borrar lo que se está escribiendo aquí.
+// recoge los campos que han cambiado en ella (todos si es otra fila). Se compara por valor: un
+// PATCH de otra fila también sustituye el job (y este objeto) y no debe borrar lo que se está
+// escribiendo aquí; elegir el teléfono para WhatsApp solo cambia el teléfono.
 watch(
   () => JSON.stringify([props.row.client_id, fromRow(props.row)]),
-  () => Object.assign(form, fromRow(props.row))
+  (now, before) => {
+    const [id, next] = JSON.parse(now) as [string, Form]
+    const [prevId, prev] = JSON.parse(before) as [string, Form]
+    for (const key of Object.keys(next) as (keyof Form)[]) {
+      if (id !== prevId || next[key] !== prev[key]) Object.assign(form, { [key]: next[key] })
+    }
+  }
 )
+
+// ─── Teléfono para WhatsApp (F1c) ─────────────────────────────────────────────
+
+const currentPhone = computed(() => props.row.phone || props.row.phone_raw || '')
+const phoneOptions = computed<string[]>(() => {
+  const extras = props.row.extra_phones ?? []
+  if (!extras.length) return []
+  const current = currentPhone.value
+  return [...(current ? [current] : []), ...extras.filter((p) => p !== current)]
+})
+/** Estado del teléfono actual (el backend no lo da de los extra); `missing` no lleva insignia. */
+const currentStatus = computed(() =>
+  props.row.phone_status === 'missing' ? null : props.row.phone_status
+)
+const pickedPhone = ref(currentPhone.value)
+// Vuelve al de la fila al cambiar esta (PATCH bien) o al terminar un guardado o fallar (PATCH mal).
+watch([currentPhone, () => props.saving, () => props.error], () => {
+  if (!props.saving) pickedPhone.value = currentPhone.value
+})
+
+function pickPhone(phone: string) {
+  pickedPhone.value = phone
+  if (phone === currentPhone.value || props.saving) return
+  emit('patch', { client_id: props.row.client_id, primary_phone: phone })
+}
 
 const changed = computed<Partial<ImportRowFields>>(() => {
   const base = fromRow(props.row)
@@ -191,6 +227,41 @@ const LABEL = 'flex flex-col gap-1 text-[13px] font-medium text-ink-2'
         >
       </label>
     </div>
+
+    <fieldset
+      v-if="phoneOptions.length"
+      class="flex flex-col gap-1"
+      data-test="editor-whatsapp-phone"
+    >
+      <legend class="mb-1 text-[13px] font-medium text-ink-2">
+        {{ t('importer.editor.whatsappPhone') }}
+      </legend>
+      <label
+        v-for="phone in phoneOptions"
+        :key="phone"
+        class="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-[44px] lg:min-h-[32px] text-[14px] text-ink"
+        :class="saving ? 'cursor-not-allowed' : 'cursor-pointer'"
+        data-test="editor-phone-option"
+      >
+        <input
+          type="radio"
+          class="w-4 h-4 accent-[var(--olive)]"
+          :name="`primary-phone-${row.client_id}`"
+          :value="phone"
+          :checked="pickedPhone === phone"
+          :disabled="saving"
+          @change="pickPhone(phone)"
+        >
+        <span class="font-time tnum">{{ phone }}</span>
+        <StatusBadge
+          v-if="phone === currentPhone && currentStatus"
+          size="sm"
+          :status="phoneStatusBadge(currentStatus)"
+          :label="t(`contacts.phones.status.${currentStatus}`)"
+          data-test="editor-phone-status"
+        />
+      </label>
+    </fieldset>
 
     <label class="flex items-center gap-2 min-h-[44px] lg:min-h-0 text-[14px] text-ink cursor-pointer">
       <input

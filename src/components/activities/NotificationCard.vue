@@ -81,6 +81,7 @@ const RECIPIENT_DOT_CLASS: Record<string, string> = {
   confirmed: 'bg-sent-fg',
   failed: 'bg-failed-fg',
   bounced: 'bg-failed-fg',
+  skipped: 'bg-off-fg',
 }
 
 // Las acciones y colores siguen a la prop: tras un `refresh` el padre pasa un objeto nuevo
@@ -192,6 +193,10 @@ const canEdit = computed(() => ['draft', 'scheduled', 'failed'].includes(n.value
           >{{ formatDateTime(notification.scheduled_for, notification.send_timezone) }}</span>
           <span v-else>Sin programar</span>
           <span v-if="notification.recipient_count"> · {{ notification.recipient_count }} contacto{{ notification.recipient_count !== 1 ? 's' : '' }}</span>
+          <span
+            v-if="(notification.duplicate_phone_count ?? 0) > 0"
+            data-testid="notification-duplicate-count"
+          > · {{ t('notif.duplicatePhoneCount', { n: notification.duplicate_phone_count }) }}</span>
         </p>
       </div>
 

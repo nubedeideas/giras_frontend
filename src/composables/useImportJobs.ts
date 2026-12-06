@@ -1036,6 +1036,11 @@ export interface ImportTeamRowPatch {
   link_contact_uuid?: string | null
   reviewed?: boolean
   fields?: Partial<ImportRowFields>
+  /**
+   * F1c (spec 2026-12-06 §4.3): uno de `extra_phones` pasa a ser el teléfono principal (el
+   * anterior queda en `extra_phones`). 400 `phone_not_in_row` si no está en la fila.
+   */
+  primary_phone?: string
 }
 
 /** Campos editables de una fila de actividad (F2 §3.6). Horas `HH:MM`, fecha `YYYY-MM-DD`. */

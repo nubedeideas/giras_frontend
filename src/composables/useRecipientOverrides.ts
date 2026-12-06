@@ -19,6 +19,11 @@ export interface AudiencePerson {
   has_account: boolean
   /** `group:<uuid>` | `default_group` | `admins` | `added`. */
   sources: string[]
+  /**
+   * Vista previa de avisos (`/notifications/notices/`) con canal WhatsApp: nombre de quien sí
+   * recibe el aviso en ese mismo número, o `null`. Desde la spec 2026-12-06 (F2).
+   */
+  duplicate_phone_of?: string | null
 }
 
 export interface RecipientOverrideActivity {

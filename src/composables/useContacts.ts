@@ -36,6 +36,17 @@ export function useContacts() {
     })
   }
 
+  // POST /api/contacts/{uuid}/set-primary-phone/ {phone} → 200 Contact (detalle con
+  // `phone_options`). Intercambia el principal: el anterior pasa a ser un teléfono extra.
+  // 400 `phone_not_found` | `invalid_phone` (en `details`); 404 si no es tuyo o está borrado.
+  function setPrimaryPhone(uuid: string, phone: string): Promise<Contact> {
+    return apiClient.post<Contact>(
+      `/contacts/${uuid}/set-primary-phone/`,
+      { phone },
+      { fallback: 'Error al cambiar el teléfono principal' }
+    )
+  }
+
   function deleteContact(uuid: string): Promise<void> {
     return apiClient.delete(`/contacts/${uuid}/`, { fallback: 'Error al eliminar contacto' })
   }
@@ -98,6 +109,7 @@ export function useContacts() {
     getContact,
     createContact,
     updateContact,
+    setPrimaryPhone,
     deleteContact,
     addToTour,
     bulkAddToTour,

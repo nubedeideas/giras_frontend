@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Contact } from '@/types'
+import type { Contact, PhoneOption } from '@/types'
 import { useContactsStore } from '@/stores/contacts'
+import { useContacts } from '@/composables/useContacts'
+import { samePhone, setPrimaryPhoneErrorKey } from '@/utils/contactForm'
+import { phoneStatusBadge } from '@/utils/statusBadge'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import {
   useNotificationReports,
   type ContactHistoryItem,
@@ -18,6 +22,67 @@ const emit = defineEmits<{ edit: [] }>()
 const { t } = useI18n()
 const contactStore = useContactsStore()
 const reportsApi = useNotificationReports()
+const contactsApi = useContacts()
+
+// ─── Detalle (GET /contacts/{uuid}/): teléfonos y emails extra y `phone_options` ───
+// La lista no los trae. Si la carga falla, la ficha sigue con los datos de la lista (solo el
+// teléfono y el email principales) y sin la acción de cambiar el principal.
+
+const detail = ref<Contact | null>(null)
+let detailRequest = 0
+/** Teléfono que se está poniendo como principal (desactiva las acciones mientras tanto). */
+const settingPhone = ref<string | null>(null)
+const phoneError = ref('')
+
+async function loadDetail() {
+  const id = ++detailRequest
+  detail.value = null
+  phoneError.value = ''
+  // Un «Usar para los avisos» en vuelo del contacto anterior no bloquea los botones de este.
+  settingPhone.value = null
+  try {
+    const c = await contactsApi.getContact(props.contact.uuid)
+    if (id !== detailRequest) return
+    detail.value = c
+  } catch {
+    // Sin detalle: se pinta lo de la lista.
+  }
+}
+
+watch(() => props.contact.uuid, loadDetail, { immediate: true })
+
+/** Datos a pintar: el detalle si ya está, si no el contacto de la lista. */
+const shown = computed<Contact>(() => detail.value ?? props.contact)
+
+const phoneOptions = computed<PhoneOption[]>(() => detail.value?.phone_options ?? [])
+
+// ─── Teléfono que recibe los avisos (POST set-primary-phone/) ───
+
+async function useForNotices(option: PhoneOption) {
+  if (settingPhone.value) return
+  const uuid = props.contact.uuid
+  const id = detailRequest
+  settingPhone.value = option.phone
+  phoneError.value = ''
+  try {
+    const updated = await contactsApi.setPrimaryPhone(uuid, option.phone)
+    // El store va por uuid: se actualiza aunque ya se esté viendo otro contacto.
+    contactStore.updateContact(uuid, updated)
+    if (id !== detailRequest) return
+    detail.value = updated
+  } catch (e) {
+    if (id !== detailRequest) return
+    phoneError.value = t(setPrimaryPhoneErrorKey(e, option.status))
+  } finally {
+    if (id === detailRequest) settingPhone.value = null
+  }
+}
+
+const PHONE_LABELS = ['mobile', 'work', 'home', 'fax', 'other']
+
+function phoneLabel(label: string): string {
+  return PHONE_LABELS.includes(label) ? t(`contacts.phones.labels.${label}`) : ''
+}
 
 // ─── Historial real de notificaciones (GET /notifications/reports/contact-history/) ───
 
@@ -68,14 +133,19 @@ function historyDate(iso: string): string {
   return formatInZoneShort(iso, browserZone())
 }
 
-// Extra emails (beyond primary)
+// Extra emails (beyond primary). Forma A (solo extra) o B (también el principal): se quita el
+// principal por valor, no por `is_primary`.
 const extraEmails = computed(() =>
-  (props.contact.emails ?? []).filter((e) => !e.is_primary),
+  (shown.value.emails ?? []).filter(
+    (e) => !e.is_primary && e.email.trim().toLowerCase() !== shown.value.primary_email.toLowerCase()
+  )
 )
 
-// Extra phones (beyond primary)
+// Extra phones (beyond primary): solo si el backend no manda `phone_options`.
 const extraPhones = computed(() =>
-  (props.contact.phones ?? []).filter((p) => !p.is_primary),
+  (shown.value.phones ?? []).filter(
+    (p) => !p.is_primary && !samePhone(p.phone, shown.value.primary_phone)
+  )
 )
 
 const typeIconPath: Record<string, string> = {
@@ -87,9 +157,6 @@ const typeIconClass: Record<string, string> = {
   email: 'bg-brand-blue-dim text-brand-blue',
 }
 
-const PHONE_LABEL: Record<string, string> = {
-  mobile: 'Móvil', work: 'Trabajo', home: 'Casa', fax: 'Fax', other: 'Otro',
-}
 const EMAIL_LABEL: Record<string, string> = {
   work: 'Trabajo', personal: 'Personal', booking: 'Booking', press: 'Prensa', other: 'Otro',
 }
@@ -239,9 +306,10 @@ const EMAIL_LABEL: Record<string, string> = {
       <!-- Contact info -->
       <GlassBlock :title="t('contacts.info')">
         <div class="flex flex-col gap-3">
-          <!-- Primary phone -->
+          <!-- Teléfonos: con `phone_options` (detalle), todos con su estado y la acción de usar
+               uno para los avisos; si no, el principal y los extra de la lista/detalle -->
           <div
-            v-if="contact.primary_phone"
+            v-if="phoneOptions.length || shown.primary_phone"
             class="flex items-start gap-3"
           >
             <svg
@@ -257,28 +325,79 @@ const EMAIL_LABEL: Record<string, string> = {
             >
               <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.6 3.34 2 2 0 0 1 3.55 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.4a16 16 0 0 0 6 6l.38-.38a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
             </svg>
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
               <p class="text-[11px] text-ink-2 uppercase tracking-[0.5px] font-semibold mb-0.5">
                 {{ t('contacts.phone') }}
               </p>
-              <p class="text-[14px] text-ink">
-                {{ contact.primary_phone }}
-              </p>
-              <!-- Extra phones -->
-              <div
-                v-for="ph in extraPhones"
-                :key="ph.id"
-                class="mt-1 flex items-center gap-1.5"
+              <ul
+                v-if="phoneOptions.length"
+                class="flex flex-col gap-1.5"
               >
-                <span class="text-[11px] text-ink-2 uppercase tracking-[0.3px]">{{ PHONE_LABEL[ph.label] ?? ph.label }}</span>
-                <span class="text-[13px] text-ink-2">{{ ph.phone }}</span>
-              </div>
+                <li
+                  v-for="opt in phoneOptions"
+                  :key="opt.phone"
+                  class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                  data-testid="contact-phone-option"
+                >
+                  <span
+                    class="text-ink"
+                    :class="opt.is_primary ? 'text-[14px]' : 'text-[13px]'"
+                  >{{ opt.phone }}</span>
+                  <span
+                    v-if="!opt.is_primary && phoneLabel(opt.label)"
+                    class="text-[12px] text-ink-2"
+                  >{{ phoneLabel(opt.label) }}</span>
+                  <StatusBadge
+                    size="sm"
+                    :status="phoneStatusBadge(opt.status)"
+                    :label="t(`contacts.phones.status.${opt.status}`)"
+                  />
+                  <p
+                    v-if="opt.is_primary"
+                    class="basis-full text-[12px] text-ink-2"
+                  >
+                    {{ t('contacts.phones.primaryHelp') }}
+                  </p>
+                  <BtnSecondary
+                    v-else-if="phoneOptions.length > 1 && opt.status !== 'invalid'"
+                    small
+                    class="min-h-[44px] lg:min-h-0"
+                    :disabled="settingPhone !== null"
+                    data-testid="contact-use-for-notices"
+                    @click="useForNotices(opt)"
+                  >
+                    {{ t('contacts.phones.useForNotices') }}
+                  </BtnSecondary>
+                </li>
+              </ul>
+              <template v-else>
+                <p class="text-[14px] text-ink">
+                  {{ shown.primary_phone }}
+                </p>
+                <!-- Extra phones -->
+                <div
+                  v-for="ph in extraPhones"
+                  :key="ph.id"
+                  class="mt-1 flex items-center gap-1.5"
+                >
+                  <span class="text-[12px] text-ink-2">{{ phoneLabel(ph.label) }}</span>
+                  <span class="text-[13px] text-ink-2">{{ ph.phone }}</span>
+                </div>
+              </template>
+              <p
+                v-if="phoneError"
+                role="alert"
+                class="mt-1.5 text-[13px] text-failed-fg"
+                data-testid="contact-phone-error"
+              >
+                {{ phoneError }}
+              </p>
             </div>
           </div>
 
           <!-- Primary email -->
           <div
-            v-if="contact.primary_email"
+            v-if="shown.primary_email"
             class="flex items-start gap-3"
           >
             <svg
@@ -300,7 +419,7 @@ const EMAIL_LABEL: Record<string, string> = {
                 {{ t('contacts.email') }}
               </p>
               <p class="text-[14px] text-ink">
-                {{ contact.primary_email }}
+                {{ shown.primary_email }}
               </p>
               <!-- Extra emails -->
               <div
@@ -491,6 +610,13 @@ const EMAIL_LABEL: Record<string, string> = {
               </p>
               <p class="text-[12px] text-ink-3 truncate">
                 <span class="font-time tnum">{{ historyDate(item.reference_at) }}</span> · {{ item.tour_name }}
+              </p>
+              <p
+                v-if="item.status === 'skipped' && item.duplicate_of_name"
+                class="text-[12px] text-ink-2"
+                data-testid="contact-history-skipped"
+              >
+                {{ t('contacts.history.skippedDuplicate', { name: item.duplicate_of_name }) }}
               </p>
             </div>
             <RecipientStatusChip

@@ -10,6 +10,7 @@ import type {
  * Estado visible de un destinatario:
  * - Con botón "Confirmar": confirmed, failed, pending (enviado sin confirmar), notSent.
  * - Sin botón: failed, read, delivered, sent, notSent.
+ * - `duplicate`: omitido porque otro destinatario con el mismo número ya lo recibe (`skipped`).
  */
 export type RecipientChipKind =
   | 'confirmed'
@@ -19,6 +20,7 @@ export type RecipientChipKind =
   | 'sent'
   | 'delivered'
   | 'read'
+  | 'duplicate'
 
 type ChipInput = Pick<
   NotificationRecipient,
@@ -26,6 +28,7 @@ type ChipInput = Pick<
 >
 
 export function recipientChipKind(r: ChipInput, confirmable: boolean): RecipientChipKind {
+  if (r.status === 'skipped') return 'duplicate'
   if (r.status === 'failed' || r.status === 'bounced') return 'failed'
   if (r.status === 'pending') return 'notSent'
   const read = r.status === 'read' || r.status === 'confirmed' || !!r.read_at || !!r.confirmed_at
@@ -53,9 +56,10 @@ const ORDER: Record<RecipientChipKind, number> = {
   read: 1,
   failed: 2,
   confirmed: 3,
+  duplicate: 4,
 }
 
-/** Pendientes primero, luego fallidos y confirmados al final (orden estable). */
+/** Pendientes primero, luego fallidos, confirmados y los de mismo número al final (estable). */
 export function sortRecipientsForConfirmation<T extends ChipInput>(
   recipients: T[],
   confirmable: boolean
@@ -125,6 +129,7 @@ export const EXPLAINED_EXCLUSIONS: (keyof RemindUnconfirmedExcluded)[] = [
   'max_reminders',
   'no_phone',
   'not_delivered',
+  'duplicate_phone',
 ]
 
 /**
