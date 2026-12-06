@@ -45,6 +45,7 @@ const TID = {
     zone: 'crew-zone',
     status: 'crew-status',
     detail: 'crew-detail',
+    place: 'crew-place',
   },
   day: {
     root: 'day-activity',
@@ -53,6 +54,7 @@ const TID = {
     zone: 'day-activity-zone',
     status: 'day-activity-status',
     detail: 'day-activity-detail',
+    place: 'day-activity-place',
   },
 } as const
 
@@ -111,10 +113,12 @@ const zoneLine = computed(() => {
   return [start, end].filter(Boolean).join(' → ')
 })
 
-// Traslado, recinto y hotel ya llevan el lugar en el bloque: no se repite.
+// Traslado, recinto y hotel ya llevan el lugar en el bloque: no se repite. El vuelo, solo si su
+// bloque pinta horas (con ellas ya muestra origen → destino); sin horas, la fila se mantiene.
 const place = computed(() => {
   const kind = enrichment.value?.kind
   if (kind === 'transfer' || kind === 'venue' || kind === 'hotel') return ''
+  if (kind === 'flight' && blockHasTimes.value) return ''
   return [a.value.location_name, a.value.destination_name].filter(Boolean).join(' → ')
 })
 
@@ -243,6 +247,7 @@ const mapsUrl = computed(() =>
     <!-- Fila 4: lugar -->
     <p
       v-if="place"
+      :data-testid="tid.place"
       class="text-[14px] text-ink-2 mt-1 break-words"
     >
       {{ place }}

@@ -29,10 +29,23 @@ describe('RouteRail', () => {
     const middle = w.get('[data-test="route-rail-label"]')
     expect(middle.text()).toBe('2 h 15 min')
     expect(middle.classes()).toEqual(expect.arrayContaining(['font-time', 'tnum', 'text-ink-2']))
-    expect(middle.attributes('aria-label')).toBe('Duración: 2 h 15 min')
+    // aria-label en un <span> sin rol no se lee: texto sr-only y el visible oculto.
+    expect(middle.attributes('aria-label')).toBeUndefined()
+    expect(middle.attributes('aria-hidden')).toBe('true')
+    const sr = w.get('[data-test="route-rail-label-sr"]')
+    expect(sr.text()).toBe('Duración: 2 h 15 min')
+    expect(sr.classes()).toContain('sr-only')
     expect(w.find('[data-test="route-rail-line"] [data-test="activity-type-icon"]').exists()).toBe(
       true
     )
+  })
+
+  it('etiqueta sin texto accesible: visible para todos, sin sr-only', () => {
+    const w = mountRail({ icon: 'bus', middleLabel: '6,4 km' })
+    const middle = w.get('[data-test="route-rail-label"]')
+    expect(middle.text()).toBe('6,4 km')
+    expect(middle.attributes('aria-hidden')).toBeUndefined()
+    expect(w.find('[data-test="route-rail-label-sr"]').exists()).toBe(false)
   })
 
   it('el raíl es decorativo y sin etiqueta no pinta texto en medio', () => {

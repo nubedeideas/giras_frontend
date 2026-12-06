@@ -4,7 +4,8 @@ import ActivityTypeIcon from '@/components/ui/ActivityTypeIcon.vue'
 /**
  * Raíl de ruta entre dos bloques (salida arriba, llegada abajo) del vuelo y del traslado
  * compactos (spec day sheet ajustes, AJ4). El raíl es decorativo (`aria-hidden`): el orden de
- * lectura es bloque de salida → etiqueta del medio → bloque de llegada.
+ * lectura es bloque de salida → etiqueta del medio (su texto `sr-only` si hay `middleAria`) →
+ * bloque de llegada.
  */
 withDefaults(
   defineProps<{
@@ -54,12 +55,19 @@ withDefaults(
       class="min-w-0 flex items-center min-h-[12px] py-1.5"
       data-test="route-rail-middle"
     >
-      <span
-        v-if="middleLabel"
-        class="text-[13px] text-ink-2 font-time tnum"
-        :aria-label="middleAria || undefined"
-        data-test="route-rail-label"
-      >{{ middleLabel }}</span>
+      <template v-if="middleLabel">
+        <!-- aria-label en un <span> sin rol no lo lee nadie: texto sr-only y el visible oculto -->
+        <span
+          class="text-[13px] text-ink-2 font-time tnum"
+          :aria-hidden="middleAria ? 'true' : undefined"
+          data-test="route-rail-label"
+        >{{ middleLabel }}</span>
+        <span
+          v-if="middleAria"
+          class="sr-only"
+          data-test="route-rail-label-sr"
+        >{{ middleAria }}</span>
+      </template>
     </div>
 
     <div

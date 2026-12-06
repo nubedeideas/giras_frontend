@@ -86,7 +86,7 @@ export interface TransferEnrichment {
   // Campos de la spec day sheet ajustes (AJ6). Opcionales: el backend anterior no los manda y,
   // sin `start_local`, el bloque no pinta horas y la card conserva su fila de horas.
   /** `scheduled_at` en la zona efectiva, ISO con offset */
-  start_local?: string
+  start_local?: string | null
   /** `end_at` en `destination_timezone` válida (o en la de inicio); `null` sin `end_at` */
   end_local?: string | null
   /** Inicio + `duration_minutes`, solo sin `end_at`; `null` si no */

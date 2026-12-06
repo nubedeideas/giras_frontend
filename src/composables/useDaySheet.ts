@@ -77,9 +77,9 @@ export interface CrewDaySheet {
     /** Foto del artista (`spotify_image_url`, solo https) o null. Ausente en backends viejos. */
     artist_image_url?: string | null
     /** YYYY-MM-DD. Ausente en backends anteriores a la spec day sheet ajustes (AJ16) */
-    start_date?: string
-    /** YYYY-MM-DD. Ídem */
-    end_date?: string
+    start_date?: string | null
+    /** YYYY-MM-DD. Ídem; `null` si la gira no la tiene */
+    end_date?: string | null
   }
   /** null con viewer=member */
   contact: { first_name: string; display_name: string } | null
@@ -90,7 +90,7 @@ export interface CrewDaySheet {
    * YYYY-MM-DD: el «hoy» con el que se calcula `is_today` (el del portal en modo crew, el de la
    * zona del día en modo tour). Ausente en backends anteriores (AJ16)
    */
-  today?: string
+  today?: string | null
   /** Zona de la cabecera (D6) */
   timezone: string
   day_kind: DayKind

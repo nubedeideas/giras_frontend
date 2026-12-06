@@ -503,6 +503,19 @@ describe('DaySheetView: botón de la agenda y fin de gira', () => {
     expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
   })
 
+  it('today y fechas de la gira a null: ni pill ni despedida', async () => {
+    stubApi({
+      [CREW_PATH]: () =>
+        jsonResponse(
+          daySheet({ tour: { ...tour, start_date: null, end_date: null }, today: null })
+        ),
+    })
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="header-extra-pill"]').exists()).toBe(false)
+    expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+  })
+
   it('día libre el último día: despedida tras su tarjeta', async () => {
     stubApi({
       [CREW_PATH]: () =>

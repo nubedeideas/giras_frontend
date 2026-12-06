@@ -269,6 +269,39 @@ describe('CrewActivityCard', () => {
     }
   })
 
+  it('vuelo con bloque y horas: no repite «Madrid → London» en la fila de lugar', () => {
+    for (const variant of ['portal', 'day'] as const) {
+      const tid = variant === 'day' ? 'day-activity' : 'crew'
+      const w = mountCard(
+        dayActivity({
+          location_name: 'Madrid',
+          destination_name: 'London',
+          enrichment: flightEnrichment(),
+        }),
+        { variant }
+      )
+      expect(w.find(`[data-testid="${tid}-place"]`).exists()).toBe(false)
+      expect(w.text()).not.toContain('Madrid → London')
+    }
+  })
+
+  it('vuelo con bloque sin horas: la fila de lugar se mantiene', () => {
+    const base = flightEnrichment()
+    const enrichment = {
+      ...base,
+      flight: { ...base.flight!, departure: { ...base.flight!.departure, local: '' } },
+    }
+    const w = mountCard(
+      dayActivity({ location_name: 'Madrid', destination_name: 'London', enrichment })
+    )
+    expect(w.get('[data-testid="crew-place"]').text()).toBe('Madrid → London')
+  })
+
+  it('traslado con start_local null: fila de horas y sin romper', () => {
+    const w = mountCard(dayActivity({ enrichment: transferEnrichment({ start_local: null }) }))
+    expect(w.find('[data-testid="crew-time"]').exists()).toBe(true)
+  })
+
   it('vuelo con bloque sin hora de salida: la fila de horas se mantiene', () => {
     const base = flightEnrichment()
     const enrichment = {
