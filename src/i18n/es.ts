@@ -2356,6 +2356,26 @@ export default {
         calls: '{n} llamada · {amount} | {n} llamadas · {amount}',
         noTracking: 'Sin registro todavía',
       },
+      money: {
+        paid: 'Plan pagado',
+        costs: 'Costes',
+        status: {
+          free: 'Plan gratuito',
+          unpaid: 'Sin pagos',
+          customPool:
+            'Plan Custom anual · compartido entre {n} gira | Plan Custom anual · compartido entre {n} giras',
+          customNoPool: 'Sin periodo Custom vigente',
+          noSubscription: 'Sin suscripción',
+        },
+        payments: '{n} pago | {n} pagos',
+        refunded: 'Reembolsado {amount}',
+        testExcluded: '{n} pago de prueba no cuenta | {n} pagos de prueba no cuentan',
+        unconverted: 'Fuera del total: {list}',
+        costsSub: 'WhatsApp {twilio} · IA {ai}',
+        pendingPrice: '{n} mensaje pendiente de precio | {n} mensajes pendientes de precio',
+        excludes: 'No incluye Chartmetric ni infraestructura (cuotas fijas)',
+        noAiTracking: 'IA sin registro todavía',
+      },
       pause: {
         button: 'Pausar gira',
         title: 'Pausar los avisos de la gira',
@@ -2939,8 +2959,6 @@ export default {
     subscriptions: {
       showsLabel: 'Shows:',
       paymentsLabel: 'Pagos:',
-      totalPaidLabel: 'Total pagado:',
-      totalPaidNote: 'Incluye pagos de prueba',
       changePlan: 'Cambiar plan',
       activate: 'Activar',
       cancel: 'Cancelar suscripción',

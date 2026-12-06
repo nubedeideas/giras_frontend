@@ -32,6 +32,13 @@ describe('AdminStatCard', () => {
     expect(w.find('[data-testid="stat-value"]').exists()).toBe(false)
   })
 
+  it('note: segunda línea pequeña, oculta al cargar', async () => {
+    const w = mount(AdminStatCard, { props: { label: 'Costes', value: 1, note: 'Aviso' } })
+    expect(w.get('[data-testid="stat-note"]').text()).toBe('Aviso')
+    await w.setProps({ loading: true })
+    expect(w.find('[data-testid="stat-note"]').exists()).toBe(false)
+  })
+
   it('sin sub no pinta la línea secundaria', () => {
     const w = mount(AdminStatCard, { props: { label: 'Mensajes', value: 12 } })
     expect(w.find('[data-testid="stat-sub"]').exists()).toBe(false)

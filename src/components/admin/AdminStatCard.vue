@@ -2,16 +2,18 @@
 /**
  * Tarjeta de cifra del admin: eyebrow, valor en `font-time tnum` y línea secundaria opcional.
  * El slot `value` sustituye a la cifra cuando hace falta más de una línea (Resultado de Facturación).
+ * `note` es una segunda línea pequeña que sí parte en varias (avisos: pagos de prueba, pendientes).
  */
 withDefaults(
   defineProps<{
     label: string
     value: string | number
     sub?: string
+    note?: string
     tone?: 'default' | 'positive' | 'negative'
     loading?: boolean
   }>(),
-  { sub: '', tone: 'default', loading: false }
+  { sub: '', note: '', tone: 'default', loading: false }
 )
 
 // Una sola clase de color por tono (sin clase fija que pise a la condicional).
@@ -56,6 +58,13 @@ const TONE = {
       :title="sub"
     >
       {{ sub }}
+    </p>
+    <p
+      v-if="note && !loading"
+      data-testid="stat-note"
+      class="mt-0.5 text-[12px] text-ink-3 break-words"
+    >
+      {{ note }}
     </p>
   </div>
 </template>

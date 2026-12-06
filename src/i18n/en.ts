@@ -2342,6 +2342,26 @@ export default {
         calls: '{n} call · {amount} | {n} calls · {amount}',
         noTracking: 'Not tracked yet',
       },
+      money: {
+        paid: 'Plan paid',
+        costs: 'Costs',
+        status: {
+          free: 'Free plan',
+          unpaid: 'No payments',
+          customPool:
+            'Annual Custom plan · shared by {n} tour | Annual Custom plan · shared by {n} tours',
+          customNoPool: 'No current Custom period',
+          noSubscription: 'No subscription',
+        },
+        payments: '{n} payment | {n} payments',
+        refunded: 'Refunded {amount}',
+        testExcluded: "{n} test payment doesn't count | {n} test payments don't count",
+        unconverted: 'Outside the total: {list}',
+        costsSub: 'WhatsApp {twilio} · AI {ai}',
+        pendingPrice: '{n} message awaiting price | {n} messages awaiting price',
+        excludes: 'Excludes Chartmetric and infrastructure (fixed fees)',
+        noAiTracking: 'No AI tracking yet',
+      },
       pause: {
         button: 'Pause tour',
         title: "Pause the tour's notifications",
@@ -2925,8 +2945,6 @@ export default {
     subscriptions: {
       showsLabel: 'Shows:',
       paymentsLabel: 'Payments:',
-      totalPaidLabel: 'Total paid:',
-      totalPaidNote: 'Includes test payments',
       changePlan: 'Change plan',
       activate: 'Activate',
       cancel: 'Cancel subscription',
