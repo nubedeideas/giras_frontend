@@ -22,7 +22,9 @@ import { enrichmentHasContent, safeHref, shortDayLabel } from '@/utils/enrichmen
  * (`variant="portal"`) y al day sheet (`variant="day"`): tipo con icono y punto de color, título,
  * horas «09:30H – 11:00H» (o «llega vie 5 dic · 06:25H» si acaba otro día), zona solo si difiere
  * de la de la cabecera, lugar y el bloque enriquecido compacto. Sin `enrichment` (backend viejo o
- * tipo sin bloque) pinta los detalles de siempre.
+ * tipo sin bloque) pinta los detalles de siempre. Vuelos y traslados con horas en el bloque
+ * (spec day sheet ajustes, AJ1/AJ5) no repiten la fila de horas ni la zona: cada hora sale una
+ * sola vez, dentro del bloque.
  */
 type CardActivity = CrewActivity & Partial<DayActivity>
 
@@ -61,6 +63,18 @@ const isTransfer = computed(() => props.variant === 'day' && !!a.value.is_transf
 const enrichment = computed(() =>
   a.value.enrichment && enrichmentHasContent(a.value.enrichment) ? a.value.enrichment : null
 )
+
+/** El bloque compacto ya pinta las horas (salida/llegada del vuelo, origen/destino del traslado). */
+const blockHasTimes = computed(() => {
+  const e = enrichment.value
+  if (!e) return false
+  if (e.kind === 'flight') return !!e.flight?.departure?.local
+  if (e.kind === 'transfer') return !!e.transfer?.start_local
+  return false
+})
+
+/** Fila de horas: siempre en «todo el día»; si no, solo cuando el bloque no las pinta. */
+const showTimeRow = computed(() => !!a.value.all_day || !blockHasTimes.value)
 
 /** Vuelos con bloque: horas y zonas de los aeropuertos (una sola hora en pantalla). */
 const timing = computed(() => timingSource(a.value))
@@ -106,27 +120,17 @@ const place = computed(() => {
 
 const dotColor = computed(() => a.value.activity_type?.color || 'var(--ink-3)')
 
-
 /**
- * Detalles en líneas. Con bloque enriquecido solo quedan los que el bloque compacto no pinta
- * (número de vuelo, localizador, matrícula y conductor): el resto ya está en el bloque. Sin
- * bloque, en el day sheet el vehículo traducido del chip no se repite en crudo.
+ * Detalles en líneas. Con bloque enriquecido solo quedan los que el bloque compacto no pinta (el
+ * localizador del hotel): vuelo (número y aerolínea en la cabecera del bloque) y traslado
+ * (vehículo, matrícula y conductor en su pie) no repiten nada. Sin bloque, en el day sheet el
+ * vehículo traducido del chip no se repite en crudo.
  */
 const details = computed(() => {
   const d = a.value.details ?? {}
   const kind = enrichment.value?.kind
-  if (kind === 'flight') {
-    return detailLines({ airline: d.airline, flight_number: d.flight_number })
-  }
+  if (kind === 'flight' || kind === 'transfer' || kind === 'venue') return []
   if (kind === 'hotel') return detailLines({ confirmation_number: d.confirmation_number })
-  if (kind === 'transfer') {
-    return detailLines({
-      vehicle_plate: d.vehicle_plate,
-      driver_name: d.driver_name,
-      driver_phone: d.driver_phone,
-    })
-  }
-  if (kind === 'venue') return []
   const inChip = isTransfer.value && isKnownVehicle(a.value.transfer?.transport_type)
   return detailLines(inChip ? { ...d, transport_type: undefined } : d)
 })
@@ -203,6 +207,7 @@ const mapsUrl = computed(() =>
 
     <!-- Fila 3: horas -->
     <div
+      v-if="showTimeRow"
       :data-testid="tid.time"
       class="font-time tnum mt-1"
     >

@@ -9,6 +9,7 @@ import i18n from '@/i18n'
 import es from '@/i18n/es'
 import { jsonResponse } from '@/test/http'
 import { DATE, TOKEN, dayActivity, daySheet } from '@/test/daySheet'
+import { BTN_PRIMARY_CLASS } from '@/components/ui/btnClasses'
 import DaySheetView from './DaySheetView.vue'
 
 const route = vi.hoisted(() => ({
@@ -337,6 +338,7 @@ describe('DaySheetView: modo crew', () => {
     const link = w.getComponent(RouterLinkStub)
     expect(link.text()).toBe('Ver toda la agenda')
     expect(link.props('to')).toEqual({ name: 'crew-portal', params: { token: TOKEN } })
+    expect(link.classes()).toEqual(expect.arrayContaining(BTN_PRIMARY_CLASS.split(' ')))
   })
 
   it('429: texto de rate_limited y Reintentar', async () => {
@@ -434,6 +436,107 @@ describe('DaySheetView: modo tour', () => {
     expect(back.props('to')).toEqual({ name: 'home' })
     expect(back.text()).toContain(es.daySheet.backToApp)
     expect(back.classes()).toContain('min-h-[44px]')
+  })
+})
+
+describe('DaySheetView: botón de la agenda y fin de gira', () => {
+  // Gira 3-7 dic; DATE es el 4 de diciembre.
+  const tour = {
+    name: 'Gira Invierno',
+    artist_name: 'Artista',
+    artist_image_url: 'https://i.scdn.co/image/artist',
+    start_date: '2026-12-01',
+    end_date: DATE,
+  }
+
+  it('«Ver toda la agenda»: botón primario alineado a la derecha', async () => {
+    stubApi({ [CREW_PATH]: () => jsonResponse(daySheet()) })
+    const w = mountView()
+    await flushPromises()
+    const link = w.get('[data-testid="day-full-agenda"]')
+    expect(link.classes()).toEqual(expect.arrayContaining(BTN_PRIMARY_CLASS.split(' ')))
+    expect(link.classes()).toContain('no-underline')
+    expect(link.classes()).toContain('text-night')
+    expect(link.classes()).not.toContain('text-olive')
+    const box = link.element.parentElement as HTMLElement
+    expect(box.classList.contains('flex')).toBe(true)
+    expect(box.classList.contains('justify-end')).toBe(true)
+  })
+
+  it('último día y hoy es ese día: pill «Fin de gira» y despedida al final del horario', async () => {
+    stubApi({ [CREW_PATH]: () => jsonResponse(daySheet({ tour, today: DATE, is_today: true })) })
+    const w = mountView()
+    await flushPromises()
+    expect(w.get('[data-testid="header-pill"]').text()).toBe('Viaje y show')
+    expect(w.get('[data-testid="header-extra-pill"]').text()).toBe('Fin de gira')
+    const farewell = w.get('[data-testid="day-schedule"] [data-testid="crew-farewell"]')
+    expect(farewell.text()).toContain('Gracias por usar Giras en esta gira. ¡Hasta la próxima!')
+    expect(farewell.attributes('aria-labelledby')).toBeTruthy()
+  })
+
+  it('abierto la víspera (email del day sheet): pill sí, despedida no', async () => {
+    stubApi({ [CREW_PATH]: () => jsonResponse(daySheet({ tour, today: '2026-12-03' })) })
+    const w = mountView()
+    await flushPromises()
+    expect(w.get('[data-testid="header-extra-pill"]').text()).toBe('Fin de gira')
+    expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+  })
+
+  it('un día anterior al final, aunque hoy ya sea después: ni pill ni despedida', async () => {
+    stubApi({
+      [CREW_PATH]: () =>
+        jsonResponse(
+          daySheet({ tour: { ...tour, end_date: '2026-12-07' }, today: '2026-12-08' })
+        ),
+    })
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="header-extra-pill"]').exists()).toBe(false)
+    expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+  })
+
+  it('backend anterior (sin today ni end_date): ni pill ni despedida', async () => {
+    stubApi({ [CREW_PATH]: () => jsonResponse(daySheet()) })
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="header-extra-pill"]').exists()).toBe(false)
+    expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+  })
+
+  it('día libre el último día: despedida tras su tarjeta', async () => {
+    stubApi({
+      [CREW_PATH]: () =>
+        jsonResponse(
+          daySheet({
+            tour,
+            today: DATE,
+            day_kind: 'day_off',
+            key_times: { departure: null, flight: null, show: null },
+            activities: [],
+          })
+        ),
+    })
+    const w = mountView()
+    await flushPromises()
+    const html = w.html()
+    expect(html.indexOf('data-testid="day-off"')).toBeLessThan(
+      html.indexOf('data-testid="crew-farewell"')
+    )
+  })
+
+  it('modo tour (TM): despedida también, sin botón de la agenda', async () => {
+    localStorage.setItem('gs_access_token', 'access')
+    route.current = { name: 'tour-day-sheet', params: { tourUuid: 'T1', date: DATE } }
+    stubApi({
+      [TOUR_PATH]: () =>
+        jsonResponse(
+          daySheet({ viewer: 'member', contact: null, portal_range: null, tour, today: DATE })
+        ),
+    })
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(true)
+    expect(w.find('[data-testid="day-full-agenda"]').exists()).toBe(false)
   })
 })
 

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { mount } from '@vue/test-utils'
 import i18n from '@/i18n'
 import { dayActivity } from '@/test/daySheet'
-import type { ActivityEnrichment } from '@/types/enrichment'
+import type { ActivityEnrichment, TransferEnrichment } from '@/types/enrichment'
 import CrewActivityCard from './CrewActivityCard.vue'
 
 beforeAll(() => {
@@ -24,7 +24,7 @@ function mountCard(activity = dayActivity(), over: Partial<Props> = {}) {
   })
 }
 
-function transferEnrichment(): ActivityEnrichment {
+function transferEnrichment(over: Partial<TransferEnrichment> = {}): ActivityEnrichment {
   return {
     kind: 'transfer',
     flight: null,
@@ -40,6 +40,45 @@ function transferEnrichment(): ActivityEnrichment {
       driver_name: 'Luis',
       driver_phone: '+34 600 111 222',
       route_url: 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4',
+      ...over,
+    },
+  }
+}
+
+function flightEnrichment(): ActivityEnrichment {
+  return {
+    kind: 'flight',
+    transfer: null,
+    venue: null,
+    hotel: null,
+    flight: {
+      source: 'cirium',
+      flight_number: 'IB6251',
+      airline: 'Iberia',
+      status: 'scheduled',
+      departure: {
+        code: 'MAD',
+        city: 'Madrid',
+        name: '',
+        terminal: '4S',
+        gate: '',
+        local: '2026-12-04T11:00:00+01:00',
+        timezone: 'Europe/Madrid',
+      },
+      arrival: {
+        code: 'JFK',
+        city: 'New York',
+        name: '',
+        terminal: '',
+        baggage: '',
+        local: '2026-12-04T13:00:00-05:00',
+        timezone: 'America/New_York',
+      },
+      delay_departure_minutes: null,
+      delay_arrival_minutes: null,
+      estimated_departure_local: null,
+      aircraft_type: '',
+      updated_at: null,
     },
   }
 }
@@ -133,13 +172,59 @@ describe('CrewActivityCard', () => {
     )
     const block = w.get('[data-test="activity-enrichment"]')
     expect(block.attributes('data-kind')).toBe('transfer')
-    expect(block.text()).toContain('Hotel Arts → Sala Apolo')
+    expect(block.get('[data-test="transfer-origin"]').text()).toContain('Hotel Arts')
+    expect(block.get('[data-test="transfer-destination"]').text()).toContain('Sala Apolo')
     expect(block.get('[data-test="transfer-route"]').attributes('href')).toContain('/maps/dir/')
     expect(w.find('[data-testid="day-transfer-chip"]').exists()).toBe(false)
     expect(w.find('[data-testid="day-directions"]').exists()).toBe(false)
-    // Lo que el bloque compacto no pinta (matrícula y conductor) se conserva.
-    expect(w.get('[data-testid="day-activity-detail"]').text()).toContain('1234 ABC')
-    expect(w.find('a[href="tel:+34600"]').exists()).toBe(true)
+    // Matrícula y conductor van en el pie del bloque, no como detalles sueltos.
+    expect(w.find('[data-testid="day-activity-detail"]').exists()).toBe(false)
+    expect(block.get('[data-test="transfer-plate"]').text()).toContain('1234 ABC')
+    expect(block.find('a[href="tel:+34600111222"]').exists()).toBe(true)
+    // Resaltado del traslado en el day sheet.
+    expect(w.get('[data-testid="day-activity"]').classes()).toEqual(
+      expect.arrayContaining(['bg-lime-soft', 'border-l-olive'])
+    )
+    // Backend anterior (sin start_local): la card conserva su fila de horas.
+    expect(w.find('[data-testid="day-activity-time"]').exists()).toBe(true)
+  })
+
+  it('traslado con start_local: sin fila de horas, zona ni detalle de matrícula', () => {
+    for (const variant of ['day', 'portal'] as const) {
+      const tid = variant === 'day' ? 'day-activity' : 'crew'
+      const w = mountCard(
+        dayActivity({
+          is_transfer: variant === 'day',
+          start_local: '2026-12-04T07:00:00+00:00',
+          end_local: null,
+          timezone: 'Europe/Lisbon',
+          details: { vehicle_plate: '1234 ABC', driver_name: 'Luis' },
+          enrichment: transferEnrichment({
+            start_local: '2026-12-04T07:00:00+00:00',
+            estimated_arrival_local: '2026-12-04T07:19:00+00:00',
+            timezone: 'Europe/Lisbon',
+          }),
+        }),
+        { variant }
+      )
+      expect(w.find(`[data-testid="${tid}-time"]`).exists()).toBe(false)
+      expect(w.find(`[data-testid="${tid}-zone"]`).exists()).toBe(false)
+      expect(w.find(`[data-testid="${tid}-arrives"]`).exists()).toBe(false)
+      expect(w.find(`[data-testid="${tid}-detail"]`).exists()).toBe(false)
+      expect(w.get('[data-test="transfer-start-time"]').text()).toBe('07:00H')
+      expect(w.get('[data-test="transfer-eta"]').text()).toBe('≈ 07:19H')
+      expect(w.text().match(/1234 ABC/g)).toHaveLength(1)
+    }
+  })
+
+  it('todo el día con bloque de horas: la fila «Todo el día» se mantiene', () => {
+    const w = mountCard(
+      dayActivity({
+        all_day: true,
+        enrichment: transferEnrichment({ start_local: '2026-12-04T00:00:00+01:00' }),
+      })
+    )
+    expect(w.get('[data-testid="crew-time"]').text()).toBe('Todo el día')
   })
 
   it('cancelada tachada con StatusBadge y sin opacity', () => {
@@ -154,59 +239,44 @@ describe('CrewActivityCard', () => {
     expect(w.get('[data-testid="crew-time"]').text()).toBe('Todo el día')
   })
 
-  it('vuelo con enrichment: horas y zonas de los aeropuertos, no las de la actividad', () => {
-    const w = mountCard(
-      dayActivity({
-        title: 'Vuelo a Nueva York',
-        // La actividad está en la zona de la gira (Malta); los aeropuertos, en Madrid y JFK.
-        start_local: '2026-12-04T11:00:00+01:00',
-        end_local: '2026-12-04T19:00:00+01:00',
-        timezone: 'Europe/Malta',
-        enrichment: {
-          kind: 'flight',
-          transfer: null,
-          venue: null,
-          hotel: null,
-          flight: {
-            source: 'cirium',
-            flight_number: 'IB6251',
-            airline: 'Iberia',
-            status: 'scheduled',
-            departure: {
-              code: 'MAD',
-              city: 'Madrid',
-              name: '',
-              terminal: '4S',
-              gate: '',
-              local: '2026-12-04T11:00:00+01:00',
-              timezone: 'Europe/Madrid',
-            },
-            arrival: {
-              code: 'JFK',
-              city: 'New York',
-              name: '',
-              terminal: '',
-              baggage: '',
-              local: '2026-12-04T13:00:00-05:00',
-              timezone: 'America/New_York',
-            },
-            delay_departure_minutes: null,
-            delay_arrival_minutes: null,
-            estimated_departure_local: null,
-            aircraft_type: '',
-            updated_at: null,
-          },
-        },
-      }),
-      { zone: 'Europe/Malta' }
-    )
-    expect(w.get('[data-testid="crew-time"]').text()).toContain('11:00H – 13:00H')
-    expect(w.text()).not.toContain('19:00H')
-    expect(w.get('[data-testid="crew-zone"]').text()).toMatch(
-      /^hora de Madrid \((CET|GMT\+1)\) → hora de New York \((EST|GMT-5)\)$/
-    )
-    expect(w.get('[data-test="flight-compact-line"]').text()).toContain('MAD 11:00H')
-    expect(w.get('[data-test="flight-compact-line"]').text()).toContain('JFK 13:00H')
+  it('vuelo con bloque: una sola hora por extremo, sin zona, «llega» ni detalle de aerolínea', () => {
+    for (const variant of ['portal', 'day'] as const) {
+      const tid = variant === 'day' ? 'day-activity' : 'crew'
+      const w = mountCard(
+        dayActivity({
+          title: 'Vuelo a Nueva York',
+          // La actividad está en la zona de la gira (Malta); los aeropuertos, en Madrid y JFK.
+          start_local: '2026-12-04T11:00:00+01:00',
+          end_local: '2026-12-05T01:00:00+01:00',
+          timezone: 'Europe/Malta',
+          details: { airline: 'Iberia', flight_number: 'IB6251' },
+          enrichment: flightEnrichment(),
+        }),
+        { zone: 'Europe/Malta', variant }
+      )
+      expect(w.find(`[data-testid="${tid}-time"]`).exists()).toBe(false)
+      expect(w.find(`[data-testid="${tid}-zone"]`).exists()).toBe(false)
+      expect(w.find(`[data-testid="${tid}-arrives"]`).exists()).toBe(false)
+      expect(w.find(`[data-testid="${tid}-detail"]`).exists()).toBe(false)
+      expect(w.text().match(/11:00H/g)).toHaveLength(1)
+      expect(w.text().match(/13:00H/g)).toHaveLength(1)
+      expect(w.text()).not.toContain('hora de')
+      expect(w.text().match(/IB6251/g)).toHaveLength(1)
+      expect(w.get('[data-test="flight-heading"]').text()).toBe('IB6251 · Iberia')
+      expect(w.get('[data-test="flight-local-note"]').text()).toBe(
+        'Horas locales de cada aeropuerto'
+      )
+    }
+  })
+
+  it('vuelo con bloque sin hora de salida: la fila de horas se mantiene', () => {
+    const base = flightEnrichment()
+    const enrichment = {
+      ...base,
+      flight: { ...base.flight!, departure: { ...base.flight!.departure, local: '' } },
+    }
+    const w = mountCard(dayActivity({ enrichment }))
+    expect(w.find('[data-testid="crew-time"]').exists()).toBe(true)
   })
 
   it('enrichment sin contenido: cae en detailLines y maps_url', () => {

@@ -57,7 +57,10 @@ export interface FlightEnrichment {
 export interface TransferPoint {
   name: string
   address: string
-  /** `maps?q=lat,lng` o `null` sin coordenadas */
+  /**
+   * `maps?q=lat,lng` con coordenadas; sin ellas, búsqueda por texto (`maps/search/?api=1&query=…`,
+   * spec day sheet ajustes AJ9); `null` sin texto o con un placeholder («TBC»)
+   */
   maps_url: string | null
   /** Coordenada estimada desde la actividad vecina */
   estimated: boolean
@@ -75,8 +78,21 @@ export interface TransferEnrichment {
   vehicle_plate: string
   driver_name: string
   driver_phone: string
-  /** Ruta origen → destino en Google Maps; `null` sin destino */
+  /**
+   * Ruta origen → destino en Google Maps; `null` sin origen o sin destino (AJ7: nunca calcula
+   * desde la ubicación del teléfono). Backends anteriores la mandan sin `origin`: se pinta igual
+   */
   route_url: string | null
+  // Campos de la spec day sheet ajustes (AJ6). Opcionales: el backend anterior no los manda y,
+  // sin `start_local`, el bloque no pinta horas y la card conserva su fila de horas.
+  /** `scheduled_at` en la zona efectiva, ISO con offset */
+  start_local?: string
+  /** `end_at` en `destination_timezone` válida (o en la de inicio); `null` sin `end_at` */
+  end_local?: string | null
+  /** Inicio + `duration_minutes`, solo sin `end_at`; `null` si no */
+  estimated_arrival_local?: string | null
+  /** IANA de la zona de inicio */
+  timezone?: string
 }
 
 export interface VenueHotelDistance {

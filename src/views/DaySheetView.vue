@@ -10,8 +10,11 @@ import DaySheetKeyTimes from '@/components/daysheet/DaySheetKeyTimes.vue'
 import DaySheetTimeline from '@/components/daysheet/DaySheetTimeline.vue'
 import DaySheetContacts from '@/components/daysheet/DaySheetContacts.vue'
 import DaySheetBottomBar from '@/components/daysheet/DaySheetBottomBar.vue'
+import CrewFarewellCard from '@/components/crew/CrewFarewellCard.vue'
+import { BTN_PRIMARY_CLASS } from '@/components/ui/btnClasses'
 import { httpsUrl, longDate } from '@/utils/crewPortal'
 import { dayKindLabel, fullDayLabel, noonIso, zoneLabel, type DaySectionId } from '@/utils/daySheet'
+import { isTourEndDay, showFarewell } from '@/utils/tourEnd'
 
 // Una vista para dos rutas: `crew-day` (pública, enlace del crew, sin sesión) y `tour-day-sheet`
 // (con sesión: el TM y los admins ven lo mismo que el crew). Fuera de AppLayout: tiene su propia
@@ -72,6 +75,22 @@ const errorText = computed(() => {
 const contactsEmptyText = computed(() =>
   mode.value === 'tour' ? t('daySheet.contacts.emptyMember') : t('daySheet.contacts.empty')
 )
+
+/** Pill «Fin de gira» el último día (AJ14); sin `end_date` (backend viejo), nada. */
+const tourEndPill = computed(() => {
+  const s = sheet.value
+  return s && isTourEndDay(s.date, s.tour.end_date) ? t('crewPortal.tourEnd') : ''
+})
+
+/**
+ * Despedida (AJ15) en un día desde el final de la gira y solo si hoy ya es ese día o posterior:
+ * abierta la víspera (desde el email del day sheet) no sale. Sin `today` ni `end_date`, nunca.
+ */
+const farewell = computed(() => {
+  const s = sheet.value
+  if (!s?.today || !s.tour.end_date) return false
+  return s.date >= s.tour.end_date && showFarewell(s.today, s.tour.end_date)
+})
 
 const portalLink = computed(() => ({ name: 'crew-portal', params: { token: token.value } }))
 
@@ -195,7 +214,7 @@ watch(
           v-if="error === 'day_not_available' && mode === 'crew' && token"
           data-testid="day-full-agenda"
           :to="portalLink"
-          class="mt-5 inline-flex items-center justify-center min-h-[44px] px-4 rounded-sm bg-acid text-night text-[14px] font-bold no-underline"
+          :class="[BTN_PRIMARY_CLASS, 'mt-5 justify-center no-underline']"
         >
           {{ t('daySheet.fullAgenda') }}
         </RouterLink>
@@ -221,16 +240,21 @@ watch(
           :date-line="fullDayLabel(sheet.date, locale)"
           :is-today="sheet.is_today"
           :pill="dayKindLabel(sheet.day_kind, t)"
+          :extra-pill="tourEndPill"
           :zone-text="t('daySheet.localTime', { zone: zoneText })"
         >
-          <RouterLink
+          <div
             v-if="mode === 'crew' && token"
-            data-testid="day-full-agenda"
-            :to="portalLink"
-            class="inline-flex items-center min-h-[44px] mt-1 text-[14px] text-olive no-underline"
+            class="flex justify-end mt-3"
           >
-            {{ t('daySheet.fullAgenda') }}
-          </RouterLink>
+            <RouterLink
+              data-testid="day-full-agenda"
+              :to="portalLink"
+              :class="[BTN_PRIMARY_CLASS, 'no-underline']"
+            >
+              {{ t('daySheet.fullAgenda') }}
+            </RouterLink>
+          </div>
         </CrewHeader>
 
         <div
@@ -274,6 +298,10 @@ watch(
               {{ t('daySheet.dayOff.body') }}
             </p>
           </div>
+          <CrewFarewellCard
+            v-if="farewell"
+            class="mb-4"
+          />
           <DaySheetTimeline
             v-if="sheet.activities.length"
             :activities="sheet.activities"
@@ -319,6 +347,7 @@ watch(
             >
               {{ t('daySheet.noActivities') }}
             </p>
+            <CrewFarewellCard v-if="farewell" />
           </section>
 
           <section

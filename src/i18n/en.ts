@@ -457,6 +457,11 @@ export default {
     brand: 'GIRAS · YOUR SCHEDULE',
     pastDays: 'Previous days ({count})',
     pastBadge: 'Past',
+    tourEnd: 'Tour ends',
+    farewell: {
+      title: "That's a wrap",
+      body: 'Thanks for using Giras on this tour. See you next time!',
+    },
     modePill: {
       live: 'On tour',
       upcoming: 'Upcoming',
@@ -5007,6 +5012,8 @@ export default {
       estimated: 'Estimated {time}',
       aircraft: 'Aircraft {type}',
       source: 'Cirium data · updated {when}',
+      localNote: 'Local time at each airport',
+      duration: 'Flight time: {duration}',
       status: {
         scheduled: 'Scheduled',
         active: 'In flight',
@@ -5023,6 +5030,11 @@ export default {
       route: 'View route in Maps',
       plate: 'Plate',
       driver: 'Driver',
+      etaApprox: '≈ {time}',
+      etaAria: 'Estimated arrival {time}',
+      originUnknown: 'Origin to be confirmed',
+      destinationMap: 'View destination on map',
+      trip: 'Trip: {value}',
     },
     venue: {
       hotelDistance: '{min} ({km}) from {hotel}',
