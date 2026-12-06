@@ -4154,6 +4154,7 @@ export default {
       company: 'Company',
       phone: 'Phone',
       phoneRead: 'Read: {raw}',
+      whatsappPhone: 'WhatsApp number',
       email: 'Email',
       role: 'Role',
       noRole: 'No role',
@@ -4806,6 +4807,7 @@ export default {
     },
     errors: {
       unknown_row: 'This row is no longer in the draft. Reload the page.',
+      phone_not_in_row: "That number isn't in this row.",
       invalid_contact: "That contact isn't available.",
       invalid_email: "The email isn't valid.",
       invalid_role: "That role isn't available.",

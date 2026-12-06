@@ -4185,6 +4185,7 @@ export default {
       company: 'Empresa',
       phone: 'Teléfono',
       phoneRead: 'Leído: {raw}',
+      whatsappPhone: 'Teléfono para WhatsApp',
       email: 'Email',
       role: 'Rol',
       noRole: 'Sin rol',
@@ -4838,6 +4839,7 @@ export default {
     },
     errors: {
       unknown_row: 'Esta fila ya no existe en el borrador. Recarga la página.',
+      phone_not_in_row: 'Ese teléfono no está en la fila.',
       invalid_contact: 'Ese contacto no está disponible.',
       invalid_email: 'El email no es válido.',
       invalid_role: 'Ese rol no está disponible.',

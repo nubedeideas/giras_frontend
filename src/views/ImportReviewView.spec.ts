@@ -622,3 +622,63 @@ describe('ImportReviewView · fix de pasaportes (phone_maybe_document)', () => {
     expect(w.text()).not.toContain(AVISO)
   })
 })
+
+describe('ImportReviewView · teléfono para WhatsApp (F1c)', () => {
+  const multi = teamRow({
+    in_group: false,
+    phone: '+34611223344',
+    phone_raw: '611 22 33 44',
+    phone_status: 'valid',
+    extra_phones: ['+34622334455'],
+  })
+
+  async function pick(res: Response) {
+    const log = setupFetch(importJob({ draft: { team: [multi] } }), (c) =>
+      c.method === 'PATCH' ? res : undefined
+    )
+    const w = await mountView()
+    await w.get('tr[data-row="t1"] [data-test="import-row-edit"]').trigger('click')
+    const radios = w.findAll('[data-test="editor-phone-option"] input[type="radio"]')
+    await radios[1].setValue(true)
+    await flushPromises()
+    return { w, log }
+  }
+
+  it('elegir otro teléfono manda primary_phone y el editor sigue abierto con la fila nueva', async () => {
+    const { w, log } = await pick(
+      jsonResponse(
+        importJob({
+          draft: {
+            team: [
+              { ...multi, phone: '+34622334455', phone_raw: '+34622334455', extra_phones: ['+34611223344'] },
+            ],
+          },
+        })
+      )
+    )
+    const patch = log.find((c) => c.method === 'PATCH')
+    expect(patch?.path).toBe(`${JOB_PATH}draft/`)
+    expect(patch?.body).toEqual({ rows: [{ client_id: 't1', primary_phone: '+34622334455' }] })
+    expect(w.find('[data-test="import-row-editor"]').exists()).toBe(true)
+    const radios = w.findAll<HTMLInputElement>('[data-test="editor-phone-option"] input[type="radio"]')
+    expect(radios[0].element.value).toBe('+34622334455')
+    expect(radios[0].element.checked).toBe(true)
+  })
+
+  it('400 phone_not_in_row → texto traducido, nunca el código', async () => {
+    const { w } = await pick(
+      wrapped(400, 'phone_not_in_row', { primary_phone: ['Ese teléfono no está en la fila.'], rows: ['t1'] })
+    )
+    expect(w.get('[data-test="editor-error"]').text()).toBe('Ese teléfono no está en la fila.')
+    expect(w.text()).not.toContain('phone_not_in_row')
+    const radios = w.findAll<HTMLInputElement>('[data-test="editor-phone-option"] input[type="radio"]')
+    expect(radios[0].element.checked).toBe(true)
+  })
+
+  it('400 invalid_value → texto traducido', async () => {
+    const { w } = await pick(wrapped(400, 'invalid_value', { rows: ['t1'] }))
+    expect(w.get('[data-test="editor-error"]').text()).toBe(
+      'Algún valor no es válido. Revísalo e inténtalo de nuevo.'
+    )
+  })
+})
