@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  crewAccessBadge,
   crewLinkBadge,
   activityBadge,
   adminTourBadge,
@@ -178,5 +179,13 @@ describe('adminTourBadge', () => {
     ['otro', 'off'],
   ])('%s → %s', (state, badge) => {
     expect(adminTourBadge(state)).toBe(badge)
+  })
+})
+
+describe('crewAccessBadge', () => {
+  it('active → sent; no_link y desconocido → off', () => {
+    expect(crewAccessBadge('active')).toBe('sent')
+    expect(crewAccessBadge('no_link')).toBe('off')
+    expect(crewAccessBadge('otro')).toBe('off')
   })
 })

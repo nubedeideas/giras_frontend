@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import i18n from '@/i18n'
 import { redirectTo } from '@/utils/navigation'
 import { oauthRedirectUri, randomLoginState, savePending } from '@/utils/googleOAuth'
@@ -26,7 +26,16 @@ export interface AuthUser {
   is_active: boolean
   is_staff: boolean
   is_superuser: boolean
+  /**
+   * Acceso a la app (spec 2026-12-06-acceso-solo-tm): `full` para quien gestiona alguna gira (o
+   * no es crew de ninguna), `crew_only` para quien solo es crew. Opcional: un backend sin el campo
+   * equivale a `full`.
+   */
+  app_access?: AppAccess
 }
+
+/** Solo el TM entra en la app; el crew consulta la gira con su enlace personal. */
+export type AppAccess = 'full' | 'crew_only'
 
 interface LoginResponse {
   access_token: string
@@ -87,6 +96,8 @@ export const useAuthStore = defineStore('auth', () => {
   /** Código del último fallo de login (`access_pending` → la pantalla ofrece el formulario). */
   const errorCode = ref<AuthErrorCode | null>(null)
   const isDemoMode = ref(false)
+  /** Cuenta solo de crew: la guarda del router la manda a `/crew-access`. Sin campo = `full`. */
+  const isCrewOnly = computed(() => user.value?.app_access === 'crew_only')
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -342,6 +353,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_active: true,
       is_staff: false,
       is_superuser: false,
+      app_access: 'full',
     }
     trackLogin('demo', 'demo-user')
     // Demo session is not persisted — resets on page reload
@@ -355,6 +367,7 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode,
     accessToken,
     isDemoMode,
+    isCrewOnly,
     startGoogleLogin,
     loginWithGoogle,
     requestMagicLink,

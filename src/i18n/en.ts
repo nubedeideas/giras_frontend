@@ -1030,6 +1030,22 @@ export default {
 
   errors: {
     paused_by_admin: 'The Giras team has paused this tour and you cannot resume it.',
+    tm_only:
+      "Only this tour's tour manager can do this. The rest of the crew views it through their personal link.",
+    crew_only_account:
+      "Your account belongs to a tour's crew: you can't create tours. View yours through your personal link.",
+  },
+
+  crewAccess: {
+    brand: 'GIRAS · CREW ACCESS',
+    title: 'You access the tour through your link',
+    body: 'In Giras only the tour manager signs in to the app and manages the tour. You check your schedule and day sheet from your personal link, read-only.',
+    open: 'Open my link',
+    noLink: 'Ask your tour manager for your link',
+    empty: 'You have no active links. Ask your tour manager for yours.',
+    error: "We couldn't load your tours.",
+    retry: 'Retry',
+    logout: 'Sign out',
   },
 
   notifPause: {
@@ -1053,6 +1069,12 @@ export default {
   },
 
   activityForm: {
+    errors: {
+      tour_required: 'Choose the tour for the activity.',
+      event_not_in_tour: "That event doesn't belong to this tour.",
+      createGeneric: "We couldn't create the activity. Check the details and try again.",
+      saveGeneric: "We couldn't save the changes. Check the details and try again.",
+    },
     invalidTime: "The date or time isn't valid.",
     timeInZone: 'Local time ({zone})',
     participants: {
@@ -3296,7 +3318,7 @@ export default {
       email: 'Email',
       in_app: 'In-app notice',
       inAppHint:
-        'Only people with a Giras account who are tour members receive it. Crew without an account will not see it.',
+        "Only the tour's tour managers receive it. The rest of the crew won't see it.",
     },
     summary: {
       none: 'No reminders',

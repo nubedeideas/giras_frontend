@@ -22,7 +22,7 @@ import TourPosterField from '@/components/tour/TourPosterField.vue'
 import { alertTimePatch, alertTimeToInput } from '@/utils/showDayAlert'
 import { defaultTourZone, zoneOptions } from '@/utils/timezones'
 import { ApiError } from '@/utils/apiClient'
-import { hasApiErrorCode } from '@/utils/notificationErrors'
+import { accessErrorKey, hasApiErrorCode } from '@/utils/notificationErrors'
 import {
   BASE_CITY_MAX_IATAS,
   baseCityAmbiguousChoices,
@@ -377,6 +377,9 @@ function pickBaseCity(option: BaseCityChoice) {
 }
 
 function errorMessage(e: unknown, fallbackKey: string): string {
+  // 403 `tm_only` / `crew_only_account`: texto i18n, nunca el del backend ni el código crudo.
+  const accessKey = accessErrorKey(e)
+  if (accessKey) return t(accessKey)
   if (e instanceof ApiError) return e.message || t(fallbackKey)
   return t(fallbackKey)
 }

@@ -98,6 +98,16 @@ export const routes: RouteRecordRaw[] = [
     redirect: '/home',
   },
   {
+    // Cuentas solo de crew (`app_access: 'crew_only'`): en Giras solo el TM entra en la app; el
+    // resto del equipo consulta la gira con su enlace personal `/crew/:token`. Fuera de AppLayout
+    // y sin prerender (no está en includedRoutes). La guarda manda aquí cualquier otra ruta con
+    // sesión de una cuenta crew-only, y a /home a quien no lo es.
+    path: '/crew-access',
+    name: 'crew-access',
+    component: () => import('@/views/CrewAccessView.vue'),
+    meta: { requiresAuth: true, crewOnly: true },
+  },
+  {
     path: '/admin',
     name: 'admin',
     component: () => import('@/views/AdminView.vue'),
@@ -161,6 +171,10 @@ export function setupRouterGuards(router: Router) {
     // (`/admin?tab=payments&search=…`) pierde la búsqueda. Comportamiento previo a F7 (no hay
     // `redirect` tras login); se deja para una fase posterior.
     if (to.meta.requiresAuth && !auth.isLoggedIn) return '/login'
+    // Solo el TM entra en la app (spec 2026-12-06-acceso-solo-tm). Sin `app_access` en la
+    // respuesta (backend anterior) la cuenta cuenta como `full`.
+    if (to.meta.crewOnly && !auth.isCrewOnly) return '/home'
+    if (to.meta.requiresAuth && !to.meta.crewOnly && auth.isCrewOnly) return '/crew-access'
     if (to.meta.requiresSuperuser && !auth.user?.is_superuser) return '/home'
     if ((to.name === 'login' || to.name === 'landing') && auth.isLoggedIn) return '/home'
   })

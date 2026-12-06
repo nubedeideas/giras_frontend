@@ -153,3 +153,31 @@ export function notificationManageErrorKey(e: unknown): string | null {
   if (e.status === 404) return 'notif.errors.notFound'
   return null
 }
+
+// ─── Acceso solo para el TM (spec 2026-12-06-acceso-solo-tm) ────────────────────
+
+/** 403 de cualquier endpoint de gira cuando eres miembro de la gira pero no su TM. */
+export const TM_ONLY = 'tm_only'
+/** 403 de `POST /tours/`: una cuenta solo de crew no crea giras. */
+export const CREW_ONLY_ACCOUNT = 'crew_only_account'
+
+/** Miembro de la gira sin ser su TM: la consulta con su enlace personal. */
+export function isTmOnly(e: unknown): boolean {
+  return hasApiErrorCode(e, TM_ONLY)
+}
+
+/** Cuenta solo de crew que intenta crear una gira. */
+export function isCrewOnlyAccount(e: unknown): boolean {
+  return hasApiErrorCode(e, CREW_ONLY_ACCOUNT)
+}
+
+/**
+ * Clave i18n de un error de acceso (`errors.tm_only`, `errors.crew_only_account`) o `null` si
+ * no es uno de ellos. El backend trae su propio texto en `details.permission`, pero se pinta el
+ * i18n para que salga en el idioma elegido.
+ */
+export function accessErrorKey(e: unknown): string | null {
+  if (isTmOnly(e)) return `errors.${TM_ONLY}`
+  if (isCrewOnlyAccount(e)) return `errors.${CREW_ONLY_ACCOUNT}`
+  return null
+}

@@ -59,13 +59,13 @@ describe('ReminderStepsEditor', () => {
     expect(w.get('[data-test="step-max"]').text()).toBe('Máximo 5 recordatorios por tipo')
   })
 
-  it('cambia el canal y avisa de que in_app solo llega a usuarios', async () => {
+  it('cambia el canal y avisa de que in_app solo llega a los tour managers', async () => {
     const w = mountEditor([{ minutes: 60, channel: 'whatsapp' }])
     expect(w.find('[data-test="step-in-app-hint"]').exists()).toBe(false)
     await w.get('[data-test="step-channel-in_app"]').trigger('click')
     expect(lastEmitted(w)).toEqual([{ minutes: 60, channel: 'in_app' }])
     expect(w.get('[data-test="step-in-app-hint"]').text()).toContain(
-      'El crew sin cuenta no lo verá.'
+      'Solo lo reciben los tour managers de la gira. El resto del equipo no lo verá.'
     )
   })
 

@@ -4,6 +4,7 @@ import type { Tour, TourStatus } from '@/types'
 import { useTours as useToursApi } from '@/composables/useTours'
 import { useAuthStore } from '@/stores/auth'
 import { useReminderCatalogStore } from '@/stores/reminderCatalog'
+import { isTmOnly, TM_ONLY } from '@/utils/notificationErrors'
 import type {
   TourFull,
   TourListItem,
@@ -118,6 +119,11 @@ export const useToursStore = defineStore('tours', () => {
   const activeTourId = ref<number | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  /**
+   * Clave i18n del último aviso de acceso (`errors.tm_only`): una gira respondió 403 `tm_only` y
+   * se quitó del store. La pinta el selector de gira (`TourSelectPrompt`) hasta elegir otra.
+   */
+  const accessNotice = ref<string | null>(null)
 
   // ── Computed ──────────────────────────────────────────────────────────────
 
@@ -144,7 +150,10 @@ export const useToursStore = defineStore('tours', () => {
     error.value = null
     try {
       const items = await api.listTours()
-      tours.value = items.map(toTour)
+      // Solo giras donde eres TM: el backend ya solo manda esas (spec 2026-12-06-acceso-solo-tm);
+      // el filtro es defensivo. Sin el campo (backend anterior) la gira se queda. El staff es TM
+      // de cualquier gira (`current_user_is_admin: true`), pero el listado no se le amplía.
+      tours.value = items.filter((t) => t.current_user_is_admin !== false).map(toTour)
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Error al cargar giras'
     } finally {
@@ -156,6 +165,27 @@ export const useToursStore = defineStore('tours', () => {
 
   function setActiveTour(id: number | null) {
     activeTourId.value = id
+    if (id !== null) accessNotice.value = null
+  }
+
+  /**
+   * 403 `tm_only` al pedir una gira: ya no eres su TM. Se quita del store (y de la selección) y
+   * queda el aviso `errors.tm_only` para el selector de gira.
+   */
+  function forgetTour(uuid: string) {
+    const idx = tours.value.findIndex((t) => t.uuid === uuid)
+    if (idx >= 0) {
+      if (activeTour.value?.uuid === uuid) activeTourId.value = null
+      tours.value.splice(idx, 1)
+    }
+    accessNotice.value = `errors.${TM_ONLY}`
+  }
+
+  /** Si `e` es un 403 `tm_only` de la gira `uuid`, la olvida. Devuelve si lo era. */
+  function handleTourAccessError(uuid: string, e: unknown): boolean {
+    if (!isTmOnly(e)) return false
+    forgetTour(uuid)
+    return true
   }
 
   /** Activa la gira por uuid (deep links del inbox). `false` si no está en la lista. */
@@ -276,7 +306,13 @@ export const useToursStore = defineStore('tours', () => {
    * indicador "Cal ●"); el front ya no lo manda en el PATCH.
    */
   async function refreshTour(uuid: string): Promise<Tour> {
-    const full = await api.getTour(uuid)
+    let full: TourFull
+    try {
+      full = await api.getTour(uuid)
+    } catch (e) {
+      handleTourAccessError(uuid, e)
+      throw e
+    }
     const idx = tours.value.findIndex((t) => t.uuid === uuid)
     // Se conserva el id de la sesión: `activeTourId` y las vistas seleccionan por él.
     const updated = idx >= 0 ? { ...toTour(full), id: tours.value[idx].id } : toTour(full)
@@ -292,8 +328,11 @@ export const useToursStore = defineStore('tours', () => {
     tourOptions,
     loading,
     error,
+    accessNotice,
     loadTours,
     setActiveTour,
+    forgetTour,
+    handleTourAccessError,
     setActiveTourByUuid,
     createTour,
     updateTour,

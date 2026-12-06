@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { ApiError, apiClient } from '@/utils/apiClient'
 import { crewErrorCode, type CrewActivity, type CrewErrorCode } from '@/composables/useCrewPortal'
+import { isTmOnly } from '@/utils/notificationErrors'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Shape de GET /api/crew/{token}/day/{YYYY-MM-DD}/ (público, sin `Authorization`) y de
@@ -97,7 +98,8 @@ export interface CrewDaySheet {
 
 // ─── Errores ──────────────────────────────────────────────────────────────────
 
-export type DaySheetErrorCode = CrewErrorCode | 'day_not_available' | 'invalid_date'
+/** `tm_only`: 403 del modo tour para un miembro que no es TM (spec 2026-12-06-acceso-solo-tm). */
+export type DaySheetErrorCode = CrewErrorCode | 'day_not_available' | 'invalid_date' | 'tm_only'
 
 export type DaySheetMode = 'crew' | 'tour'
 
@@ -123,10 +125,12 @@ function bodyCode(data: unknown): string | null {
 }
 
 /**
- * 404 con `day_not_available` o `invalid_date` da ese código; el resto, el del portal
- * (`crewErrorCode`: 404 → invalid, 410 → su código, 429 → rate_limited, otro → network).
+ * 404 con `day_not_available` o `invalid_date` da ese código; 403 con `tm_only`, `tm_only`; el
+ * resto, el del portal (`crewErrorCode`: 404 → invalid, 410 → su código, 429 → rate_limited,
+ * otro → network).
  */
 export function daySheetErrorCode(e: unknown): DaySheetErrorCode {
+  if (e instanceof ApiError && e.status === 403 && isTmOnly(e)) return 'tm_only'
   if (e instanceof ApiError && e.status === 404) {
     const code = bodyCode(e.data)
     if (code === 'day_not_available' || code === 'invalid_date') return code

@@ -450,3 +450,39 @@ describe('DaySheetView: SSR', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('DaySheetView: 403 tm_only (acceso solo TM)', () => {
+  beforeEach(() => {
+    localStorage.setItem('gs_access_token', 'access')
+    route.current = { name: 'tour-day-sheet', params: { tourUuid: 'T1', date: DATE } }
+  })
+
+  it('muestra errors.tm_only, sin reintentar ni el texto del backend, y saca la gira del store', async () => {
+    const { useToursStore } = await import('@/stores/tours')
+    const tours = useToursStore()
+    const forget = vi.spyOn(tours, 'forgetTour')
+    stubApi({
+      [TOUR_PATH]: () =>
+        jsonResponse(
+          {
+            success: false,
+            error: {
+              message: 'Error en la solicitud',
+              status_code: 403,
+              details: { permission: ['Solo el tour manager (backend)'], code: ['tm_only'] },
+            },
+          },
+          403
+        ),
+    })
+    const w = mountView()
+    await flushPromises()
+    const err = w.get('[data-testid="day-error"]')
+    expect(err.attributes('data-code')).toBe('tm_only')
+    expect(err.text()).toContain(es.errors.tm_only)
+    expect(err.text()).not.toContain('backend')
+    expect(err.text()).not.toContain('tm_only')
+    expect(w.find('[data-testid="day-retry"]').exists()).toBe(false)
+    expect(forget).toHaveBeenCalledWith('T1')
+  })
+})

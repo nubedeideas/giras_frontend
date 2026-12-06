@@ -404,7 +404,7 @@ async function save() {
     emitSaved(lastUpdated ?? fresh.value ?? props.activity)
     emit('close')
   } catch (e) {
-    saveError.value = activitySaveErrorMessage(e, tr, 'Error al guardar')
+    saveError.value = activitySaveErrorMessage(e, tr, tr('activityForm.errors.saveGeneric'))
   } finally {
     saving.value = false
   }
