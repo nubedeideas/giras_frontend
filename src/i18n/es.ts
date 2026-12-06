@@ -528,7 +528,19 @@ export default {
     errors: {
       // Espera al envío directo a contacto (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'Ese número ya ha recibido esta notificación.',
+      notTourManager: 'Solo el tour manager puede gestionar esta notificación.',
+      notification_sending:
+        'Esta notificación se está enviando ahora mismo. Espera a que termine y vuelve a intentarlo.',
+      contact_not_in_tour: 'Alguno de los contactos ya no está en la gira. Quítalo y vuelve a intentarlo.',
+      activity_not_in_tour: 'Esa actividad no pertenece a la gira de la notificación.',
+      event_not_in_tour: 'Ese evento no pertenece a la gira de la notificación.',
+      notFound: 'Esta notificación ya no existe o no tienes acceso a ella.',
+      send: 'No se ha podido enviar la notificación. Inténtalo de nuevo.',
+      cancel: 'No se ha podido cancelar la notificación. Inténtalo de nuevo.',
+      delete: 'No se ha podido eliminar la notificación. Inténtalo de nuevo.',
+      create: 'No se ha podido crear la notificación. Revisa los datos y vuelve a intentarlo.',
     },
+    readOnly: 'Solo lectura: la gestiona el tour manager de la gira.',
   },
 
   inbox: {
