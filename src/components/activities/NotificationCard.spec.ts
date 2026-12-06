@@ -150,4 +150,39 @@ describe('NotificationCard: solo el TM gestiona', () => {
     expect(w.text()).toContain('Solo el tour manager puede gestionar esta notificación.')
     expect(w.text()).not.toContain('Solo el tour manager de la gira…')
   })
+  const coded = (code: string) =>
+    jsonResponse(
+      {
+        success: false,
+        error: { message: 'Bad request', status_code: 400, details: { code: [code] } },
+      },
+      400
+    )
+
+  it('400 no_pending_recipients al enviar: mensaje accionable', async () => {
+    const w = await mountExpanded(notification({ can_manage: true }), true)
+    vi.mocked(fetch).mockResolvedValueOnce(coded('no_pending_recipients'))
+    await w.findAll('button').find((b) => b.text().includes('Enviar ahora'))!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('No queda ningún destinatario pendiente de envío')
+    expect(w.text()).not.toContain('no_pending_recipients')
+  })
+
+  it('400 cancel_before_delete al borrar: pide cancelar antes', async () => {
+    const w = await mountExpanded(notification({ can_manage: true }), true)
+    await w.findAll('button').find((b) => b.text().includes('Eliminar'))!.trigger('click')
+    vi.mocked(fetch).mockResolvedValueOnce(coded('cancel_before_delete'))
+    await w.findAll('button').find((b) => b.text().includes('Confirmar'))!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('Cancela la notificación antes de eliminarla.')
+  })
+
+  it('400 sin código conocido al enviar: texto genérico', async () => {
+    const w = await mountExpanded(notification({ can_manage: true }), true)
+    vi.mocked(fetch).mockResolvedValueOnce(coded('otro_codigo'))
+    await w.findAll('button').find((b) => b.text().includes('Enviar ahora'))!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('No se ha podido enviar la notificación.')
+    expect(w.text()).not.toContain('Bad request')
+  })
 })

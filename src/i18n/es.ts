@@ -539,8 +539,32 @@ export default {
       cancel: 'No se ha podido cancelar la notificación. Inténtalo de nuevo.',
       delete: 'No se ha podido eliminar la notificación. Inténtalo de nuevo.',
       create: 'No se ha podido crear la notificación. Revisa los datos y vuelve a intentarlo.',
+      no_pending_recipients:
+        'No queda ningún destinatario pendiente de envío. Añade contactos para poder enviarla.',
+      cancel_before_delete: 'Cancela la notificación antes de eliminarla.',
+      addContacts: 'No se han podido añadir los contactos. Inténtalo de nuevo.',
+      contactsUnticked:
+        'Hemos desmarcado {n} contacto que no es de la gira. No se ha añadido nadie: vuelve a guardar. | Hemos desmarcado {n} contactos que no son de la gira. No se ha añadido nadie: vuelve a guardar.',
     },
     readOnly: 'Solo lectura: la gestiona el tour manager de la gira.',
+    groupContacts: {
+      title: 'Gestionar contactos',
+      selected: '{n} seleccionado | {n} seleccionados',
+      byRole: 'Seleccionar por rol',
+      search: 'Buscar contactos…',
+      noResults: 'Sin resultados',
+      noContactInfo: 'Sin contacto',
+      notInTour: 'No es de la gira',
+      save: 'Guardar',
+      saving: 'Guardando…',
+      cancel: 'Cancelar',
+      close: 'Cerrar',
+      loadError: 'No se han podido cargar los contactos. Inténtalo de nuevo.',
+      saveError: 'No se han podido guardar los cambios. Inténtalo de nuevo.',
+      nothingSaved: 'No se ha guardado ningún cambio.',
+      addedNotRemoved:
+        'Se ha añadido {n} contacto, pero no se ha quitado ninguno. | Se han añadido {n} contactos, pero no se ha quitado ninguno.',
+    },
   },
 
   inbox: {
@@ -4953,6 +4977,8 @@ export default {
   },
   activities: {
     notificationsBlock: 'Notificaciones',
+    noNotifications: 'Sin notificaciones creadas',
+    createNotification: 'Crear notificación',
     panel: {
       title: 'Actividades',
       add: 'Añadir',
