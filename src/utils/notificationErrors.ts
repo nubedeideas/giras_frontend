@@ -132,6 +132,7 @@ export const TEMPLATE_CHANGE_CODES = [
   'template_not_editable',
   'notification_locked',
   'field_not_editable',
+  'invalid_timezone',
 ] as const
 
 /** Códigos en cualquiera de las formas: `details.code` (lista) o `code` plano como texto. */
