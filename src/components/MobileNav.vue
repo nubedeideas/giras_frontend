@@ -56,7 +56,7 @@ const ICON_INACTIVE = 'bg-transparent'
        inicio del iPhone. Su alto y su margen están en --mobile-nav-h / --mobile-nav-offset
        (main.css); AppLayout reserva --mobile-nav-clearance para no tapar el contenido. -->
   <nav
-    class="sidebar-dark lg:hidden fixed z-[100] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[var(--mobile-nav-offset)] h-[var(--mobile-nav-h)] p-1 flex rounded-full bg-bg-3 border border-line shadow-[0_12px_32px_var(--shadow-md)]"
+    class="sidebar-dark lg:hidden fixed z-[100] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[var(--mobile-nav-offset)] h-[var(--mobile-nav-h)] p-0.5 flex rounded-full bg-bg-3 border border-line shadow-[0_12px_32px_var(--shadow-md)]"
     :aria-label="t('nav.mainMenu')"
     data-test="mobile-nav"
   >
@@ -69,10 +69,10 @@ const ICON_INACTIVE = 'bg-transparent'
       :aria-current="isActive(item.to) ? 'page' : undefined"
       data-test="mobile-nav-link"
     >
-      <!-- Halo verde suave que sale de abajo: el token lima como relleno (nunca texto) -->
+      <!-- Halo verde suave que sale de abajo: --acid-glow (rgba, sin color-mix para iOS < 16.2) -->
       <span
         v-if="isActive(item.to)"
-        class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(ellipse_100%_80%_at_50%_100%,color-mix(in_srgb,var(--acid)_32%,transparent),transparent)]"
+        class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(ellipse_100%_80%_at_50%_100%,var(--acid-glow),transparent)]"
         aria-hidden="true"
         data-test="mobile-nav-halo"
       />
@@ -94,7 +94,7 @@ const ICON_INACTIVE = 'bg-transparent'
           v-html="item.icon"
         />
       </span>
-      <span class="relative text-[12px] leading-tight truncate max-w-full px-0.5">{{
+      <span class="relative text-[11px] min-[390px]:text-[12px] leading-tight truncate max-w-full">{{
         t(item.label)
       }}</span>
     </RouterLink>
