@@ -93,7 +93,7 @@ function onPrimary() {
 
 <template>
   <div
-    class="fixed lg:sticky inset-x-0 bottom-[calc(63px+env(safe-area-inset-bottom))] lg:bottom-0 z-30 border-t border-line bg-bg-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 shadow-[0_-4px_16px_var(--shadow-sm)] lg:rounded-t lg:border-x"
+    class="fixed lg:sticky inset-x-0 bottom-[var(--mobile-nav-clearance)] lg:bottom-0 z-30 border-t border-line bg-bg-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 shadow-[0_-4px_16px_var(--shadow-sm)] lg:rounded-t lg:border-x"
     data-test="import-confirm-bar"
   >
     <slot name="notice" />

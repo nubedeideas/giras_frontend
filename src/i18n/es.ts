@@ -56,10 +56,13 @@ export default {
     reports: 'Informes',
     tours: 'Giras',
     settings: 'Configuración',
+    admin: 'Panel Admin',
+    mainMenu: 'Navegación principal',
   },
 
   header: {
     openSettings: 'Abrir ajustes',
+    openAdmin: 'Abrir el Panel Admin',
     tourSelect: 'Gira: {tour}, {status}. Cambiar gira',
     tourSelectNone: 'Todas las Giras. Elegir gira',
     settings: 'Ajustes',

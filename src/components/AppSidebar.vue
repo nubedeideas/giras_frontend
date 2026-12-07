@@ -156,7 +156,7 @@ const INACTIVE = 'text-ink-2 hover:bg-glass-hover hover:text-ink'
       >
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
       </svg>
-      <span class="text-[15px] font-medium truncate">Panel Admin</span>
+      <span class="text-[15px] font-medium truncate">{{ t('nav.admin') }}</span>
     </RouterLink>
 
     <!-- Configuración: última entrada del sidebar (la cuenta vive en el avatar del header) -->

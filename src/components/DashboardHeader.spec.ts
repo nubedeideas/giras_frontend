@@ -41,15 +41,16 @@ const stubs = {
   },
 }
 
-async function mountHeader({ demo = false, path = '/home' } = {}) {
+async function mountHeader({ demo = false, path = '/home', superuser = false } = {}) {
   const auth = useAuthStore()
-  auth.user = { ...USER }
+  auth.user = { ...USER, is_superuser: superuser }
   auth.isDemoMode = demo
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/home', name: 'home', component: { template: '<div />' } },
       { path: '/settings', name: 'settings', component: { template: '<div />' } },
+      { path: '/admin', name: 'admin', component: { template: '<div />' } },
       { path: '/tour/import/:jobUuid', name: 'tour-import', component: { template: '<div />' } },
     ],
   })
@@ -157,5 +158,29 @@ describe('DashboardHeader: aviso del cartel tras crear', () => {
     )
     await w.get('[data-test="tour-poster-warning-close"]').trigger('click')
     expect(w.find('[data-test="tour-poster-warning"]').exists()).toBe(false)
+  })
+})
+
+describe('DashboardHeader: móvil', () => {
+  it('el nombre de la sección queda solo para lectores de pantalla en móvil', async () => {
+    stubMatchMedia(true)
+    const { w } = await mountHeader({ path: '/settings' })
+    const h1 = w.get('[data-test="header-title"]')
+    expect(h1.text()).toBe('Configuración')
+    // sr-only por debajo de lg; en escritorio (lg) vuelve a verse con elipsis
+    expect(h1.classes()).toEqual(
+      expect.arrayContaining(['sr-only', 'lg:not-sr-only', 'lg:truncate'])
+    )
+    expect(h1.classes()).not.toContain('truncate')
+  })
+
+  it('Panel Admin: botón solo para superusuarios y solo en móvil, a /admin', async () => {
+    expect((await mountHeader()).w.find('[data-test="header-admin"]').exists()).toBe(false)
+    setActivePinia(createPinia())
+    const { w } = await mountHeader({ superuser: true })
+    const link = w.get('[data-test="header-admin"]')
+    expect(link.attributes('href')).toBe('/admin')
+    expect(link.attributes('aria-label')).toBe('Abrir el Panel Admin')
+    expect(link.classes()).toEqual(expect.arrayContaining(['lg:hidden', 'w-11', 'h-11']))
   })
 })

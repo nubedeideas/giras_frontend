@@ -56,10 +56,13 @@ export default {
     reports: 'Reports',
     tours: 'Tours',
     settings: 'Settings',
+    admin: 'Admin panel',
+    mainMenu: 'Main navigation',
   },
 
   header: {
     openSettings: 'Open settings',
+    openAdmin: 'Open the admin panel',
     tourSelect: 'Tour: {tour}, {status}. Change tour',
     tourSelectNone: 'All Tours. Choose tour',
     settings: 'Settings',

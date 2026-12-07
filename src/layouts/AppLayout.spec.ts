@@ -150,7 +150,7 @@ describe('AppLayout: safe-area en iPhone', () => {
     const content = w.get('[data-test="app-content"]')
     expect(content.classes()).toEqual(
       expect.arrayContaining([
-        'pb-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom))]',
+        'pb-[var(--mobile-nav-clearance)]',
         'pl-[env(safe-area-inset-left)]',
         'pr-[env(safe-area-inset-right)]',
         'lg:p-0',

@@ -262,7 +262,7 @@ function openImportFromCreate() {
       <!-- Móvil: botón flotante sobre el MobileNav -->
       <button
         type="button"
-        class="lg:hidden fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 w-14 h-14 rounded-full bg-acid text-night shadow-[0_8px_24px_var(--shadow-md)] flex items-center justify-center border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+        class="lg:hidden fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(var(--mobile-nav-clearance)+0.25rem)] z-30 w-14 h-14 rounded-full bg-acid text-night shadow-[0_8px_24px_var(--shadow-md)] flex items-center justify-center border-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
         :aria-label="t('dashboard.empty.add')"
         :title="t('dashboard.empty.add')"
         data-testid="dashboard-add-fab"
