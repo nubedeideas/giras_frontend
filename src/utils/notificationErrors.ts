@@ -118,6 +118,20 @@ export function rejectedContactUuids(e: unknown): string[] {
   return [...new Set([...asStrings(fe.contacts), ...asStrings(nestedContacts)])]
 }
 
+/**
+ * 400 de `PATCH /notifications/{uuid}/` al cambiar de plantilla (spec 2026-12-07 T), más los dos
+ * de edición que ya existían: notificación enviada/cancelada y campo no editable en `scheduled`.
+ */
+export const TEMPLATE_CHANGE_CODES = [
+  'template_required',
+  'template_invalid',
+  'template_channel_mismatch',
+  'template_not_approved',
+  'template_not_editable',
+  'notification_locked',
+  'field_not_editable',
+] as const
+
 /** Códigos en cualquiera de las formas: `details.code` (lista) o `code` plano como texto. */
 function anyErrorCodes(e: ApiError): string[] {
   const codes = apiErrorCodes(e)
@@ -133,8 +147,8 @@ function anyErrorCodes(e: ApiError): string[] {
  *
  * - Cupo (`plan_limit_reached`, `plan_limit_unavailable`) y `scheduled_after_activity` primero:
  *   el cupo agotado también llega como 403.
- * - `notification_sending` (409), `*_not_in_tour`, `no_pending_recipients` y
- *   `cancel_before_delete` (400).
+ * - `notification_sending` (409), `*_not_in_tour`, `no_pending_recipients`,
+ *   `cancel_before_delete` y los de editar/cambiar de plantilla (`TEMPLATE_CHANGE_CODES`) (400).
  * - Cualquier otro 403: solo el TM gestiona (regla de Oscar, 2026-12-06).
  * - 404: la notificación ya no existe o no la ve (p. ej. `mark_as_read` sin ninguna visible).
  */
@@ -149,6 +163,8 @@ export function notificationManageErrorKey(e: unknown): string | null {
   if (notInTour) return `notif.errors.${notInTour}`
   if (codes.includes(NO_PENDING_RECIPIENTS)) return `notif.errors.${NO_PENDING_RECIPIENTS}`
   if (codes.includes(CANCEL_BEFORE_DELETE)) return `notif.errors.${CANCEL_BEFORE_DELETE}`
+  const templateChange = TEMPLATE_CHANGE_CODES.find((code) => codes.includes(code))
+  if (templateChange) return `notif.errors.${templateChange}`
   if (e.status === 403) return 'notif.errors.notTourManager'
   if (e.status === 404) return 'notif.errors.notFound'
   return null

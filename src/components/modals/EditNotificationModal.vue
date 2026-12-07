@@ -134,8 +134,10 @@ async function save() {
 
     if (original.value?.channel !== 'whatsapp') {
       payload.message = message.value.trim() || undefined
-    } else {
-      payload.template = selectedTemplateUuid.value || null
+    } else if (templateChanged.value) {
+      // Solo si cambia: el backend valida y bloquea la fila al cambiar de plantilla (spec
+      // 2026-12-07 T). Sin plantilla elegida no se manda (WhatsApp no admite `null`).
+      payload.template = selectedTemplateUuid.value
     }
 
     if (changeSchedule.value) {
@@ -157,12 +159,10 @@ async function save() {
     emit('close')
   } catch (e) {
     // `scheduled_after_activity`, 403 (no eres TM), `notification_sending`... con texto propio.
+    // Plantilla (`template_*`), `notification_locked` y `field_not_editable` también; un 400 sin
+    // código conocido no pinta `e.message` (puede traer el inglés crudo de DRF).
     const key = notificationManageErrorKey(e)
-    saveError.value = key
-      ? t(key)
-      : e instanceof Error
-        ? e.message
-        : 'Error al guardar notificación'
+    saveError.value = t(key ?? 'notif.errors.save')
   } finally {
     saving.value = false
   }
@@ -180,6 +180,29 @@ const sortedRecipients = computed(() =>
 // ─── Derived ──────────────────────────────────────────────────────────────────
 
 const channel = computed<NotificationChannel>(() => original.value?.channel ?? 'email')
+
+const templateChanged = computed(
+  () =>
+    !!selectedTemplateUuid.value &&
+    selectedTemplateUuid.value !== (original.value?.template?.uuid ?? '')
+)
+
+/**
+ * Plantillas de WhatsApp activas; si la actual ya no está en la lista (inactiva o privada de otro
+ * TM), se añade para que el selector no aparezca vacío.
+ */
+const templateOptions = computed(() => {
+  const current = original.value?.template
+  const list = waTemplates.value.map((tpl) => ({
+    uuid: tpl.uuid,
+    name: tpl.name,
+    isDefault: tpl.is_default,
+  }))
+  if (current && !list.some((tpl) => tpl.uuid === current.uuid)) {
+    list.unshift({ uuid: current.uuid, name: current.name, isDefault: false })
+  }
+  return list
+})
 
 function formatScheduled(iso: string | null | undefined) {
   if (!iso) return 'Sin programar'
@@ -336,21 +359,30 @@ const selectClass =
 
         <!-- WhatsApp template -->
         <div v-if="channel === 'whatsapp'">
-          <label :class="labelClass">Template WhatsApp</label>
+          <label
+            for="edit-notif-template"
+            :class="labelClass"
+          >{{ t('notif.templateLabel') }}</label>
           <select
+            id="edit-notif-template"
             v-model="selectedTemplateUuid"
             :class="selectClass"
             :disabled="templatesLoading"
+            data-test="edit-notif-template"
           >
-            <option value="">
-              {{ templatesLoading ? 'Cargando…' : 'Sin template' }}
+            <option
+              v-if="templatesLoading || !selectedTemplateUuid"
+              value=""
+              disabled
+            >
+              {{ templatesLoading ? t('common.loading') : t('notif.templatePlaceholder') }}
             </option>
             <option
-              v-for="tpl in waTemplates"
+              v-for="tpl in templateOptions"
               :key="tpl.uuid"
               :value="tpl.uuid"
             >
-              {{ tpl.name }}{{ tpl.is_default ? ' (predeterminado)' : '' }}
+              {{ tpl.isDefault ? t('notif.templateDefault', { name: tpl.name }) : tpl.name }}
             </option>
           </select>
         </div>
@@ -471,6 +503,7 @@ const selectClass =
           class="flex-1 py-2.5 rounded-lg font-semibold text-[14px] border-none cursor-pointer transition-all"
           :class="saving || !title.trim() ? 'bg-glass text-ink-4 cursor-not-allowed' : 'bg-acid text-ink'"
           :disabled="saving || !title.trim()"
+          data-test="edit-notif-save"
           @click="save"
         >
           {{ saving ? 'Guardando…' : 'Guardar cambios' }}
