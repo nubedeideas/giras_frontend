@@ -36,6 +36,7 @@ import ActivityEnrichment from '@/components/activities/ActivityEnrichment.vue'
 import { enrichmentHasContent } from '@/utils/enrichment'
 import { clockLabel } from '@/utils/clock'
 import { zoneAbbr } from '@/utils/crewPortal'
+import { hasDestinationOr, routeLabel } from '@/utils/route'
 
 const store = useActivitiesStore()
 const api = useActivities()
@@ -227,6 +228,18 @@ const endZoneLabel = computed(() => {
 // Bloque enriquecido por tipo (fase B): ausente o `null` → sin bloque.
 const enrichment = computed(() => activity.value?.enrichment ?? null)
 const showEnrichment = computed(() => enrichmentHasContent(enrichment.value))
+// Cabecera: «A → B», «Desde A», «Hasta B» o el lugar (spec 2026-12-07 §4).
+const headerPlace = computed(() => {
+  const a = activity.value
+  if (!a) return ''
+  return routeLabel(
+    t,
+    a.location_name,
+    a.destination_name,
+    hasDestinationOr(a.activity_type?.has_destination, a.destination_name)
+  )
+})
+
 // Traslado, recinto y hotel ya enseñan ubicación y destino en el bloque enriquecido.
 const hideInfoLocation = computed(
   () => showEnrichment.value && enrichment.value?.kind !== 'flight'
@@ -417,8 +430,9 @@ async function confirmDelete() {
             </span>
             <!-- Location -->
             <span
-              v-if="activity.location_name"
+              v-if="headerPlace"
               class="flex items-center gap-1"
+              data-test="activity-header-place"
             >
               <svg
                 width="10"
@@ -436,8 +450,7 @@ async function confirmDelete() {
                   r="3"
                 />
               </svg>
-              {{ activity.location_name }}
-              <span v-if="activity.destination_name"> → {{ activity.destination_name }}</span>
+              {{ headerPlace }}
             </span>
           </div>
           <button

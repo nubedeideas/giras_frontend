@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import { STATUS_LABELS, type ActivityListItem } from '@/composables/useActivities'
 import { activityBadge } from '@/utils/statusBadge'
 import { activityLocalTime, ongoingUuids, relativeDay, upcomingWithin } from '@/utils/dashboard'
+import { hasDestinationOr, routeLabel } from '@/utils/route'
 
 /**
  * "Próximas 24 h": lee las actividades del store compartido (las carga la vista o el propio
@@ -43,6 +44,15 @@ const loading = computed(() => !current.value && !error.value)
 function dayLabel(a: ActivityListItem): string {
   const d = relativeDay(a, props.now)
   return d ? t(`dashboard.upcoming.${d}`) : ''
+}
+
+function placeLabel(a: ActivityListItem): string {
+  return routeLabel(
+    t,
+    a.location_name,
+    a.destination_name,
+    hasDestinationOr(a.activity_type_has_destination, a.destination_name)
+  )
 }
 
 function open(a: ActivityListItem) {
@@ -105,8 +115,11 @@ function open(a: ActivityListItem) {
           />
           <span class="flex-1 min-w-0 flex flex-col">
             <span class="text-[15px] font-semibold text-ink truncate">{{ a.title }}</span>
-            <span class="text-[13px] text-ink-2 truncate">
-              {{ a.activity_type_name }}<template v-if="a.location_name"> · {{ a.location_name }}</template>
+            <span
+              class="text-[13px] text-ink-2 truncate"
+              data-testid="upcoming-subtitle"
+            >
+              {{ a.activity_type_name }}<template v-if="placeLabel(a)"> · {{ placeLabel(a) }}</template>
             </span>
           </span>
           <span class="flex-shrink-0 hidden min-[400px]:inline-flex">

@@ -1,14 +1,26 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ActivityListItem } from '@/composables/useActivities'
 import { STATUS_LABELS } from '@/composables/useActivities'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import ActivityTypeBadge from '@/components/ui/ActivityTypeBadge.vue'
 import { activityBadge } from '@/utils/statusBadge'
+import { hasDestinationOr, routeLabel } from '@/utils/route'
 
-defineProps<{ activity: ActivityListItem; selected: boolean; past?: boolean }>()
+const props = defineProps<{ activity: ActivityListItem; selected: boolean; past?: boolean }>()
 const emit = defineEmits<{ select: [uuid: string] }>()
 const { t } = useI18n()
+
+const place = computed(() => {
+  const a = props.activity
+  return routeLabel(
+    t,
+    a.location_name,
+    a.destination_name,
+    hasDestinationOr(a.activity_type_has_destination, a.destination_name)
+  )
+})
 
 function formatTime(iso: string | null): string {
   if (!iso) return '—'
@@ -51,10 +63,12 @@ function formatDate(iso: string): string {
         >
           {{ activity.title }}
         </p>
-        <p class="text-[12px] text-ink-2 truncate">
+        <p
+          class="text-[12px] text-ink-2 truncate"
+          data-test="activity-card-subtitle"
+        >
           {{ activity.activity_type_name }}
-          <span v-if="activity.location_name"> · {{ activity.location_name }}</span>
-          <span v-if="activity.destination_name"> → {{ activity.destination_name }}</span>
+          <span v-if="place"> · {{ place }}</span>
         </p>
       </div>
 

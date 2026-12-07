@@ -80,4 +80,15 @@ describe('ActivityProposalRow', () => {
     }
     expect(w.find('[data-test="activity-proposal-busy"]').exists()).toBe(true)
   })
+
+  it('traslado con un solo extremo: «Desde X» / «Hasta Y», nunca «X →» ni «→ Y»', () => {
+    const from = mountRow(proposal({ destination_name: '' }))
+    expect(from.get('[data-test="activity-proposal-route"]').text()).toBe(
+      'Desde Barcelona International Airport (BCN)'
+    )
+    const to = mountRow(proposal({ location_name: '' }))
+    const text = to.get('[data-test="activity-proposal-route"]').text()
+    expect(text).toBe('Hasta Hotel Arts')
+    expect(text).not.toContain('→')
+  })
 })

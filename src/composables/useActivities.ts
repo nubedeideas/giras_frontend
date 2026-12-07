@@ -72,6 +72,11 @@ export interface ActivityListItem {
   activity_type_code: string
   activity_type_icon: string
   activity_type_color: string
+  /**
+   * `activity_type.has_destination` (spec 2026-12-07 §5). Opcional hasta el deploy del backend:
+   * si falta, se deduce de `destination_name` (`utils/route.ts::hasDestinationOr`).
+   */
+  activity_type_has_destination?: boolean
   category: string
   /** R3: `null`/ausente si la IA no asignó el tipo. */
   ai_review?: ActivityAiReview | null

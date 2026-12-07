@@ -1268,6 +1268,11 @@ export default {
 
   activity: {
     pastLabel: 'Past',
+    route: {
+      both: '{origin} → {destination}',
+      from: 'From {place}',
+      to: 'To {place}',
+    },
   },
 
   common: {

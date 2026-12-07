@@ -46,7 +46,15 @@ export interface CrewActivity {
   description: string
   status: CrewActivityStatus
   all_day: boolean
-  activity_type: { code: string; name: string; category: string; icon: string; color: string } | null
+  activity_type: {
+    code: string
+    name: string
+    category: string
+    icon: string
+    color: string
+    /** Spec 2026-12-07 §5; opcional hasta el deploy del backend. */
+    has_destination?: boolean
+  } | null
   /** ISO con el offset de `timezone` */
   start_local: string
   /** ISO con el offset de `end_timezone` (o de `timezone` si es null) */

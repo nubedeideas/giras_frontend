@@ -1278,6 +1278,11 @@ export default {
 
   activity: {
     pastLabel: 'Pasada',
+    route: {
+      both: '{origin} → {destination}',
+      from: 'Desde {place}',
+      to: 'Hasta {place}',
+    },
   },
 
   common: {

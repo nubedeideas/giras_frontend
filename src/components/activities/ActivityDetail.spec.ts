@@ -272,3 +272,46 @@ describe('ActivityDetail › crear notificación (solo el TM, 2026-12-06)', () =
     expect(w.findComponent({ name: 'AddContactsToNotificationModal' }).exists()).toBe(false)
   })
 })
+
+describe('ActivityDetail › ruta en la cabecera (spec 2026-12-07 R)', () => {
+  const transport = {
+    uuid: 'T',
+    code: 'transport',
+    name: 'Traslado',
+    category: 'logistics',
+    icon: '',
+    color: '#000',
+    has_destination: true,
+    has_duration: true,
+  }
+
+  it('solo origen → «Desde X»; solo destino → «Hasta Y» (nunca «→ Y»)', async () => {
+    const from = await mountActivity({ activity_type: transport, location_name: 'Hotel Arts' })
+    expect(from.get('[data-test="activity-header-place"]').text()).toBe('Desde Hotel Arts')
+
+    const to = await mountActivity({ activity_type: transport, destination_name: 'Palau' })
+    const label = to.get('[data-test="activity-header-place"]').text()
+    expect(label).toBe('Hasta Palau')
+    expect(label).not.toContain('→')
+  })
+
+  it('con los dos extremos «A → B»; un tipo sin destino pinta solo el lugar', async () => {
+    const both = await mountActivity({
+      activity_type: transport,
+      location_name: 'Hotel',
+      destination_name: 'Palau',
+    })
+    expect(both.get('[data-test="activity-header-place"]').text()).toBe('Hotel → Palau')
+
+    const show = await mountActivity({
+      activity_type: { ...transport, code: 'show', has_destination: false },
+      location_name: 'WiZink',
+    })
+    expect(show.get('[data-test="activity-header-place"]').text()).toBe('WiZink')
+  })
+
+  it('sin lugar no pinta la fila', async () => {
+    const w = await mountActivity({ activity_type: transport })
+    expect(w.find('[data-test="activity-header-place"]').exists()).toBe(false)
+  })
+})
