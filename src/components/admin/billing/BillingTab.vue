@@ -240,6 +240,7 @@ const isEmpty = computed(() => {
     <AdminPageHeader
       :title="t('admin.billing.title')"
       :subtitle="t('admin.billing.subtitle')"
+      :subtitle-short="t('admin.billing.subtitleShort')"
     >
       <template #actions>
         <span

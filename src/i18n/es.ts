@@ -2477,6 +2477,7 @@ export default {
     billing: {
       title: 'Facturación',
       subtitle: 'Ingresos en euros y gastos en dólares, sin convertir',
+      subtitleShort: 'Euros y dólares, sin convertir',
       utcNote: 'Meses en UTC',
       income: 'Ingresos',
       costs: 'Costes',
@@ -2510,6 +2511,7 @@ export default {
     },
     costs: {
       subtitle: 'Twilio, IA (Gemini) y Chartmetric. Fechas en UTC',
+      subtitleShort: 'Fechas en UTC',
       totalMonth: 'Coste del mes',
       totalPeriod: 'Coste del periodo',
       vsPrevious: '{delta} frente al mes anterior',
@@ -2847,6 +2849,7 @@ export default {
       deleteAnyway: 'Eliminar de todas formas',
       new: '+ Nuevo plan',
       hint: 'En la práctica se editan los 4 planes base: el código es único, así que crear un plan con un código que ya existe falla.',
+      hintShort: 'Edita los 4 planes base; el código es único',
       searchPlaceholder: 'Buscar por nombre o código…',
       billingPeriod: {
         tour: 'Cobro por gira (compra puntual)',

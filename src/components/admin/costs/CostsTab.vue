@@ -113,6 +113,7 @@ const pickerPeriod = computed<CostsPeriod>({
     <AdminPageHeader
       :title="t('admin.tabs.costs')"
       :subtitle="t('admin.costs.subtitle')"
+      :subtitle-short="t('admin.costs.subtitleShort')"
     >
       <template #actions>
         <CostsPeriodPicker
