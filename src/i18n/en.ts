@@ -741,6 +741,7 @@ export default {
     upcoming: 'Upcoming Events',
     today: 'Today',
     allTours: 'All Tours',
+    filterTour: 'Filter by tour',
     viewGrid: 'Calendar',
     viewList: 'Activities',
     moreCount: '+{n} more',

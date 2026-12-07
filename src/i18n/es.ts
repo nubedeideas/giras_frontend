@@ -748,6 +748,7 @@ export default {
     upcoming: 'Próximos Eventos',
     today: 'Hoy',
     allTours: 'Todas las Giras',
+    filterTour: 'Filtrar por gira',
     viewGrid: 'Calendario',
     viewList: 'Actividades',
     moreCount: '+{n} más',
