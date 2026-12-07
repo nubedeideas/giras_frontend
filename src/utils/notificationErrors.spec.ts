@@ -244,6 +244,12 @@ describe('notificationManageErrorKey › cambio de plantilla (spec 2026-12-07 T)
     expect(notificationManageErrorKey(wrapped(400, [code]))).toBe(`notif.errors.${code}`)
   })
 
+  it('400 scheduled_in_past (hora de envío pasada) → su propio texto', () => {
+    expect(notificationManageErrorKey(wrapped(400, ['scheduled_in_past']))).toBe(
+      'notif.errors.scheduled_in_past'
+    )
+  })
+
   it('son exactamente los 7 códigos de la spec', () => {
     expect([...TEMPLATE_CHANGE_CODES]).toEqual([
       'template_required',

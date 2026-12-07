@@ -12,6 +12,8 @@ export const PLAN_LIMIT_REACHED = 'plan_limit_reached'
 /** 503 de `send` síncrono y `metadata.quota_error` de una notificación: el limitador no respondió. */
 export const PLAN_LIMIT_UNAVAILABLE = 'plan_limit_unavailable'
 export const SCHEDULED_AFTER_ACTIVITY = 'scheduled_after_activity'
+/** 400 de editar o programar una notificación con una hora de envío ya pasada. */
+export const SCHEDULED_IN_PAST = 'scheduled_in_past'
 /** 403 al borrar, renombrar o mover de gira el Equipo de la gira (`system_key='tour_team'`). */
 export const SYSTEM_GROUP_LOCKED = 'system_group_locked'
 /** 409 de `resume-notifications/`: la pausa la puso el equipo de Giras (Panel Admin). */
@@ -145,7 +147,8 @@ function anyErrorCodes(e: ApiError): string[] {
  * cancelar, borrar, destinatarios, recordatorio, marcar como leída), o `null` si no hay una
  * específica y el llamante debe pintar su texto genérico. Nunca devuelve el código crudo.
  *
- * - Cupo (`plan_limit_reached`, `plan_limit_unavailable`) y `scheduled_after_activity` primero:
+ * - Cupo (`plan_limit_reached`, `plan_limit_unavailable`), `scheduled_after_activity` y
+ *   `scheduled_in_past` primero:
  *   el cupo agotado también llega como 403.
  * - `notification_sending` (409), `*_not_in_tour`, `no_pending_recipients`,
  *   `cancel_before_delete` y los de editar/cambiar de plantilla (`TEMPLATE_CHANGE_CODES`) (400).
@@ -158,6 +161,7 @@ export function notificationManageErrorKey(e: unknown): string | null {
   if (codes.includes(PLAN_LIMIT_REACHED)) return 'notif.planLimitReached'
   if (codes.includes(PLAN_LIMIT_UNAVAILABLE)) return 'notif.quotaUnavailable'
   if (codes.includes(SCHEDULED_AFTER_ACTIVITY)) return 'notif.scheduledAfterActivity'
+  if (codes.includes(SCHEDULED_IN_PAST)) return `notif.errors.${SCHEDULED_IN_PAST}`
   if (codes.includes(NOTIFICATION_SENDING)) return `notif.errors.${NOTIFICATION_SENDING}`
   const notInTour = NOT_IN_TOUR_CODES.find((code) => codes.includes(code))
   if (notInTour) return `notif.errors.${notInTour}`

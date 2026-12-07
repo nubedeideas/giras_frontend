@@ -541,6 +541,7 @@ export default {
         "This notification's template can no longer be changed: it has already reached someone or it's an automatic notice with a fixed template.",
       notification_locked: "This notification has already been sent or cancelled and can't be edited.",
       field_not_editable: "That change isn't allowed on a scheduled notification.",
+      scheduled_in_past: 'The send time has already passed. Choose a future time.',
       save: "We couldn't save the changes. Try again.",
       // Waits for the direct send to a contact (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'That number has already received this notification.',

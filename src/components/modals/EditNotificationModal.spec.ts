@@ -177,6 +177,31 @@ describe('EditNotificationModal › plantilla de WhatsApp (spec 2026-12-07 T)', 
     expect(w.emitted('saved')).toBeUndefined()
   })
 
+  it('un 400 scheduled_in_past al cambiar la hora pinta su texto, no el genérico', async () => {
+    stubApi(notification(), () =>
+      jsonResponse(
+        {
+          success: false,
+          error: {
+            message: 'La fecha programada debe ser futura.',
+            status_code: 400,
+            details: {
+              scheduled_for: ['La fecha programada debe ser futura.'],
+              code: ['scheduled_in_past'],
+            },
+          },
+        },
+        400
+      )
+    )
+    const w = await mountOpen()
+    await w.get('[data-test="edit-notif-save"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('La hora de envío ya ha pasado. Elige una hora futura.')
+    expect(w.text()).not.toContain('No se han podido guardar los cambios')
+    expect(w.text()).not.toContain('scheduled_in_past')
+  })
+
   it('un 400 sin código conocido pinta el texto genérico, no el de DRF', async () => {
     stubApi(notification(), () => jsonResponse({ title: ['This field may not be blank.'] }, 400))
     const w = await mountOpen()

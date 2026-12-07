@@ -547,6 +547,7 @@ export default {
         'Esta notificación ya no admite cambiar de plantilla: ya se ha enviado a alguien o es un aviso automático con plantilla fija.',
       notification_locked: 'Esta notificación ya se ha enviado o cancelado y no se puede editar.',
       field_not_editable: 'Ese cambio no se puede hacer en una notificación programada.',
+      scheduled_in_past: 'La hora de envío ya ha pasado. Elige una hora futura.',
       save: 'No se han podido guardar los cambios. Inténtalo de nuevo.',
       // Espera al envío directo a contacto (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'Ese número ya ha recibido esta notificación.',
