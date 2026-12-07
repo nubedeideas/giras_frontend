@@ -14,6 +14,7 @@ import {
   notificationManageErrorKey,
   rejectedContactUuids,
   SCHEDULED_AFTER_ACTIVITY,
+  TEMPLATE_CHANGE_CODES,
 } from './notificationErrors'
 import { isStaleNotice } from './notices'
 
@@ -229,5 +230,51 @@ describe('acceso solo TM: tm_only y crew_only_account', () => {
     expect(accessErrorKey(wrapped('tm_only'))).toBe('errors.tm_only')
     expect(accessErrorKey(wrapped('crew_only_account'))).toBe('errors.crew_only_account')
     expect(accessErrorKey(new ApiError(403, { detail: 'x' }))).toBeNull()
+  })
+})
+
+describe('notificationManageErrorKey › cambio de plantilla (spec 2026-12-07 T)', () => {
+  const wrapped = (status: number, code: string[]) =>
+    new ApiError(status, {
+      success: false,
+      error: { message: 'x', status_code: status, details: { template: ['x'], code } },
+    })
+
+  it.each(TEMPLATE_CHANGE_CODES.map((c) => [c]))('400 %s → notif.errors.%s', (code) => {
+    expect(notificationManageErrorKey(wrapped(400, [code]))).toBe(`notif.errors.${code}`)
+  })
+
+  it('400 invalid_timezone (zona de envío no válida) → su propio texto', () => {
+    expect(notificationManageErrorKey(wrapped(400, ['invalid_timezone']))).toBe(
+      'notif.errors.invalid_timezone'
+    )
+  })
+
+  it('400 scheduled_in_past (hora de envío pasada) → su propio texto', () => {
+    expect(notificationManageErrorKey(wrapped(400, ['scheduled_in_past']))).toBe(
+      'notif.errors.scheduled_in_past'
+    )
+  })
+
+  it('son exactamente los 7 códigos de la spec más invalid_timezone', () => {
+    expect([...TEMPLATE_CHANGE_CODES]).toEqual([
+      'template_required',
+      'template_invalid',
+      'template_channel_mismatch',
+      'template_not_approved',
+      'template_not_editable',
+      'notification_locked',
+      'field_not_editable',
+      'invalid_timezone',
+    ])
+  })
+
+  it('va antes de las ramas de 403 y 404', () => {
+    expect(notificationManageErrorKey(wrapped(403, ['template_not_editable']))).toBe(
+      'notif.errors.template_not_editable'
+    )
+    expect(notificationManageErrorKey(wrapped(404, ['notification_locked']))).toBe(
+      'notif.errors.notification_locked'
+    )
   })
 })

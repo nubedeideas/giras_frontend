@@ -535,7 +535,21 @@ export default {
     scheduledAfterActivity: 'La hora del recordatorio debe ser anterior al inicio de la actividad.',
     templateSystemReadOnly: 'Plantilla del sistema, no editable',
     duplicatePhoneCount: '{n} con el mismo número',
+    templateLabel: 'Plantilla de WhatsApp',
+    templatePlaceholder: 'Elige una plantilla',
+    templateDefault: '{name} (predeterminada)',
     errors: {
+      template_required: 'Elige una plantilla de WhatsApp.',
+      template_invalid: 'Esa plantilla no existe o ya no está disponible.',
+      template_channel_mismatch: 'La plantilla es de otro canal.',
+      template_not_approved: 'Esa plantilla de WhatsApp aún no está aprobada.',
+      template_not_editable:
+        'Esta notificación ya no admite cambiar de plantilla: ya se ha enviado a alguien o es un aviso automático con plantilla fija.',
+      notification_locked: 'Esta notificación ya se ha enviado o cancelado y no se puede editar.',
+      field_not_editable: 'Ese cambio no se puede hacer en una notificación programada.',
+      invalid_timezone: 'Zona horaria no válida. Elige otra de la lista.',
+      scheduled_in_past: 'La hora de envío ya ha pasado. Elige una hora futura.',
+      save: 'No se han podido guardar los cambios. Inténtalo de nuevo.',
       // Espera al envío directo a contacto (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'Ese número ya ha recibido esta notificación.',
       notTourManager: 'Solo el tour manager puede gestionar esta notificación.',
@@ -1278,6 +1292,11 @@ export default {
 
   activity: {
     pastLabel: 'Pasada',
+    route: {
+      both: '{origin} → {destination}',
+      from: 'Desde {place}',
+      to: 'Hasta {place}',
+    },
   },
 
   common: {

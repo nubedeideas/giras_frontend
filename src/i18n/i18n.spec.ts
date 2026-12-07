@@ -62,4 +62,17 @@ describe('i18n', () => {
       expect(google).toMatch(/Gemini/)
     }
   })
+
+  it('ruta «Desde/Hasta» (spec 2026-12-07 R) en ES y EN', () => {
+    expect(es.activity.route).toEqual({
+      both: '{origin} → {destination}',
+      from: 'Desde {place}',
+      to: 'Hasta {place}',
+    })
+    expect(en.activity.route).toEqual({
+      both: '{origin} → {destination}',
+      from: 'From {place}',
+      to: 'To {place}',
+    })
+  })
 })

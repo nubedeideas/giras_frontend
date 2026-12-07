@@ -25,8 +25,15 @@ export interface KeyTime {
   start_local: string
   /** IANA */
   timezone: string
-  /** '' si no hay */
+  /** '' si no hay. En castellano: con `route` el frontend pinta la ruta con i18n. */
   subtitle: string
+  /**
+   * Extremos de la ruta (spec 2026-12-07 §5): solo si la actividad tiene destino y al menos un
+   * extremo; en el vuelo, los códigos de aeropuerto si existen. Opcional hasta el deploy.
+   */
+  route?: { origin: string; destination: string } | null
+  /** Número de vuelo en `flight`, '' en el resto. Opcional hasta el deploy. */
+  subtitle_prefix?: string
 }
 
 export type DayKeyTimeName = 'departure' | 'flight' | 'show'

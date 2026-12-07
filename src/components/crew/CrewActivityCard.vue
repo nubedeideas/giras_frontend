@@ -16,6 +16,7 @@ import {
 } from '@/utils/crewPortal'
 import { hotelDistanceLabel, isKnownVehicle, transferChip, zoneCity } from '@/utils/daySheet'
 import { enrichmentHasContent, safeHref, shortDayLabel } from '@/utils/enrichment'
+import { hasDestinationOr, routeLabel } from '@/utils/route'
 
 /**
  * Card de una actividad del crew (spec day sheet y login, D15 y §5.3), común al portal
@@ -119,7 +120,12 @@ const place = computed(() => {
   const kind = enrichment.value?.kind
   if (kind === 'transfer' || kind === 'venue' || kind === 'hotel') return ''
   if (kind === 'flight' && blockHasTimes.value) return ''
-  return [a.value.location_name, a.value.destination_name].filter(Boolean).join(' → ')
+  return routeLabel(
+    t,
+    a.value.location_name,
+    a.value.destination_name,
+    hasDestinationOr(a.value.activity_type?.has_destination, a.value.destination_name)
+  )
 })
 
 const dotColor = computed(() => a.value.activity_type?.color || 'var(--ink-3)')

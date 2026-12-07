@@ -529,7 +529,21 @@ export default {
     scheduledAfterActivity: 'The reminder time must be before the activity starts.',
     templateSystemReadOnly: 'System template, not editable',
     duplicatePhoneCount: '{n} sharing a number',
+    templateLabel: 'WhatsApp template',
+    templatePlaceholder: 'Choose a template',
+    templateDefault: '{name} (default)',
     errors: {
+      template_required: 'Choose a WhatsApp template.',
+      template_invalid: "That template doesn't exist or is no longer available.",
+      template_channel_mismatch: 'That template is for another channel.',
+      template_not_approved: "That WhatsApp template isn't approved yet.",
+      template_not_editable:
+        "This notification's template can no longer be changed: it has already reached someone or it's an automatic notice with a fixed template.",
+      notification_locked: "This notification has already been sent or cancelled and can't be edited.",
+      field_not_editable: "That change isn't allowed on a scheduled notification.",
+      invalid_timezone: 'Invalid time zone. Pick another one from the list.',
+      scheduled_in_past: 'The send time has already passed. Choose a future time.',
+      save: "We couldn't save the changes. Try again.",
       // Waits for the direct send to a contact (isDuplicatePhoneError, utils/notificationErrors.ts).
       duplicate_phone: 'That number has already received this notification.',
       notTourManager: 'Only the tour manager can manage this notification.',
@@ -1268,6 +1282,11 @@ export default {
 
   activity: {
     pastLabel: 'Past',
+    route: {
+      both: '{origin} → {destination}',
+      from: 'From {place}',
+      to: 'To {place}',
+    },
   },
 
   common: {

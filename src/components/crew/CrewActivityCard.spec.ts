@@ -348,3 +348,43 @@ describe('CrewActivityCard', () => {
     expect(bad.find('[data-testid="crew-map"]').exists()).toBe(false)
   })
 })
+
+describe('CrewActivityCard › ruta sin bloque (spec 2026-12-07 R)', () => {
+  const transport = {
+    code: 'transport',
+    name: 'Traslado',
+    category: 'logistics',
+    icon: 'van',
+    color: '#000',
+    has_destination: true,
+  }
+
+  it('solo origen → «Desde X»; solo destino → «Hasta Y»', () => {
+    const from = mountCard(
+      dayActivity({ activity_type: transport, location_name: 'Hotel Arts', destination_name: '' })
+    )
+    expect(from.get('[data-testid="crew-place"]').text()).toBe('Desde Hotel Arts')
+
+    const to = mountCard(
+      dayActivity({ activity_type: transport, location_name: '', destination_name: 'Sala Apolo' })
+    )
+    expect(to.get('[data-testid="crew-place"]').text()).toBe('Hasta Sala Apolo')
+  })
+
+  it('tipo sin destino → solo el lugar', () => {
+    const w = mountCard(
+      dayActivity({
+        activity_type: { ...transport, code: 'show', has_destination: false },
+        location_name: 'Sala Apolo',
+      })
+    )
+    expect(w.get('[data-testid="crew-place"]').text()).toBe('Sala Apolo')
+  })
+
+  it('sin `has_destination` (backend anterior) lo deduce del destino', () => {
+    const w = mountCard(
+      dayActivity({ location_name: '', destination_name: 'Sala Apolo' })
+    )
+    expect(w.get('[data-testid="crew-place"]').text()).toBe('Hasta Sala Apolo')
+  })
+})

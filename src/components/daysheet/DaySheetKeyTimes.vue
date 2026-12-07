@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { DayKeyTimeName, DayKeyTimes, KeyTime } from '@/composables/useDaySheet'
 import { zoneAbbr } from '@/utils/crewPortal'
 import { clockLabel } from '@/utils/clock'
+import { routeLabel } from '@/utils/route'
 
 const props = defineProps<{ keyTimes: DayKeyTimes; zone: string }>()
 const { t } = useI18n()
@@ -12,6 +13,16 @@ const KEYS: DayKeyTimeName[] = ['departure', 'flight', 'show']
 /** Abreviatura de la zona solo si la hora clave está en otra zona que la de la cabecera. */
 function otherZone(k: KeyTime): string {
   return k.timezone && k.timezone !== props.zone ? zoneAbbr(k.start_local, k.timezone) : ''
+}
+
+/**
+ * Con `route` (backend de la spec 2026-12-07) la ruta sale traducida: «IB3456 · Desde MAD». Sin
+ * ella (backend anterior), el `subtitle` en castellano o el título.
+ */
+function caption(k: KeyTime): string {
+  const route = k.route ? routeLabel(t, k.route.origin, k.route.destination, true) : ''
+  if (route) return [k.subtitle_prefix, route].filter(Boolean).join(' · ')
+  return k.subtitle || k.title
 }
 </script>
 
@@ -45,9 +56,10 @@ function otherZone(k: KeyTime): string {
         </p>
         <p
           class="text-[12px] text-ink-2 truncate mt-0.5"
-          :title="keyTimes[key]!.subtitle || keyTimes[key]!.title"
+          data-testid="day-key-time-caption"
+          :title="caption(keyTimes[key]!)"
         >
-          {{ keyTimes[key]!.subtitle || keyTimes[key]!.title }}
+          {{ caption(keyTimes[key]!) }}
         </p>
       </template>
       <template v-else>

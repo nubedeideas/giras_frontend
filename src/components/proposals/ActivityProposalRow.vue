@@ -8,6 +8,7 @@ import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import type { ActivityProposal } from '@/composables/useActivityProposals'
 import { importProposalBadge } from '@/utils/statusBadge'
 import { proposalReasonKey } from '@/utils/proposalReason'
+import { routeLabel } from '@/utils/route'
 
 /**
  * Una propuesta de actividad (fase 2b §4.2.4): insignia «Propuesta», título, fecha y hora en la
@@ -48,10 +49,7 @@ const reason = computed(() =>
 
 const route = computed(() => {
   if (props.proposal.activity_type_code !== 'transport') return ''
-  const from = props.proposal.location_name.trim()
-  const to = props.proposal.destination_name.trim()
-  if (!from && !to) return ''
-  return [from, to].filter(Boolean).join(' → ')
+  return routeLabel(t, props.proposal.location_name, props.proposal.destination_name, true)
 })
 
 const needsHotel = computed(() => props.proposal.needs_hotel_name)
