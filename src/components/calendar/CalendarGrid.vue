@@ -67,7 +67,7 @@ function chipClass(act: ActivityListItem): string {
 
     <template v-else>
       <!-- Calendar header -->
-      <div class="px-6 pt-5 pb-4 border-b border-line flex-shrink-0">
+      <div class="px-4 lg:px-6 pt-5 pb-4 border-b border-line flex-shrink-0">
         <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
           <Transition
             name="fade"
@@ -127,7 +127,9 @@ function chipClass(act: ActivityListItem): string {
             </h2>
           </Transition>
 
-          <div class="flex items-center gap-2">
+          <!-- Móvil: el filtro de gira baja a su propia línea a todo el ancho (al lado del
+               conmutador solo le quedaban ~180 px y el <select> nativo se cortaba). -->
+          <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:flex-nowrap">
             <!-- View mode toggle -->
             <div class="flex items-center gap-1 bg-glass-hover rounded-[10px] p-1">
               <button
@@ -148,7 +150,9 @@ function chipClass(act: ActivityListItem): string {
 
             <!-- Tour filter -->
             <select
-              class="min-h-[44px] lg:min-h-0 bg-bg-3 border border-line rounded-sm px-3 py-1.5 text-[13px] text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-olive cursor-pointer"
+              class="w-full lg:w-auto min-w-0 truncate min-h-[44px] lg:min-h-0 bg-bg-3 border border-line rounded-sm px-3 py-1.5 text-[13px] text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-olive cursor-pointer"
+              :aria-label="t('calendar.filterTour')"
+              data-test="calendar-tour-filter"
               :value="cal.filterTourId ?? ''"
               @change="cal.setFilterTour(($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)"
             >

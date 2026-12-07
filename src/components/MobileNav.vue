@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
@@ -7,7 +6,8 @@ const route = useRoute()
 const { t } = useI18n()
 
 // 5 pestañas: Inicio · Actividades · Calendario · Contactos · Ajustes.
-// El selector de gira está en el header; Informes se abre desde el dashboard y el sidebar.
+// El selector de gira está en el header; Informes se abre desde el dashboard y el sidebar; el
+// Panel Admin (solo superusuarios) tiene su botón en el header móvil.
 const navItems = [
   {
     to: '/home',
@@ -29,6 +29,11 @@ const navItems = [
     label: 'nav.contacts',
     icon: `<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>`,
   },
+  {
+    to: '/settings',
+    label: 'header.settings',
+    icon: `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`,
+  },
 ]
 
 function isActive(to: string) {
@@ -37,25 +42,44 @@ function isActive(to: string) {
   return route.path.startsWith(to)
 }
 
-const settingsActive = computed(() => route.path.startsWith('/settings'))
+// Clases completas (Tailwind no ve las generadas) y las dos ramas condicionales: una clase fija
+// ganaría a la condicional de la misma propiedad.
+const LINK_ACTIVE = 'text-ink font-semibold'
+const LINK_INACTIVE = 'text-ink-3 font-medium hover:text-ink-2'
+// Icono activo dentro de una forma clara: dentro de .sidebar-dark, `bg-ink` es el claro on-night.
+const ICON_ACTIVE = 'bg-ink text-night'
+const ICON_INACTIVE = 'bg-transparent'
 </script>
 
 <template>
+  <!-- Pastilla flotante (< 1024 px): night, separada de los bordes y por encima de la barra de
+       inicio del iPhone. Su alto y su margen están en --mobile-nav-h / --mobile-nav-offset
+       (main.css); AppLayout reserva --mobile-nav-clearance para no tapar el contenido. -->
   <nav
-    class="sidebar-dark lg:hidden fixed bottom-0 left-0 right-0 bg-bg-3 border-t border-line flex z-[100] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+    class="sidebar-dark lg:hidden fixed z-[100] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[var(--mobile-nav-offset)] h-[var(--mobile-nav-h)] p-0.5 flex rounded-full bg-bg-3 border border-line shadow-[0_12px_32px_var(--shadow-md)]"
+    :aria-label="t('nav.mainMenu')"
     data-test="mobile-nav"
   >
     <RouterLink
       v-for="item in navItems"
       :key="item.to"
       :to="item.to"
-      class="flex-1 min-w-0 min-h-[56px] py-2 flex flex-col items-center justify-center gap-1 no-underline transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acid"
-      :class="isActive(item.to) ? 'text-ink' : 'text-ink-2 hover:text-ink'"
+      class="relative flex-1 min-w-0 h-full flex flex-col items-center justify-center gap-0.5 rounded-[26px] no-underline transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acid"
+      :class="isActive(item.to) ? LINK_ACTIVE : LINK_INACTIVE"
+      :aria-current="isActive(item.to) ? 'page' : undefined"
       data-test="mobile-nav-link"
     >
+      <!-- Halo verde suave que sale de abajo: --acid-glow (rgba, sin color-mix para iOS < 16.2) -->
       <span
-        class="flex items-center justify-center w-10 h-7 rounded-full transition-colors duration-200"
-        :class="isActive(item.to) ? 'bg-acid text-night' : ''"
+        v-if="isActive(item.to)"
+        class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(ellipse_100%_80%_at_50%_100%,var(--acid-glow),transparent)]"
+        aria-hidden="true"
+        data-test="mobile-nav-halo"
+      />
+      <span
+        class="relative flex items-center justify-center w-10 h-7 rounded-full transition-colors duration-200"
+        :class="isActive(item.to) ? ICON_ACTIVE : ICON_INACTIVE"
+        data-test="mobile-nav-icon"
       >
         <svg
           width="18"
@@ -70,49 +94,9 @@ const settingsActive = computed(() => route.path.startsWith('/settings'))
           v-html="item.icon"
         />
       </span>
-      <span
-        class="text-[12px] leading-tight truncate max-w-full px-0.5"
-        :class="isActive(item.to) ? 'font-semibold' : 'font-medium'"
-      >{{ t(item.label) }}</span>
-    </RouterLink>
-
-    <!-- Ajustes: engranaje, mismo patrón que el resto de pestañas -->
-    <RouterLink
-      to="/settings"
-      class="flex-1 min-w-0 min-h-[56px] py-2 flex flex-col items-center justify-center gap-1 no-underline transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acid"
-      :class="settingsActive ? 'text-ink' : 'text-ink-2 hover:text-ink'"
-      data-test="mobile-nav-link"
-    >
-      <span
-        class="flex items-center justify-center w-10 h-7 rounded-full transition-colors duration-200"
-        :class="settingsActive ? 'bg-acid text-night' : ''"
-        data-test="mobile-nav-settings-icon"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="3"
-          />
-          <path
-            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-          />
-        </svg>
-      </span>
-      <span
-        class="text-[12px] leading-tight truncate max-w-full px-0.5"
-        :class="settingsActive ? 'font-semibold' : 'font-medium'"
-      >{{ t('header.settings') }}</span>
+      <span class="relative text-[11px] min-[390px]:text-[12px] leading-tight truncate max-w-full">{{
+        t(item.label)
+      }}</span>
     </RouterLink>
   </nav>
 </template>

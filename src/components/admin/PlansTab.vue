@@ -71,6 +71,7 @@ onMounted(() => load())
     <AdminPageHeader
       :title="t('admin.tabs.plans')"
       :subtitle="t('admin.plans.hint')"
+      :subtitle-short="t('admin.plans.hintShort')"
     >
       <template #actions>
         <BtnPrimary

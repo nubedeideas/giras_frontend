@@ -56,10 +56,13 @@ export default {
     reports: 'Reports',
     tours: 'Tours',
     settings: 'Settings',
+    admin: 'Admin panel',
+    mainMenu: 'Main navigation',
   },
 
   header: {
     openSettings: 'Open settings',
+    openAdmin: 'Open the admin panel',
     tourSelect: 'Tour: {tour}, {status}. Change tour',
     tourSelectNone: 'All Tours. Choose tour',
     settings: 'Settings',
@@ -738,6 +741,7 @@ export default {
     upcoming: 'Upcoming Events',
     today: 'Today',
     allTours: 'All Tours',
+    filterTour: 'Filter by tour',
     viewGrid: 'Calendar',
     viewList: 'Activities',
     moreCount: '+{n} more',
@@ -2460,6 +2464,7 @@ export default {
     billing: {
       title: 'Billing',
       subtitle: 'Income in euros and costs in dollars, not converted',
+      subtitleShort: 'Euros and dollars, not converted',
       utcNote: 'Months in UTC',
       income: 'Income',
       costs: 'Costs',
@@ -2493,6 +2498,7 @@ export default {
     },
     costs: {
       subtitle: 'Twilio, AI (Gemini) and Chartmetric. Dates in UTC',
+      subtitleShort: 'Dates in UTC',
       totalMonth: 'Cost this month',
       totalPeriod: 'Cost for the period',
       vsPrevious: '{delta} vs previous month',
@@ -2830,6 +2836,7 @@ export default {
       deleteAnyway: 'Delete anyway',
       new: '+ New plan',
       hint: 'In practice you edit the 4 base plans: the code is unique, so creating a plan with an existing code fails.',
+      hintShort: 'Edit the 4 base plans; the code is unique',
       searchPlaceholder: 'Search by name or code…',
       billingPeriod: {
         tour: 'Charged per tour (one-off purchase)',

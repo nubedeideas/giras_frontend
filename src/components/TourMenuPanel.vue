@@ -140,7 +140,7 @@ async function confirmDelete(uuid: string) {
         v-if="show"
         class="sidebar-dark fixed bg-bg-3 z-[56] flex flex-col"
         :class="props.mobile
-          ? 'left-0 right-0 bottom-[calc(63px+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] rounded-t-2xl border-t border-line max-h-[75vh] overflow-hidden'
+          ? 'left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[var(--mobile-nav-clearance)] rounded-2xl border border-line max-h-[75vh] overflow-hidden'
           : 'rounded-2xl border border-line overflow-hidden'"
         :style="props.mobile
           ? 'box-shadow: 0 -4px 28px rgba(0, 0, 0, 0.5)'

@@ -106,10 +106,11 @@ onMounted(async () => {
         <!-- En /home el dashboard ya enseña el aviso de cupo; en la vuelta del pago el cupo
              del plan anterior confundiría -->
         <SubscriptionUsageBanner v-if="route.name !== 'home' && route.name !== 'billing-return'" />
-        <!-- Móvil: hueco para la MobileNav fija (más el inset de la barra de inicio) y los insets
-             laterales en horizontal; el gutter propio de cada vista va encima. -->
+        <!-- Móvil: hueco para la pastilla flotante de la MobileNav (alto + margen inferior, que
+             ya cuenta el inset de la barra de inicio, + aire) y los insets laterales en
+             horizontal; el gutter propio de cada vista va encima. -->
         <div
-          class="flex-1 overflow-hidden pb-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:p-0"
+          class="flex-1 overflow-hidden pb-[var(--mobile-nav-clearance)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:p-0"
           data-test="app-content"
         >
           <RouterView />

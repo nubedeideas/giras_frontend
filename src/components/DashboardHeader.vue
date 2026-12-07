@@ -83,19 +83,26 @@ const initials = computed(() => userInitials(auth.user))
     class="flex-shrink-0 flex items-center justify-between gap-2 lg:gap-4 min-h-[56px] pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:px-6 lg:pt-2 bg-bg-3 border-b border-line"
     data-test="app-header"
   >
-    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+    <!-- Móvil: a la izquierda solo el logo (flex-none) y el grupo de la derecha encoge (el nombre
+         de la gira se corta con elipsis); en escritorio, el título ocupa el hueco (flex-1). -->
+    <div class="flex items-center gap-2.5 flex-none lg:flex-1 lg:min-w-0">
       <!-- Desktop already shows the logo in AppSidebar — mobile-only here -->
       <img
         :src="logoIcon"
         alt="Giras"
         class="lg:hidden w-7 h-7 flex-shrink-0"
       >
-      <h1 class="text-[17px] font-bold text-ink tracking-[-0.3px] truncate">
+      <!-- Móvil: sin nombre de sección visible (se cortaba junto al selector de gira; la pestaña
+           activa ya la marca la MobileNav). Se queda para lectores de pantalla. -->
+      <h1
+        class="sr-only lg:not-sr-only text-[17px] font-bold text-ink tracking-[-0.3px] lg:truncate"
+        data-test="header-title"
+      >
         {{ title }}
       </h1>
     </div>
 
-    <div class="flex items-center gap-1 lg:gap-2 flex-shrink-0">
+    <div class="flex items-center gap-1 lg:gap-2 min-w-0 lg:flex-shrink-0">
       <TourSelect
         :open="showTours"
         @toggle="toggleTours"
@@ -103,6 +110,30 @@ const initials = computed(() => userInitials(auth.user))
 
       <!-- Sin inbox en modo demo: no hay sesión contra la API -->
       <InboxBell v-if="!auth.isDemoMode" />
+
+      <!-- Panel Admin en móvil (solo superusuarios; en escritorio está en el sidebar) -->
+      <RouterLink
+        v-if="auth.user?.is_superuser"
+        to="/admin"
+        class="lg:hidden w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full text-ink-2 no-underline hover:text-ink hover:bg-glass-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+        :aria-label="t('header.openAdmin')"
+        :title="t('nav.admin')"
+        data-test="header-admin"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      </RouterLink>
 
       <button
         type="button"

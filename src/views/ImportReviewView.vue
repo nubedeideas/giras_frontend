@@ -287,8 +287,8 @@ function closeNotices() {
 }
 
 // En móvil la barra de confirmar es fija: el contenido deja sitio para ella (más alta con la
-// estimación de WhatsApp y su aviso). AppLayout ya reserva el hueco de la MobileNav y del inset
-// inferior (64px + env), así que aquí solo va lo que sobresale la barra por encima de la nav
+// estimación de WhatsApp y su aviso). AppLayout ya reserva el hueco de la MobileNav flotante
+// (`--mobile-nav-clearance`) y la barra apoya justo ahí, así que aquí solo va lo que mide la barra
 // (antes 160/190/260px + env contando la nav).
 const readyPadding = computed(() => {
   if (state.value !== 'ready' || showNotices.value) return 'pb-14 lg:pb-6'

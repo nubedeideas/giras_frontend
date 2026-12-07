@@ -81,10 +81,13 @@
   --wa-fg: #0b6b34;
   --priority-high: #9a3412;
 
-  /* Alto real de la MobileNav sin el inset inferior: pestaña py-2 (16) + icono h-7 (28) + gap-1 (4)
-     + texto 12px leading-tight (15) = 63, + borde superior 1px. AppLayout reserva este hueco más
-     env(safe-area-inset-bottom) para que la barra no tape el contenido. */
+  /* MobileNav (pastilla flotante, < 1024 px). Alto total 64 (borde 1 + p-1 4 + pestaña 54).
+     Flota a max(12px, inset inferior) del borde. `--mobile-nav-clearance` es todo lo que ocupa
+     desde el borde inferior más 8px de aire: AppLayout lo reserva como padding-bottom del
+     contenido, y las barras fijas sobre la nav (ImportConfirmBar, TourMenuPanel) apoyan ahí. */
   --mobile-nav-h: 64px;
+  --mobile-nav-offset: max(0.75rem, env(safe-area-inset-bottom));
+  --mobile-nav-clearance: calc(var(--mobile-nav-h) + var(--mobile-nav-offset) + 0.5rem);
 }
 
 /* ─── Night (sidebar, MobileNav, TourMenuPanel, ConsentBanner) ─────────────── */
