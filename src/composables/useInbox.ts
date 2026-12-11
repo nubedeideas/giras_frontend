@@ -37,6 +37,11 @@ export type InboxKind =
   // Plantillas v2 F3 (solo superusuarios): Usage Trigger de Twilio; params `{ usage_trigger_sid,
   // category, trigger_by, trigger_value, current_value, currency, recurring, date_fired }`.
   | 'twilio_usage_alert'
+  // Plantillas v2 F7 (solo TM, severidad warning): personas clave sin confirmar antes de que
+  // empiece una actividad; params `{ activity_uuid, activity_title, start_at (ISO UTC), timezone
+  // (IANA), missing, total, names (hasta 5, ", "), more, scope: 'attendees' | 'all' }`. Destino:
+  // `target.type="activity"` (o `none` si la actividad está borrada).
+  | 'unconfirmed_before_start'
 
 export type InboxSeverity = 'info' | 'warning' | 'critical'
 

@@ -640,6 +640,13 @@ export default {
         contacts: 'Contact: {names}.',
         tours: 'Tours: {names}.',
       },
+      unconfirmed_before_start: {
+        title: "{activity}: 1 person hasn't confirmed | {activity}: {n} people haven't confirmed",
+        body: 'Starts at {time}. Not confirmed: {names}.',
+        bodyMore: 'Starts at {time}. Not confirmed: {names} and {more} more.',
+        bodyNoNames: "Starts at {time}. {missing} of {total} people haven't confirmed.",
+        fallbackActivity: 'An activity',
+      },
       twilio_usage_alert: {
         title: 'Twilio spending alert',
         body: 'Spending has gone over {trigger} (current value: {current}).',

@@ -646,6 +646,13 @@ export default {
         contacts: 'Contacto: {names}.',
         tours: 'Giras: {names}.',
       },
+      unconfirmed_before_start: {
+        title: '{activity}: falta 1 por confirmar | {activity}: faltan {n} por confirmar',
+        body: 'Empieza a las {time}. Sin confirmar: {names}.',
+        bodyMore: 'Empieza a las {time}. Sin confirmar: {names} y {more} más.',
+        bodyNoNames: 'Empieza a las {time}. {missing} de {total} personas no han confirmado.',
+        fallbackActivity: 'Una actividad',
+      },
       twilio_usage_alert: {
         title: 'Alerta de gasto en Twilio',
         body: 'El gasto ha superado {trigger} (valor actual: {current}).',

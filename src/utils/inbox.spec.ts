@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import { inboxItem } from '@/test/inbox'
+import type { InboxItem } from '@/composables/useInbox'
 import { formatInboxItem, goToInboxTarget, inboxTargetLocation, isNoticeTarget } from './inbox'
 
 const t = i18n.global.t
@@ -853,5 +854,107 @@ describe('formatInboxItem › plantillas v2 (F3)', () => {
       i18n.global.t
     )
     expect(out).toEqual({ title: 'T', body: 'B' })
+  })
+})
+
+describe('formatInboxItem › unconfirmed_before_start (plantillas v2 F7)', () => {
+  const base = {
+    activity_uuid: 'A1',
+    activity_title: 'Prueba de sonido',
+    start_at: '2026-12-20T20:30:00Z',
+    timezone: 'Europe/Madrid',
+    missing: 3,
+    total: 8,
+    names: 'Ana, Luis, Marta',
+    more: 0,
+    scope: 'attendees',
+  }
+  const item = (params: InboxItem['params'], extra: Parameters<typeof inboxItem>[0] = {}) =>
+    inboxItem({
+      kind: 'unconfirmed_before_start',
+      severity: 'warning',
+      title: 'Respaldo',
+      body: 'Cuerpo del backend',
+      params,
+      target: { type: 'activity', tour_uuid: 'T1', activity_uuid: 'A1', conflict_uuid: null },
+      ...extra,
+    })
+
+  beforeEach(() => {
+    i18n.global.locale.value = 'es'
+  })
+
+  it('hora en la zona de params.timezone, no en la del navegador', () => {
+    expect(formatInboxItem(item(base), t).body).toBe(
+      'Empieza a las 21:30H. Sin confirmar: Ana, Luis, Marta.'
+    )
+    expect(
+      formatInboxItem(item({ ...base, timezone: 'America/Mexico_City' }), t).body
+    ).toBe('Empieza a las 14:30H. Sin confirmar: Ana, Luis, Marta.')
+  })
+
+  it('título en singular y plural', () => {
+    expect(formatInboxItem(item({ ...base, missing: 1 }), t).title).toBe(
+      'Prueba de sonido: falta 1 por confirmar'
+    )
+    expect(formatInboxItem(item(base), t).title).toBe('Prueba de sonido: faltan 3 por confirmar')
+  })
+
+  it('cuerpo con más nombres y sin nombres', () => {
+    expect(
+      formatInboxItem(item({ ...base, missing: 7, names: 'A, B, C, D, E', more: 2 }), t).body
+    ).toBe('Empieza a las 21:30H. Sin confirmar: A, B, C, D, E y 2 más.')
+    expect(formatInboxItem(item({ ...base, names: '' }), t).body).toBe(
+      'Empieza a las 21:30H. 3 de 8 personas no han confirmado.'
+    )
+  })
+
+  it('zona vacía o inválida: cuerpo del backend; sin missing: copia del backend', () => {
+    expect(formatInboxItem(item({ ...base, timezone: '' }), t)).toEqual({
+      title: 'Prueba de sonido: faltan 3 por confirmar',
+      body: 'Cuerpo del backend',
+    })
+    expect(formatInboxItem(item({ ...base, timezone: 'Marte/Olimpo' }), t).body).toBe(
+      'Cuerpo del backend'
+    )
+    const noMissing: InboxItem['params'] = { ...base }
+    delete noMissing.missing
+    expect(formatInboxItem(item(noMissing), t)).toEqual({
+      title: 'Respaldo',
+      body: 'Cuerpo del backend',
+    })
+  })
+
+  it('sin título de actividad: «Una actividad»', () => {
+    expect(formatInboxItem(item({ ...base, activity_title: '' }), t).title).toBe(
+      'Una actividad: faltan 3 por confirmar'
+    )
+  })
+
+  it('lleva a la actividad', () => {
+    expect(inboxTargetLocation(item(base))).toEqual({
+      path: '/events',
+      query: { activity: 'A1' },
+    })
+  })
+
+  it('en inglés', () => {
+    i18n.global.locale.value = 'en'
+    expect(formatInboxItem(item({ ...base, missing: 1 }), t, 'en').title).toBe(
+      "Prueba de sonido: 1 person hasn't confirmed"
+    )
+    expect(formatInboxItem(item(base), t, 'en')).toEqual({
+      title: "Prueba de sonido: 3 people haven't confirmed",
+      body: 'Starts at 21:30H. Not confirmed: Ana, Luis, Marta.',
+    })
+    expect(formatInboxItem(item({ ...base, names: 'A', more: 4 }), t, 'en').body).toBe(
+      'Starts at 21:30H. Not confirmed: A and 4 more.'
+    )
+    expect(
+      formatInboxItem(item({ ...base, names: '', activity_title: '' }), t, 'en')
+    ).toEqual({
+      title: "An activity: 3 people haven't confirmed",
+      body: "Starts at 21:30H. 3 of 8 people haven't confirmed.",
+    })
   })
 })

@@ -4,6 +4,7 @@ import type { InboxItem } from '@/composables/useInbox'
 import { calendarCountsText, icalErrorKey } from '@/utils/icalSubscriptions'
 import { sheetCountsText, sheetErrorKey } from '@/utils/sheetSubscriptions'
 import { formatPoolDate } from '@/utils/customPool'
+import { clockLabel } from '@/utils/clock'
 
 /** Subconjunto de `t` de vue-i18n que usan estas funciones (puras, testeables sin montar). */
 export type InboxTranslate = (
@@ -54,6 +55,19 @@ function shortDateTime(iso: string, locale: string, zone?: string): string {
   return d
     .setLocale(locale === 'en' ? 'en-GB' : 'es-ES')
     .toLocaleString({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * Hora de reloj («21:30H», con `clockLabel`) de un ISO en la zona IANA `zone`. Sin zona o con una
+ * zona no válida devuelve '' (nunca cae a la del navegador, al contrario que `shortDateTime`).
+ */
+function zonedClock(iso: string, zone: string): string {
+  if (!iso || !zone) return ''
+  const d = DateTime.fromISO(iso, { zone: 'utc' })
+  if (!d.isValid) return ''
+  const z = d.setZone(zone)
+  if (!z.isValid) return ''
+  return clockLabel(z.toISO())
 }
 
 /**
@@ -416,6 +430,30 @@ export function formatInboxItem(
             ? t('inbox.kinds.twilio_usage_alert.bodyInbound', named)
             : t('inbox.kinds.twilio_usage_alert.body', named),
       }
+    }
+
+    case 'unconfirmed_before_start': {
+      // Plantillas v2 F7: la hora va siempre en `params.timezone` (la de la actividad).
+      const missing = num(p.missing)
+      const total = num(p.total)
+      if (Number.isNaN(missing) || Number.isNaN(total)) return raw
+      const moreNum = num(p.more)
+      const more = Number.isNaN(moreNum) ? 0 : moreNum
+      const activity =
+        str(p.activity_title) || t('inbox.kinds.unconfirmed_before_start.fallbackActivity')
+      const title = t('inbox.kinds.unconfirmed_before_start.title', { activity, n: missing }, missing)
+      const time = zonedClock(str(p.start_at), str(p.timezone))
+      if (!time) return { title, body: item.body }
+      const names = str(p.names)
+      let body: string
+      if (names && more > 0) {
+        body = t('inbox.kinds.unconfirmed_before_start.bodyMore', { time, names, more })
+      } else if (names) {
+        body = t('inbox.kinds.unconfirmed_before_start.body', { time, names })
+      } else {
+        body = t('inbox.kinds.unconfirmed_before_start.bodyNoNames', { time, missing, total })
+      }
+      return { title, body }
     }
 
     default:
