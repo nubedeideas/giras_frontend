@@ -792,3 +792,66 @@ describe('plan_limit del plan Custom anual', () => {
     expect(inboxTargetLocation(item)).toEqual({ path: '/settings', query: { tab: 'subscription' } })
   })
 })
+
+describe('formatInboxItem › plantillas v2 (F3)', () => {
+  beforeEach(() => {
+    i18n.global.locale.value = 'es'
+  })
+
+  it('whatsapp_inbound_abuse con params: teléfono enmascarado, recuento, contactos y giras', () => {
+    const out = formatInboxItem(
+      inboxItem({
+        kind: 'whatsapp_inbound_abuse',
+        tour: null,
+        params: {
+          phone: '+34 6** *** *12',
+          count: 42,
+          window_minutes: 60,
+          contacts: ['Ana'],
+          tours: ['Gira Norte', 'Gira Sur'],
+        },
+      }),
+      i18n.global.t
+    )
+    expect(out.title).toBe('Muchos mensajes entrantes de WhatsApp desde +34 6** *** *12')
+    expect(out.body).toBe(
+      '42 mensajes en la última hora. Contacto: Ana. Giras: Gira Norte, Gira Sur.'
+    )
+  })
+
+  it('whatsapp_inbound_abuse sin params: copia del backend', () => {
+    const out = formatInboxItem(
+      inboxItem({ kind: 'whatsapp_inbound_abuse', title: 'Respaldo', body: 'Cuerpo', params: {} }),
+      i18n.global.t
+    )
+    expect(out).toEqual({ title: 'Respaldo', body: 'Cuerpo' })
+  })
+
+  it('twilio_usage_alert (Super Admin): importes en USD y texto de entrantes', () => {
+    const out = formatInboxItem(
+      inboxItem({
+        kind: 'twilio_usage_alert',
+        tour: null,
+        params: {
+          category: 'channels-messaging-inbound',
+          trigger_value: '10',
+          current_value: '10.42',
+          currency: 'USD',
+        },
+      }),
+      i18n.global.t
+    )
+    expect(out.title).toBe('Alerta de gasto en Twilio')
+    expect(out.body).toBe(
+      'Los mensajes entrantes de WhatsApp de este mes han superado 10 USD (valor actual: 10.42 USD).'
+    )
+  })
+
+  it('twilio_usage_alert sin valores: copia del backend', () => {
+    const out = formatInboxItem(
+      inboxItem({ kind: 'twilio_usage_alert', title: 'T', body: 'B', params: {} }),
+      i18n.global.t
+    )
+    expect(out).toEqual({ title: 'T', body: 'B' })
+  })
+})

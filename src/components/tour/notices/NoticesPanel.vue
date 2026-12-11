@@ -15,6 +15,7 @@ import {
   originTone,
 } from '@/utils/notices'
 import NoticeSheet from './NoticeSheet.vue'
+import NoticeChangeDetails from './NoticeChangeDetails.vue'
 
 /**
  * Pestaña "Avisos" del hub de gira (C2.2), solo admins: borradores pendientes (Cirium y
@@ -304,6 +305,10 @@ onUnmounted(() => {
                   >
                     {{ noticeSummary(n, t) }}
                   </p>
+                  <NoticeChangeDetails
+                    :notice="n"
+                    compact
+                  />
                   <p
                     v-if="cardMeta(n)"
                     class="text-[13px] text-ink-3 mt-1"

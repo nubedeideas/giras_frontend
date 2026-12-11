@@ -10,7 +10,10 @@ const props = defineProps<{
     'status' | 'confirmed_at' | 'delivered_at' | 'read_at' | 'error_message'
   > &
     Partial<
-      Pick<NotificationRecipient, 'reminder_count' | 'last_reminder_error' | 'duplicate_of_name'>
+      Pick<
+        NotificationRecipient,
+        'reminder_count' | 'last_reminder_error' | 'duplicate_of_name' | 'confirmed_via'
+      >
     >
   confirmable: boolean
 }>()
@@ -36,6 +39,10 @@ const subtitle = computed(() => {
   if (kind.value === 'duplicate') {
     const name = props.recipient.duplicate_of_name
     return name ? t('confirmations.duplicateOf', { name }) : ''
+  }
+  // Confirmado desde su enlace del crew (no con el botón del WhatsApp).
+  if (kind.value === 'confirmed') {
+    return props.recipient.confirmed_via === 'crew_portal' ? t('confirmations.viaPortal') : ''
   }
   if (kind.value !== 'pending') return ''
   const parts: string[] = []

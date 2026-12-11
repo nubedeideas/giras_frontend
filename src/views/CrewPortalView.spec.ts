@@ -10,7 +10,10 @@ import CrewPortalView from './CrewPortalView.vue'
 const TOKEN = `${'a'.repeat(32)}-1.${'b'.repeat(43)}`
 
 const routeParams = vi.hoisted(() => ({ current: {} as Record<string, string | undefined> }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: routeParams.current }) }))
+const routeQuery = vi.hoisted(() => ({ current: {} as Record<string, string | undefined> }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: routeParams.current, query: routeQuery.current }),
+}))
 
 const authSpy = vi.hoisted(() => vi.fn())
 vi.mock('@/stores/auth', async (orig) => {
@@ -122,6 +125,7 @@ beforeEach(() => {
   i18n.global.locale.value = 'es'
   authSpy.mockClear()
   routeParams.current = { token: TOKEN }
+  routeQuery.current = {}
 })
 
 describe('CrewPortalView', () => {
@@ -537,6 +541,28 @@ describe('CrewPortalView', () => {
       const w = mountView()
       await flushPromises()
       expect(w.find('[data-testid="crew-farewell"]').exists()).toBe(false)
+    })
+  })
+
+  describe('enlace de Wallet (plantillas v2, §4.1)', () => {
+    it('con ?wallet=soon avisa de que el pase llegará pronto y se puede cerrar', async () => {
+      routeQuery.current = { wallet: 'soon' }
+      mockFetch(jsonResponse(portal()))
+      const w = mountView()
+      await flushPromises()
+      const notice = w.get('[data-testid="crew-wallet-soon"]')
+      expect(notice.text()).toContain(
+        'El pase de Wallet estará disponible muy pronto. Mientras, aquí tienes tu agenda.'
+      )
+      await w.get('[data-testid="crew-wallet-soon-close"]').trigger('click')
+      expect(w.find('[data-testid="crew-wallet-soon"]').exists()).toBe(false)
+    })
+
+    it('sin ?wallet no hay aviso', async () => {
+      mockFetch(jsonResponse(portal()))
+      const w = mountView()
+      await flushPromises()
+      expect(w.find('[data-testid="crew-wallet-soon"]').exists()).toBe(false)
     })
   })
 })

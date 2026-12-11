@@ -391,6 +391,17 @@ export default {
   },
 
   daySheet: {
+    highlight: 'Este es tu aviso',
+    confirm: {
+      button: 'Confirmar',
+      sending: 'Confirmando…',
+      done: 'Confirmado',
+      doneAtPrefix: 'a las',
+      nothing: 'No hay ningún aviso pendiente de confirmar',
+      error: 'No se ha podido confirmar. Inténtalo de nuevo.',
+      rateLimited: 'Demasiados intentos. Espera unos minutos y vuelve a probar.',
+      retry: 'Reintentar',
+    },
     pageTitle: 'Day sheet · {tour} · {date}',
     loadingTitle: 'Giras',
     brand: 'Day Sheet · Giras',
@@ -467,7 +478,15 @@ export default {
     },
   },
 
+  crewWallet: {
+    loading: 'Cargando…',
+    soonTitle: 'Muy pronto podrás guardar la gira en tu Wallet',
+    soonBody: 'Mientras tanto, tienes toda la agenda en tu enlace personal.',
+    viewAgenda: 'Ver mi agenda',
+  },
   crewPortal: {
+    walletSoon: 'El pase de Wallet estará disponible muy pronto. Mientras, aquí tienes tu agenda.',
+    walletSoonClose: 'Cerrar aviso',
     brand: 'GIRAS · TU AGENDA',
     pastDays: 'Días anteriores ({count})',
     pastBadge: 'Pasado',
@@ -619,6 +638,19 @@ export default {
     },
     reviewAndSend: 'Revisar y enviar',
     kinds: {
+      whatsapp_inbound_abuse: {
+        title: 'Muchos mensajes entrantes de WhatsApp',
+        titlePhone: 'Muchos mensajes entrantes de WhatsApp desde {phone}',
+        body: '{count} mensaje en la última hora. | {count} mensajes en la última hora.',
+        contacts: 'Contacto: {names}.',
+        tours: 'Giras: {names}.',
+      },
+      twilio_usage_alert: {
+        title: 'Alerta de gasto en Twilio',
+        body: 'El gasto ha superado {trigger} (valor actual: {current}).',
+        bodyInbound:
+          'Los mensajes entrantes de WhatsApp de este mes han superado {trigger} (valor actual: {current}).',
+      },
       schedule_conflict: {
         title: 'Conflicto de agenda',
         overlap: '«{a}» se solapa con «{b}».',
@@ -1005,6 +1037,7 @@ export default {
   },
 
   confirmations: {
+    viaPortal: 'Desde su enlace',
     confirmed: 'Confirmado',
     pending: 'Pendiente',
     failed: 'Fallido',
@@ -2272,6 +2305,23 @@ export default {
     },
   },
   admin: {
+    features: {
+      subtitle: 'Ajustes de producto que se aplican al momento, sin desplegar',
+    },
+    walletLink: {
+      title: 'Enlace de Wallet',
+      subtitle: 'Qué abre el enlace /w/ que recibe el equipo en la bienvenida por WhatsApp.',
+      agenda: 'Abrir la agenda del crew',
+      placeholder: 'Página «Muy pronto»',
+      pass: 'Descargar el pase (cuando esté disponible)',
+      passUnavailable: 'Disponible cuando haya pases de Wallet',
+      save: 'Guardar',
+      saving: 'Guardando…',
+      saved: 'Guardado',
+      error: 'No se ha podido guardar',
+      loadError: 'No se ha podido cargar el ajuste del enlace de Wallet',
+      updatedAt: 'Último cambio: {date}',
+    },
     backToApp: 'Volver a la app',
     title: 'Panel Admin',
     nav: {
@@ -2280,6 +2330,7 @@ export default {
     },
     signOut: 'Cerrar sesión',
     tabs: {
+      features: 'Funciones',
       tours: 'Giras activas',
       users: 'Usuarios',
       plans: 'Planes',
@@ -2823,6 +2874,7 @@ export default {
         in_app: 'En la app',
       },
       origins: {
+        confirm_ack: 'Respuesta a confirmación',
         all: 'Todos',
         reminder: 'Recordatorio',
         rule: 'Regla',
@@ -3847,7 +3899,7 @@ export default {
     tab: 'Avisos',
     title: 'Avisos pendientes de enviar',
     subtitle:
-      'Los cambios de vuelo y las urgencias no salen solos: revísalos y envíalos al equipo con un toque.',
+      'Los cambios de vuelo o de agenda y las urgencias no salen solos: revísalos y envíalos al equipo con un toque.',
     sheetTitle: 'Aviso',
     pending: 'Pendientes',
     history: 'Historial',
@@ -3857,6 +3909,8 @@ export default {
     close: 'Cerrar',
     someone: 'alguien',
     origin: {
+      activity_changed: 'Cambio de actividad',
+      activity_cancelled: 'Actividad cancelada',
       cirium_delay: 'Retraso de vuelo',
       cirium_cancelled: 'Vuelo cancelado',
       cirium_diverted: 'Vuelo desviado',
@@ -3865,6 +3919,10 @@ export default {
       unknown: 'Aviso',
     },
     summary: {
+      changed: 'Antes: {before} · Ahora: {after}',
+      changedNoLine: 'Ha cambiado la hora o el lugar.',
+      cancelledActivity: 'Cancelada. Estaba prevista: {when}',
+      cancelledActivityNoLine: 'Se ha cancelado la actividad.',
       delay: 'Sale con {minutes} min de retraso.',
       delayUnknown: 'El vuelo sale con retraso.',
       early: 'La salida se adelanta {minutes} min.',
@@ -3872,6 +3930,29 @@ export default {
       cancelled: 'La aerolínea ha cancelado el vuelo.',
       diverted: 'El vuelo se ha desviado.',
     },
+    grouped: {
+      summary: '{n} cambios en la agenda del {day}',
+      summaryOne: '1 cambio en la agenda del {day}',
+      summaryNoDay: '{n} cambios en la agenda',
+      summaryNoDayOne: '1 cambio en la agenda',
+      changedLine: 'antes {before} → ahora {after}',
+      changedAfterOnly: 'ahora {after}',
+      changedNoLine: 'ha cambiado',
+      cancelledLine: 'cancelada (estaba prevista {before})',
+      cancelledNoLine: 'cancelada',
+    },
+    changedFields: {
+      label: 'Ha cambiado: {fields}',
+      scheduled_at: 'hora de inicio',
+      end_at: 'hora de fin',
+      all_day: 'todo el día',
+      location_name: 'lugar',
+      location_address: 'dirección',
+      destination_name: 'destino',
+      destination_address: 'dirección de destino',
+      venue: 'recinto',
+    },
+    whatsappPending: 'El aviso por WhatsApp estará disponible cuando Meta apruebe la plantilla',
     expiresIn: 'Caduca {when}',
     recipientsCount: '{n} destinatario | {n} destinatarios',
     send: 'Enviar ahora',
@@ -3895,6 +3976,9 @@ export default {
       'En WhatsApp solo se pueden cambiar estos datos: el resto del mensaje es la plantilla aprobada.',
     noPreview: 'Sin vista previa.',
     fields: {
+      flightChangeSummary: 'Estado del vuelo',
+      activityPlaceLine: 'Lugar',
+      activityNoteLine: 'Nota para el equipo',
       channel: 'Canal',
       template: 'Plantilla',
       flightStatus: 'Estado del vuelo',
@@ -3906,6 +3990,9 @@ export default {
       blank: 'No puede quedar vacío: escribe un texto o deja el que había.',
     },
     variables: {
+      flight_change_summary: 'Estado del vuelo',
+      activity_place_line: 'Lugar',
+      activity_note_line: 'Nota',
       recipient_name: 'Para',
       tour_name: 'Gira',
       activity_title: 'Actividad',
@@ -4001,7 +4088,7 @@ export default {
       notice_expired: 'Este aviso ha caducado y ya no se puede enviar.',
       plan_limit_reached:
         'Se ha agotado el cupo de WhatsApp del plan de esta gira. Envíalo por email o en la app, o cambia de plan.',
-      activity_unavailable: 'La actividad ya no está disponible (borrada, cancelada o terminada).',
+      activity_unavailable: 'La actividad ya no está disponible.',
       activity_past: 'La actividad ya ha pasado.',
       tour_notifications_blocked: 'Los avisos de esta gira están bloqueados porque la suscripción está cancelada.',
       no_role_groups: 'La gira aún no tiene grupos por rol.',
@@ -5140,6 +5227,14 @@ export default {
     },
   },
   activities: {
+    changeBanner: {
+      changed: 'Has cambiado la hora o el lugar. ¿Avisas al equipo?',
+      cancelled: 'Has cancelado esta actividad. ¿Avisas al equipo?',
+      grouped: 'Hay cambios en la agenda de este día. ¿Avisas al equipo?',
+      review: 'Revisar y enviar',
+      dismiss: 'Ahora no',
+    },
+    deleteHintCancel: 'Si el equipo ya la tiene en su agenda, mejor cancélala: así podrás avisarles.',
     notificationsBlock: 'Notificaciones',
     noNotifications: 'Sin notificaciones creadas',
     createNotification: 'Crear notificación',

@@ -309,4 +309,36 @@ describe('WhatsAppPreviewModal', () => {
     expect(remove).toHaveBeenCalledWith('keydown', expect.any(Function))
     remove.mockRestore()
   })
+
+  it('plantilla v2: pie bajo el cuerpo en gris y botones con su título real', async () => {
+    mockFetch(
+      jsonResponse(
+        preview({
+          footer: 'Giras Pro',
+          buttons: [
+            { type: 'quick_reply', title: 'Confirmar' },
+            { type: 'url', title: 'Ver Day Sheet' },
+          ],
+        })
+      )
+    )
+    const w = mountModal()
+    await flushPromises()
+    const footer = w.get('[data-test="wa-preview-template-footer"]')
+    expect(footer.text()).toBe('Giras Pro')
+    expect(footer.classes()).toEqual(expect.arrayContaining(['text-ink-2', 'text-[13px]']))
+    expect(w.findAll('[data-test="wa-preview-button"]').map((b) => b.text())).toEqual([
+      'Confirmar',
+      'Ver Day Sheet',
+    ])
+    w.unmount()
+  })
+
+  it('sin pie (v1 o backend viejo) no pinta la línea', async () => {
+    mockFetch(jsonResponse(preview({ footer: null })))
+    const w = mountModal()
+    await flushPromises()
+    expect(w.find('[data-test="wa-preview-template-footer"]').exists()).toBe(false)
+    w.unmount()
+  })
 })

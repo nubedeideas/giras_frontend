@@ -32,4 +32,11 @@ describe('resolveAdminTab', () => {
     expect(resolveAdminTab('users')).toEqual({ tab: 'users', redirect: false })
     expect(ADMIN_TAB_ICONS.users).toContain('circle')
   })
+
+  it('features (Enlace de Wallet) va al final de Ajustes y tiene icono', () => {
+    const settings = ADMIN_TAB_GROUPS.find((g) => g.key === 'settings')!
+    expect(settings.tabs[settings.tabs.length - 1]).toBe('features')
+    expect(resolveAdminTab('features')).toEqual({ tab: 'features', redirect: false })
+    expect(ADMIN_TAB_ICONS.features).toContain('line')
+  })
 })

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { DateTime } from 'luxon'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -35,9 +35,9 @@ function item(over: Partial<ActivityListItem> = {}): ActivityListItem {
   }
 }
 
-async function mountBlock(activities: ActivityListItem[]) {
+async function mountBlock(activities: ActivityListItem[], admin = true) {
   const tours = useToursStore()
-  tours.tours = [{ id: 1, uuid: 'T1', name: 'Gira', current_user_is_admin: true } as never]
+  tours.tours = [{ id: 1, uuid: 'T1', name: 'Gira', current_user_is_admin: admin } as never]
   tours.activeTourId = 1
   const store = useActivitiesStore()
   store.activities = activities
@@ -90,5 +90,84 @@ describe('DashboardUpcomingBlock › ruta (spec 2026-12-07 R)', () => {
       'Traslado · Hasta Palau',
       'Concierto · Palau',
     ])
+  })
+})
+
+describe('DashboardUpcomingBlock › confirmaciones (plantillas v2, §4.3)', () => {
+  it('una llamada con las filas visibles y chip «X/Y confirmados» en las que tienen resumen', async () => {
+    const fn = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        results: [
+          { activity_uuid: 'A1', confirmed: 8, total: 10 },
+          { activity_uuid: 'A2', confirmed: 3, total: 3 },
+        ],
+      })
+    )
+    vi.stubGlobal('fetch', fn)
+    const w = await mountBlock([
+      item({ uuid: 'A1' }),
+      item({ uuid: 'A2', scheduled_at: '2026-12-10T10:00:00Z' }),
+      item({ uuid: 'A3', scheduled_at: '2026-12-10T11:00:00Z' }),
+    ])
+    await flushPromises()
+
+    expect(fn).toHaveBeenCalledTimes(1)
+    const url = new URL(String(fn.mock.calls[0][0]))
+    expect(url.pathname).toBe('/api/notifications/confirmations/summary/')
+    expect(url.searchParams.get('tour')).toBe('T1')
+    expect(url.searchParams.get('activities')).toBe('A1,A2,A3')
+
+    const rows = w.findAll('[data-testid="upcoming-row"]')
+    expect(rows[0].get('[data-testid="upcoming-confirmations"]').text()).toBe('8/10 confirmados')
+    expect(
+      rows[0].get('[data-testid="upcoming-confirmations"] [data-status]').attributes('data-status')
+    ).toBe('pending')
+    expect(
+      rows[1].get('[data-testid="upcoming-confirmations"] [data-status]').attributes('data-status')
+    ).toBe('sent')
+    expect(rows[2].find('[data-testid="upcoming-confirmations"]').exists()).toBe(false)
+  })
+
+  it('sin ser TM no pide el resumen; en error, sin chips', async () => {
+    const fn = vi.fn<typeof fetch>(async () => jsonResponse({ detail: 'x' }, 500))
+    vi.stubGlobal('fetch', fn)
+    const w = await mountBlock([item({ uuid: 'A1' })])
+    await flushPromises()
+    expect(w.find('[data-testid="upcoming-confirmations"]').exists()).toBe(false)
+
+    setActivePinia(createPinia())
+    fn.mockClear()
+    const w2 = await mountBlock([item({ uuid: 'A1' })], false)
+    await flushPromises()
+    expect(fn).not.toHaveBeenCalled()
+    expect(w2.find('[data-testid="upcoming-confirmations"]').exists()).toBe(false)
+  })
+
+  it('cambio de gira a mitad de petición: no pinta el resumen de la gira anterior', async () => {
+    let resolveFirst: (r: Response) => void = () => {}
+    const fn = vi.fn<typeof fetch>((input) => {
+      const url = new URL(String(input))
+      if (url.searchParams.get('tour') === 'T1') {
+        return new Promise<Response>((r) => (resolveFirst = r))
+      }
+      return Promise.resolve(jsonResponse({ results: [] }))
+    })
+    vi.stubGlobal('fetch', fn)
+    const w = await mountBlock([item({ uuid: 'A1' })])
+    await flushPromises()
+
+    // Cambia a la gira T2 (con la misma actividad visible por simplicidad).
+    const tours = useToursStore()
+    tours.tours = [
+      { id: 1, uuid: 'T1', name: 'Gira', current_user_is_admin: true } as never,
+      { id: 2, uuid: 'T2', name: 'Otra', current_user_is_admin: true } as never,
+    ]
+    tours.activeTourId = 2
+    useActivitiesStore().loadedTourUuid = 'T2'
+    await flushPromises()
+
+    resolveFirst(jsonResponse({ results: [{ activity_uuid: 'A1', confirmed: 1, total: 2 }] }))
+    await flushPromises()
+    expect(w.find('[data-testid="upcoming-confirmations"]').exists()).toBe(false)
   })
 })

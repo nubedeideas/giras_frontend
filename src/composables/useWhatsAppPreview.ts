@@ -34,6 +34,8 @@ export interface WhatsAppPreview {
   template: { slug: string; name: string } | null
   /** Body con las variables sustituidas, en formato de WhatsApp sin procesar (`*`, `_`, `~`, `\n`). */
   body: string
+  /** Pie de la plantilla v2 («Giras Pro»); `null` (o ausente en backends viejos) sin pie. */
+  footer?: string | null
   buttons: WhatsAppPreviewButton[]
   variables: WhatsAppPreviewVariable[]
   /** Nombre del contacto pedido, o `null` (entonces el body dice `[Nombre]`). */

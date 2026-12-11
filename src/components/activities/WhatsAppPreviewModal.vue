@@ -290,6 +290,11 @@ function close() {
                   >{{ tok.text }}</span>
                 </template>
                 <span
+                  v-if="preview.footer"
+                  class="block text-[13px] text-ink-2 mt-1.5"
+                  data-test="wa-preview-template-footer"
+                >{{ preview.footer }}</span>
+                <span
                   v-if="sentAt"
                   class="block text-right font-time tnum text-[12px] text-ink-2 mt-1"
                 >{{ sentAt }}</span>

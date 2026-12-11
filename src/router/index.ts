@@ -84,6 +84,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, crew: true },
   },
   {
+    // Enlace de Wallet del crew (plantillas v2, §4.1): mismo meta que el portal (sin sesión, sin
+    // page_view y sin prerender). Según el modo del backend abre la agenda o «Muy pronto».
+    path: '/w/:token',
+    name: 'crew-wallet',
+    component: () => import('@/views/CrewWalletView.vue'),
+    meta: { public: true, crew: true },
+  },
+  {
     // Day sheet con sesión (enlace del email y del WhatsApp del TM y los admins): la misma
     // vista que el crew, fuera de AppLayout. Va antes del catch-all de `/tours/`.
     path: '/tours/:tourUuid/day-sheet/:date(\\d{4}-\\d{2}-\\d{2})',

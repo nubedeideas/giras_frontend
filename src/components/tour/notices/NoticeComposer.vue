@@ -30,6 +30,8 @@ const props = defineProps<{
   disabled?: boolean
   /** Hay una vista previa nueva en camino. */
   refreshing?: boolean
+  /** Nota bajo el canal (p. ej. WhatsApp aún no disponible para este aviso). */
+  channelNote?: string
 }>()
 
 const emit = defineEmits<{
@@ -161,6 +163,13 @@ const blank = computed(() => new Set(blankRequiredTexts(props.drafts)))
         class="text-[12px] text-ink-4 mt-1.5"
       >
         {{ t('reminders.channels.inAppHint') }}
+      </p>
+      <p
+        v-if="channelNote"
+        class="text-[13px] text-ink-2 mt-1.5"
+        data-test="notice-channel-note"
+      >
+        {{ channelNote }}
       </p>
     </section>
 

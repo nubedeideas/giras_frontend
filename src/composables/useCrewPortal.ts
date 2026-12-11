@@ -184,6 +184,25 @@ export async function getPortal(token: string): Promise<CrewPortal> {
   }
 }
 
+/**
+ * Modo del enlace de Wallet `/w/<token>` (GET /api/crew/{token}/wallet/, `CrewWalletView`):
+ * `agenda` abre el portal, `placeholder` enseña «Muy pronto» y `pass` ofrecería el pase (aún no
+ * existe: el backend solo lo devuelve con `WALLET_PASSES_ENABLED`).
+ */
+export type WalletMode = 'agenda' | 'placeholder' | 'pass'
+
+/** GET /api/crew/{token}/wallet/ sin auth. Lanza `CrewPortalError` (mismos códigos que el portal). */
+export async function getWalletMode(token: string): Promise<{ mode: WalletMode }> {
+  try {
+    return await apiClient.get<{ mode: WalletMode }>(
+      `/crew/${encodeURIComponent(token)}/wallet/`,
+      { auth: false }
+    )
+  } catch (e) {
+    throw new CrewPortalError(crewErrorCode(e))
+  }
+}
+
 export function useCrewPortal() {
   const portal = ref<CrewPortal | null>(null)
   const loading = ref(false)

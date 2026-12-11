@@ -13,6 +13,7 @@ import PaymentProvidersTab from '@/components/admin/PaymentProvidersTab.vue'
 import UsageTab from '@/components/admin/usage/UsageTab.vue'
 import UsersTab from '@/components/admin/users/UsersTab.vue'
 import AllowlistTab from '@/components/admin/AllowlistTab.vue'
+import FeaturesTab from '@/components/admin/features/FeaturesTab.vue'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { resolveAdminTab, type AdminTab } from '@/utils/adminTabs'
 
@@ -109,6 +110,7 @@ async function signOut() {
         <CustomPoolsTab v-else-if="activeTab === 'pools'" />
         <PaymentProvidersTab v-else-if="activeTab === 'providers'" />
         <AllowlistTab v-else-if="activeTab === 'allowlist'" />
+        <FeaturesTab v-else-if="activeTab === 'features'" />
       </main>
     </div>
   </div>

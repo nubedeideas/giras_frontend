@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
 import { useNoIndex } from '@/composables/usePageMeta'
-import { useDaySheet, type DaySheetMode } from '@/composables/useDaySheet'
+import {
+  CrewConfirmError,
+  useDaySheet,
+  type ConfirmUiState,
+  type DaySheetMode,
+} from '@/composables/useDaySheet'
 import { useToursStore } from '@/stores/tours'
 import CrewHeader from '@/components/crew/CrewHeader.vue'
 import DaySheetKeyTimes from '@/components/daysheet/DaySheetKeyTimes.vue'
@@ -22,12 +27,31 @@ import { isTourEndDay, showFarewell } from '@/utils/tourEnd'
 // barra inferior y no convive con MobileNav.
 const route = useRoute()
 const { t, locale } = useI18n()
-const { sheet, loading, error, load, reset } = useDaySheet()
+const { sheet, loading, error, load, reset, confirm } = useDaySheet()
 
 const mode = computed<DaySheetMode>(() => (route.name === 'crew-day' ? 'crew' : 'tour'))
 const token = computed(() => String(route.params.token ?? ''))
 const tourUuid = computed(() => String(route.params.tourUuid ?? ''))
 const date = computed(() => String(route.params.date ?? ''))
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Actividad del aviso (`?a=<uuid>` del botón «Ver Day Sheet» del WhatsApp, plantillas v2 §4.2):
+ * solo en el enlace del crew y solo si es un uuid; si no está en el día, no se resalta nada.
+ */
+const highlightUuid = computed(() => {
+  if (mode.value !== 'crew') return ''
+  const raw = route.query?.a
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' && UUID_RE.test(value) ? value.toLowerCase() : ''
+})
+const shownHighlight = computed(() => {
+  const uuid = highlightUuid.value
+  return uuid && sheet.value?.activities.some((a) => a.uuid.toLowerCase() === uuid)
+    ? sheet.value.activities.find((a) => a.uuid.toLowerCase() === uuid)?.uuid ?? ''
+    : ''
+})
 
 useNoIndex()
 useHead({
@@ -97,6 +121,33 @@ const farewell = computed(() => {
 
 const portalLink = computed(() => ({ name: 'crew-portal', params: { token: token.value } }))
 
+// ─── Confirmar (crew) ────────────────────────────────────────────────────────
+
+const confirmStates = ref<Record<string, ConfirmUiState>>({})
+
+function setConfirmState(uuid: string, state: ConfirmUiState | null) {
+  const next = { ...confirmStates.value }
+  if (state) next[uuid] = state
+  else delete next[uuid]
+  confirmStates.value = next
+}
+
+/** Idempotente: un segundo toque (o `already_confirmed`) acaba igual, en «Confirmado». */
+async function onConfirm(uuid: string) {
+  if (mode.value !== 'crew' || !token.value || confirmStates.value[uuid] === 'sending') return
+  setConfirmState(uuid, 'sending')
+  try {
+    await confirm(token.value, uuid)
+    setConfirmState(uuid, null)
+  } catch (e) {
+    const code = e instanceof CrewConfirmError ? e.code : 'network'
+    if (code === 'nothing_to_confirm' || code === 'not_found') setConfirmState(uuid, 'nothing')
+    else if (code === 'rate_limited') setConfirmState(uuid, 'rate_limited')
+    // 404 `invalid` y 410: `useDaySheet` ya pasa la vista a la pantalla de enlace no válido.
+    else setConfirmState(uuid, code === 'network' ? 'error' : null)
+  }
+}
+
 // ─── Secciones y barra inferior ─────────────────────────────────────────────
 
 const scrollEl = ref<HTMLElement | null>(null)
@@ -153,11 +204,29 @@ watch(error, (code) => {
 // Al pintar (o recargar) el día, la pestaña se ajusta a la geometría nueva sin esperar a un scroll.
 watch(sheet, updateActive, { flush: 'post' })
 
+// La actividad del aviso se lleva a la vista una sola vez por carga del día (no en cada recarga
+// ni tras confirmar). Solo en el cliente: los watchers no corren en el prerender.
+let scrolledTo = ''
+watch(
+  shownHighlight,
+  async (uuid) => {
+    if (!uuid) return
+    const key = `${date.value}|${uuid}`
+    if (scrolledTo === key) return
+    scrolledTo = key
+    await nextTick()
+    const el = scrollEl.value?.querySelector<HTMLElement>(`[data-activity-uuid="${uuid}"]`)
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  },
+  { flush: 'post' }
+)
+
 // Cambio de día o de enlace sin desmontar la vista: nada del día anterior a la vista.
 watch(
   () => [mode.value, token.value, tourUuid.value, date.value],
   () => {
     reset()
+    confirmStates.value = {}
     activeSection.value = 'horario'
     refresh()
   }
@@ -316,6 +385,9 @@ watch(
             v-if="sheet.activities.length"
             :activities="sheet.activities"
             :zone="sheet.timezone"
+            :highlight-uuid="shownHighlight"
+            :confirm-states="confirmStates"
+            @confirm="onConfirm"
           />
           <section
             v-if="sheet.contacts.length"
@@ -350,6 +422,9 @@ watch(
               v-if="sheet.activities.length"
               :activities="sheet.activities"
               :zone="sheet.timezone"
+              :highlight-uuid="shownHighlight"
+              :confirm-states="confirmStates"
+              @confirm="onConfirm"
             />
             <p
               v-else

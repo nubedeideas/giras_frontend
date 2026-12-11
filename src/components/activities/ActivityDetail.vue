@@ -22,6 +22,9 @@ import ShowDayAlertStatus from '@/components/activities/ShowDayAlertStatus.vue'
 import ActivityRecipientsPanel from '@/components/activities/ActivityRecipientsPanel.vue'
 import UrgentNoticeModal from '@/components/activities/UrgentNoticeModal.vue'
 import WhatsAppPreviewModal from '@/components/activities/WhatsAppPreviewModal.vue'
+import ActivityChangeNotices from '@/components/activities/ActivityChangeNotices.vue'
+import { useNoticesStore } from '@/stores/notices'
+import { getConfirmationSummary } from '@/composables/useConfirmations'
 import { useToursStore } from '@/stores/tours'
 import { canCreateNotificationIn, isTourManagerOf } from '@/utils/notificationAccess'
 import { useAuthStore } from '@/stores/auth'
@@ -111,8 +114,45 @@ const notifications = ref<NotificationListItem[]>([])
 const loadingNotifs = ref(false)
 const notifsError = ref('')
 
-// Resumen en cliente: suma de las notificaciones confirmables ya enviadas.
-const confirmationSummary = computed(() => activityConfirmationSummary(notifications.value))
+// «X de Y confirmados» por persona desde `confirmations/summary/` (plantillas v2, §4.3). En demo,
+// sin permiso o si falla, el resumen en cliente (suma de notificaciones confirmables enviadas).
+const serverSummary = ref<{ confirmed: number; total: number } | null | undefined>(undefined)
+const confirmationSummary = computed(() =>
+  serverSummary.value !== undefined
+    ? serverSummary.value
+    : activityConfirmationSummary(notifications.value)
+)
+let summaryRequest = 0
+
+async function loadConfirmationSummary() {
+  const req = ++summaryRequest
+  const a = activity.value
+  serverSummary.value = undefined
+  if (!a?.tour || !isTourAdmin.value || authStore.isDemoMode) return
+  try {
+    const rows = await getConfirmationSummary(a.tour, [a.uuid])
+    if (req !== summaryRequest || activity.value?.uuid !== a.uuid) return
+    const row = rows.find((r) => r.activity_uuid === a.uuid)
+    serverSummary.value = row ? { confirmed: row.confirmed, total: row.total } : null
+  } catch {
+    // Sin dato del servidor: se queda el resumen en cliente.
+  }
+}
+
+/**
+ * Tras guardar, cancelar o cambiar el estado, el backend puede haber creado (o sustituido) un
+ * borrador de cambio o cancelación: se refresca el store de avisos de la gira (§4.4).
+ */
+function refreshNotices() {
+  const tour = activity.value?.tour
+  if (!tour || !isTourAdmin.value) return
+  void useNoticesStore().load(tour, { quiet: true }).catch(() => undefined)
+}
+
+function onSaved(act: Parameters<typeof store.applyDetail>[0]) {
+  store.applyDetail(act)
+  refreshNotices()
+}
 
 const isShow = computed(() => activity.value?.activity_type?.code === SHOW_ACTIVITY_CODE)
 
@@ -139,6 +179,7 @@ async function loadNotifications() {
   if (!activity.value) return
   loadingNotifs.value = true
   notifsError.value = ''
+  void loadConfirmationSummary()
   try {
     notifications.value = await notifApi.listForActivity(activity.value.uuid)
   } catch (e) {
@@ -285,6 +326,7 @@ async function changeStatus(status: ActivityStatus) {
       activity_type_color: updated.activity_type?.color ?? '#64748b',
       category: updated.activity_type?.category ?? 'other',
     })
+    refreshNotices()
     // Refresh detail
     await store.selectActivity(updated.uuid)
   } catch (e) {
@@ -526,6 +568,13 @@ async function confirmDelete() {
           {{ actionError }}
         </p>
 
+        <!-- Borradores de aviso de cambio o cancelación pendientes (solo TM) -->
+        <ActivityChangeNotices
+          v-if="isTourAdmin && activity.tour"
+          :activity-uuid="activity.uuid"
+          :tour-uuid="activity.tour"
+        />
+
         <!-- Actions -->
         <div class="flex gap-[7px] mb-4">
           <!-- Edit -->
@@ -632,6 +681,13 @@ async function confirmDelete() {
             </button>
           </div>
         </div>
+        <p
+          v-if="showDeleteConfirm && activity.status !== 'cancelled'"
+          class="-mt-2 mb-4 text-[13px] text-ink-2"
+          data-test="delete-hint-cancel"
+        >
+          {{ t('activities.deleteHintCancel') }}
+        </p>
 
         <!-- Bloque enriquecido por tipo (vuelo, traslado, recinto, hotel) -->
         <GlassBlock
@@ -929,7 +985,7 @@ async function confirmDelete() {
       :show="showEdit"
       :activity="activity"
       @close="showEdit = false"
-      @saved="(act) => store.applyDetail(act)"
+      @saved="onSaved"
     />
 
     <!-- Create notification modal -->

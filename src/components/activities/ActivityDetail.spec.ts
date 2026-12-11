@@ -315,3 +315,67 @@ describe('ActivityDetail › ruta en la cabecera (spec 2026-12-07 R)', () => {
     expect(w.find('[data-test="activity-header-place"]').exists()).toBe(false)
   })
 })
+
+describe('ActivityDetail › plantillas v2', () => {
+  function stubByPath(byPath: Record<string, () => Response>) {
+    const fn = vi.fn<typeof fetch>(async (input) => {
+      const path = new URL(String(input)).pathname
+      const handler = byPath[path]
+      return handler
+        ? handler()
+        : jsonResponse({ count: 0, next: null, previous: null, results: [] })
+    })
+    vi.stubGlobal('fetch', fn)
+    return fn
+  }
+
+  it('TM: «Confirmaciones» desde confirmations/summary/ (por persona)', async () => {
+    const fn = stubByPath({
+      '/api/notifications/confirmations/summary/': () =>
+        jsonResponse({ results: [{ activity_uuid: 'A1', confirmed: 2, total: 5 }] }),
+    })
+    useToursStore().tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour]
+    const w = await mountActivity({ tour: 'T1' })
+    const call = fn.mock.calls.find(([u]) => String(u).includes('/confirmations/summary/'))
+    const url = new URL(String(call?.[0]))
+    expect(url.searchParams.get('tour')).toBe('T1')
+    expect(url.searchParams.get('activities')).toBe('A1')
+    expect(w.text()).toContain('Confirmaciones: 2 de 5')
+  })
+
+  it('sin ser TM no pide el resumen', async () => {
+    const fn = stubByPath({})
+    useToursStore().tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: false } as Tour]
+    await mountActivity({ tour: 'T1' })
+    expect(fn.mock.calls.some(([u]) => String(u).includes('/confirmations/summary/'))).toBe(false)
+  })
+
+  it('TM: monta el banner de avisos de cambio de esta actividad', async () => {
+    stubByPath({})
+    useToursStore().tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour]
+    const w = await mountActivity({ tour: 'T1' })
+    const banner = w.findComponent({ name: 'ActivityChangeNotices' })
+    expect(banner.exists()).toBe(true)
+    expect(banner.props()).toEqual({ activityUuid: 'A1', tourUuid: 'T1' })
+  })
+
+  it('al pedir borrar, sugiere cancelar para poder avisar', async () => {
+    stubByPath({})
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<div />' } }],
+    })
+    await router.push('/')
+    useActivitiesStore().selectedDetail = activity({ tour: 'T1' })
+    const w = shallowMount(ActivityDetail, {
+      global: { plugins: [i18n, router], stubs: { GlassBlock: false, BtnSecondary: false } },
+    })
+    await flushPromises()
+    expect(w.find('[data-test="delete-hint-cancel"]').exists()).toBe(false)
+    const del = w.findAll('button').find((b) => b.text().includes('Eliminar'))
+    await del?.trigger('click')
+    expect(w.get('[data-test="delete-hint-cancel"]').text()).toBe(
+      'Si el equipo ya la tiene en su agenda, mejor cancélala: así podrás avisarles.'
+    )
+  })
+})

@@ -21,6 +21,11 @@ function str(v: unknown): string {
   return v === undefined || v === null ? '' : String(v).trim()
 }
 
+/** Lista de textos no vacíos (`params.contacts`, `params.tours`). */
+function strList(v: unknown): string[] {
+  return Array.isArray(v) ? v.map(str).filter(Boolean) : []
+}
+
 function num(v: unknown): number {
   if (typeof v === 'number') return v
   if (typeof v === 'string' && v.trim() !== '') return Number(v)
@@ -369,6 +374,47 @@ export function formatInboxItem(
           ? t('inbox.kinds.sheet_sync_failed.title', { sheet })
           : t('inbox.kinds.sheet_sync_failed.titleUnnamed'),
         body: t('inbox.kinds.sheet_sync_failed.body', { reason }),
+      }
+    }
+
+    case 'whatsapp_inbound_abuse': {
+      // Sin `count` o `phone` (backend distinto), la copia del backend.
+      const count = num(p.count)
+      const phone = str(p.phone)
+      if (Number.isNaN(count) || !phone) {
+        return { title: raw.title || t('inbox.kinds.whatsapp_inbound_abuse.title'), body: raw.body }
+      }
+      const parts = [t('inbox.kinds.whatsapp_inbound_abuse.body', { count }, count)]
+      const contacts = strList(p.contacts)
+      const tours = strList(p.tours)
+      if (contacts.length) {
+        parts.push(t('inbox.kinds.whatsapp_inbound_abuse.contacts', { names: contacts.join(', ') }))
+      }
+      if (tours.length) {
+        parts.push(t('inbox.kinds.whatsapp_inbound_abuse.tours', { names: tours.join(', ') }))
+      }
+      return {
+        title: t('inbox.kinds.whatsapp_inbound_abuse.titlePhone', { phone }),
+        body: parts.join(' '),
+      }
+    }
+
+    case 'twilio_usage_alert': {
+      // Solo Super Admin: aquí sí se ven importes en USD. Sin valores, la copia del backend.
+      const current = str(p.current_value)
+      const trigger = str(p.trigger_value)
+      if (!current || !trigger) {
+        return { title: raw.title || t('inbox.kinds.twilio_usage_alert.title'), body: raw.body }
+      }
+      const unit = str(p.currency)
+      const withUnit = (v: string) => (unit ? `${v} ${unit}` : v)
+      const named = { current: withUnit(current), trigger: withUnit(trigger) }
+      return {
+        title: t('inbox.kinds.twilio_usage_alert.title'),
+        body:
+          str(p.category) === 'channels-messaging-inbound'
+            ? t('inbox.kinds.twilio_usage_alert.bodyInbound', named)
+            : t('inbox.kinds.twilio_usage_alert.body', named),
       }
     }
 

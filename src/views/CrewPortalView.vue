@@ -42,6 +42,11 @@ function refresh() {
 
 onMounted(refresh)
 
+// Llegada desde el enlace de Wallet en modo `agenda` (`/w/:token` → `?wallet=soon`): aviso
+// informativo que se puede cerrar (plantillas v2, §4.1).
+const walletDismissed = ref(false)
+const walletSoon = computed(() => route.query?.wallet === 'soon' && !walletDismissed.value)
+
 const dates = computed(() =>
   portal.value
     ? dateRange(portal.value.tour.start_date, portal.value.tour.end_date, locale.value)
@@ -210,6 +215,26 @@ const dateLine = computed(() => [dates.value, cities.value].filter(Boolean).join
             {{ modeNotice }}
           </p>
         </CrewHeader>
+
+        <div
+          v-if="walletSoon"
+          data-testid="crew-wallet-soon"
+          role="status"
+          class="mb-3 flex items-start gap-2 bg-lime-soft border border-line rounded px-3 py-2"
+        >
+          <p class="flex-1 text-[14px] text-ink">
+            {{ t('crewPortal.walletSoon') }}
+          </p>
+          <button
+            type="button"
+            data-testid="crew-wallet-soon-close"
+            class="flex-shrink-0 -my-1 -mr-2 w-11 h-11 flex items-center justify-center bg-transparent border-none text-ink-2 text-[18px] cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            :aria-label="t('crewPortal.walletSoonClose')"
+            @click="walletDismissed = true"
+          >
+            ×
+          </button>
+        </div>
 
         <!-- Aviso de error en una recarga (se conserva la agenda) -->
         <p

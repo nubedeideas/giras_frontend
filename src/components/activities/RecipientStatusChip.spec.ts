@@ -48,4 +48,33 @@ describe('RecipientStatusChip', () => {
     expect(w.text()).toContain('Same number')
     expect(w.text()).toContain('Sent to Ana Pérez')
   })
+
+  it('confirmado desde el enlace del crew: «Desde su enlace»; con el botón de WhatsApp, nada', () => {
+    const viaPortal = mount(RecipientStatusChip, {
+      props: {
+        recipient: recipient({
+          status: 'confirmed',
+          confirmed_at: '2026-12-11T10:00:00Z',
+          confirmed_via: 'crew_portal',
+        }),
+        confirmable: true,
+      },
+      global: { plugins: [i18n] },
+    })
+    expect(viaPortal.text()).toContain('Confirmado')
+    expect(viaPortal.text()).toContain('Desde su enlace')
+
+    const viaButton = mount(RecipientStatusChip, {
+      props: {
+        recipient: recipient({
+          status: 'confirmed',
+          confirmed_at: '2026-12-11T10:00:00Z',
+          confirmed_via: 'whatsapp_button',
+        }),
+        confirmable: true,
+      },
+      global: { plugins: [i18n] },
+    })
+    expect(viaButton.text()).toBe('Confirmado')
+  })
 })

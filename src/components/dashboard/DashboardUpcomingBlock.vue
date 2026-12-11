@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DateTime } from 'luxon'
 import { RouterLink, useRouter } from 'vue-router'
@@ -13,6 +13,12 @@ import { STATUS_LABELS, type ActivityListItem } from '@/composables/useActivitie
 import { activityBadge } from '@/utils/statusBadge'
 import { activityLocalTime, ongoingUuids, relativeDay, upcomingWithin } from '@/utils/dashboard'
 import { hasDestinationOr, routeLabel } from '@/utils/route'
+import { isTourManagerOf } from '@/utils/notificationAccess'
+import {
+  getConfirmationSummary,
+  summaryByActivity,
+  type ConfirmationSummary,
+} from '@/composables/useConfirmations'
 
 /**
  * "Próximas 24 h": lee las actividades del store compartido (las carga la vista o el propio
@@ -54,6 +60,57 @@ function placeLabel(a: ActivityListItem): string {
     hasDestinationOr(a.activity_type_has_destination, a.destination_name)
   )
 }
+
+// ─── «X/Y confirmados» (plantillas v2, §4.3) ──────────────────────────────────
+// Una llamada con las actividades visibles, solo para el TM y fuera de la demo. En error, sin
+// chips (no bloquea el bloque). Guarda de respuesta obsoleta al cambiar de gira o de filas.
+const summaries = ref(new Map<string, ConfirmationSummary>())
+let summaryRequest = 0
+
+const summaryKey = computed(() => {
+  const tour = tours.activeTour?.uuid ?? ''
+  if (!current.value || auth.isDemoMode || !isTourManagerOf(tours.tours, tour)) return ''
+  const uuids = rows.value.map((a) => a.uuid)
+  return uuids.length ? `${tour}|${uuids.join(',')}` : ''
+})
+
+watch(
+  summaryKey,
+  async (key) => {
+    const req = ++summaryRequest
+    if (!key) {
+      summaries.value = new Map()
+      return
+    }
+    const [tour, list] = key.split('|')
+    try {
+      const rowsData = await getConfirmationSummary(tour, list.split(','))
+      if (req !== summaryRequest) return
+      summaries.value = summaryByActivity(rowsData)
+    } catch {
+      if (req === summaryRequest) summaries.value = new Map()
+    }
+  },
+  { immediate: true }
+)
+
+interface ConfirmationBadge {
+  status: 'sent' | 'pending'
+  label: string
+}
+
+/** Chip por actividad visible con resumen (todos confirmados → `sent`; si no, `pending`). */
+const badges = computed(() => {
+  const out = new Map<string, ConfirmationBadge>()
+  for (const [uuid, s] of summaries.value) {
+    if (s.total <= 0) continue
+    out.set(uuid, {
+      status: s.confirmed >= s.total ? 'sent' : 'pending',
+      label: t('confirmations.badge', { confirmed: s.confirmed, total: s.total }),
+    })
+  }
+  return out
+})
 
 function open(a: ActivityListItem) {
   void router.push({ path: '/events', query: { activity: a.uuid } })
@@ -120,6 +177,17 @@ function open(a: ActivityListItem) {
               data-testid="upcoming-subtitle"
             >
               {{ a.activity_type_name }}<template v-if="placeLabel(a)"> · {{ placeLabel(a) }}</template>
+            </span>
+            <span
+              v-if="badges.has(a.uuid)"
+              class="mt-1"
+              data-testid="upcoming-confirmations"
+            >
+              <StatusBadge
+                :status="badges.get(a.uuid)?.status ?? 'pending'"
+                :label="badges.get(a.uuid)?.label ?? ''"
+                size="sm"
+              />
             </span>
           </span>
           <span class="flex-shrink-0 hidden min-[400px]:inline-flex">

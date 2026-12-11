@@ -11,4 +11,14 @@ describe('index.html', () => {
     expect(metas[0]).toContain('width=device-width')
     expect(metas[0]).toContain('viewport-fit=cover')
   })
+
+  it('GTM no se carga en /crew/, /w/ (enlace de Wallet) ni /auth/callback', () => {
+    const gtm = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map((m) => m[1])
+      .find((s) => s.includes('googletagmanager'))
+    expect(gtm).toBeDefined()
+    expect(gtm).toContain("location.pathname.indexOf('/crew/') !== 0")
+    expect(gtm).toContain("location.pathname.indexOf('/w/') !== 0")
+    expect(gtm).toContain("location.pathname.indexOf('/auth/callback') !== 0")
+  })
 })

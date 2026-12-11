@@ -42,6 +42,11 @@ export interface NotificationRecipient {
   delivered_at: string | null
   read_at: string | null
   confirmed_at: string | null
+  /**
+   * Cómo confirmó (plantillas v2): botón del WhatsApp o enlace del crew. `''` en confirmaciones
+   * anteriores a la v2; ausente en backends anteriores.
+   */
+  confirmed_via?: '' | 'whatsapp_button' | 'crew_portal'
   error_message: string | null
   attempts: number
   external_id: string

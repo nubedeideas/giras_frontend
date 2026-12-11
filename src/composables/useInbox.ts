@@ -31,6 +31,12 @@ export type InboxKind =
   // `{ subscription_uuid, sheet, error_code }`. Enlaza a Ajustes › Calendarios y hojas. Las hojas
   // usan además `import_pending` con `source: 'gsheet'` (`calendar` = nombre de la hoja).
   | 'sheet_sync_failed'
+  // Plantillas v2 F3 (solo superusuarios, sin gira): un teléfono manda demasiados mensajes
+  // entrantes; params `{ phone (enmascarado), count, window_minutes, contacts[], tours[] }`.
+  | 'whatsapp_inbound_abuse'
+  // Plantillas v2 F3 (solo superusuarios): Usage Trigger de Twilio; params `{ usage_trigger_sid,
+  // category, trigger_by, trigger_value, current_value, currency, recurring, date_fired }`.
+  | 'twilio_usage_alert'
 
 export type InboxSeverity = 'info' | 'warning' | 'critical'
 
@@ -66,7 +72,7 @@ export interface InboxItem {
   title: string
   body: string
   /** `plan_limit` añade `automatic_degraded: boolean` al 100 % (recordatorios por tipo, D7). */
-  params: Record<string, string | number | boolean>
+  params: Record<string, string | number | boolean | string[]>
   is_read: boolean
   /** ISO 8601 UTC. */
   read_at: string | null

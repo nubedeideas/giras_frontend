@@ -355,5 +355,8 @@ const mapsUrl = computed(() =>
       /></svg>
       {{ t('crewPortal.openMap') }}
     </a>
+
+    <!-- Contenido extra del day sheet (confirmación, plantillas v2) -->
+    <slot />
   </article>
 </template>

@@ -91,3 +91,61 @@ export function noticeDetail(overrides: Partial<NoticeDetail> = {}): NoticeDetai
     ...overrides,
   }
 }
+
+/** Borrador de cambio de una actividad (plantillas v2, F4). */
+export function changeNotice(overrides: Partial<Notice> = {}): Notice {
+  return notice({
+    uuid: 'NC1',
+    activity: {
+      uuid: 'A1',
+      title: 'Show',
+      scheduled_at: '2099-12-12T20:00:00Z',
+      activity_type_code: 'show',
+    },
+    origin: 'activity_changed',
+    channel: 'email',
+    template_slug: null,
+    params: {
+      before_line: 'sáb 12 dic · 21:00H · Sala Apolo',
+      after_line: 'sáb 12 dic · 22:00H · Sala Apolo',
+      changed_fields: ['scheduled_at', 'end_at'],
+      source: 'app',
+    },
+    text_overrides: {},
+    title: 'Cambio en «Show»',
+    message: 'Cambio en «Show»: antes …, ahora ….',
+    ...overrides,
+  })
+}
+
+/** Borrador agrupado por día con un cambio y una cancelación. */
+export function groupedNotice(overrides: Partial<Notice> = {}): Notice {
+  return changeNotice({
+    uuid: 'NG1',
+    params: {
+      grouped: true,
+      day: '2099-12-12',
+      source: 'import',
+      items: [
+        {
+          activity_uuid: 'A1',
+          activity_title: 'Show',
+          kind: 'changed',
+          before_line: '21:00H',
+          after_line: '22:00H',
+          changed_fields: ['scheduled_at'],
+          expires_at: '2099-12-12T21:00:00Z',
+        },
+        {
+          activity_uuid: 'A2',
+          activity_title: 'Prensa',
+          kind: 'cancelled',
+          before_line: '12:00H · Hotel',
+          expires_at: '2099-12-12T11:00:00Z',
+        },
+      ],
+    },
+    title: 'Cambios en la agenda del 12/12',
+    ...overrides,
+  })
+}

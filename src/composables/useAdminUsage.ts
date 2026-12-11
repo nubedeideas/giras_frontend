@@ -18,6 +18,8 @@ export type AdminUsageOrigin =
   | 'day_sheet'
   | 'show_day'
   | 'manual'
+  // Plantillas v2 F3: el «Recibido, gracias» al pulsar Confirmar (no cuenta en el cupo).
+  | 'confirm_ack'
 
 export const ADMIN_USAGE_CHANNELS: AdminUsageChannel[] = ['whatsapp', 'email', 'in_app']
 export const ADMIN_USAGE_ORIGINS: AdminUsageOrigin[] = [
@@ -27,6 +29,7 @@ export const ADMIN_USAGE_ORIGINS: AdminUsageOrigin[] = [
   'day_sheet',
   'show_day',
   'manual',
+  'confirm_ack',
 ]
 
 export interface AdminUsageUser {

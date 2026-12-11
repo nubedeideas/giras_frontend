@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  NoticeApiError,
   useNotices,
   type NoticeDetail,
   type NoticeEdit,
@@ -14,7 +15,9 @@ import type { ReminderChannel } from '@/utils/reminders'
 import {
   blankRequiredTexts,
   expiresInLabel,
+  isChangeOrigin,
   isExpiredByClock,
+  isGroupedNotice,
   isStaleNotice,
   keepDirtyDrafts,
   noticeErrorMessage,
@@ -30,6 +33,8 @@ import {
 } from '@/utils/notices'
 import NoticeSheetShell from './NoticeSheetShell.vue'
 import NoticeComposer from './NoticeComposer.vue'
+import NoticeChangeDetails from './NoticeChangeDetails.vue'
+import { hasApiErrorCode } from '@/utils/notificationErrors'
 
 /**
  * Hoja de un aviso (C2.2). Pendiente: canal, plantilla y destinatarios se guardan al momento
@@ -170,6 +175,16 @@ const statusLine = computed(() =>
 )
 const channelName = computed(() => t(`reminders.channels.${channel.value}`))
 
+/**
+ * Aviso suelto de cambio o cancelación sin WhatsApp entre los canales: su plantilla aún no tiene
+ * SID aprobado por Meta. El agrupado nunca va por WhatsApp (no lleva nota).
+ */
+const channelNote = computed(() => {
+  const d = detail.value
+  if (!d || !preview.value || !isChangeOrigin(d.origin) || isGroupedNotice(d)) return ''
+  return preview.value.allowed_channels.includes('whatsapp') ? '' : t('notices.whatsappPending')
+})
+
 // ─── Acciones ─────────────────────────────────────────────────────────────────
 
 async function run(fn: () => Promise<NoticeDetail>): Promise<boolean> {
@@ -189,6 +204,14 @@ async function run(fn: () => Promise<NoticeDetail>): Promise<boolean> {
     // 409: el aviso ya no está como creíamos (enviado por otro admin, caducado...). 404: ya no
     // existe. En ambos casos se recarga para enseñar su estado real.
     if (isStaleNotice(e) || status === 404) await load({ keepError: true, force: true })
+    // 409 `activity_unavailable` (la actividad se borró o ya no es elegible): el aviso sigue
+    // pendiente en el servidor, así que el listado se refresca aparte.
+    const unavailable =
+      (e instanceof NoticeApiError && e.code === 'activity_unavailable') ||
+      hasApiErrorCode(e, 'activity_unavailable')
+    if (status === 409 && unavailable) {
+      void noticesStore.load(props.tourUuid, { quiet: true }).catch(() => undefined)
+    }
     return false
   } finally {
     busy.value = false
@@ -282,6 +305,7 @@ async function saveAndClose() {
             >
               {{ noticeSummary(detail, t) }}
             </p>
+            <NoticeChangeDetails :notice="detail" />
             <p
               v-if="expiresIn"
               class="text-[13px] text-ink-3 mt-1"
@@ -365,6 +389,7 @@ async function saveAndClose() {
             :tour-uuid="tourUuid"
             :disabled="!editable || busy"
             :refreshing="busy"
+            :channel-note="channelNote"
             @update:channel="onChannel"
             @update:template-slug="onTemplate"
             @update:draft="onDraft"

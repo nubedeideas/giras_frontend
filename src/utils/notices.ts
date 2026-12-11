@@ -4,6 +4,7 @@ import { formatRelativeTime } from '@/utils/relativeTime'
 import { apiErrorCode, type Translate } from '@/utils/reminders'
 import { isPlanLimitError } from '@/utils/notificationErrors'
 import type {
+  ChangeNoticeItem,
   Notice,
   NoticeEdit,
   NoticeEditableKey,
@@ -24,7 +25,19 @@ export const NOTICE_ORIGINS: NoticeOrigin[] = [
   'cirium_diverted',
   'cirium_early',
   'urgent',
+  'activity_changed',
+  'activity_cancelled',
 ]
+
+/** Orígenes de cambio o cancelación de una actividad (plantillas v2, F4). */
+export const CHANGE_ORIGINS: ReadonlySet<string> = new Set([
+  'activity_changed',
+  'activity_cancelled',
+])
+
+export function isChangeOrigin(origin: string): boolean {
+  return CHANGE_ORIGINS.has(origin)
+}
 
 /** Claves editables que en el contrato son campos propios y no `text_overrides` (D14). */
 export const TOP_LEVEL_TEXT_KEYS = ['title', 'message'] as const
@@ -52,15 +65,87 @@ export function originLabel(origin: string, t: Translate): string {
   return translated(t, `notices.origin.${origin}`) ?? t('notices.origin.unknown')
 }
 
-/** Clase de color del origen: cancelado, desviado y urgente en naranja; el resto, acento. */
+/**
+ * Clase de color del origen: cancelado, desviado, urgente y actividad cancelada en naranja; el
+ * resto, acento.
+ */
 export function originTone(origin: string): 'orange' | 'acid' {
-  return origin === 'cirium_cancelled' || origin === 'cirium_diverted' || origin === 'urgent'
+  return origin === 'cirium_cancelled' ||
+    origin === 'cirium_diverted' ||
+    origin === 'urgent' ||
+    origin === 'activity_cancelled'
     ? 'orange'
     : 'acid'
 }
 
+// ─── Avisos de cambio y cancelación (F4) ─────────────────────────────────────
+
+/** Borrador agrupado por día (`params.grouped === true`). */
+export function isGroupedNotice(notice: Pick<Notice, 'params'>): boolean {
+  return notice.params?.grouped === true
+}
+
+/** Filas válidas de un agrupado (las que traen uuid y título); `[]` si no es agrupado. */
+export function groupedItems(notice: Pick<Notice, 'params'>): ChangeNoticeItem[] {
+  if (!isGroupedNotice(notice)) return []
+  const items = notice.params?.items
+  if (!Array.isArray(items)) return []
+  return items.filter(
+    (i): i is ChangeNoticeItem =>
+      !!i && typeof i === 'object' && typeof i.activity_uuid === 'string' && !!i.activity_uuid
+  )
+}
+
+/**
+ * ¿El aviso afecta a esta actividad? Los sueltos por `activity.uuid`; los agrupados por
+ * `params.items[].activity_uuid` (su `activity` es solo un ancla, no la única).
+ */
+export function noticeConcernsActivity(
+  notice: Pick<Notice, 'params' | 'activity'>,
+  activityUuid: string
+): boolean {
+  if (!activityUuid) return false
+  if (isGroupedNotice(notice)) {
+    return groupedItems(notice).some((i) => i.activity_uuid === activityUuid)
+  }
+  return notice.activity?.uuid === activityUuid
+}
+
+/** Fila de un agrupado en el idioma de la UI: «antes … → ahora …» o «cancelada (…)». */
+export function groupedItemLine(item: ChangeNoticeItem, t: Translate): string {
+  const before = str(item.before_line)
+  if (item.kind === 'cancelled') {
+    return before
+      ? t('notices.grouped.cancelledLine', { before })
+      : t('notices.grouped.cancelledNoLine')
+  }
+  const after = str(item.after_line)
+  if (before && after) return t('notices.grouped.changedLine', { before, after })
+  if (after) return t('notices.grouped.changedAfterOnly', { after })
+  return t('notices.grouped.changedNoLine')
+}
+
+/** Campos cambiados con nombre legible y sin repetir (los desconocidos se omiten). */
+export function changedFieldLabels(fields: unknown, t: Translate): string[] {
+  if (!Array.isArray(fields)) return []
+  const out: string[] = []
+  for (const f of fields) {
+    const label = typeof f === 'string' ? translated(t, `notices.changedFields.${f}`) : null
+    if (label && !out.includes(label)) out.push(label)
+  }
+  return out
+}
+
+/** «Cambios en la agenda del 12/12» a partir de `params.day`; '' si no hay fecha válida. */
+function groupedDayLabel(day: unknown): string {
+  const d = DateTime.fromISO(str(day))
+  return d.isValid ? d.toFormat('dd/MM') : ''
+}
+
 /** "IB3456 · MAD → BCN", o el título de la actividad si no es un vuelo. */
 export function noticeHeadline(notice: Pick<Notice, 'params' | 'activity' | 'title'>): string {
+  // Agrupado: el título del backend («Cambios en la agenda del dd/mm»), nunca el del ancla.
+  if (isGroupedNotice(notice)) return notice.title || ''
   const flight = str(notice.params?.flight_number)
   const route = str(notice.params?.route)
   const parts = [flight, route].filter(Boolean)
@@ -89,6 +174,26 @@ export function noticeSummary(
       return t('notices.summary.cancelled')
     case 'cirium_diverted':
       return t('notices.summary.diverted')
+    case 'activity_changed':
+    case 'activity_cancelled': {
+      if (isGroupedNotice(notice)) {
+        const n = groupedItems(notice).length
+        const day = groupedDayLabel(p.day)
+        const one = n === 1 ? 'One' : ''
+        return day
+          ? t(`notices.grouped.summary${one}`, { n, day })
+          : t(`notices.grouped.summaryNoDay${one}`, { n })
+      }
+      const before = str(p.before_line)
+      if (notice.origin === 'activity_cancelled') {
+        return before
+          ? t('notices.summary.cancelledActivity', { when: before })
+          : t('notices.summary.cancelledActivityNoLine')
+      }
+      const after = str(p.after_line)
+      if (before && after) return t('notices.summary.changed', { before, after })
+      return t('notices.summary.changedNoLine')
+    }
     default:
       return notice.activity?.title || notice.title || ''
   }
@@ -210,6 +315,12 @@ export function editableKeyLabel(key: string, t: Translate): string {
       return t('notices.fields.activityTitle')
     case 'activity_location':
       return t('notices.fields.activityLocation')
+    case 'flight_change_summary':
+      return t('notices.fields.flightChangeSummary')
+    case 'activity_place_line':
+      return t('notices.fields.activityPlaceLine')
+    case 'activity_note_line':
+      return t('notices.fields.activityNoteLine')
     default:
       return t('notices.fields.other')
   }

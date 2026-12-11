@@ -50,6 +50,16 @@ describe('router guards', () => {
     )
   })
 
+  it('/w/<token> (enlace de Wallet) resuelve crew-wallet sin tocar la sesión ni GTM', async () => {
+    const router = makeRouter()
+    await router.push(`/w/${TOKEN}`)
+    expect(router.currentRoute.value.name).toBe('crew-wallet')
+    expect(router.currentRoute.value.meta.crew).toBe(true)
+    expect(useAuthStore).not.toHaveBeenCalled()
+    expect(fetchMe).not.toHaveBeenCalled()
+    expect(JSON.stringify(window.dataLayer)).not.toContain(TOKEN)
+  })
+
   it.each(['/crew/', '/crew', '/crew/abc/extra'])(
     '%s va a la vista del crew sin tocar la sesión',
     async (path) => {

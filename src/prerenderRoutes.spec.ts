@@ -70,6 +70,13 @@ describe('script de arranque', () => {
     expect(c.contains('spa-boot-dark')).toBe(false)
   })
 
+  it('/w/ (enlace de Wallet) no se prerenderiza: arranca oculto con fondo papel', () => {
+    expect(PRERENDERED_ROUTES.some((r) => r.startsWith('/w'))).toBe(false)
+    const c = runBootAt('/w/abc')
+    expect(c.contains('spa-boot')).toBe(true)
+    expect(c.contains('spa-boot-dark')).toBe(false)
+  })
+
   it('login y /auth/* llevan además el fondo oscuro', () => {
     expect(runBootAt('/login').contains('spa-boot-dark')).toBe(true)
     document.documentElement.classList.remove('spa-boot', 'spa-boot-dark')

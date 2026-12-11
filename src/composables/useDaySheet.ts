@@ -54,6 +54,21 @@ export interface DayHotelDistance {
   hotel_name: string
 }
 
+/**
+ * Estado de confirmación del contacto que mira (solo `viewer="crew"`, spec plantillas v2 §3.6):
+ * `null` si no tiene nada que confirmar en esa actividad. `confirmed_at` en UTC con `Z`.
+ */
+export interface DayConfirmation {
+  status: 'pending' | 'confirmed'
+  confirmed_at: string | null
+}
+
+/** Recuento por persona para el TM (solo `viewer="member"`); `null` sin confirmables. */
+export interface DayConfirmationSummary {
+  confirmed: number
+  total: number
+}
+
 export interface DayActivity extends CrewActivity {
   /** activity_type.code === 'transport' */
   is_transfer: boolean
@@ -62,6 +77,10 @@ export interface DayActivity extends CrewActivity {
   hotel_distance: DayHotelDistance | null
   /** Solo hotel_checkin y show (D12) */
   directions_url: string | null
+  /** Crew: su estado de confirmación. Ausente en backends anteriores a F5 (= `null`). */
+  confirmation?: DayConfirmation | null
+  /** TM: «X/Y confirmados». Ausente en backends anteriores a F5 (= `null`). */
+  confirmation_summary?: DayConfirmationSummary | null
 }
 
 export interface DayContact {
@@ -179,6 +198,61 @@ export async function getTourDay(tourUuid: string, date: string): Promise<CrewDa
   }
 }
 
+/** 200 de POST /api/crew/{token}/activities/{uuid}/confirm/ (idempotente). */
+export interface CrewConfirmResult {
+  activity_uuid: string
+  status: 'confirmed'
+  /** ISO UTC con `Z`; `null` si el backend no la tiene */
+  confirmed_at: string | null
+  already_confirmed: boolean
+  /** Filas confirmadas en esta llamada */
+  confirmed: number
+}
+
+/**
+ * Error al confirmar desde el enlace: 409 `nothing_to_confirm`, 404 `not_found` (actividad ajena,
+ * borrada o en borrador), y los del portal (404 `invalid`, 410, 429 `rate_limited`, `network`).
+ */
+export type CrewConfirmErrorCode = CrewErrorCode | 'nothing_to_confirm' | 'not_found'
+
+export class CrewConfirmError extends Error {
+  readonly code: CrewConfirmErrorCode
+
+  constructor(code: CrewConfirmErrorCode) {
+    super(code)
+    this.name = 'CrewConfirmError'
+    this.code = code
+  }
+}
+
+export function crewConfirmErrorCode(e: unknown): CrewConfirmErrorCode {
+  if (e instanceof ApiError) {
+    const code = bodyCode(e.data)
+    if (e.status === 409) return code === 'nothing_to_confirm' ? 'nothing_to_confirm' : 'network'
+    if (e.status === 404 && code === 'not_found') return 'not_found'
+  }
+  return crewErrorCode(e)
+}
+
+/** POST /api/crew/{token}/activities/{uuid}/confirm/ sin auth ni body. Lanza `CrewConfirmError`. */
+export async function confirmCrewActivity(
+  token: string,
+  activityUuid: string
+): Promise<CrewConfirmResult> {
+  try {
+    return await apiClient.post<CrewConfirmResult>(
+      `/crew/${encodeURIComponent(token)}/activities/${encodeURIComponent(activityUuid)}/confirm/`,
+      undefined,
+      { auth: false }
+    )
+  } catch (e) {
+    throw new CrewConfirmError(crewConfirmErrorCode(e))
+  }
+}
+
+/** Estado de la confirmación en la tarjeta del crew mientras se pide o tras un fallo. */
+export type ConfirmUiState = 'idle' | 'sending' | 'nothing' | 'error' | 'rate_limited'
+
 export interface DaySheetIds {
   /** Modo crew */
   token?: string
@@ -226,5 +300,46 @@ export function useDaySheet() {
     loading.value = false
   }
 
-  return { sheet, loading, error, load, reset }
+  /**
+   * Confirma una actividad desde el enlace del crew y actualiza solo esa actividad (sin recargar
+   * el día). Un enlace que deja de valer (404 `invalid`, 410) pasa la vista a su pantalla de error,
+   * como el portal. Lanza `CrewConfirmError` para que la tarjeta pinte su estado.
+   */
+  async function confirm(token: string, activityUuid: string): Promise<CrewConfirmResult> {
+    const req = request
+    try {
+      const result = await confirmCrewActivity(token, activityUuid)
+      if (req === request) {
+        setConfirmation(activityUuid, { status: 'confirmed', confirmed_at: result.confirmed_at })
+      }
+      return result
+    } catch (e) {
+      const code = e instanceof CrewConfirmError ? e.code : 'network'
+      // Enlace revocado, caducado o inválido: la pantalla de error del día (como el portal).
+      if (
+        req === request &&
+        code !== 'nothing_to_confirm' &&
+        code !== 'not_found' &&
+        code !== 'network' &&
+        code !== 'rate_limited'
+      ) {
+        error.value = code
+        sheet.value = null
+      }
+      throw e instanceof CrewConfirmError ? e : new CrewConfirmError(code)
+    }
+  }
+
+  function setConfirmation(activityUuid: string, value: DayConfirmation | null) {
+    const s = sheet.value
+    if (!s) return
+    sheet.value = {
+      ...s,
+      activities: s.activities.map((a) =>
+        a.uuid === activityUuid ? { ...a, confirmation: value } : a
+      ),
+    }
+  }
+
+  return { sheet, loading, error, load, reset, confirm }
 }

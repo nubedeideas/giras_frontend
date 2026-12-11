@@ -64,6 +64,7 @@ import { useIsMobile } from '@/composables/useIsMobile'
 import { useActivitiesStore } from '@/stores/activities'
 import { useContactsStore } from '@/stores/contacts'
 import { useReminderCatalogStore } from '@/stores/reminderCatalog'
+import { useNoticesStore } from '@/stores/notices'
 import { useToursStore } from '@/stores/tours'
 import { apiErrorCodes } from '@/utils/notificationErrors'
 import {
@@ -854,6 +855,13 @@ function refreshAfterConfirm(j: ImportJob, hadTeam: boolean) {
   // F4: vincular cambia el origen de actividades existentes (lo pinta su detalle).
   const touched = activities + (r.activities_linked ?? 0)
   if (touched > 0 && toursStore.activeTour?.uuid === j.tour) void activitiesStore.loadActivities()
+  // Plantillas v2 F4: sustituir o cancelar actividades ya avisadas crea borradores de cambio o
+  // cancelación. Si el store de avisos ya tiene esta gira, se refresca (si no, se pedirá al abrir).
+  const changed = (r.activities_replaced ?? 0) + (r.activities_cancelled ?? 0)
+  const notices = useNoticesStore()
+  if (changed > 0 && notices.tourUuid === j.tour && notices.loaded) {
+    void notices.load(j.tour, { quiet: true }).catch(() => undefined)
+  }
 }
 
 function onNoticesConfirm(pause: boolean) {

@@ -13,6 +13,9 @@ export type NoticeOrigin =
   | 'cirium_diverted'
   | 'cirium_early'
   | 'urgent'
+  // Plantillas v2 F4: borradores al cambiar o cancelar una actividad ya conocida por el equipo.
+  | 'activity_changed'
+  | 'activity_cancelled'
 
 export type NoticeStatus = 'pending' | 'sent' | 'discarded' | 'expired' | 'superseded'
 
@@ -21,6 +24,55 @@ export interface NoticeActivity {
   title: string
   scheduled_at: string
   activity_type_code: string
+}
+
+/**
+ * Campos materiales que pueden cambiar en un aviso de cambio (`params.changed_fields`).
+ * Se tipa abierto: el backend podría añadir más.
+ */
+export type ChangedField =
+  | 'scheduled_at'
+  | 'end_at'
+  | 'all_day'
+  | 'location_name'
+  | 'location_address'
+  | 'destination_name'
+  | 'destination_address'
+  | 'venue'
+
+/** Una actividad de un borrador agrupado por día (`params.items[]`). */
+export interface ChangeNoticeItem {
+  activity_uuid: string
+  activity_title: string
+  kind: 'changed' | 'cancelled'
+  before_line: string
+  /** Solo `changed`. */
+  after_line?: string
+  changed_fields?: (ChangedField | string)[]
+  expires_at: string | null
+  /** YYYY-MM-DD. El contrato lo lista, pero el backend no lo guarda en cada ítem (sí en `params.day`). */
+  day?: string
+}
+
+/**
+ * `params` del aviso según el origen:
+ * - Cirium: `flight_number`, `route`, `flight_status`, `delay_minutes`, `prev_delay_minutes`,
+ *   `departure_shift_minutes`, `expected_departure`, `gate`.
+ * - `activity_changed`: `{before_line, after_line, changed_fields[], source}`.
+ * - `activity_cancelled`: `{before_line, source}`.
+ * - Agrupado por día (cualquiera de los dos): `{grouped: true, day, items[], source}`.
+ */
+export interface NoticeParams {
+  [key: string]: unknown
+  flight_number?: string | null
+  route?: string | null
+  before_line?: string
+  after_line?: string
+  changed_fields?: (ChangedField | string)[]
+  source?: 'app' | 'import' | string
+  grouped?: boolean
+  day?: string
+  items?: ChangeNoticeItem[]
 }
 
 /** Elemento del listado GET /notices/?tour=<uuid>. */
@@ -32,11 +84,8 @@ export interface Notice {
   status: NoticeStatus
   channel: ReminderChannel
   template_slug: string | null
-  /**
-   * Snapshot del cambio: `flight_number`, `route`, `flight_status`, `delay_minutes`,
-   * `prev_delay_minutes`, `departure_shift_minutes`, `expected_departure`, `gate`.
-   */
-  params: Record<string, string | number | null>
+  /** Snapshot del cambio (ver `NoticeParams`). En un agrupado, `activity` es solo un ancla. */
+  params: NoticeParams
   text_overrides: Record<string, string>
   title: string
   message: string
