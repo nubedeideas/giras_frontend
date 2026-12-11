@@ -392,6 +392,7 @@ export default {
       done: 'Confirmed',
       doneAtPrefix: 'at',
       nothing: 'There is no notice waiting to be confirmed',
+      gone: 'This activity is no longer in your schedule.',
       error: 'Could not confirm. Please try again.',
       rateLimited: 'Too many attempts. Wait a few minutes and try again.',
       retry: 'Retry',

@@ -114,12 +114,16 @@ const notifications = ref<NotificationListItem[]>([])
 const loadingNotifs = ref(false)
 const notifsError = ref('')
 
-// «X de Y confirmados» por persona desde `confirmations/summary/` (plantillas v2, §4.3). En demo,
-// sin permiso o si falla, el resumen en cliente (suma de notificaciones confirmables enviadas).
+// «X de Y confirmados» por persona desde `confirmations/summary/` (plantillas v2, §4.3). El TM
+// fuera de la demo solo ve el dato del servidor (nada mientras carga o si falla); el resumen en
+// cliente (suma por mensajes) queda para la demo y para quien no es TM.
 const serverSummary = ref<{ confirmed: number; total: number } | null | undefined>(undefined)
+const usesServerSummary = computed(
+  () => !!activity.value?.tour && isTourAdmin.value && !authStore.isDemoMode
+)
 const confirmationSummary = computed(() =>
-  serverSummary.value !== undefined
-    ? serverSummary.value
+  usesServerSummary.value
+    ? serverSummary.value ?? null
     : activityConfirmationSummary(notifications.value)
 )
 let summaryRequest = 0
@@ -128,14 +132,15 @@ async function loadConfirmationSummary() {
   const req = ++summaryRequest
   const a = activity.value
   serverSummary.value = undefined
-  if (!a?.tour || !isTourAdmin.value || authStore.isDemoMode) return
+  if (!a?.tour || !usesServerSummary.value) return
   try {
     const rows = await getConfirmationSummary(a.tour, [a.uuid])
     if (req !== summaryRequest || activity.value?.uuid !== a.uuid) return
     const row = rows.find((r) => r.activity_uuid === a.uuid)
     serverSummary.value = row ? { confirmed: row.confirmed, total: row.total } : null
   } catch {
-    // Sin dato del servidor: se queda el resumen en cliente.
+    // Sin dato del servidor: sin resumen (nunca la suma por mensajes para el TM).
+    if (req === summaryRequest) serverSummary.value = null
   }
 }
 
@@ -145,7 +150,7 @@ async function loadConfirmationSummary() {
  */
 function refreshNotices() {
   const tour = activity.value?.tour
-  if (!tour || !isTourAdmin.value) return
+  if (!tour || !isTourAdmin.value || authStore.isDemoMode) return
   void useNoticesStore().load(tour, { quiet: true }).catch(() => undefined)
 }
 

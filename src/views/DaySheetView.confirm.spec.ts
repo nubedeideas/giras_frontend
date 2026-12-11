@@ -192,6 +192,23 @@ describe('DaySheetView: Confirmar (crew)', () => {
     )
   })
 
+  it('404 not_found: texto propio (ya no está en su agenda), sin botón ni pantalla de error', async () => {
+    stubApi({
+      [CREW_PATH]: () => jsonResponse(sheetWith([pendingA1()])),
+      [CONFIRM_A1]: () => jsonResponse({ code: 'not_found', detail: 'x' }, 404),
+    })
+    const w = mountView()
+    await flushPromises()
+    await w.get('[data-testid="day-confirm-button"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="day-confirm-button"]').exists()).toBe(false)
+    expect(w.find('[data-testid="day-confirm-nothing"]').exists()).toBe(false)
+    expect(w.get('[data-testid="day-confirm-gone"]').text()).toBe(
+      'Esta actividad ya no está en tu agenda.'
+    )
+    expect(w.find('[data-testid="day-error"]').exists()).toBe(false)
+  })
+
   it('error de red: texto de error y «Reintentar», que vuelve a llamar', async () => {
     let calls = 0
     stubApi({

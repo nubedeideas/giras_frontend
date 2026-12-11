@@ -343,6 +343,39 @@ describe('ActivityDetail › plantillas v2', () => {
     expect(w.text()).toContain('Confirmaciones: 2 de 5')
   })
 
+  it('TM: nada mientras carga ni si falla (nunca la suma por mensajes)', async () => {
+    let resolve: (r: Response) => void = () => {}
+    stubByPath({
+      '/api/notifications/confirmations/summary/': () =>
+        new Promise<Response>((r) => (resolve = r)) as unknown as Response,
+      // Una notificación confirmable enviada: la suma por mensajes daría «1 de 4».
+      '/api/notifications/': () =>
+        jsonResponse({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            { uuid: 'N1', confirmable: true, status: 'sent', confirmed_count: 1, recipient_count: 4 },
+          ],
+        }),
+    })
+    useToursStore().tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour]
+    const w = await mountActivity({ tour: 'T1' })
+    expect(w.text()).not.toContain('Confirmaciones:')
+    expect(w.findAllComponents({ name: 'NotificationCard' })).toHaveLength(1)
+    resolve(jsonResponse({ detail: 'x' }, 500))
+    await flushPromises()
+    expect(w.text()).not.toContain('Confirmaciones:')
+  })
+
+  it('demo: no pide el resumen ni los avisos', async () => {
+    const fn = stubByPath({})
+    useToursStore().tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: true } as Tour]
+    useAuthStore().isDemoMode = true
+    await mountActivity({ tour: 'T1' })
+    expect(fn.mock.calls.some(([u]) => String(u).includes('/confirmations/summary/'))).toBe(false)
+  })
+
   it('sin ser TM no pide el resumen', async () => {
     const fn = stubByPath({})
     useToursStore().tours = [{ uuid: 'T1', name: 'Gira', current_user_is_admin: false } as Tour]

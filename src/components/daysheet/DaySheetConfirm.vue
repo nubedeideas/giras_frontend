@@ -10,7 +10,8 @@ import { clockLabel } from '@/utils/clock'
 /**
  * Confirmación de una actividad en el day sheet (plantillas v2, §4.2):
  * - Crew (`activity.confirmation`): «Confirmar» si está pendiente (enviando, error con
- *   «Reintentar», 409 «No hay ningún aviso pendiente de confirmar») y «Confirmado» con la hora
+ *   «Reintentar», 409 «No hay ningún aviso pendiente de confirmar», 404 «ya no está en tu
+ *   agenda») y «Confirmado» con la hora
  *   en la zona de la actividad cuando ya lo está.
  * - TM (`activity.confirmation_summary`): chip «X/Y confirmados» (personas, no mensajes).
  * Con `null` o ausente no pinta nada.
@@ -63,6 +64,15 @@ const allConfirmed = computed(
     data-testid="day-confirm-nothing"
   >
     {{ t('daySheet.confirm.nothing') }}
+  </p>
+
+  <!-- Crew: 404 not_found (la actividad ya no está en su agenda) -->
+  <p
+    v-else-if="confirmation && state === 'gone'"
+    class="mt-2 text-[14px] text-ink-2"
+    data-testid="day-confirm-gone"
+  >
+    {{ t('daySheet.confirm.gone') }}
   </p>
 
   <!-- Crew: ya confirmado -->

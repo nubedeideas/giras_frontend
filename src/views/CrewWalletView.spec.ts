@@ -119,8 +119,8 @@ describe('CrewWalletView', () => {
     expect(w.find('[data-testid="wallet-soon"]').exists()).toBe(true)
   })
 
-  it('sin token no llama a la API', async () => {
-    route.current = { name: 'crew-wallet', params: {} }
+  it('sin token (ruta de captura /w/…) no llama a la API', async () => {
+    route.current = { name: 'crew-wallet-invalid', params: {} }
     const fn = stubApi({})
     const w = mountView()
     await flushPromises()

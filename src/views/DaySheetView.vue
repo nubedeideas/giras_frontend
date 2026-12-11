@@ -141,7 +141,9 @@ async function onConfirm(uuid: string) {
     setConfirmState(uuid, null)
   } catch (e) {
     const code = e instanceof CrewConfirmError ? e.code : 'network'
-    if (code === 'nothing_to_confirm' || code === 'not_found') setConfirmState(uuid, 'nothing')
+    if (code === 'nothing_to_confirm') setConfirmState(uuid, 'nothing')
+    // 404 `not_found`: la actividad se borró o pasó a borrador desde que se cargó el día.
+    else if (code === 'not_found') setConfirmState(uuid, 'gone')
     else if (code === 'rate_limited') setConfirmState(uuid, 'rate_limited')
     // 404 `invalid` y 410: `useDaySheet` ya pasa la vista a la pantalla de enlace no válido.
     else setConfirmState(uuid, code === 'network' ? 'error' : null)

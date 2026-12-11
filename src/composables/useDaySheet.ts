@@ -251,7 +251,7 @@ export async function confirmCrewActivity(
 }
 
 /** Estado de la confirmación en la tarjeta del crew mientras se pide o tras un fallo. */
-export type ConfirmUiState = 'idle' | 'sending' | 'nothing' | 'error' | 'rate_limited'
+export type ConfirmUiState = 'idle' | 'sending' | 'nothing' | 'gone' | 'error' | 'rate_limited'
 
 export interface DaySheetIds {
   /** Modo crew */

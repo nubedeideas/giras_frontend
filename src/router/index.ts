@@ -92,6 +92,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, crew: true },
   },
   {
+    // `/w/` sin token o con sufijos: misma vista, que muestra «enlace no válido» sin llamar a la API.
+    path: '/w/:pathMatch(.*)*',
+    name: 'crew-wallet-invalid',
+    component: () => import('@/views/CrewWalletView.vue'),
+    meta: { public: true, crew: true },
+  },
+  {
     // Day sheet con sesión (enlace del email y del WhatsApp del TM y los admins): la misma
     // vista que el crew, fuera de AppLayout. Va antes del catch-all de `/tours/`.
     path: '/tours/:tourUuid/day-sheet/:date(\\d{4}-\\d{2}-\\d{2})',

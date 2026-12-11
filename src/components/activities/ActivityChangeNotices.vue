@@ -12,6 +12,9 @@ import {
 } from '@/utils/notices'
 import NoticeChangeDetails from '@/components/tour/notices/NoticeChangeDetails.vue'
 import NoticeSheet from '@/components/tour/notices/NoticeSheet.vue'
+import BtnPrimary from '@/components/ui/BtnPrimary.vue'
+import BtnSecondary from '@/components/ui/BtnSecondary.vue'
+import { useAuthStore } from '@/stores/auth'
 
 /**
  * Banner de la ficha de una actividad con los borradores pendientes de cambio o cancelación que
@@ -25,6 +28,7 @@ const props = defineProps<{ activityUuid: string; tourUuid: string }>()
 const { t } = useI18n()
 const store = useNoticesStore()
 const api = useNotices()
+const auth = useAuthStore()
 
 const openUuid = ref<string | null>(null)
 const drafts = ref(new Map<string, Record<string, string>>())
@@ -50,7 +54,8 @@ watch(
   () => props.tourUuid,
   (uuid) => {
     errorMessage.value = ''
-    if (!uuid || store.isLoadingOrLoaded(uuid)) return
+    // En demo no hay API de avisos: no se pide nada.
+    if (!uuid || auth.isDemoMode || store.isLoadingOrLoaded(uuid)) return
     // Sin permiso (403) o sin red: la ficha sigue sin banner, no es un error de la actividad.
     void store.load(uuid, { quiet: true }).catch(() => undefined)
   },
@@ -123,24 +128,25 @@ function onDrafts(uuid: string, next: Record<string, string>) {
           compact
         />
         <div class="flex flex-wrap gap-2 mt-2.5">
-          <button
+          <BtnPrimary
             type="button"
-            class="min-h-[44px] lg:min-h-[36px] px-3.5 rounded-sm bg-acid text-ink text-[14px] font-bold border-none cursor-pointer hover:bg-acid-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            small
             data-test="activity-change-review"
             @click="openUuid = n.uuid"
           >
             {{ t('activities.changeBanner.review') }}
-          </button>
-          <button
+          </BtnPrimary>
+          <BtnSecondary
             v-if="!isGroupedNotice(n)"
             type="button"
-            class="min-h-[44px] lg:min-h-[36px] px-3.5 rounded-sm bg-bg-3 border border-line text-ink-2 text-[14px] font-medium cursor-pointer hover:text-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+            small
+            class="disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="busyUuid === n.uuid"
             data-test="activity-change-dismiss"
             @click="dismiss(n)"
           >
             {{ t('activities.changeBanner.dismiss') }}
-          </button>
+          </BtnSecondary>
         </div>
       </div>
       <p

@@ -398,6 +398,7 @@ export default {
       done: 'Confirmado',
       doneAtPrefix: 'a las',
       nothing: 'No hay ningún aviso pendiente de confirmar',
+      gone: 'Esta actividad ya no está en tu agenda.',
       error: 'No se ha podido confirmar. Inténtalo de nuevo.',
       rateLimited: 'Demasiados intentos. Espera unos minutos y vuelve a probar.',
       retry: 'Reintentar',

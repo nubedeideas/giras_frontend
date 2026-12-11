@@ -60,6 +60,18 @@ describe('router guards', () => {
     expect(JSON.stringify(window.dataLayer)).not.toContain(TOKEN)
   })
 
+  it.each(['/w/', '/w', '/w/abc/extra'])(
+    '%s va a la vista de Wallet (enlace no válido) sin tocar la sesión',
+    async (path) => {
+      const router = makeRouter()
+      await router.push(path)
+      expect(router.currentRoute.value.meta.crew).toBe(true)
+      expect(String(router.currentRoute.value.name)).toMatch(/^crew-wallet/)
+      expect(fetchMe).not.toHaveBeenCalled()
+      expect(window.dataLayer).toEqual([])
+    }
+  )
+
   it.each(['/crew/', '/crew', '/crew/abc/extra'])(
     '%s va a la vista del crew sin tocar la sesión',
     async (path) => {
