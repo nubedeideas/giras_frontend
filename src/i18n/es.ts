@@ -1608,12 +1608,96 @@ export default {
     },
   },
 
-  marketingLanding: {
-    eyebrow: 'Giras',
-    titleLine1: 'El Backstage,',
-    titleHighlight: 'Organizado.',
-    intro: 'Automatiza la comunicación logística de tu gira con Giras.',
-    placeholder: 'Esta página se personaliza según la campaña de marketing que la enlace — el contenido definitivo se completa antes de cada lanzamiento.',
+  tmLanding: {
+    meta: {
+      title: 'Giras para tour managers: avisos por WhatsApp a todo tu equipo',
+      description:
+        'Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.',
+    },
+    hero: {
+      eyebrow: 'Para tour managers',
+      titleBefore: 'Deja de ser el ',
+      titleHighlight: 'call center',
+      titleAfter: ' de tu gira.',
+      subtitle:
+        'Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Tú solo revisas y confirmas.',
+      ctaPrimary: 'Prueba tu primera gira',
+      ctaDemo: 'Cómo funciona',
+      videoLabel: 'Vídeo: así avisa Giras a tu equipo',
+      play: 'Reproducir vídeo',
+      pause: 'Pausar vídeo',
+      soundOn: 'Activar sonido',
+      soundOff: 'Quitar sonido',
+    },
+    pains: {
+      eyebrow: 'Lo que cambia',
+      heading: 'Menos mensajes sueltos. Más gira.',
+      items: {
+        messages: {
+          title: 'Se acabaron los 40 mensajes de “¿a qué hora es la prueba?”',
+          body: 'Cada persona recibe su horario por WhatsApp.',
+        },
+        change: {
+          title: 'Un cambio, un aviso. Solo a quien le toca.',
+          body: 'Editas la hora y Giras prepara el aviso para las personas afectadas.',
+        },
+        daySheet: {
+          title: 'El Day Sheet llega solo la víspera.',
+          body: 'Cada uno tiene su día en el móvil, sin instalar nada.',
+        },
+        confirmed: {
+          title: 'Sabes quién lo ha confirmado.',
+          body: 'Ves las confirmaciones en tiempo real.',
+        },
+      },
+    },
+    steps: {
+      eyebrow: 'Cómo funciona',
+      heading: 'Tres pasos y tu equipo está avisado.',
+      items: {
+        upload: {
+          title: 'Sube lo que tengas',
+          body: 'Excel, PDF, fotos o tu calendario.',
+        },
+        review: {
+          title: 'Revisa',
+          body: 'El asistente de Giras monta el itinerario, el equipo y los avisos.',
+        },
+        confirm: {
+          title: 'Confirma',
+          body: 'Giras avisa a cada uno por WhatsApp.',
+        },
+      },
+      watch: 'Ver cómo funciona',
+      watchMeta: 'Demo · 45 s',
+      watchAria: 'Ver cómo funciona: vídeo demo de 45 segundos',
+      imageAlt: 'Un tour manager mira el móvil en una furgoneta al atardecer',
+    },
+    trust: {
+      label: 'Por qué es fácil empezar',
+      items: {
+        noInstall: 'Tu equipo no instala nada',
+        youDecide: 'Tú decides cuándo avisar de un cambio',
+        noCard: 'Empieza sin tarjeta',
+      },
+    },
+    cta: {
+      headingBefore: 'Prueba tu ',
+      headingHighlight: 'primera gira',
+      text: 'Déjanos tu email: te damos acceso y te ayudamos a montar tu primera gira.',
+      emailPlaceholder: 'TU EMAIL',
+      emailAriaLabel: 'Tu email',
+      submit: 'Quiero probar Giras',
+      submitLoading: 'Enviando...',
+      successTitle: '¡Hecho!',
+      successSub: 'Te escribimos en menos de 24 h.',
+      note: 'Empieza sin tarjeta. Te acompañamos en tu primera gira.',
+    },
+    demo: {
+      title: 'Cómo funciona Giras: demo de 45 segundos',
+      close: 'Cerrar el vídeo',
+      closeText: 'Cerrar',
+    },
   },
 
   termsPage: {

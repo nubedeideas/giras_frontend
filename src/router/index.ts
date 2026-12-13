@@ -30,10 +30,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
-    path: '/landing',
-    name: 'marketing-landing',
-    component: () => import('@/views/MarketingLandingView.vue'),
+    // Landing comercial para tour managers (campañas). Prerenderizada.
+    path: '/tour-managers',
+    name: 'tour-managers',
+    component: () => import('@/views/TourManagersLandingView.vue'),
     meta: { public: true },
+  },
+  {
+    // URL antigua de la landing de campañas: se mantiene como redirect.
+    path: '/landing',
+    redirect: '/tour-managers',
   },
   {
     // /terms and /privacy are the URLs registered in the Google OAuth consent screen: they

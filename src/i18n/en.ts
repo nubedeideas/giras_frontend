@@ -1598,12 +1598,96 @@ export default {
     },
   },
 
-  marketingLanding: {
-    eyebrow: 'Giras',
-    titleLine1: 'The Backstage,',
-    titleHighlight: 'Organized.',
-    intro: "Automate your tour's logistics communication with Giras.",
-    placeholder: 'This page is customized for whichever marketing campaign links to it — final content is filled in before each launch.',
+  tmLanding: {
+    meta: {
+      title: 'Giras for tour managers: WhatsApp updates for your whole crew',
+      description:
+        'Upload your itinerary and Giras messages everyone on your crew on WhatsApp: schedules, changes and the Day Sheet. Try your first tour, no card needed.',
+    },
+    hero: {
+      eyebrow: 'For tour managers',
+      titleBefore: "Stop being your tour's ",
+      titleHighlight: 'call center',
+      titleAfter: '.',
+      subtitle:
+        'Upload your itinerary and Giras messages everyone on your crew on WhatsApp: schedules, changes and the Day Sheet. You just review and confirm.',
+      ctaPrimary: 'Try your first tour',
+      ctaDemo: 'How it works',
+      videoLabel: 'Video: how Giras keeps your crew updated',
+      play: 'Play video',
+      pause: 'Pause video',
+      soundOn: 'Turn sound on',
+      soundOff: 'Mute',
+    },
+    pains: {
+      eyebrow: 'What changes',
+      heading: 'Fewer stray messages. More touring.',
+      items: {
+        messages: {
+          title: 'No more 40 messages asking “what time is soundcheck?”',
+          body: 'Everyone gets their own schedule on WhatsApp.',
+        },
+        change: {
+          title: 'One change, one update. Only to the people it affects.',
+          body: 'You edit the time and Giras drafts the update for everyone affected.',
+        },
+        daySheet: {
+          title: 'The Day Sheet arrives on its own the night before.',
+          body: 'Everyone has their day on their phone, with nothing to install.',
+        },
+        confirmed: {
+          title: 'You know who has confirmed.',
+          body: 'See confirmations as they come in.',
+        },
+      },
+    },
+    steps: {
+      eyebrow: 'How it works',
+      heading: 'Three steps and your crew is in the loop.',
+      items: {
+        upload: {
+          title: 'Upload whatever you have',
+          body: 'Excel, PDF, photos or your calendar.',
+        },
+        review: {
+          title: 'Review',
+          body: 'The Giras assistant builds the itinerary, the crew list and the updates.',
+        },
+        confirm: {
+          title: 'Confirm',
+          body: 'Giras messages everyone on WhatsApp.',
+        },
+      },
+      watch: 'Watch how it works',
+      watchMeta: 'Demo · 45 s',
+      watchAria: 'Watch how it works: 45-second demo video',
+      imageAlt: 'A tour manager checks their phone in a van at sunset',
+    },
+    trust: {
+      label: 'Why getting started is easy',
+      items: {
+        noInstall: 'Your crew installs nothing',
+        youDecide: 'You decide when to announce a change',
+        noCard: 'Start without a card',
+      },
+    },
+    cta: {
+      headingBefore: 'Try your ',
+      headingHighlight: 'first tour',
+      text: "Leave your email: we'll give you access and help you set up your first tour.",
+      emailPlaceholder: 'YOUR EMAIL',
+      emailAriaLabel: 'Your email',
+      submit: 'I want to try Giras',
+      submitLoading: 'Sending...',
+      successTitle: 'Done!',
+      successSub: "We'll email you within 24 hours.",
+      note: "No card needed. We'll guide you through your first tour.",
+    },
+    demo: {
+      title: 'How Giras works: 45-second demo',
+      close: 'Close video',
+      closeText: 'Close',
+    },
   },
 
   termsPage: {

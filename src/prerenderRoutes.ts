@@ -14,5 +14,5 @@ export const PRERENDERED_ROUTES = [
   '/politica-de-privacidad',
   '/privacidad',
   '/soporte',
-  '/landing',
+  '/tour-managers',
 ] as const

@@ -1,0 +1,255 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import i18n from '@/i18n'
+import es from '@/i18n/es'
+import { jsonResponse, mockFetch } from '@/test/http'
+import { routes } from '@/router'
+import TourManagersLandingView from './TourManagersLandingView.vue'
+
+vi.mock('@/composables/usePageMeta', () => ({ usePageMeta: vi.fn(), useJsonLd: vi.fn() }))
+
+let wrapper: VueWrapper | null = null
+let play: ReturnType<typeof vi.fn>
+let pause: ReturnType<typeof vi.fn>
+
+function mountView() {
+  wrapper = mount(TourManagersLandingView, {
+    attachTo: document.body,
+    global: { plugins: [i18n], stubs: { RouterLink: true } },
+  })
+  return wrapper
+}
+
+const heroVideo = (w: VueWrapper) =>
+  w.get('[data-testid="tm-hero-video"]').element as HTMLVideoElement
+const demoVideo = (w: VueWrapper) =>
+  w.get('[role="dialog"] video').element as HTMLVideoElement
+
+beforeEach(() => {
+  i18n.global.locale.value = 'es'
+  play = vi.fn(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event('play'))
+    return Promise.resolve()
+  })
+  pause = vi.fn(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event('pause'))
+  })
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play)
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(pause)
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+describe('TourManagersLandingView', () => {
+  it('pinta el hero, el vídeo silenciado en bucle y el CTA final con id="prueba"', () => {
+    const w = mountView()
+    expect(w.get('h1').text()).toContain(es.tmLanding.hero.titleHighlight)
+    const video = heroVideo(w)
+    expect(video.muted).toBe(true)
+    expect(video.loop).toBe(true)
+    expect(video.hasAttribute('playsinline')).toBe(true)
+    expect(video.getAttribute('src')).toBe('/video/giras-tm-20s.mp4')
+    expect(video.getAttribute('poster')).toBe('/video/giras-tm-20s-poster.jpg')
+    // Sin prefers-reduced-motion (jsdom no trae matchMedia) arranca solo al montar.
+    expect(play.mock.contexts).toContain(video)
+    // Con el autoplay en marcha no aparece el botón grande de reproducir (ni un frame).
+    expect(w.find('[data-testid="tm-hero-play-overlay"]').exists()).toBe(false)
+    expect(w.get('#prueba').text()).toContain(es.tmLanding.cta.headingHighlight)
+    expect(w.get('a[href="#prueba"]').text()).toBe(es.tmLanding.hero.ctaPrimary)
+  })
+
+  it('el botón de sonido quita y pone el silencio', async () => {
+    const w = mountView()
+    const button = w.get('[data-testid="tm-hero-sound"]')
+    expect(button.attributes('aria-label')).toBe(es.tmLanding.hero.soundOn)
+    await button.trigger('click')
+    expect(heroVideo(w).muted).toBe(false)
+    expect(button.attributes('aria-label')).toBe(es.tmLanding.hero.soundOff)
+    await button.trigger('click')
+    expect(heroVideo(w).muted).toBe(true)
+  })
+
+  it('«Cómo funciona» abre el modal con sonido y lo cierra la X', async () => {
+    const w = mountView()
+    // Sin enfocar antes el botón: en Safari un clic no lo enfoca y activeElement es body.
+    const trigger = w.get('[data-testid="tm-open-demo"]')
+    expect(document.activeElement).toBe(document.body)
+    await trigger.trigger('click')
+    await flushPromises()
+
+    const dialog = w.get('[role="dialog"]')
+    expect(dialog.isVisible()).toBe(true)
+    expect(dialog.attributes('aria-modal')).toBe('true')
+    expect(w.get('#demo-video-title').text()).toBe(es.tmLanding.demo.title)
+    const demo = demoVideo(w)
+    expect(demo.muted).toBe(false)
+    expect(play.mock.contexts).toContain(demo)
+    // El vídeo del hero se pausa mientras el modal está abierto.
+    expect(pause.mock.contexts).toContain(heroVideo(w))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(es.tmLanding.demo.close)
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    // El resto de la página queda inerte y el modal va por encima del banner de cookies (z-200).
+    expect(w.get('.tm-landing').attributes('inert')).toBeDefined()
+    expect(w.get('[data-testid="demo-modal-backdrop"]').classes()).toContain('z-[300]')
+
+    play.mockClear()
+    await w.get(`[aria-label="${es.tmLanding.demo.close}"]`).trigger('click')
+    await flushPromises()
+
+    expect(w.get('[role="dialog"]').isVisible()).toBe(false)
+    expect(pause.mock.contexts).toContain(demo)
+    expect(demo.currentTime).toBe(0)
+    expect(document.activeElement).toBe(trigger.element)
+    expect(document.documentElement.style.overflow).not.toBe('hidden')
+    expect(w.get('.tm-landing').attributes('inert')).toBeUndefined()
+    // El hero estaba reproduciéndose: vuelve a arrancar.
+    expect(play.mock.contexts).toContain(heroVideo(w))
+  })
+
+  it('el modal solo se cierra con sus botones: ni Escape ni el fondo', async () => {
+    const w = mountView()
+    const trigger = w.get('[data-testid="tm-open-demo-steps"]')
+    await trigger.trigger('click')
+    await flushPromises()
+    const dialog = () => w.get('[role="dialog"]')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(dialog().isVisible()).toBe(true)
+
+    await w.get('[data-testid="demo-modal-backdrop"]').trigger('click')
+    expect(dialog().isVisible()).toBe(true)
+
+    const closeText = w.get('[data-testid="demo-modal-close-text"]')
+    expect(closeText.text()).toBe(es.tmLanding.demo.closeText)
+    await closeText.trigger('click')
+    await flushPromises()
+    expect(dialog().isVisible()).toBe(false)
+    expect(pause.mock.contexts).toContain(demoVideo(w))
+    expect(document.activeElement).toBe(trigger.element)
+  })
+
+  it('Tab y Shift+Tab no salen del modal', async () => {
+    const w = mountView()
+    await w.get('[data-testid="tm-open-demo"]').trigger('click')
+    await flushPromises()
+    const closeX = w.get(`[aria-label="${es.tmLanding.demo.close}"]`).element as HTMLElement
+    const closeText = w.get('[data-testid="demo-modal-close-text"]').element as HTMLElement
+    const demo = demoVideo(w)
+    const tab = (shiftKey = false) =>
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true })
+      )
+    expect(document.activeElement).toBe(closeX)
+
+    // jsdom no enfoca un <video> sin tabindex (como Safari): el ciclo queda entre los botones.
+    // X → «Cerrar» lo hace el navegador; desde «Cerrar», Tab vuelve a la X.
+    closeText.focus()
+    tab()
+    expect(document.activeElement).toBe(closeX)
+    tab(true)
+    expect(document.activeElement).toBe(closeText)
+
+    // Como en Chrome/Firefox, con el vídeo enfocable el ciclo es vídeo → X → «Cerrar».
+    demo.setAttribute('tabindex', '0')
+    tab()
+    expect(document.activeElement).toBe(demo)
+    tab(true)
+    expect(document.activeElement).toBe(closeText)
+    closeX.focus()
+    tab(true)
+    expect(document.activeElement).toBe(demo)
+    // Con el foco fuera del diálogo, Tab lo devuelve dentro.
+    ;(w.get('a[href="#prueba"]').element as HTMLElement).focus()
+    tab()
+    expect(document.activeElement).toBe(demo)
+  })
+
+  it('la tarjeta «Cómo funciona» abre la demo desde la imagen y lista los 3 pasos', async () => {
+    const w = mountView()
+    const button = w.get('[data-testid="tm-open-demo-steps"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.attributes('aria-label')).toBe(es.tmLanding.steps.watchAria)
+    expect(button.text()).toContain(es.tmLanding.steps.watch)
+    const img = button.get('img')
+    expect(img.attributes('src')).toBe('/video/como-funciona.jpg')
+    expect(img.attributes('loading')).toBe('lazy')
+    expect(img.attributes('alt')).toBe(es.tmLanding.steps.imageAlt)
+    expect(w.findAll('section[aria-labelledby="tm-steps-title"] ol > li')).toHaveLength(3)
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(w.get('[role="dialog"]').isVisible()).toBe(true)
+  })
+
+  it('con prefers-reduced-motion no arranca solo y muestra el botón de reproducir', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: query.includes('reduce'), media: query }))
+    )
+    const w = mountView()
+    await flushPromises()
+    expect(play.mock.contexts).not.toContain(heroVideo(w))
+    const overlay = w.get('[data-testid="tm-hero-play-overlay"]')
+    await overlay.trigger('click')
+    expect(play.mock.contexts).toContain(heroVideo(w))
+    expect(w.find('[data-testid="tm-hero-play-overlay"]').exists()).toBe(false)
+  })
+
+  it('si el navegador rechaza el autoplay muestra el botón de reproducir', async () => {
+    play.mockImplementation(() => Promise.reject(new DOMException('blocked', 'NotAllowedError')))
+    const w = mountView()
+    await flushPromises()
+    expect(w.find('[data-testid="tm-hero-play-overlay"]').exists()).toBe(true)
+  })
+
+  it('el formulario envía el lead con cta_source "tm_landing" y muestra el éxito', async () => {
+    const fetchMock = mockFetch(jsonResponse({ success: true }, 201))
+    const w = mountView()
+    const input = w.get('#prueba input[type="email"]')
+    ;(input.element as HTMLInputElement).value = 'tm@banda.es'
+    await input.trigger('input')
+    await w.get('#prueba form').trigger('submit')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe('http://api.test/api/leads/')
+    const body = JSON.parse(String(init?.body))
+    expect(body.email).toBe('tm@banda.es')
+    expect(body.cta_source).toBe('tm_landing')
+    expect(w.get('[data-testid="tm-cta-success"]').text()).toContain(
+      es.tmLanding.cta.successSub
+    )
+  })
+
+  it('valida el email sin llamar a la API y traduce el 429', async () => {
+    const fetchMock = mockFetch(jsonResponse({ detail: 'Throttled' }, 429))
+    const w = mountView()
+    await w.get('#prueba form').trigger('submit')
+    expect(w.get('#tm-cta-error').text()).toBe(es.landing.cta.errors.required)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const input = w.get('#prueba input[type="email"]')
+    ;(input.element as HTMLInputElement).value = 'tm@banda.es'
+    await input.trigger('input')
+    await w.get('#prueba form').trigger('submit')
+    await flushPromises()
+    expect(w.get('#tm-cta-error').text()).toBe(es.landing.cta.errors.rateLimit)
+  })
+})
+
+describe('rutas de la landing de tour managers', () => {
+  it('/landing redirige a /tour-managers', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/landing')
+    expect(router.currentRoute.value.name).toBe('tour-managers')
+    expect(router.currentRoute.value.path).toBe('/tour-managers')
+    expect(router.currentRoute.value.meta.public).toBe(true)
+  })
+})
