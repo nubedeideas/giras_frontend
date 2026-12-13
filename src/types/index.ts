@@ -37,14 +37,6 @@ export interface ContactRole {
   is_system: boolean
 }
 
-/** ContactGroupListSerializer shape */
-export interface ContactGroup {
-  uuid: string
-  name: string
-  slug: string
-  color: string
-}
-
 /** ContactEmailSerializer shape */
 export interface ContactEmail {
   id: number
@@ -104,7 +96,6 @@ export interface Contact {
   company_name?: string
   job_title?: string
   role?: ContactRole
-  groups?: ContactGroup[]
   emails?: ContactEmail[]
   /** Desde F1 (forma A): solo los teléfonos que no son el principal. */
   phones?: ContactPhone[]
