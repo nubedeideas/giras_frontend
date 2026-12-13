@@ -64,13 +64,13 @@ Rules (each one came out of the redesign or its reviews):
 - Touch targets ≥ 44 px below 1024 px (`min-h-[44px] lg:min-h-0`).
 - Times and dates in `font-time tnum`.
 - Tailwind opacity modifiers (`bg-acid/15`, `border-acid/30`) do not work on `var(--x)` colours: use the `-dim`/`-soft` tokens.
-- Landing (`src/components/landing/**`, `LandingView`, `MarketingLandingView`, `LoginView`, legal pages, `PublicLayout`, `src/assets/landing.css`) has its own black/`acid-green` style and is not part of Paleta B.
+- Landing (`src/components/landing/**`, `LandingView`, `TourManagersLandingView`, `LoginView`, legal pages, `PublicLayout`, `src/assets/landing.css`) has its own black/`acid-green` style and is not part of Paleta B.
 
 ## Architecture
 
 **Stack:** Vite + Vue 3 (Composition API + `<script setup>`) + TypeScript + Tailwind CSS + Pinia + Vue Router + vue-i18n
 
-**Routing:** public `/` (LandingView), `/landing`, `/terms`, `/privacy`, `/soporte` (under `PublicLayout`), `/login`, `/auth/callback`, `/auth/magic-link`, `/crew/:token` (crew portal, no account) and `/admin` (outside `AppLayout`, gated by `authStore.user?.is_superuser`); authenticated routes nested under `AppLayout`: `/home` (`DashboardView`, the "Hoy" dashboard and post-login destination), `/events`, `/calendar`, `/contacts`, `/tour` (Mi Gira), `/reports`, `/settings`. Auth guard redirects unauthenticated users to `/login`. `router/index.ts` defines `scrollBehavior` (top, hash anchors, savedPosition).
+**Routing:** public `/` (LandingView), `/tour-managers` (TourManagersLandingView, commercial landing for TMs; `/landing` redirects to it), `/terms`, `/privacy`, `/soporte` (under `PublicLayout`), `/login`, `/auth/callback`, `/auth/magic-link`, `/crew/:token` (crew portal, no account) and `/admin` (outside `AppLayout`, gated by `authStore.user?.is_superuser`); authenticated routes nested under `AppLayout`: `/home` (`DashboardView`, the "Hoy" dashboard and post-login destination), `/events`, `/calendar`, `/contacts`, `/tour` (Mi Gira), `/reports`, `/settings`. Auth guard redirects unauthenticated users to `/login`. `router/index.ts` defines `scrollBehavior` (top, hash anchors, savedPosition).
 
 **Shell (Paleta B):** `AppLayout` = black frame + paper card with `AppSidebar` (desktop, night, `w-60`: Inicio, Actividades, Calendario, Contactos, Mi Gira, Informes, Panel Admin for superusers, and a single "Configuración" entry at the bottom), `DashboardHeader` (route title, `TourSelect` pill that opens `TourMenuPanel` anchored to the header, `InboxBell`, avatar → Ajustes; the avatar lives only in the header) and `MobileNav` (< 1024 px, night, 5 tabs: Inicio · Actividades · Calendario · Contactos · Ajustes with a gear). The tour selector is only in the header: `TourBand`, `HomeView` and the sidebar tour pill no longer exist. `SubscriptionUsageBanner` is hidden on `/home` (the dashboard shows the quota).
 
@@ -109,7 +109,7 @@ src/
 
 **Reports y confirmaciones:** `/reports` y el historial de `ContactDetail` leen datos reales de `useNotificationReports` (`/api/notifications/reports/summary/` y `contact-history/`); el mock se eliminó el 2026-11-20. Las confirmaciones de lectura (`confirmed_at`, `confirmed_count`, `confirmable`) y el botón "Recordar a los que faltan" (`remind-unconfirmed`, con dry run previo) viven en `components/activities/`.
 
-**i18n:** `locale` is a reactive ref exposed by vue-i18n, persisted to `localStorage` in `src/i18n/index.ts`; toggles in Login, Settings and the landing `LanguageSwitcher` set it. Keys are nested: `t('notif.title')`. Every new key goes in **both** `es.ts` and `en.ts`. Keys whose value is an array must be read with `tm()`, not `t()` (`t()` returns the key string and a `v-for` iterates characters). Namespaces: `landing`, `termsPage` (not `terms`, which is a flat key), `support`.
+**i18n:** `locale` is a reactive ref exposed by vue-i18n, persisted to `localStorage` in `src/i18n/index.ts`; toggles in Login, Settings and the landing `LanguageSwitcher` set it. Keys are nested: `t('notif.title')`. Every new key goes in **both** `es.ts` and `en.ts`. Keys whose value is an array must be read with `tm()`, not `t()` (`t()` returns the key string and a `v-for` iterates characters). Namespaces: `landing`, `tmLanding`, `termsPage` (not `terms`, which is a flat key), `support`.
 
 **Checks:** `pnpm exec vue-tsc --noEmit`, `pnpm exec eslint src --ext .vue,.js,.ts`, `pnpm test`, `pnpm build`. Tests live next to the code as `*.spec.ts` (Vitest + `@vue/test-utils` + jsdom, config in `vitest.config.ts`, helpers to mock `fetch` in `src/test/http.ts`); CI runs them before the build. `vite-ssg build` fails on `window`/`document` access outside `onMounted`.
 
@@ -118,4 +118,5 @@ src/
 - Never show a raw backend error code (`plan_limit_reached`, `scheduled_after_activity`...) to the user: map it to an i18n message (`utils/notificationErrors.ts`, `ApiError.message`).
 - After a mutation, refresh every store that depends on it (e.g. `useReminderCatalogStore().invalidate(uuid)` after editing reminder settings or role groups; the notices store after sending).
 - Loads keyed on the active tour need a stale-response guard (`let request = 0`, compare after `await`, as in `AiReviewList.vue`): switching tour mid-request must not paint the previous tour's data.
+- `public/robots.txt` `Disallow` rules are prefixes: `Disallow: /tour` also blocked `/tour-managers`. A new public route that starts with a disallowed prefix needs its own `Allow:` line; a new prerendered route also goes in `public/sitemap.xml`.
 - `mockFetch` in `src/test/http.ts` answers by call order; for components that fire parallel requests, mock `fetch` by URL (`mockImplementation` that switches on the path) instead.
