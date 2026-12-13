@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+# `Disallow: /tour` is a prefix rule and would also block the public TM landing:
+# the longer Allow wins in Google and Bing.
+Allow: /tour-managers
 Disallow: /notifs
 Disallow: /calendar
 Disallow: /contacts

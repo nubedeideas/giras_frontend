@@ -1603,6 +1603,12 @@ export default {
       title: 'Giras for tour managers: WhatsApp updates for your whole crew',
       description:
         'Upload your itinerary and Giras messages everyone on your crew on WhatsApp: schedules, changes and the Day Sheet. Try your first tour, no card needed.',
+      heroVideoName: 'Giras in 20 seconds: WhatsApp updates for your tour',
+      heroVideoDescription:
+        'Upload your itinerary, Giras schedules the updates and every crew member gets their schedule and Day Sheet on WhatsApp.',
+      demoVideoName: "Giras demo: from itinerary to your crew's WhatsApp",
+      demoVideoDescription:
+        'How Giras imports spreadsheets, PDFs, photos and calendars, builds the itinerary and the crew, schedules the updates and picks up changes from your calendar.',
     },
     hero: {
       eyebrow: 'For tour managers',

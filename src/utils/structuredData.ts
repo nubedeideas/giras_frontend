@@ -46,3 +46,65 @@ export function faqPageSchema(items: { q: string; a: string }[]) {
     })),
   }
 }
+
+export interface VideoInfo {
+  name: string
+  description: string
+  /** Paths starting with "/" (made absolute here) */
+  contentPath: string
+  thumbnailPath: string
+  /** ISO 8601 duration, e.g. "PT45S" */
+  duration: string
+  uploadDate: string
+}
+
+export function videoObjectSchema(v: VideoInfo) {
+  return {
+    '@type': 'VideoObject',
+    name: v.name,
+    description: v.description,
+    contentUrl: `${SITE_URL}${v.contentPath}`,
+    thumbnailUrl: `${SITE_URL}${v.thumbnailPath}`,
+    duration: v.duration,
+    uploadDate: v.uploadDate,
+    inLanguage: 'es',
+  }
+}
+
+/** WebPage aimed at an audience, with its videos and the Giras SoftwareApplication (no prices). */
+export function landingPageSchema(opts: {
+  path: string
+  name: string
+  description: string
+  audience: string
+  videos: VideoInfo[]
+}) {
+  const url = `${SITE_URL}${opts.path}`
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        '@id': `${url}#webpage`,
+        url,
+        name: opts.name,
+        description: opts.description,
+        inLanguage: 'es',
+        isPartOf: { '@type': 'WebSite', name: 'Giras', url: SITE_URL },
+        audience: { '@type': 'Audience', audienceType: opts.audience },
+        about: { '@id': `${url}#app` },
+        video: opts.videos.map(videoObjectSchema),
+      },
+      {
+        '@type': 'SoftwareApplication',
+        '@id': `${url}#app`,
+        name: 'Giras',
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        url: SITE_URL,
+        description: opts.description,
+        publisher: { '@type': 'Organization', name: 'Giras', url: SITE_URL },
+      },
+    ],
+  }
+}

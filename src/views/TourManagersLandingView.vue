@@ -3,7 +3,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
-import { usePageMeta } from '@/composables/usePageMeta'
+import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
+import { landingPageSchema } from '@/utils/structuredData'
 import { useLeadForm } from '@/composables/useLeadForm'
 
 const { t } = useI18n()
@@ -12,7 +13,35 @@ usePageMeta({
   title: t('tmLanding.meta.title'),
   description: t('tmLanding.meta.description'),
   path: '/tour-managers',
+  ogImage: 'https://giras.pro/video/og-tour-managers.jpg',
 })
+
+useJsonLd(
+  landingPageSchema({
+    path: '/tour-managers',
+    name: t('tmLanding.meta.title'),
+    description: t('tmLanding.meta.description'),
+    audience: 'Tour managers',
+    videos: [
+      {
+        name: t('tmLanding.meta.heroVideoName'),
+        description: t('tmLanding.meta.heroVideoDescription'),
+        contentPath: '/video/giras-tm-20s.mp4',
+        thumbnailPath: '/video/giras-tm-20s-poster.jpg',
+        duration: 'PT20S',
+        uploadDate: '2026-12-13T12:00:00+01:00',
+      },
+      {
+        name: t('tmLanding.meta.demoVideoName'),
+        description: t('tmLanding.meta.demoVideoDescription'),
+        contentPath: '/video/giras-demo-45s.mp4',
+        thumbnailPath: '/video/giras-demo-45s-poster.jpg',
+        duration: 'PT45S',
+        uploadDate: '2026-12-13T12:00:00+01:00',
+      },
+    ],
+  })
+)
 
 const { email, emailError, isLoading, submitted, onEmailInput, handleSubmit } = useLeadForm({
   ctaSource: 'tm_landing',

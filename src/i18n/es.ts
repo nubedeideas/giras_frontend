@@ -1613,6 +1613,12 @@ export default {
       title: 'Giras para tour managers: avisos por WhatsApp a todo tu equipo',
       description:
         'Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.',
+      heroVideoName: 'Giras en 20 segundos: avisos por WhatsApp para tu gira',
+      heroVideoDescription:
+        'Sube tu hoja de ruta, Giras programa los avisos y cada persona del equipo recibe su horario y su Day Sheet por WhatsApp.',
+      demoVideoName: 'Demo de Giras: de la hoja de ruta a los WhatsApp del equipo',
+      demoVideoDescription:
+        'Cómo Giras importa hojas de cálculo, PDF, fotos y calendarios, monta el itinerario y el equipo, programa los avisos y detecta los cambios de tu calendario.',
     },
     hero: {
       eyebrow: 'Para tour managers',
