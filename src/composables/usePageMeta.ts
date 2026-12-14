@@ -43,6 +43,9 @@ export function useNoIndex() {
 /** Injects one JSON-LD structured data block (schema.org). */
 export function useJsonLd(schema: Record<string, unknown>) {
   useHead({
-    script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(schema) }],
+    // `<` escapado: un texto con `</script>` (título de un artículo) no cierra el bloque.
+    script: [
+      { type: 'application/ld+json', innerHTML: JSON.stringify(schema).replace(/</g, '\\u003c') },
+    ],
   })
 }

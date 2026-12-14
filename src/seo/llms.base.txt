@@ -1,0 +1,22 @@
+# Giras
+
+> Giras (giras.pro) es un software de logística para giras musicales pensado para tour managers. Importa el itinerario de la gira desde Excel, PDF, fotos, iCal, hojas de cálculo o un calendario, lo convierte en una agenda revisable y avisa automáticamente a cada persona del equipo por WhatsApp (API oficial de WhatsApp Business) y email: horarios, cambios de última hora y un Day Sheet personal cada noche.
+
+Giras es un producto de Nube de Ideas (España). Web y producto en español; también disponible en inglés.
+
+## Para quién
+
+- Tour managers y production managers de giras musicales.
+- Artistas, promotores y agencias que gestionan una o varias giras a la vez.
+
+## Páginas principales
+
+- [Inicio](https://giras.pro/): qué hace Giras, cómo funciona, planes y precios.
+- [Giras para tour managers](https://giras.pro/tour-managers): avisos por WhatsApp a todo el equipo, demo en vídeo de 45 segundos y prueba de la primera gira sin tarjeta.
+- [Centro de soporte y preguntas frecuentes](https://giras.pro/soporte): importación, notificaciones, Day Sheet, integraciones, planes y cupo.
+- [Descripción completa para asistentes de IA](https://giras.pro/llms-full.txt)
+
+## Legal
+
+- [Términos y condiciones](https://giras.pro/terms)
+- [Política de privacidad](https://giras.pro/privacy)

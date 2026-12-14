@@ -1,3 +1,6 @@
+import type { BlogAuthor } from '@/blog/authors'
+import type { BlogPostMeta } from '@/blog/types'
+
 const SITE_URL = 'https://giras.pro'
 
 export interface PlanOffer {
@@ -111,5 +114,77 @@ export function landingPageSchema(opts: {
         publisher: { '@type': 'Organization', name: 'Giras', url: SITE_URL },
       },
     ],
+  }
+}
+
+// ─── Blog (spec 2026-12-14-blog §4.6) ───────────────────────────────────────────────────────────
+
+/** Logo raster de Giras para `publisher` (Google no acepta SVG). */
+export const PUBLISHER_LOGO_URL = `${SITE_URL}/web-app-manifest-512x512.png`
+
+function publisherSchema() {
+  return {
+    '@type': 'Organization',
+    name: 'Giras',
+    url: SITE_URL,
+    logo: { '@type': 'ImageObject', url: PUBLISHER_LOGO_URL },
+  }
+}
+
+const absolute = (path: string) => (/^https?:\/\//.test(path) ? path : `${SITE_URL}${path}`)
+
+export function blogPostingSchema(meta: BlogPostMeta, author: BlogAuthor) {
+  const url = `${SITE_URL}/blog/${meta.slug}`
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: meta.title,
+    description: meta.description,
+    url,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    ...(meta.cover ? { image: absolute(meta.cover) } : {}),
+    datePublished: meta.date,
+    dateModified: meta.updated ?? meta.date,
+    author: {
+      '@type': author.type,
+      name: author.name,
+      ...(author.url ? { url: author.url } : {}),
+    },
+    publisher: publisherSchema(),
+    inLanguage: 'es',
+    ...(meta.tags.length ? { keywords: meta.tags.join(', ') } : {}),
+  }
+}
+
+export function breadcrumbSchema(items: { name: string; path: string }[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: item.name,
+      item: absolute(item.path),
+    })),
+  }
+}
+
+export const BLOG_SCHEMA_MAX_POSTS = 20
+
+export function blogSchema(posts: BlogPostMeta[], description: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'Blog de Giras',
+    url: `${SITE_URL}/blog`,
+    description,
+    inLanguage: 'es',
+    publisher: publisherSchema(),
+    blogPost: posts.slice(0, BLOG_SCHEMA_MAX_POSTS).map((p) => ({
+      '@type': 'BlogPosting',
+      headline: p.title,
+      url: `${SITE_URL}/blog/${p.slug}`,
+      datePublished: p.date,
+    })),
   }
 }
