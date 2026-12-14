@@ -165,6 +165,26 @@ describe('chunk de entrada (blog)', () => {
     expect(graph.has('/src/blog/authors.ts')).toBe(false)
   })
 
+  it.each([
+    '/src/views/LandingView.vue',
+    '/src/views/TourManagersLandingView.vue',
+    '/src/views/SupportView.vue',
+  ])('%s no alcanza src/blog/ (el JSON-LD del blog vive en blog/structuredData)', (root) => {
+    expect(forbiddenIn(reachable(root), (f) => f.startsWith('/src/blog/'))).toEqual([])
+  })
+
+  it('control positivo: BlogPostView sí alcanza src/blog/structuredData.ts', () => {
+    expect(reachable('/src/views/BlogPostView.vue').has('/src/blog/structuredData.ts')).toBe(true)
+  })
+
+  it('ningún archivo del cliente usa `longOffset` (Safari < 15.4 lanza RangeError)', () => {
+    const offenders = Object.keys(sources)
+      .filter(isProduction)
+      .filter((f) => !f.startsWith('/src/blog/build/'))
+      .filter((f) => sources[f].includes('longOffset'))
+    expect(offenders).toEqual([])
+  })
+
   it('las vistas del blog tampoco alcanzan el build (ni con import())', () => {
     for (const root of [
       '/src/views/BlogIndexView.vue',

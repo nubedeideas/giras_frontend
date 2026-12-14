@@ -22,7 +22,7 @@ export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
     type: 'Person',
     slug: 'eddy',
     url: 'https://giras.pro/blog/autor/eddy',
-    bio: 'Eddy es el avatar editorial de Giras. Firma los artículos del blog sobre logística de giras, day sheets y comunicación con el equipo, que se escriben con ayuda de inteligencia artificial y revisa el equipo de Giras antes de publicarlos.',
+    bio: 'Eddy es el avatar editorial de Giras. Firma los artículos del blog sobre logística de giras, day sheets y comunicación con el equipo, que se escriben con ayuda de inteligencia artificial y que el equipo de Giras revisa antes de publicarlos.',
   },
 }
 

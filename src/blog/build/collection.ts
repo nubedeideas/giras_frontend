@@ -1,5 +1,6 @@
 // Colección de artículos (spec 2026-12-14-blog §4.4): valida cada .md, lo convierte a HTML y
 // devuelve los artículos ordenados. Pura: el disco lo lee vite-plugins/blog.ts y se lo pasa.
+import { madridDateTime } from './dates'
 import { BlogContentError } from './errors'
 import { splitFrontmatter, validateMeta } from './frontmatter'
 import { renderMarkdown } from './markdown'
@@ -85,7 +86,15 @@ export function buildCollection(files: BlogSourceFile[], opts: CollectionOptions
     }
 
     if (meta.draft && !opts.includeDrafts) continue
-    posts.push({ meta: { ...meta, readingMinutes: rendered.readingMinutes }, html: rendered.html })
+    posts.push({
+      meta: {
+        ...meta,
+        readingMinutes: rendered.readingMinutes,
+        publishedTime: madridDateTime(meta.date),
+        modifiedTime: madridDateTime(meta.updated ?? meta.date),
+      },
+      html: rendered.html,
+    })
   }
 
   if (errors.length) throw new BlogContentError(errors)

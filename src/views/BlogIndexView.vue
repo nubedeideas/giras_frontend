@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { posts } from 'virtual:blog/posts'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import { useJsonLd, useNoIndex, usePageMeta } from '@/composables/usePageMeta'
-import { blogSchema, breadcrumbSchema } from '@/utils/structuredData'
+import { blogSchema, breadcrumbSchema } from '@/blog/structuredData'
 import { formatBlogDate } from '@/blog/format'
 import { useBlogRssLink } from '@/blog/head'
 

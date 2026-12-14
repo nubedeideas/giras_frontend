@@ -53,6 +53,8 @@ describe('buildCollection', () => {
       slug: 'primer-articulo',
       tags: ['logística'],
       readingMinutes: 1,
+      publishedTime: '2026-11-30T00:00:00+01:00',
+      modifiedTime: '2026-11-30T00:00:00+01:00',
     })
     expect(post.html).toContain('<h2 id="como-enviarlo">')
     expect(post.html).toContain('&lt;script&gt;')

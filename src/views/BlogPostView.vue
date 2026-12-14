@@ -4,9 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import { useJsonLd, useNoIndex, usePageMeta, useRobots } from '@/composables/usePageMeta'
-import { blogPostingSchema, breadcrumbSchema } from '@/utils/structuredData'
+import { blogPostingSchema, breadcrumbSchema } from '@/blog/structuredData'
 import { blogAuthor, blogAuthorPath } from '@/blog/authors'
-import { blogDateTime, formatBlogDate } from '@/blog/format'
+import { formatBlogDate } from '@/blog/format'
 import { useBlogRssLink } from '@/blog/head'
 import { handleInternalLinkClick } from '@/blog/internalLinks'
 import type { BlogPost } from '@/blog/types'
@@ -36,8 +36,8 @@ usePageMeta({
   extraMeta: [
     // `name="author"` sustituye a la de index.html («Giras»): unhead deduplica por name.
     { name: 'author', content: author.name },
-    { property: 'article:published_time', content: blogDateTime(meta.date) },
-    { property: 'article:modified_time', content: blogDateTime(meta.updated ?? meta.date) },
+    { property: 'article:published_time', content: meta.publishedTime },
+    { property: 'article:modified_time', content: meta.modifiedTime },
     ...meta.tags.map((tag) => ({ property: 'article:tag', content: tag })),
   ],
 })

@@ -132,7 +132,9 @@ export function blogPlugin(options: BlogPluginOptions = {}): Plugin {
     },
 
     configureServer(server) {
-      const watched = [contentPath(), publicPath('blog')]
+      // authors.ts también: `virtual:blog/routes` lleva los slugs de las páginas de autor y no
+      // depende del módulo en el grafo de Vite; sin esto, cambiar un slug exigiría reiniciar dev.
+      const watched = [contentPath(), publicPath('blog'), resolve(root, 'src/blog/authors.ts')]
       server.watcher.add(watched)
       const onChange = (file: string) => {
         if (!watched.some((dir) => !relative(dir, file).startsWith('..'))) return

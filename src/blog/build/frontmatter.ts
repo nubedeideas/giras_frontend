@@ -4,7 +4,10 @@ import { parse } from 'yaml'
 import { BLOG_AUTHORS, BLOG_AUTHOR_PATH_SEGMENT } from '../authors'
 import type { BlogPostMeta } from '../types'
 
-export type FrontmatterMeta = Omit<BlogPostMeta, 'readingMinutes'>
+export type FrontmatterMeta = Omit<
+  BlogPostMeta,
+  'readingMinutes' | 'publishedTime' | 'modifiedTime'
+>
 
 export interface SplitResult {
   data: unknown

@@ -28,40 +28,43 @@ function frontmatterField(raw, key) {
     .replace(/^["']|["']$/g, '')
 }
 
-// Autores con página (`slug` en src/blog/authors.ts): parseo mínimo de BLOG_AUTHORS, entradas
-// `clave: { ... }` sin llaves anidadas. Red contra una regex que deje de casar: eddy tiene página.
-function authorPages() {
-  const src = read(join(ROOT, 'src/blog/authors.ts'))
-  const block = src.match(/BLOG_AUTHORS[^=]*=\s*\{([\s\S]*?)\n\}/)
-  if (!block) throw new Error('No encuentro BLOG_AUTHORS en src/blog/authors.ts')
-  const pages = new Map()
-  for (const m of block[1].matchAll(/^\s*(\w+):\s*\{([^{}]*)\}/gm)) {
-    const slug = m[2].match(/\bslug:\s*'([^']+)'/)
-    if (slug) pages.set(m[1], slug[1])
-  }
-  if (pages.get('eddy') !== 'eddy')
-    throw new Error('BLOG_AUTHORS leída sin la página de eddy: revisa la regex')
-  return pages
-}
-const AUTHOR_PAGES = authorPages()
-
 const published = []
 const drafts = []
-// Slugs de autor con al menos un artículo publicado: su página va en el sitemap.
-const authorsWithPosts = new Set()
 for (const f of existsSync(CONTENT) ? readdirSync(CONTENT).filter((n) => n.endsWith('.md')) : []) {
   const raw = read(join(CONTENT, f))
   const slug = frontmatterField(raw, 'slug') ?? f.replace(/\.md$/, '')
-  const isDraft = frontmatterField(raw, 'draft') === 'true'
-  ;(isDraft ? drafts : published).push(slug)
-  const authorSlug = AUTHOR_PAGES.get(frontmatterField(raw, 'author') ?? 'giras')
-  if (!isDraft && authorSlug) authorsWithPosts.add(authorSlug)
+  ;(frontmatterField(raw, 'draft') === 'true' ? drafts : published).push(slug)
 }
 
 const metaTags = (html, attrName, value) =>
   [...html.matchAll(/<meta\b[^>]*>/g)]
     .map((m) => m[0])
     .filter((tag) => tag.includes(`${attrName}="${value}"`))
+
+function jsonLdBlocks(html, where) {
+  const out = []
+  const re = /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g
+  for (const m of html.matchAll(re)) {
+    try {
+      out.push(JSON.parse(m[1]))
+    } catch {
+      fail(`${where}: JSON-LD no válido`)
+    }
+  }
+  return out
+}
+
+// Páginas de autor: se descubren en dist (sin leer src/). Las que enlazan los artículos publicados
+// (`author.url` del BlogPosting) deben existir e indexarse; cada carpeta dist/blog/autor/<slug>
+// que exista sin artículos de ese autor debe llevar noindex y quedarse fuera del sitemap.
+const AUTHOR_URL = new RegExp(`^${SITE.replace(/[.]/g, '\\.')}/blog/autor/([a-z0-9-]+)$`)
+const linkedAuthors = new Set()
+const authorDir = join(DIST, 'blog/autor')
+const builtAuthors = existsSync(authorDir)
+  ? readdirSync(authorDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(authorDir, d.name, 'index.html')))
+      .map((d) => d.name)
+  : []
 
 if (!existsSync(join(DIST, 'blog/index.html'))) fail('falta dist/blog/index.html')
 
@@ -74,7 +77,10 @@ for (const slug of published) {
   const html = read(file)
   if (!html.includes(`rel="canonical" href="${SITE}/blog/${slug}"`))
     fail(`/blog/${slug}: canonical ausente o incorrecto`)
-  if (!html.includes('"@type":"BlogPosting"')) fail(`/blog/${slug}: falta JSON-LD BlogPosting`)
+  const posting = jsonLdBlocks(html, `/blog/${slug}`).find((b) => b['@type'] === 'BlogPosting')
+  if (!posting) fail(`/blog/${slug}: falta JSON-LD BlogPosting`)
+  const authorSlug = String(posting?.author?.url ?? '').match(AUTHOR_URL)?.[1]
+  if (authorSlug) linkedAuthors.add(authorSlug)
   if (!html.includes('og:type" content="article"')) fail(`/blog/${slug}: falta og:type article`)
   // Una sola meta author (la del artículo sustituye a la «Giras» de index.html) y una robots.
   const authors = metaTags(html, 'name', 'author')
@@ -89,21 +95,20 @@ for (const slug of published) {
     fail(`/blog/${slug}: article:published_time sin hora y zona de Madrid`)
 }
 
-for (const slug of new Set(AUTHOR_PAGES.values())) {
-  const file = join(DIST, 'blog/autor', slug, 'index.html')
-  if (!existsSync(file)) {
-    fail(`falta dist/blog/autor/${slug}/index.html`)
-    continue
-  }
-  const html = read(file)
+for (const slug of linkedAuthors)
+  if (!builtAuthors.includes(slug))
+    fail(`un artículo enlaza /blog/autor/${slug} y falta dist/blog/autor/${slug}/index.html`)
+
+for (const slug of builtAuthors) {
+  const html = read(join(authorDir, slug, 'index.html'))
   if (!html.includes(`rel="canonical" href="${SITE}/blog/autor/${slug}"`))
     fail(`/blog/autor/${slug}: canonical ausente o incorrecto`)
-  if (!html.includes('"@type":"ProfilePage"'))
+  if (!jsonLdBlocks(html, `/blog/autor/${slug}`).some((b) => b['@type'] === 'ProfilePage'))
     fail(`/blog/autor/${slug}: falta JSON-LD ProfilePage`)
   if (!html.includes('og:type" content="profile"'))
     fail(`/blog/autor/${slug}: falta og:type profile`)
   const noindex = metaTags(html, 'name', 'robots').some((t) => t.includes('noindex'))
-  if (authorsWithPosts.has(slug) === noindex)
+  if (linkedAuthors.has(slug) === noindex)
     fail(`/blog/autor/${slug}: noindex debe ir solo si no tiene artículos publicados`)
 }
 
@@ -120,10 +125,10 @@ else {
     if (!sitemap.includes(`<loc>${SITE}/blog/${slug}</loc>`)) fail(`sitemap.xml sin /blog/${slug}`)
   for (const slug of drafts)
     if (sitemap.includes(`/blog/${slug}<`)) fail(`sitemap.xml incluye el borrador ${slug}`)
-  for (const slug of new Set(AUTHOR_PAGES.values())) {
+  for (const slug of new Set([...linkedAuthors, ...builtAuthors])) {
     const listed = sitemap.includes(`<loc>${SITE}/blog/autor/${slug}</loc>`)
-    if (authorsWithPosts.has(slug) && !listed) fail(`sitemap.xml sin /blog/autor/${slug}`)
-    if (!authorsWithPosts.has(slug) && listed)
+    if (linkedAuthors.has(slug) && !listed) fail(`sitemap.xml sin /blog/autor/${slug}`)
+    if (!linkedAuthors.has(slug) && listed)
       fail(`sitemap.xml incluye /blog/autor/${slug} sin artículos publicados`)
   }
 }
