@@ -1,4 +1,10 @@
 import { vi } from 'vitest'
+// En la app, la guarda del router carga la store de sesión antes de cualquier petición con
+// `auth: true`, y `apiClient` la recoge con un import() que sale de la caché de módulos. Los specs
+// que montan un componente suelto no pasan por la guarda: sin esta precarga, el primer import()
+// evalúa en frío la store y sus dependencias (luxon, stores de la app) y tarda más de lo que
+// espera `flushPromises`. Con `vi.mock('@/stores/auth')` en el spec, se precarga el mock.
+import '@/stores/auth'
 
 /** Respuesta JSON como la que devolvería la API. */
 export function jsonResponse(body: unknown, status = 200): Response {

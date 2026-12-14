@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { ApiError, apiClient, apiErrorMessage, errorLines } from './apiClient'
 import { callAt, jsonResponse, mockFetch } from '@/test/http'
@@ -141,5 +141,40 @@ describe('errorLines con details.code', () => {
     const lines = errorLines(data)
     expect(lines.some((l) => l.includes('notification_locked'))).toBe(false)
     expect(lines).toContain('title: Demasiado largo')
+  })
+})
+
+describe('carga perezosa de la store de sesión (landing ligera, F1)', () => {
+  // Módulos en frío y factoría nueva en cada caso: el flag dice si ese cliente evaluó la store.
+  const storeLoaded = { value: false }
+
+  beforeEach(() => {
+    vi.resetModules()
+    storeLoaded.value = false
+    vi.doMock('@/stores/auth', async (importOriginal) => {
+      storeLoaded.value = true
+      return importOriginal()
+    })
+  })
+
+  afterEach(() => {
+    vi.doUnmock('@/stores/auth')
+  })
+
+  it('auth: false (planes y leads de la landing) no carga la store', async () => {
+    const fetchMock = mockFetch(jsonResponse([{ code: 'starter' }]))
+    const { apiClient: fresh } = await import('./apiClient')
+    await fresh.get('/subscriptions/plans/', { auth: false })
+    expect(callAt(fetchMock, 0).headers.Authorization).toBeUndefined()
+    expect(storeLoaded.value).toBe(false)
+  })
+
+  it('auth: true carga la store y manda el token guardado', async () => {
+    const fetchMock = mockFetch(jsonResponse({ uuid: 't1' }))
+    const { apiClient: fresh } = await import('./apiClient')
+    expect(storeLoaded.value).toBe(false)
+    await fresh.get('/tours/t1/')
+    expect(storeLoaded.value).toBe(true)
+    expect(callAt(fetchMock, 0).headers.Authorization).toBe('Bearer old-access')
   })
 })

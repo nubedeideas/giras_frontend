@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
+import { getActivePinia } from 'pinia'
 import type { RouteRecordRaw, Router } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { hasStoredSession } from '@/utils/sessionKeys'
 import { parsePlanIntent, savePlanIntent } from '@/utils/planIntent'
 import { sanitizePagePath, trackPageView } from '@/utils/analytics'
 
@@ -174,6 +175,20 @@ export const routes: RouteRecordRaw[] = [
   },
 ]
 
+/**
+ * La store de sesión se carga bajo demanda: con ella vienen las stores de la app y luxon, que no
+ * pueden entrar en el JS inicial de las páginas públicas (spec 2026-12-14-landing-ligera, F1).
+ */
+async function loadAuthStore() {
+  const { useAuthStore } = await import('@/stores/auth')
+  return useAuthStore()
+}
+
+/** La store ya existe en esta sesión de la SPA (p. ej. modo demo, que no deja token). */
+function authStoreActive(): boolean {
+  return getActivePinia()?.state.value.auth !== undefined
+}
+
 /** Registered from main.ts's ViteSSG setup callback, against the router instance it creates. */
 export function setupRouterGuards(router: Router) {
   router.beforeEach(async (to) => {
@@ -183,7 +198,17 @@ export function setupRouterGuards(router: Router) {
     // El portal del crew no toca la sesión: ni fetchMe ni redirecciones por login.
     if (to.meta.crew) return
 
-    const auth = useAuthStore()
+    // Visitante anónimo (sin token guardado ni store instanciada) en una ruta sin sesión: una
+    // store nueva tendría isLoggedIn=false, user=null e isDemoMode=false, y con eso ninguna rama
+    // de abajo redirige. Se ahorra la carga de la store. /login sí la carga (rama `?plan=`).
+    const needsAuth =
+      Boolean(to.meta.requiresAuth) ||
+      to.name === 'login' ||
+      hasStoredSession() ||
+      authStoreActive()
+    if (!needsAuth) return
+
+    const auth = await loadAuthStore()
 
     // If we have a token but no user yet, validate with the API before routing
     if (auth.accessToken && !auth.user && !auth.isDemoMode) {

@@ -1,19 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { createHead } from '@unhead/vue/client'
-import App from '@/App.vue'
-import i18n from '@/i18n'
-import { routes, setupRouterGuards } from '@/router'
-import AppLayout from '@/layouts/AppLayout.vue'
-import DashboardView from '@/views/DashboardView.vue'
 import { jsonResponse } from '@/test/http'
 import { stubMatchMedia } from '@/test/reminders'
 
 // Arranque de la app autenticada con App.vue, las rutas y guardas reales, pinia, unhead e i18n
 // (spec 2026-12-14-landing-ligera, §6.7). Red de seguridad para sacar la sesión y los textos de
 // la app del entry: con token, /home tiene que seguir montando AppLayout y el dashboard.
+//
+// La app se importa dentro de los tests (nada de imports estáticos de App, el router, AppLayout o
+// las vistas). El grafo de la app se calienta una vez en `beforeAll`: cargarlo en frío dentro de
+// cada test tardaba ~4 s y rozaba el timeout con la suite completa en paralelo. Solo el caso
+// anónimo necesita módulos en frío: hace `vi.resetModules()` y registra la factoría de
+// `@/stores/auth` con `vi.doMock` (`resetModules` no vacía el registro de mocks: con `vi.mock`
+// la factoría solo correría una vez por archivo), así el flag dice si *ese* arranque evaluó la
+// store de sesión.
+
+const storeLoaded = vi.hoisted(() => ({ value: false }))
 
 enableAutoUnmount(afterEach)
 
@@ -56,6 +61,10 @@ function stubApi() {
 const LandingStub = { name: 'LandingView', template: '<main data-test="landing-stub" />' }
 
 async function boot(path: string) {
+  const { default: App } = await import('@/App.vue')
+  const { default: i18n } = await import('@/i18n')
+  const { routes, setupRouterGuards } = await import('@/router')
+  i18n.global.locale.value = 'es'
   // Landing como stub: su sección de planes llama a la API y aquí solo cuenta la sesión.
   const bootRoutes = routes.map((r) =>
     r.name === 'landing' ? ({ ...r, component: LandingStub } as RouteRecordRaw) : r
@@ -78,13 +87,20 @@ async function boot(path: string) {
   return { router, wrapper }
 }
 
+beforeAll(async () => {
+  await import('@/App.vue')
+  await import('@/router')
+  await import('@/stores/auth')
+  await import('@/layouts/AppLayout.vue')
+  await import('@/views/DashboardView.vue')
+}, 30000)
+
 beforeEach(() => {
   // El dashboard «Hoy» no puede depender del día del runner.
   vi.useFakeTimers({ now: new Date('2026-12-14T10:00:00Z'), toFake: ['Date'] })
   localStorage.clear()
   sessionStorage.clear()
   window.dataLayer = []
-  i18n.global.locale.value = 'es'
   stubMatchMedia(false)
 })
 
@@ -98,6 +114,9 @@ describe('arranque de la app (landing ligera, §6.7)', () => {
     localStorage.setItem(TOKEN_KEY, 'x')
     const fetchSpy = stubApi()
     const { router, wrapper } = await boot('/home')
+    // Mismo registro de módulos que el arranque: son los componentes que montó el router.
+    const { default: AppLayout } = await import('@/layouts/AppLayout.vue')
+    const { default: DashboardView } = await import('@/views/DashboardView.vue')
 
     expect(router.currentRoute.value.name).toBe('home')
     expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/auth/me/'))).toBe(true)
@@ -105,24 +124,50 @@ describe('arranque de la app (landing ligera, §6.7)', () => {
     expect(wrapper.findComponent(DashboardView).exists()).toBe(true)
     expect(wrapper.get('[data-test="sidebar-nav-events"]').text()).toBe('Actividades')
     expect(wrapper.get('[data-test="sidebar-nav-home"]').text()).toBe('Inicio')
-  })
+  }, 15000)
 
   it('sin token, /home acaba en /login y no monta AppLayout', async () => {
     const fetchSpy = stubApi()
     const { router, wrapper } = await boot('/home')
 
     expect(router.currentRoute.value.fullPath).toBe('/login')
-    expect(wrapper.findComponent(AppLayout).exists()).toBe(false)
+    expect(wrapper.find('[data-test="sidebar-nav-home"]').exists()).toBe(false)
     expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/auth/me/'))).toBe(false)
+  }, 15000)
+})
+
+describe('arranque anónimo con módulos en frío (landing ligera, §6.7)', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    storeLoaded.value = false
+    vi.doMock('@/stores/auth', async (importOriginal) => {
+      storeLoaded.value = true
+      return importOriginal()
+    })
   })
 
-  it('anónimo, / pinta la landing sin ninguna llamada a la API', async () => {
+  afterEach(() => {
+    vi.doUnmock('@/stores/auth')
+  })
+
+  it('anónimo, / pinta la landing sin llamar a la API ni evaluar la store de sesión', async () => {
     const fetchSpy = stubApi()
     const { router, wrapper } = await boot('/')
 
     expect(router.currentRoute.value.name).toBe('landing')
     expect(wrapper.find('[data-test="landing-stub"]').exists()).toBe(true)
-    expect(wrapper.findComponent(AppLayout).exists()).toBe(false)
+    expect(wrapper.find('[data-test="sidebar-nav-home"]').exists()).toBe(false)
     expect(fetchSpy).not.toHaveBeenCalled()
-  })
+    // F1: la store (y con ella luxon y las stores de la app) no se carga para un anónimo.
+    expect(storeLoaded.value).toBe(false)
+  }, 15000)
+
+  it('con token, la guarda sí evalúa la store de sesión', async () => {
+    localStorage.setItem(TOKEN_KEY, 'x')
+    stubApi()
+    const { router } = await boot('/home')
+
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(storeLoaded.value).toBe(true)
+  }, 15000)
 })

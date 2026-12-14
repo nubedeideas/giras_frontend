@@ -14,7 +14,19 @@ const useAuthStore = vi.hoisted(() =>
     fetchMe,
   }))
 )
-vi.mock('@/stores/auth', () => ({ useAuthStore }))
+// El mock también cubre el import() dinámico de la guarda. Como `defineStore`, la primera llamada
+// registra el estado `auth` en la pinia activa: la guarda (`authStoreActive()`) reconoce así una
+// store ya instanciada en esta sesión de la SPA, aunque no haya token (modo demo).
+vi.mock('@/stores/auth', async () => {
+  const { getActivePinia } = await import('pinia')
+  return {
+    useAuthStore: () => {
+      const pinia = getActivePinia()
+      if (pinia && pinia.state.value.auth === undefined) pinia.state.value.auth = {}
+      return useAuthStore()
+    },
+  }
+})
 
 const TOKEN = `${'a'.repeat(32)}-1.${'b'.repeat(43)}`
 
@@ -48,6 +60,9 @@ beforeEach(async () => {
   fetchMe.mockReset()
   useAuthStore.mockClear()
   window.dataLayer = []
+  // Sin sesión guardada por defecto: la guarda solo carga la store con token, store viva o ruta
+  // con sesión.
+  localStorage.clear()
 })
 
 describe('router guards', () => {
@@ -97,6 +112,8 @@ describe('router guards', () => {
   )
 
   it('las demás rutas siguen validando la sesión y empujando page_view', async () => {
+    // Desde F1 la validación solo ocurre con sesión guardada.
+    localStorage.setItem('gs_access_token', 'x')
     const router = makeRouter()
     await router.push('/soporte')
     await settle()
@@ -545,13 +562,14 @@ describe('guardas con sesión realista (landing ligera, §6.4)', () => {
     ['/terms', 'terms'],
     ['/privacy', 'privacy'],
     ['/no-existe', 'not-found'],
-  ])('anónimo: %s resuelve %s sin fetchMe y con un page_view', async (path, name) => {
+  ])('anónimo: %s resuelve %s sin store, sin fetchMe y con un page_view', async (path, name) => {
     fakeSession()
     const router = makeRouter()
     await router.push(path)
     await settle()
     expect(router.currentRoute.value.name).toBe(name)
     expect(router.currentRoute.value.fullPath).toBe(path)
+    expect(useAuthStore).not.toHaveBeenCalled()
     expect(fetchMe).not.toHaveBeenCalled()
     expect(pageViews().map((v) => v.page_path)).toEqual([path])
   })

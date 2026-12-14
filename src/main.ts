@@ -5,7 +5,6 @@ import { createHead as createServerHead } from '@unhead/vue/server'
 import App from './App.vue'
 import { routes, setupRouterGuards } from './router'
 import i18n from './i18n'
-import { useUIStore } from '@/stores/ui'
 import './assets/main.css'
 import './assets/flags.css'
 
@@ -20,7 +19,7 @@ export const createApp = ViteSSG(
     },
   },
   (ctx) => {
-    const { app, router, isClient } = ctx
+    const { app, router } = ctx
     const pinia = createPinia()
     app.use(pinia)
     app.use(i18n)
@@ -38,11 +37,5 @@ export const createApp = ViteSSG(
     ctx.head = head
 
     setupRouterGuards(router)
-
-    if (isClient) {
-      // Bootstrap theme — reads localStorage / OS preference. The store watcher applies
-      // data-theme to <html> on init. Browser-only, must not run during the SSG render pass.
-      useUIStore()
-    }
   },
 )

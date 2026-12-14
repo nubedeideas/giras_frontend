@@ -8,6 +8,8 @@ import { useInboxStore } from '@/stores/inbox'
 import { useToursStore } from '@/stores/tours'
 import { clearPlanIntent } from '@/utils/planIntent'
 import { clearAnalyticsUser, trackLogin } from '@/utils/analytics'
+import { TOKEN_KEY } from '@/utils/sessionKeys'
+import { registerAuthStore } from '@/utils/authStoreRef'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -83,7 +85,6 @@ function authErrorMessage(e: unknown, fallbackKey: string): string {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api'
-const TOKEN_KEY = 'gs_access_token'
 const REFRESH_KEY = 'gs_refresh_token'
 
 // ─── Store ────────────────────────────────────────────────────────────────────
@@ -381,3 +382,6 @@ export const useAuthStore = defineStore('auth', () => {
     fetchWithAuth,
   }
 })
+
+// apiClient la usa sin import() en cuanto está cargada (utils/authStoreRef.ts).
+registerAuthStore(useAuthStore)

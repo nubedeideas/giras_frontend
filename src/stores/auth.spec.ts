@@ -245,10 +245,15 @@ describe('evento login de google y enlace mágico (landing ligera, §6.5)', () =
     expect(JSON.stringify(window.dataLayer)).not.toContain('access-1')
   })
 
-  it('verifyMagicLink OK empuja login magic_link (store importada con import())', async () => {
+  it('verifyMagicLink OK empuja login magic_link (store en frío con import())', async () => {
     stubByUrl()
-    // F1 carga la store con import() dinámico: el evento no puede cambiar por eso.
+    // F1 carga la store con import() dinámico: el evento no puede cambiar por eso. Tras
+    // resetModules el import() evalúa de nuevo la store y sus dependencias (analytics, i18n,
+    // stores de la app), como la primera carga perezosa en el navegador; no es la instancia del
+    // import estático de este archivo.
+    vi.resetModules()
     const { useAuthStore: lazyUseAuthStore } = await import('@/stores/auth')
+    expect(lazyUseAuthStore).not.toBe(useAuthStore)
     const auth = lazyUseAuthStore()
     await auth.verifyMagicLink('magic-token')
     expect(auth.isLoggedIn).toBe(true)

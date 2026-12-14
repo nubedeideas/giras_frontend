@@ -1,5 +1,5 @@
-import { useAuthStore } from '@/stores/auth'
 import type { Paginated } from '@/types'
+import { loadedAuthStore } from '@/utils/authStoreRef'
 
 /**
  * Cliente HTTP único para la API de Giras.
@@ -7,7 +7,9 @@ import type { Paginated } from '@/types'
  * - Resuelve las rutas relativas contra `API_BASE`; las URLs absolutas (p. ej. el `next`
  *   de la paginación de DRF) se usan tal cual.
  * - Delega en `useAuthStore().fetchWithAuth`, que añade `Authorization` y reintenta una vez
- *   tras refrescar el token en un 401 (`auth: false` para endpoints públicos).
+ *   tras refrescar el token en un 401 (`auth: false` para endpoints públicos). La store se
+ *   importa con `import()` solo cuando hace falta: la landing (planes, leads) usa este cliente
+ *   con `auth: false` y no puede arrastrar la sesión ni luxon a su JS inicial.
  * - Parsea JSON y, si la respuesta no es 2xx, lanza un `ApiError` con un mensaje legible.
  *
  * El backend envuelve los errores en `apps.core.exceptions.custom_exception_handler`:
@@ -211,7 +213,14 @@ async function request<T>(
   const url = resolveUrl(path)
   let res: Response
   try {
-    res = auth ? await useAuthStore().fetchWithAuth(url, init) : await fetch(url, init)
+    if (auth) {
+      // Con la app arrancada, la guarda del router ya cargó la store: se usa sin esperar (fetch
+      // sale en el mismo tick). Si no, se importa (y queda registrada para las siguientes).
+      const useAuthStore = loadedAuthStore() ?? (await import('@/stores/auth')).useAuthStore
+      res = await useAuthStore().fetchWithAuth(url, init)
+    } else {
+      res = await fetch(url, init)
+    }
   } catch (e) {
     // fetch solo lanza TypeError ante fallos de red/CORS; cualquier otra excepción (abort,
     // bug en el store...) se relanza tal cual para no disfrazarla de "sin conexión".
