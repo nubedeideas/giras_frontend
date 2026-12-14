@@ -8,7 +8,7 @@ export interface BlogAuthor {
 
 export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
   giras: { name: 'Equipo de Giras', type: 'Organization', url: 'https://giras.pro' },
-  oscar: { name: 'Oscar Cortés', type: 'Person', url: 'https://giras.pro' },
+  eddy: { name: 'Eddy', type: 'Person', url: 'https://giras.pro' },
 }
 
 /** Firma por defecto si una clave no existe (el build ya rechaza autores desconocidos). */

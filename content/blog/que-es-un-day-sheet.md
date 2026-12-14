@@ -3,11 +3,11 @@ title: "Qué es un day sheet y cómo enviarlo a tu equipo"
 description: "Qué debe llevar un day sheet, cuándo enviarlo y cómo hacer que cada persona del equipo lea solo lo que le toca, sin PDF perdidos en el grupo."
 slug: que-es-un-day-sheet
 date: "2026-12-14"
-author: oscar
+author: eddy
 cover: /blog/que-es-un-day-sheet.jpg
-coverAlt: "Hoja del día de una gira en un móvil, con horarios de prueba de sonido y show"
+coverAlt: "Hoja con el horario del día en una tablilla sobre un flight case, junto a un café y una pulsera de acceso verde, con un técnico mirando el móvil frente al escenario"
 tags: [day sheet, logística de gira]
-draft: true
+draft: false
 ---
 
 Un day sheet es la hoja del día de una gira: en una sola página, todo lo que el equipo necesita saber para mañana. Si lo has hecho alguna vez, sabes que prepararlo es la parte fácil. Lo difícil es que todo el mundo lo lea.

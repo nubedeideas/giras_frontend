@@ -89,9 +89,9 @@ describe('validateMeta', () => {
     expect(isValidDate('2026-2-3')).toBe(false)
   })
 
-  it('autor desconocido → error; oscar existe', () => {
+  it('autor desconocido → error; eddy existe', () => {
     expect(validate({ ...FULL, author: 'nadie' }).errors[0]).toMatch(/: author: autor desconocido/)
-    expect(validate({ ...FULL, author: 'oscar' }).errors).toEqual([])
+    expect(validate({ ...FULL, author: 'eddy' }).errors).toEqual([])
   })
 
   it('clave desconocida (errata) → error', () => {

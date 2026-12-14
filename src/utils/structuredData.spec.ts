@@ -29,10 +29,10 @@ describe('blogPostingSchema', () => {
   })
 
   it('sin updated → dateModified = date; sin tags → sin keywords; autor persona', () => {
-    const s = blogPostingSchema(makeMeta({ updated: null, tags: [] }), BLOG_AUTHORS.oscar)
+    const s = blogPostingSchema(makeMeta({ updated: null, tags: [] }), BLOG_AUTHORS.eddy)
     expect(s.dateModified).toBe('2026-12-07')
     expect(s).not.toHaveProperty('keywords')
-    expect(s.author).toEqual({ '@type': 'Person', name: 'Oscar Cortés', url: 'https://giras.pro' })
+    expect(s.author).toEqual({ '@type': 'Person', name: 'Eddy', url: 'https://giras.pro' })
   })
 })
 

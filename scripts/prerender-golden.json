@@ -16,7 +16,7 @@
     ],
     "h1Count": 1,
     "h1": "Tu gira, en piloto automático.",
-    "bodyTextSha256": "75bbaa63c9c0b9b5bf3e01198091156937851cedce3009f3a8be70214fe48932"
+    "bodyTextSha256": "836350edc2b21e6f7401d54de3882adfa0fd71ecf31ef5ce372f0ab98a01d873"
   },
   "/terms": {
     "lang": "es",
@@ -32,7 +32,7 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Términos &amp; Condiciones",
-    "bodyTextSha256": "bad7dc5356e5cd7174cb31e9f1afa63c59c15a90667b5bf54503124b1fff06a8"
+    "bodyTextSha256": "0160615f1a87a1cb110f7f6e1718c497affc66377712451d011d5064768aaae2"
   },
   "/terminos-y-condiciones": {
     "lang": "es",
@@ -48,7 +48,7 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Términos &amp; Condiciones",
-    "bodyTextSha256": "bad7dc5356e5cd7174cb31e9f1afa63c59c15a90667b5bf54503124b1fff06a8"
+    "bodyTextSha256": "0160615f1a87a1cb110f7f6e1718c497affc66377712451d011d5064768aaae2"
   },
   "/privacy": {
     "lang": "es",
@@ -64,7 +64,7 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Política de Privacidad",
-    "bodyTextSha256": "15a2e40e8785ba6eaccf59abe52d990f67b5c8d32ede3d386976b39daf1c7026"
+    "bodyTextSha256": "c6fc7df8f4380ee78f9eec49de052fcd639e051ffdccc4e559074428edafbca0"
   },
   "/politica-de-privacidad": {
     "lang": "es",
@@ -80,7 +80,7 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Política de Privacidad",
-    "bodyTextSha256": "15a2e40e8785ba6eaccf59abe52d990f67b5c8d32ede3d386976b39daf1c7026"
+    "bodyTextSha256": "c6fc7df8f4380ee78f9eec49de052fcd639e051ffdccc4e559074428edafbca0"
   },
   "/privacidad": {
     "lang": "es",
@@ -96,7 +96,7 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Política de Privacidad",
-    "bodyTextSha256": "15a2e40e8785ba6eaccf59abe52d990f67b5c8d32ede3d386976b39daf1c7026"
+    "bodyTextSha256": "c6fc7df8f4380ee78f9eec49de052fcd639e051ffdccc4e559074428edafbca0"
   },
   "/soporte": {
     "lang": "es",
@@ -114,7 +114,7 @@
     ],
     "h1Count": 1,
     "h1": "Centro de Soporte",
-    "bodyTextSha256": "b12bc9df40d89e477b79865688d99bd2a7a25151c4d5c7ccdbf1e74817c8e8fa"
+    "bodyTextSha256": "8a7608b6b570bc60fd5f946ea6b1d04909f0c9816c5a938207d053b014eb1800"
   },
   "/tour-managers": {
     "lang": "es",
@@ -132,7 +132,7 @@
     ],
     "h1Count": 1,
     "h1": "Deja de ser el call center de tu gira.",
-    "bodyTextSha256": "fd7518b3f41406f6ff5d596ff3adfcd927a0978e8ab9450367dfbb7f868eaa55"
+    "bodyTextSha256": "0dee1f1ea1f10783cc3068450115555491f40359a3ab62a58737c91f62378541"
   },
   "/404": {
     "lang": "es",
@@ -148,6 +148,6 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Esta página no existe",
-    "bodyTextSha256": "08fa0e6b0732ddb0d52868df8f926618033ca9d6faf77d89d6aebd79096e6f50"
+    "bodyTextSha256": "c5acefc83ab75bd4b5261cb1f2bb1921af9f3a9e2c2c5706e5af4e7a3c2d9b3c"
   }
 }
