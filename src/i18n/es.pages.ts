@@ -1,5 +1,5 @@
-// Textos del bloque «pages»: soporte, términos y privacidad (y los enlaces legales del login). Se
-// cargan bajo demanda en las rutas con `meta.messages: ['pages']`. Ver src/i18n/index.ts.
+// Textos del bloque «pages»: soporte, términos, privacidad y blog (y los enlaces legales del
+// login). Se cargan bajo demanda en las rutas con `meta.messages: ['pages']`. Ver src/i18n/index.ts.
 export default {
   termsPage: {
     lastUpdated: 'Septiembre 2026',
@@ -354,6 +354,34 @@ export default {
       emailLabel: 'email:',
       hoursLabel: 'horario:',
       hoursValue: 'Lun-Vie 09:00-18:00 (CET)',
+    },
+  },
+  blog: {
+    meta: {
+      title: 'Blog de Giras: logística de giras para tour managers',
+      description:
+        'Guías prácticas para tour managers: day sheets, avisos al equipo, hojas de ruta y logística de gira sin caos.',
+    },
+    eyebrow: 'Blog',
+    title: 'Logística de gira,',
+    titleHighlight: 'sin caos',
+    intro: 'Un artículo a la semana sobre cómo organizar la gira y mantener informado a tu equipo.',
+    listLabel: 'Artículos',
+    empty: 'Muy pronto publicaremos el primer artículo.',
+    emptyCta: 'Mientras tanto, descubre Giras para tour managers',
+    readingTime: '{n} min de lectura',
+    updatedOn: 'Actualizado el {date}',
+    by: 'Por {author}',
+    breadcrumbLabel: 'Ruta de navegación',
+    breadcrumbHome: 'Inicio',
+    backToBlog: 'Volver al blog',
+    draftBadge: 'Borrador',
+    rssLabel: 'Suscríbete por RSS',
+    languageNote: 'Nuestros artículos están escritos en español.',
+    cta: {
+      title: 'Deja de ser el call center de tu gira',
+      body: 'Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo. Prueba tu primera gira sin tarjeta.',
+      button: 'Prueba Giras',
     },
   },
 }

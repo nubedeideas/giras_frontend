@@ -3,7 +3,7 @@
 // textos de la app:
 // - `public` (es.public.ts / en.public.ts): landing, landing de TM, 404, aviso de cookies y login.
 //   El español va estático en el chunk de entrada.
-// - `pages` (es.pages.ts / en.pages.ts): soporte, términos y privacidad.
+// - `pages` (es.pages.ts / en.pages.ts): soporte, términos, privacidad y blog.
 // - `app` (es.app.ts / en.app.ts): todo lo demás.
 // Las rutas declaran qué bloques necesitan en `meta.messages`; sin declararlo cargan `app`.
 
@@ -30,4 +30,4 @@ export const PUBLIC_NAMESPACES: readonly string[] = [
 ]
 
 /** Claves de primer nivel de `pages`. */
-export const PAGES_NAMESPACES: readonly string[] = ['privacy', 'termsPage', 'support']
+export const PAGES_NAMESPACES: readonly string[] = ['privacy', 'termsPage', 'support', 'blog']

@@ -294,6 +294,7 @@ export default {
     footer: {
       termsLink: 'Términos & Condiciones',
       privacyLink: 'Privacidad',
+      blogLink: 'Blog',
       supportLink: 'Soporte',
       instagramLabel: 'Síguenos en Instagram',
       xLabel: 'Síguenos en X',

@@ -1,5 +1,5 @@
-// Textos del bloque «pages»: soporte, términos y privacidad (y los enlaces legales del login). Se
-// cargan bajo demanda en las rutas con `meta.messages: ['pages']`. Ver src/i18n/index.ts.
+// Textos del bloque «pages»: soporte, términos, privacidad y blog (y los enlaces legales del
+// login). Se cargan bajo demanda en las rutas con `meta.messages: ['pages']`. Ver src/i18n/index.ts.
 export default {
   termsPage: {
     lastUpdated: 'September 2026',
@@ -351,6 +351,34 @@ export default {
       emailLabel: 'email:',
       hoursLabel: 'hours:',
       hoursValue: 'Mon-Fri 09:00-18:00 (CET)',
+    },
+  },
+  blog: {
+    meta: {
+      title: 'Giras blog: tour logistics for tour managers',
+      description:
+        'Practical guides for tour managers: day sheets, crew updates, itineraries and tour logistics without the chaos.',
+    },
+    eyebrow: 'Blog',
+    title: 'Tour logistics,',
+    titleHighlight: 'without the chaos',
+    intro: 'A weekly article on running the tour and keeping your crew informed.',
+    listLabel: 'Articles',
+    empty: 'Our first article is coming soon.',
+    emptyCta: 'Meanwhile, see Giras for tour managers',
+    readingTime: '{n} min read',
+    updatedOn: 'Updated {date}',
+    by: 'By {author}',
+    breadcrumbLabel: 'Breadcrumb',
+    breadcrumbHome: 'Home',
+    backToBlog: 'Back to the blog',
+    draftBadge: 'Draft',
+    rssLabel: 'Subscribe via RSS',
+    languageNote: 'Our articles are written in Spanish.',
+    cta: {
+      title: "Stop being your tour's call centre",
+      body: 'Upload your itinerary and Giras updates every crew member on WhatsApp. Try your first tour with no card.',
+      button: 'Try Giras',
     },
   },
 }

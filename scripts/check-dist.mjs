@@ -5,6 +5,9 @@
 //    JS inicial de las páginas públicas (con autocomprobación de que existen en dist/assets).
 // 3. HTML esencial de cada ruta prerenderizada contra `scripts/prerender-golden.json`
 //    (title, metas, canonical, JSON-LD, h1 y hash del texto visible) y ninguna clave i18n cruda.
+// 4. Artículos del blog (`dist/blog/<slug>/index.html`, spec 2026-12-14-blog-markdown): el mismo
+//    presupuesto de página, marcadores y claves crudas, pero fuera de la golden (es contenido que
+//    cambia cada semana). En `forbiddenMarkers.routes`, `/blog/*` cubre todos los artículos.
 //
 // Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
 // regenera la golden: solo cuando un cambio de texto es intencionado y revisado en el diff.
@@ -149,7 +152,7 @@ function essentials(route, html) {
 }
 
 const RAW_KEY =
-  /^(loginTagline|continueGoogle|loginNote|auth|consent|landing|tmLanding|notFound|termsPage|privacy|support|nav|common)(\.[\w]+)+$/
+  /^(loginTagline|continueGoogle|loginNote|auth|consent|landing|tmLanding|notFound|termsPage|privacy|support|blog|nav|common)(\.[\w]+)+$/
 function rawKeys(html) {
   const found = new Set()
   const noCode = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ')
@@ -185,11 +188,24 @@ for (const mk of markers.enabled ?? []) {
 const golden = existsSync(GOLDEN_FILE) ? JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) : {}
 const newGolden = {}
 
-for (const route of routes) {
+// Artículos del blog publicados en este build (carpetas de dist/blog con index.html).
+function blogArticleRoutes() {
+  const dir = join(DIST, 'blog')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(dir, d.name, 'index.html')))
+    .map((d) => `/blog/${d.name}`)
+    .sort()
+}
+
+const markerRoute = (route) =>
+  (markers.routes ?? []).some((r) => r === route || (r.endsWith('/*') && route.startsWith(r.slice(0, -1))))
+
+function checkPage(route, { inGolden }) {
   const file = htmlFile(route)
   if (!existsSync(file)) {
     fail(`${route}: falta ${file.replace(ROOT + '/', '')}`)
-    continue
+    return
   }
   const html = readFileSync(file, 'utf8')
   const chunks = initialChunks(html)
@@ -203,7 +219,7 @@ for (const route of routes) {
   rows.push([route, raw, br, max])
   if (br > max) fail(`${route}: JS inicial ${br} B br > ${max}`)
 
-  if ((markers.routes ?? []).includes(route)) {
+  if (markerRoute(route)) {
     for (const mk of markers.enabled ?? []) {
       const where = [...chunks].find((c) => assetSize(c).text.includes(mk))
       if (where) fail(`${route}: marcador prohibido «${mk}» en el JS inicial (${where})`)
@@ -212,6 +228,7 @@ for (const route of routes) {
 
   for (const k of rawKeys(html)) fail(`${route}: clave i18n cruda «${k}»`)
 
+  if (!inGolden) return
   const { head } = essentials(route, html)
   newGolden[route] = head
   if (!UPDATE_GOLDEN) {
@@ -223,6 +240,9 @@ for (const route of routes) {
           fail(`${route}: ${k} cambió\n    antes: ${JSON.stringify(exp[k])}\n    ahora: ${JSON.stringify(head[k])}`)
   }
 }
+
+for (const route of routes) checkPage(route, { inGolden: true })
+for (const route of blogArticleRoutes()) checkPage(route, { inGolden: false })
 
 const pad = (s, n) => String(s).padStart(n)
 console.log(`${'ruta'.padEnd(48)}${pad('sin comprimir', 14)}${pad('br6', 10)}${pad('máximo', 10)}`)

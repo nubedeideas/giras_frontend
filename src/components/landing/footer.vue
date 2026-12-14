@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { postLoaders } from 'virtual:blog/routes'
 
 const { t } = useI18n()
+// «Blog» solo con algún artículo publicado (el mapa de loaders ya va en el entry por el router).
+const hasBlog = Object.keys(postLoaders).length > 0
 const currentYear = new Date().getFullYear()
 </script>
 
@@ -85,6 +88,13 @@ const currentYear = new Date().getFullYear()
           class="hover:text-acid-green transition-colors"
         >
           {{ t('landing.footer.privacyLink') }}
+        </RouterLink>
+        <RouterLink
+          v-if="hasBlog"
+          to="/blog"
+          class="hover:text-acid-green transition-colors"
+        >
+          {{ t('landing.footer.blogLink') }}
         </RouterLink>
         <RouterLink
           to="/soporte"

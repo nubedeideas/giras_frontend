@@ -2,7 +2,7 @@
   "entryMaxBrotli": 81920,
   "pageMaxBrotli": { "default": 102400 },
   "forbiddenMarkers": {
-    "routes": ["/", "/tour-managers", "/404"],
+    "routes": ["/", "/tour-managers", "/404", "/blog", "/blog/*"],
     "enabled": [
       "Invalid DateTime",
       "gs_refresh_token",
