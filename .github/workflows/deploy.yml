@@ -62,6 +62,9 @@ jobs:
       - name: Build (vue-tsc + vite-ssg)
         run: pnpm build
 
+      - name: Presupuesto de JS y HTML prerenderizado (scripts/check-dist.mjs)
+        run: pnpm check:dist
+
       - name: Comprobar la build
         run: |
           test -f dist/index.html

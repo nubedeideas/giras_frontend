@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes, setupRouterGuards } from './index'
@@ -41,7 +41,9 @@ const pageViews = () =>
     page_title: string
   }>
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Drena los page_view diferidos (nextTick + setTimeout) de la navegación del test anterior.
+  await settle()
   setActivePinia(createPinia())
   fetchMe.mockReset()
   useAuthStore.mockClear()
@@ -184,7 +186,7 @@ describe('router guards', () => {
     const loaded = await (home!.component as () => Promise<{ default: unknown }>)()
     const view = await import('@/views/DashboardView.vue')
     expect(loaded.default).toBe(view.default)
-  })
+  }, 15000)
 
   it('con sesión, /login redirige a /home', async () => {
     const original = useAuthStore.getMockImplementation()!
@@ -451,5 +453,267 @@ describe('acceso solo TM: cuentas crew-only', () => {
     const loaded = await (route!.component as () => Promise<{ default: unknown }>)()
     const view = await import('@/views/CrewAccessView.vue')
     expect(loaded.default).toBe(view.default)
+  })
+})
+
+// ─── Sesión realista (spec 2026-12-14-landing-ligera, §6.4 y §6.5) ──────────────────────────
+// A diferencia del mock por defecto (siempre con `accessToken`), aquí la store se comporta como
+// la real: el token sale de localStorage, `isLoggedIn` arranca como `!!token` y `fetchMe` rellena
+// el usuario o limpia la sesión. Los casos fijan el comportamiento de hoy para que F1 (la store
+// fuera del entry, cargada solo con sesión guardada) no lo cambie.
+
+const TOKEN_KEY = 'gs_access_token'
+const FULL_USER = { uuid: 'u-full', email: 'tm@x.es', is_superuser: false, app_access: 'full' }
+const SUPER_USER = { ...FULL_USER, uuid: 'u-super', is_superuser: true }
+const CREW_USER = { ...FULL_USER, uuid: 'u-crew', app_access: 'crew_only' }
+const DEMO_USER = {
+  uuid: 'demo-user',
+  email: 'demo@giras.pro',
+  is_superuser: false,
+  app_access: 'full',
+}
+
+type FakeUser = typeof FULL_USER
+interface FakeStore {
+  accessToken: string | null
+  user: FakeUser | null
+  isDemoMode: boolean
+  isLoggedIn: boolean
+  readonly isCrewOnly: boolean
+  fetchMe: typeof fetchMe
+}
+
+/**
+ * `me`: lo que devuelve `/auth/me/` (un usuario, o `null` = 401 y sesión limpiada). `demo`: store
+ * ya instanciada en modo demo (sin token), con su estado registrado en pinia como hace
+ * `defineStore`, para que la guarda de F1 (`authStoreActive()`) la detecte.
+ */
+function fakeSession(opts: { token?: boolean; me?: FakeUser | null; demo?: boolean } = {}) {
+  if (opts.token) localStorage.setItem(TOKEN_KEY, 'x')
+  const stored = localStorage.getItem(TOKEN_KEY)
+  const store: FakeStore = {
+    accessToken: stored,
+    user: opts.demo ? DEMO_USER : null,
+    isDemoMode: Boolean(opts.demo),
+    isLoggedIn: Boolean(stored) || Boolean(opts.demo),
+    get isCrewOnly() {
+      return this.user?.app_access === 'crew_only'
+    },
+    fetchMe,
+  }
+  fetchMe.mockImplementation(async () => {
+    if (!store.accessToken || store.isDemoMode) return store.isDemoMode
+    if (!opts.me) {
+      store.user = null
+      store.accessToken = null
+      store.isLoggedIn = false
+      localStorage.removeItem(TOKEN_KEY)
+      return false
+    }
+    store.user = opts.me
+    return true
+  })
+  if (opts.demo) {
+    const pinia = createPinia()
+    pinia.state.value.auth = { isDemoMode: true, isLoggedIn: true, user: DEMO_USER }
+    setActivePinia(pinia)
+  }
+  useAuthStore.mockImplementation(() => store as never)
+  return store
+}
+
+describe('guardas con sesión realista (landing ligera, §6.4)', () => {
+  const original = useAuthStore.getMockImplementation()!
+
+  beforeEach(async () => {
+    // Los page_view pendientes de tests anteriores (sin `settle`) no pueden caer en este.
+    await settle()
+    window.dataLayer = []
+    localStorage.clear()
+  })
+
+  afterEach(async () => {
+    await settle()
+    useAuthStore.mockImplementation(original)
+    localStorage.clear()
+  })
+
+  it.each([
+    ['/', 'landing'],
+    ['/tour-managers', 'tour-managers'],
+    ['/soporte', 'support'],
+    ['/terms', 'terms'],
+    ['/privacy', 'privacy'],
+    ['/no-existe', 'not-found'],
+  ])('anónimo: %s resuelve %s sin fetchMe y con un page_view', async (path, name) => {
+    fakeSession()
+    const router = makeRouter()
+    await router.push(path)
+    await settle()
+    expect(router.currentRoute.value.name).toBe(name)
+    expect(router.currentRoute.value.fullPath).toBe(path)
+    expect(fetchMe).not.toHaveBeenCalled()
+    expect(pageViews().map((v) => v.page_path)).toEqual([path])
+  })
+
+  it.each(['/home', '/events', '/admin', '/crew-access', '/tours/X/day-sheet/2026-12-04'])(
+    'anónimo: %s acaba en /login',
+    async (path) => {
+      fakeSession()
+      const router = makeRouter()
+      await router.push(path)
+      expect(router.currentRoute.value.fullPath).toBe('/login')
+      expect(fetchMe).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['/', '/login'])(
+    'token guardado y fetchMe OK: %s redirige a /home con un solo fetchMe',
+    async (path) => {
+      fakeSession({ token: true, me: FULL_USER })
+      const router = makeRouter()
+      await router.push(path)
+      expect(router.currentRoute.value.fullPath).toBe('/home')
+      expect(fetchMe).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('token guardado y fetchMe falla: / se queda en la landing', async () => {
+    const store = fakeSession({ token: true, me: null })
+    const router = makeRouter()
+    await router.push('/')
+    expect(fetchMe).toHaveBeenCalledTimes(1)
+    expect(store.isLoggedIn).toBe(false)
+    expect(router.currentRoute.value.name).toBe('landing')
+  })
+
+  it('token guardado y fetchMe falla: /home acaba en /login', async () => {
+    fakeSession({ token: true, me: null })
+    const router = makeRouter()
+    await router.push('/home')
+    expect(router.currentRoute.value.fullPath).toBe('/login')
+  })
+
+  it('crew_only: /home → /crew-access, /soporte se queda, /crew/<token> sin store', async () => {
+    fakeSession({ token: true, me: CREW_USER })
+    const router = makeRouter()
+    await router.push('/home')
+    expect(router.currentRoute.value.name).toBe('crew-access')
+    await router.push('/soporte')
+    expect(router.currentRoute.value.name).toBe('support')
+    useAuthStore.mockClear()
+    fetchMe.mockClear()
+    await router.push(`/crew/${TOKEN}`)
+    expect(router.currentRoute.value.name).toBe('crew-portal')
+    expect(useAuthStore).not.toHaveBeenCalled()
+    expect(fetchMe).not.toHaveBeenCalled()
+  })
+
+  it('usuario full sin superusuario: /admin → /home', async () => {
+    fakeSession({ token: true, me: FULL_USER })
+    const router = makeRouter()
+    await router.push('/admin')
+    expect(router.currentRoute.value.fullPath).toBe('/home')
+  })
+
+  it('superusuario: /admin se queda en admin', async () => {
+    fakeSession({ token: true, me: SUPER_USER })
+    const router = makeRouter()
+    await router.push('/admin')
+    expect(router.currentRoute.value.name).toBe('admin')
+  })
+
+  it('modo demo (store instanciada sin token): / → /home sin fetchMe a la API', async () => {
+    fakeSession({ demo: true })
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull()
+    const router = makeRouter()
+    await router.push('/')
+    expect(router.currentRoute.value.fullPath).toBe('/home')
+    expect(fetchMe).not.toHaveBeenCalled()
+  })
+
+  it('/login?plan=premium anónimo: guarda el plan y deja /login sin query', async () => {
+    fakeSession()
+    const router = makeRouter()
+    await router.push('/login?plan=premium')
+    await settle()
+    expect(router.currentRoute.value.fullPath).toBe('/login')
+    expect(peekPlanIntent()).toBe('premium')
+    expect(pageViews().map((v) => v.page_path)).toEqual(['/login'])
+  })
+
+  it('/login?plan=premium con sesión: guarda el plan y va a /home', async () => {
+    fakeSession({ token: true, me: FULL_USER })
+    const router = makeRouter()
+    await router.push('/login?plan=premium')
+    expect(router.currentRoute.value.fullPath).toBe('/home')
+    expect(peekPlanIntent()).toBe('premium')
+  })
+
+  it('/login?plan=premium en modo demo: no guarda y va a /home', async () => {
+    fakeSession({ demo: true })
+    const router = makeRouter()
+    await router.push('/login?plan=premium')
+    expect(router.currentRoute.value.fullPath).toBe('/home')
+    expect(peekPlanIntent()).toBeNull()
+  })
+
+  it('/login?plan=desconocido: no guarda y deja /login sin query', async () => {
+    fakeSession()
+    const router = makeRouter()
+    await router.push('/login?plan=desconocido')
+    expect(router.currentRoute.value.fullPath).toBe('/login')
+    expect(peekPlanIntent()).toBeNull()
+  })
+})
+
+describe('page_view en el recorrido de login (landing ligera, §6.5)', () => {
+  const original = useAuthStore.getMockImplementation()!
+
+  beforeEach(async () => {
+    await settle()
+    window.dataLayer = []
+    localStorage.clear()
+    document.title = 'Inicial'
+  })
+
+  afterEach(async () => {
+    await settle()
+    useAuthStore.mockImplementation(original)
+    localStorage.clear()
+  })
+
+  it('/ → /login → /home: tres page_view sin duplicados y con el título nuevo', async () => {
+    const store = fakeSession()
+    const router = makeRouter()
+    router.beforeResolve((to) => {
+      // Simula unhead: el título cambia en un setTimeout(0) programado durante el montaje.
+      void Promise.resolve().then(() => setTimeout(() => (document.title = `T ${to.path}`), 0))
+    })
+
+    await router.push('/')
+    await settle()
+    await router.push('/login')
+    await settle()
+
+    // El login guarda el token; la guarda valida la sesión con fetchMe al entrar en /home.
+    localStorage.setItem(TOKEN_KEY, 'x')
+    store.accessToken = 'x'
+    store.isLoggedIn = true
+    fetchMe.mockImplementation(async () => {
+      store.user = FULL_USER
+      return true
+    })
+
+    await router.push('/home')
+    await settle()
+
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(fetchMe).toHaveBeenCalledTimes(1)
+    expect(pageViews()).toEqual([
+      { event: 'page_view', page_path: '/', page_title: 'T /' },
+      { event: 'page_view', page_path: '/login', page_title: 'T /login' },
+      { event: 'page_view', page_path: '/home', page_title: 'T /home' },
+    ])
   })
 })

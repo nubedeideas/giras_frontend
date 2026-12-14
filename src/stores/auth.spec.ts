@@ -206,3 +206,74 @@ describe('eventos de GTM (login y logout)', () => {
     expect(window.dataLayer).toEqual([])
   })
 })
+
+describe('evento login de google y enlace mágico (landing ligera, §6.5)', () => {
+  const UUID = '0b1f8a52-3c4d-4e5f-8a9b-1c2d3e4f5a6b'
+  const LOGIN = {
+    access_token: 'access-1',
+    refresh_token: 'refresh-1',
+    expires_in: 3600,
+    user: { uuid: UUID, email: 'tm@giras.pro', full_name: 'Tour Manager', app_access: 'full' },
+  }
+
+  function stubByUrl() {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/auth/google/') || url.endsWith('/auth/magic-link/verify/')) {
+        return new Response(JSON.stringify(LOGIN), { status: 200 })
+      }
+      if (url.endsWith('/auth/logout/')) return new Response(null, { status: 204 })
+      return new Response(JSON.stringify({ error: 'unexpected' }), { status: 500 })
+    })
+    vi.stubGlobal('fetch', fn)
+    return fn
+  }
+
+  beforeEach(() => {
+    window.dataLayer = []
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('loginWithGoogle OK empuja login google con el uuid y sin email', async () => {
+    stubByUrl()
+    await useAuthStore().loginWithGoogle('code', 'https://giras.pro/auth/callback')
+    expect(window.dataLayer).toEqual([{ event: 'login', method: 'google', user_id: UUID }])
+    expect(JSON.stringify(window.dataLayer)).not.toContain('tm@giras.pro')
+    expect(JSON.stringify(window.dataLayer)).not.toContain('access-1')
+  })
+
+  it('verifyMagicLink OK empuja login magic_link (store importada con import())', async () => {
+    stubByUrl()
+    // F1 carga la store con import() dinámico: el evento no puede cambiar por eso.
+    const { useAuthStore: lazyUseAuthStore } = await import('@/stores/auth')
+    const auth = lazyUseAuthStore()
+    await auth.verifyMagicLink('magic-token')
+    expect(auth.isLoggedIn).toBe(true)
+    expect(window.dataLayer).toEqual([{ event: 'login', method: 'magic_link', user_id: UUID }])
+    expect(JSON.stringify(window.dataLayer)).not.toMatch(/tm@giras\.pro|magic-token/)
+  })
+
+  it('un login fallido no empuja nada', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'invalid' }), { status: 400 }))
+    )
+    await expect(useAuthStore().loginWithGoogle('bad', 'https://giras.pro/auth/callback')).rejects
+      .toThrow()
+    expect(window.dataLayer).toEqual([])
+  })
+
+  it('logout tras login empuja user_id undefined sin evento', async () => {
+    stubByUrl()
+    const auth = useAuthStore()
+    await auth.loginWithGoogle('code', 'https://giras.pro/auth/callback')
+    await auth.logout()
+    expect(window.dataLayer).toEqual([
+      { event: 'login', method: 'google', user_id: UUID },
+      { user_id: undefined },
+    ])
+  })
+})

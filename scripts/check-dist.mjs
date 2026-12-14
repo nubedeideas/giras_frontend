@@ -1,0 +1,239 @@
+// Comprobación post-build de `dist/` (spec specs/2026-12-14-landing-ligera-separar-app.md §6.1 y §6.3).
+//
+// 1. Presupuesto de JS inicial por página prerenderizada (brotli q6) y del chunk de entrada.
+// 2. Marcadores prohibidos: literales que solo existen en código de la app y no deben llegar al
+//    JS inicial de las páginas públicas (con autocomprobación de que existen en dist/assets).
+// 3. HTML esencial de cada ruta prerenderizada contra `scripts/prerender-golden.json`
+//    (title, metas, canonical, JSON-LD, h1 y hash del texto visible) y ninguna clave i18n cruda.
+//
+// Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
+// regenera la golden: solo cuando un cambio de texto es intencionado y revisado en el diff.
+// Node puro, sin dependencias.
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { brotliCompressSync, constants } from 'node:zlib'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const DIST = join(ROOT, 'dist')
+const BUDGET_FILE = join(ROOT, 'scripts/bundle-budget.json')
+const GOLDEN_FILE = join(ROOT, 'scripts/prerender-golden.json')
+const UPDATE_GOLDEN = process.argv.includes('--update-golden')
+
+const errors = []
+const fail = (msg) => errors.push(msg)
+
+// --- Rutas: se leen de src/prerenderRoutes.ts para no duplicar la lista ---------------------
+function readPrerenderedRoutes() {
+  const src = readFileSync(join(ROOT, 'src/prerenderRoutes.ts'), 'utf8')
+  const block = src.match(/PRERENDERED_ROUTES\s*=\s*\[([\s\S]*?)\]/)
+  if (!block) throw new Error('No encuentro PRERENDERED_ROUTES en src/prerenderRoutes.ts')
+  const body = block[1].replace(/\/\/.*$/gm, '')
+  const routes = [...body.matchAll(/'([^']+)'/g)].map((m) => m[1])
+  // Red contra una regex que corte la lista (p. ej. un `]` en un comentario del array).
+  if (routes.length < 9 || !routes.includes('/'))
+    throw new Error(`PRERENDERED_ROUTES leída con ${routes.length} rutas: revisa la regex`)
+  return routes
+}
+
+const htmlFile = (route) => join(DIST, route === '/' ? 'index.html' : `${route.slice(1)}/index.html`)
+
+// --- Tamaño -------------------------------------------------------------------------------
+// Brotli q6: producción (nginx) sirve el entry con 204.520 B y q6 en local da 208.701 B, el
+// valor más cercano de los probados; q11 subestimaría lo que descarga el usuario.
+const brotli = (buf) =>
+  brotliCompressSync(buf, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }).length
+
+const sizeCache = new Map()
+function assetSize(file) {
+  if (!sizeCache.has(file)) {
+    const buf = readFileSync(join(DIST, 'assets', file))
+    sizeCache.set(file, { raw: buf.length, br: brotli(buf), text: buf.toString('utf8') })
+  }
+  return sizeCache.get(file)
+}
+
+// Imports estáticos de un chunk minificado: `import"./x.js"`, `from"./x.js"`. Los `import(...)`
+// dinámicos no cuentan (llevan paréntesis).
+function staticImports(text) {
+  const out = new Set()
+  for (const m of text.matchAll(/(?:\bimport|\bfrom)\s*["']\.\/([\w.-]+\.js)["']/g)) out.add(m[1])
+  return out
+}
+
+function initialChunks(html) {
+  const roots = new Set()
+  for (const m of html.matchAll(/<script\b[^>]*type="module"[^>]*\bsrc="\/assets\/([^"]+\.js)"/g))
+    roots.add(m[1])
+  for (const m of html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*\bhref="\/assets\/([^"]+\.js)"/g))
+    roots.add(m[1])
+  const seen = new Set()
+  const stack = [...roots]
+  while (stack.length) {
+    const f = stack.pop()
+    if (seen.has(f)) continue
+    if (!existsSync(join(DIST, 'assets', f))) {
+      fail(`chunk inexistente referenciado: ${f}`)
+      continue
+    }
+    seen.add(f)
+    for (const dep of staticImports(assetSize(f).text)) stack.push(dep)
+  }
+  return seen
+}
+
+function entryChunk(html) {
+  const m = html.match(/<script\b[^>]*type="module"[^>]*\bsrc="\/assets\/([^"]+\.js)"/)
+  if (!m) throw new Error('dist/index.html no tiene <script type="module">')
+  return m[1]
+}
+
+// --- HTML esencial ------------------------------------------------------------------------
+const normalize = (s) =>
+  s
+    .replace(/\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?/g, '<HORA>') // reloj del panel (toLocaleTimeString: 12 h o 24 h según el locale de Node)
+    .replace(/©\s*\d{4}/g, '© <AÑO>') // año del pie
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const attr = (tag, name) => {
+  const m = tag.match(new RegExp(`\\b${name}="([^"]*)"`))
+  return m ? m[1] : null
+}
+function metaContent(html, key, value) {
+  for (const m of html.matchAll(/<meta\b[^>]*>/g)) if (attr(m[0], key) === value) return attr(m[0], 'content')
+  return null
+}
+
+function sortKeys(v) {
+  if (Array.isArray(v)) return v.map(sortKeys)
+  if (v && typeof v === 'object')
+    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])]))
+  return v
+}
+
+const stripTags = (s) => s.replace(/<[^>]+>/g, ' ')
+
+function essentials(route, html) {
+  const head = {}
+  head.lang = (html.match(/<html\b[^>]*\blang="([^"]*)"/) || [])[1] ?? null
+  const titles = [...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/g)].map((m) => m[1].trim())
+  head.titleCount = titles.length
+  head.title = titles[0] ?? null
+  head.description = metaContent(html, 'name', 'description')
+  head.robots = metaContent(html, 'name', 'robots')
+  const canon = [...html.matchAll(/<link\b[^>]*>/g)].find((m) => attr(m[0], 'rel') === 'canonical')
+  head.canonical = canon ? attr(canon[0], 'href') : null
+  for (const p of ['og:title', 'og:description', 'og:url']) head[p] = metaContent(html, 'property', p)
+  head['twitter:title'] = metaContent(html, 'name', 'twitter:title')
+  head.jsonLd = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => {
+      try {
+        return JSON.stringify(sortKeys(JSON.parse(m[1])))
+      } catch {
+        fail(`${route}: JSON-LD no válido`)
+        return null
+      }
+    }
+  )
+  const body = (html.match(/<body\b[^>]*>([\s\S]*)<\/body>/) || [])[1] ?? ''
+  const h1s = [...body.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => normalize(stripTags(m[1])))
+  head.h1Count = h1s.length
+  head.h1 = h1s[0] ?? null
+  const visible = normalize(
+    stripTags(body.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ').replace(/<!--[\s\S]*?-->/g, ' '))
+  )
+  head.bodyTextSha256 = createHash('sha256').update(visible).digest('hex')
+  return { head, body }
+}
+
+const RAW_KEY =
+  /^(loginTagline|continueGoogle|loginNote|auth|consent|landing|tmLanding|notFound|termsPage|privacy|support|nav|common)(\.[\w]+)+$/
+function rawKeys(html) {
+  const found = new Set()
+  const noCode = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ')
+  for (const m of noCode.matchAll(/>([^<]+)</g)) {
+    const t = m[1].trim()
+    if (RAW_KEY.test(t)) found.add(t)
+  }
+  for (const m of noCode.matchAll(/\b(?:content|aria-label|alt|title|placeholder)="([^"]*)"/g))
+    if (RAW_KEY.test(m[1].trim())) found.add(m[1].trim())
+  return [...found]
+}
+
+// --- Main ---------------------------------------------------------------------------------
+if (!existsSync(join(DIST, 'index.html'))) {
+  console.error('No existe dist/index.html: ejecuta antes `pnpm build`.')
+  process.exit(1)
+}
+const budget = JSON.parse(readFileSync(BUDGET_FILE, 'utf8'))
+const routes = readPrerenderedRoutes()
+const allAssets = readdirSync(join(DIST, 'assets')).filter((f) => f.endsWith('.js'))
+
+const entry = entryChunk(readFileSync(htmlFile('/'), 'utf8'))
+const entryBr = assetSize(entry).br
+const rows = [['entry ' + entry, assetSize(entry).raw, entryBr, budget.entryMaxBrotli]]
+if (entryBr > budget.entryMaxBrotli) fail(`entry ${entry}: ${entryBr} B br > ${budget.entryMaxBrotli}`)
+
+const markers = budget.forbiddenMarkers ?? { enabled: [], routes: [] }
+for (const mk of markers.enabled ?? []) {
+  if (!allAssets.some((f) => assetSize(f).text.includes(mk)))
+    fail(`marcador obsoleto: «${mk}» no aparece en ningún archivo de dist/assets`)
+}
+
+const golden = existsSync(GOLDEN_FILE) ? JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) : {}
+const newGolden = {}
+
+for (const route of routes) {
+  const file = htmlFile(route)
+  if (!existsSync(file)) {
+    fail(`${route}: falta ${file.replace(ROOT + '/', '')}`)
+    continue
+  }
+  const html = readFileSync(file, 'utf8')
+  const chunks = initialChunks(html)
+  let raw = 0
+  let br = 0
+  for (const c of chunks) {
+    raw += assetSize(c).raw
+    br += assetSize(c).br
+  }
+  const max = budget.pageMaxBrotli[route] ?? budget.pageMaxBrotli.default
+  rows.push([route, raw, br, max])
+  if (br > max) fail(`${route}: JS inicial ${br} B br > ${max}`)
+
+  if ((markers.routes ?? []).includes(route)) {
+    for (const mk of markers.enabled ?? []) {
+      const where = [...chunks].find((c) => assetSize(c).text.includes(mk))
+      if (where) fail(`${route}: marcador prohibido «${mk}» en el JS inicial (${where})`)
+    }
+  }
+
+  for (const k of rawKeys(html)) fail(`${route}: clave i18n cruda «${k}»`)
+
+  const { head } = essentials(route, html)
+  newGolden[route] = head
+  if (!UPDATE_GOLDEN) {
+    const exp = golden[route]
+    if (!exp) fail(`${route}: no está en la golden (¿ruta nueva? --update-golden)`)
+    else
+      for (const k of Object.keys({ ...exp, ...head }))
+        if (JSON.stringify(exp[k]) !== JSON.stringify(head[k]))
+          fail(`${route}: ${k} cambió\n    antes: ${JSON.stringify(exp[k])}\n    ahora: ${JSON.stringify(head[k])}`)
+  }
+}
+
+const pad = (s, n) => String(s).padStart(n)
+console.log(`${'ruta'.padEnd(48)}${pad('sin comprimir', 14)}${pad('br6', 10)}${pad('máximo', 10)}`)
+for (const [r, raw, br, max] of rows) console.log(`${r.padEnd(48)}${pad(raw, 14)}${pad(br, 10)}${pad(max, 10)}`)
+
+if (UPDATE_GOLDEN) {
+  writeFileSync(GOLDEN_FILE, JSON.stringify(newGolden, null, 2) + '\n')
+  console.log(`\nGolden regenerada: ${Object.keys(newGolden).length} rutas.`)
+}
+if (errors.length) {
+  console.error(`\n${errors.length} problema(s):\n- ` + errors.join('\n- '))
+  process.exit(1)
+}
+console.log('\ncheck-dist OK')

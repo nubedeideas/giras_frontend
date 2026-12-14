@@ -1,0 +1,8 @@
+{
+  "entryMaxBrotli": 215000,
+  "pageMaxBrotli": { "default": 232000 },
+  "forbiddenMarkers": {
+    "routes": ["/", "/tour-managers", "/404"],
+    "enabled": []
+  }
+}

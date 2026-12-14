@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
+import { createHead } from '@unhead/vue/client'
+import App from '@/App.vue'
+import i18n from '@/i18n'
+import { routes, setupRouterGuards } from '@/router'
+import AppLayout from '@/layouts/AppLayout.vue'
+import DashboardView from '@/views/DashboardView.vue'
+import { jsonResponse } from '@/test/http'
+import { stubMatchMedia } from '@/test/reminders'
+
+// Arranque de la app autenticada con App.vue, las rutas y guardas reales, pinia, unhead e i18n
+// (spec 2026-12-14-landing-ligera, §6.7). Red de seguridad para sacar la sesión y los textos de
+// la app del entry: con token, /home tiene que seguir montando AppLayout y el dashboard.
+
+enableAutoUnmount(afterEach)
+
+const TOKEN_KEY = 'gs_access_token'
+
+const ME = {
+  uuid: '0b1f8a52-3c4d-4e5f-8a9b-1c2d3e4f5a6b',
+  email: 'tm@giras.pro',
+  first_name: 'Tour',
+  last_name: 'Manager',
+  full_name: 'Tour Manager',
+  phone_number: null,
+  avatar: null,
+  bio: '',
+  timezone: 'Europe/Madrid',
+  language: 'es',
+  google_id: null,
+  telegram_id: null,
+  is_verified: true,
+  is_active: true,
+  is_staff: false,
+  is_superuser: false,
+  app_access: 'full',
+}
+
+const EMPTY_PAGE = { count: 0, next: null, previous: null, results: [] }
+
+/** `fetch` por URL: la app lanza varias peticiones en paralelo al montar el layout. */
+function stubApi() {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const { pathname } = new URL(String(input), 'http://api.test')
+    if (pathname.endsWith('/auth/me/')) return jsonResponse(ME)
+    if (pathname.endsWith('/tours/')) return jsonResponse(EMPTY_PAGE)
+    return jsonResponse([])
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+const LandingStub = { name: 'LandingView', template: '<main data-test="landing-stub" />' }
+
+async function boot(path: string) {
+  // Landing como stub: su sección de planes llama a la API y aquí solo cuenta la sesión.
+  const bootRoutes = routes.map((r) =>
+    r.name === 'landing' ? ({ ...r, component: LandingStub } as RouteRecordRaw) : r
+  )
+  const router = createRouter({ history: createMemoryHistory(), routes: bootRoutes })
+  setupRouterGuards(router)
+  const pinia = createPinia()
+  const wrapper = mount(App, {
+    global: {
+      plugins: [router, pinia, i18n, createHead()],
+      // ClientOnly lo registra vite-ssg.
+      stubs: { ClientOnly: true },
+    },
+  })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await flushPromises()
+  return { router, wrapper }
+}
+
+beforeEach(() => {
+  // El dashboard «Hoy» no puede depender del día del runner.
+  vi.useFakeTimers({ now: new Date('2026-12-14T10:00:00Z'), toFake: ['Date'] })
+  localStorage.clear()
+  sessionStorage.clear()
+  window.dataLayer = []
+  i18n.global.locale.value = 'es'
+  stubMatchMedia(false)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  localStorage.clear()
+})
+
+describe('arranque de la app (landing ligera, §6.7)', () => {
+  it('con token, /home monta AppLayout y DashboardView tras validar la sesión', async () => {
+    localStorage.setItem(TOKEN_KEY, 'x')
+    const fetchSpy = stubApi()
+    const { router, wrapper } = await boot('/home')
+
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/auth/me/'))).toBe(true)
+    expect(wrapper.findComponent(AppLayout).exists()).toBe(true)
+    expect(wrapper.findComponent(DashboardView).exists()).toBe(true)
+    expect(wrapper.get('[data-test="sidebar-nav-events"]').text()).toBe('Actividades')
+    expect(wrapper.get('[data-test="sidebar-nav-home"]').text()).toBe('Inicio')
+  })
+
+  it('sin token, /home acaba en /login y no monta AppLayout', async () => {
+    const fetchSpy = stubApi()
+    const { router, wrapper } = await boot('/home')
+
+    expect(router.currentRoute.value.fullPath).toBe('/login')
+    expect(wrapper.findComponent(AppLayout).exists()).toBe(false)
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/auth/me/'))).toBe(false)
+  })
+
+  it('anónimo, / pinta la landing sin ninguna llamada a la API', async () => {
+    const fetchSpy = stubApi()
+    const { router, wrapper } = await boot('/')
+
+    expect(router.currentRoute.value.name).toBe('landing')
+    expect(wrapper.find('[data-test="landing-stub"]').exists()).toBe(true)
+    expect(wrapper.findComponent(AppLayout).exists()).toBe(false)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
