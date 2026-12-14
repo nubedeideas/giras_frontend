@@ -18,11 +18,19 @@
       window.gtag = function () {
         window.dataLayer.push(arguments)
       }
+      // Recupera la elección guardada por el banner (useConsent.ts, clave gs_cookie_consent):
+      // sin esto, quien ya aceptó vuelve a empezar denegado en cada visita.
+      var savedConsent = 'denied'
+      try {
+        if (localStorage.getItem('gs_cookie_consent') === 'granted') savedConsent = 'granted'
+      } catch (e) {
+        // localStorage bloqueado (modo privado estricto): se queda denegado.
+      }
       window.gtag('consent', 'default', {
-        analytics_storage: 'denied',
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
+        analytics_storage: savedConsent,
+        ad_storage: savedConsent,
+        ad_user_data: savedConsent,
+        ad_personalization: savedConsent,
         wait_for_update: 500,
       })
     </script>

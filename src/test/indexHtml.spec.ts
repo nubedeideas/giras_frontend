@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import html from '../../index.html?raw'
 
 // vite-ssg usa index.html como plantilla de las páginas prerenderizadas y ninguna vista añade
@@ -20,5 +20,46 @@ describe('index.html', () => {
     expect(gtm).toContain("location.pathname.indexOf('/crew/') !== 0")
     expect(gtm).toContain("location.pathname.indexOf('/w/') !== 0")
     expect(gtm).toContain("location.pathname.indexOf('/auth/callback') !== 0")
+  })
+
+  describe('Consent Mode por defecto', () => {
+    const consentScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map((m) => m[1])
+      .find((s) => s.includes("'consent', 'default'"))
+
+    const runDefault = () => {
+      window.dataLayer = []
+      new Function(consentScript as string)()
+      const call = window.dataLayer.find(
+        (e) => (e as IArguments)[0] === 'consent' && (e as IArguments)[1] === 'default'
+      ) as IArguments
+      return call[2] as Record<string, string>
+    }
+
+    afterEach(() => localStorage.clear())
+
+    it('sin elección guardada todo arranca denegado', () => {
+      expect(runDefault()).toMatchObject({
+        analytics_storage: 'denied',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+      })
+    })
+
+    it('quien ya aceptó arranca concedido', () => {
+      localStorage.setItem('gs_cookie_consent', 'granted')
+      expect(runDefault()).toMatchObject({
+        analytics_storage: 'granted',
+        ad_storage: 'granted',
+        ad_user_data: 'granted',
+        ad_personalization: 'granted',
+      })
+    })
+
+    it('quien rechazó sigue denegado', () => {
+      localStorage.setItem('gs_cookie_consent', 'denied')
+      expect(runDefault().analytics_storage).toBe('denied')
+    })
   })
 })
