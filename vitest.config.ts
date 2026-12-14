@@ -16,6 +16,8 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     restoreMocks: true,
     unstubGlobals: true,
+    // Precarga todos los textos en el singleton de i18n (la app los carga por bloques).
+    setupFiles: ['src/test/setupI18n.ts'],
     env: {
       VITE_API_URL: 'http://api.test/api',
     },

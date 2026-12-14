@@ -735,3 +735,153 @@ describe('page_view en el recorrido de login (landing ligera, §6.5)', () => {
     ])
   })
 })
+
+describe('textos por ruta (F2, §6.4)', () => {
+  // Router e i18n en frío (`vi.resetModules()`): instancia de i18n sin la precarga de setupI18n,
+  // con solo `es.public`, como en el navegador. El mock de la store sigue activo (`vi.mock`).
+  async function freshRouter() {
+    vi.resetModules()
+    const mod = await import('./index')
+    const { default: i18n } = await import('@/i18n')
+    const stubbed = mod.routes.map((r) => ({
+      ...r,
+      component: { template: '<div />' },
+      children: r.children?.map((c) => ({ ...c, component: { template: '<div />' } })),
+    }))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: stubbed as typeof mod.routes,
+    })
+    mod.setupRouterGuards(router)
+    return { router, te: (key: string) => i18n.global.te(key, 'es') }
+  }
+
+  const original = useAuthStore.getMockImplementation()!
+
+  afterEach(async () => {
+    await settle()
+    useAuthStore.mockImplementation(original)
+    vi.unstubAllEnvs()
+  })
+
+  it('/ anónimo: solo public, ni pages ni app', async () => {
+    const { router, te } = await freshRouter()
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('landing')
+    expect(te('landing.hero.headlinePart1')).toBe(true)
+    expect(te('privacy.metaTitle')).toBe(false)
+    expect(te('nav.home')).toBe(false)
+  })
+
+  it('/home anónimo acaba en /login: carga pages (del login) pero no app', async () => {
+    const { router, te } = await freshRouter()
+    await router.push('/home')
+    expect(router.currentRoute.value.fullPath).toBe('/login')
+    expect(te('privacy.loginAnd')).toBe(true)
+    expect(te('nav.home')).toBe(false)
+  })
+
+  it('/home con sesión carga app antes de resolver', async () => {
+    useAuthStore.mockImplementation(() => ({
+      accessToken: 'x',
+      user: { app_access: 'full', is_superuser: false } as never,
+      isDemoMode: false,
+      isLoggedIn: true,
+      isCrewOnly: false,
+      fetchMe,
+    }))
+    localStorage.setItem('gs_access_token', 'x')
+    const { router, te } = await freshRouter()
+    await router.push('/home')
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(te('nav.home')).toBe(true)
+  })
+
+  it('el portal del crew carga app (sin tocar la sesión)', async () => {
+    const { router, te } = await freshRouter()
+    await router.push(`/crew/${TOKEN}`)
+    expect(router.currentRoute.value.name).toBe('crew-portal')
+    expect(te('nav.home')).toBe(true)
+    expect(useAuthStore).not.toHaveBeenCalled()
+  })
+
+  it('/privacy al prerenderizar (SSR): la guarda de textos corre y carga pages', async () => {
+    vi.stubEnv('SSR', true)
+    const { router, te } = await freshRouter()
+    await router.push('/privacy')
+    expect(router.currentRoute.value.name).toBe('privacy')
+    expect(te('privacy.metaTitle')).toBe(true)
+    // El resto de la guarda sí se corta en SSR: ni store ni page_view.
+    expect(useAuthStore).not.toHaveBeenCalled()
+  })
+
+  it('si el bloque de textos no carga, la navegación falla (sin claves crudas en pantalla)', async () => {
+    vi.doMock('@/i18n/es.pages', () => {
+      throw new Error('chunk no disponible')
+    })
+    try {
+      const { router } = await freshRouter()
+      // Sin manejador, vue-router lo escribe en consola; aquí el error es el esperado.
+      router.onError(() => {})
+      await router.push('/')
+      await expect(router.push('/privacy')).rejects.toThrow()
+      expect(router.currentRoute.value.name).toBe('landing')
+    } finally {
+      vi.doUnmock('@/i18n/es.pages')
+    }
+  })
+
+  it('chunk con hash viejo tras un deploy: recarga el destino una sola vez', async () => {
+    // El navegador rechaza el import() con este TypeError. Un throw en la factoría llegaría
+    // envuelto por vitest con otro mensaje, así que el error sale al leer el export.
+    vi.doMock('@/i18n/es.pages', () => ({
+      get default() {
+        throw new TypeError(
+          'Failed to fetch dynamically imported module: https://giras.pro/assets/es.pages-old.js'
+        )
+      },
+    }))
+    const original = window.location
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...original, assign },
+    })
+    sessionStorage.clear()
+    try {
+      const { router } = await freshRouter()
+      await router.push('/')
+      await expect(router.push('/privacy?x=1')).rejects.toThrow()
+      expect(assign).toHaveBeenCalledTimes(1)
+      expect(assign).toHaveBeenCalledWith('/privacy?x=1')
+      // Si tras recargar vuelve a fallar (404 real), no entra en bucle.
+      await expect(router.push('/privacy?x=1')).rejects.toThrow()
+      expect(assign).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+      sessionStorage.clear()
+      vi.doUnmock('@/i18n/es.pages')
+    }
+  })
+
+  it('un error que no es de carga de chunk no recarga', async () => {
+    vi.doMock('@/i18n/es.pages', () => {
+      throw new Error('chunk no disponible')
+    })
+    const original = window.location
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...original, assign },
+    })
+    try {
+      const { router } = await freshRouter()
+      await router.push('/')
+      await expect(router.push('/privacy')).rejects.toThrow()
+      expect(assign).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+      vi.doUnmock('@/i18n/es.pages')
+    }
+  })
+})

@@ -1,8 +1,14 @@
 {
-  "entryMaxBrotli": 184320,
-  "pageMaxBrotli": { "default": 204800 },
+  "entryMaxBrotli": 81920,
+  "pageMaxBrotli": { "default": 102400 },
   "forbiddenMarkers": {
     "routes": ["/", "/tour-managers", "/404"],
-    "enabled": ["Invalid DateTime", "gs_refresh_token"]
+    "enabled": [
+      "Invalid DateTime",
+      "gs_refresh_token",
+      "Navegación principal",
+      "Main navigation",
+      "app-content"
+    ]
   }
 }

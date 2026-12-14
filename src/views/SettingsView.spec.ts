@@ -7,6 +7,20 @@ import { jsonResponse } from '@/test/http'
 import { useAuthStore, type AuthUser } from '@/stores/auth'
 import SettingsView from './SettingsView.vue'
 
+// El cambio de idioma pasa por setLocale (carga los textos antes de cambiar; spec
+// 2026-12-14-landing-ligera, §4.2). Espía que delega en la real.
+const setLocaleSpy = vi.hoisted(() => vi.fn())
+vi.mock('@/i18n', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/i18n')>()
+  return {
+    ...real,
+    setLocale: (l: 'es' | 'en') => {
+      setLocaleSpy(l)
+      return real.setLocale(l)
+    },
+  }
+})
+
 /** Usuario en el store antes de montar (en la app lo carga el guard con `fetchMe()`). */
 function setUser(overrides: Partial<AuthUser> = {}) {
   useAuthStore().user = {
@@ -216,6 +230,19 @@ describe('SettingsView › Templates solo para superusers', () => {
 describe('SettingsView › i18n de pestañas e idioma', () => {
   const navLabels = (w: Awaited<ReturnType<typeof mountTab>>) =>
     w.findAll('nav button').map((b) => b.text())
+
+  it('los botones de idioma cambian el idioma con setLocale', async () => {
+    setUser()
+    i18n.global.locale.value = 'es'
+    setLocaleSpy.mockClear()
+    const w = await mountTab('general')
+    const english = w.findAll('button').find((b) => b.text() === 'English')!
+    await english.trigger('click')
+    await flushPromises()
+    expect(setLocaleSpy).toHaveBeenCalledWith('en')
+    expect(i18n.global.locale.value).toBe('en')
+    expect(w.text()).toContain('App language')
+  })
 
   it('en inglés: pestañas, sección de idioma y cerrar sesión en inglés', async () => {
     setUser({ is_superuser: true })

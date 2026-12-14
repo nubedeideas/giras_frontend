@@ -6,6 +6,14 @@ import { PRERENDERED_ROUTES } from './src/prerenderRoutes'
 
 export default defineConfig({
   plugins: [vue()],
+  // vue-i18n solo con la Composition API (createI18n usa legacy: false): fuera el código de la
+  // API legacy y de devtools del bundle (≈ 2,9 KB br en el entry, spec 2026-12-14-landing-ligera
+  // §4.2). FULL_INSTALL sigue en true por el componente <i18n-t>.
+  define: {
+    __VUE_I18N_FULL_INSTALL__: true,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

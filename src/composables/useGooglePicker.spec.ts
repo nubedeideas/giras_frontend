@@ -116,6 +116,10 @@ function gapiScripts() {
 
 async function load(): Promise<Mod> {
   vi.resetModules()
+  // Tras `resetModules` el i18n es una instancia limpia, sin la precarga de setupI18n: el título
+  // del picker sale del bloque `app`.
+  const { ensureMessages } = await import('@/i18n')
+  await Promise.all([ensureMessages('es', 'app'), ensureMessages('en', 'app')])
   return import('./useGooglePicker')
 }
 

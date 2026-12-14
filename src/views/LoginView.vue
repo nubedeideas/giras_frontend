@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { LOCALES, setLocale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useCtaSource } from '@/composables/useCtaSource'
 import { PLAN_INTENT_NAMES, peekPlanIntent, type PlanIntentCode } from '@/utils/planIntent'
@@ -272,11 +273,11 @@ function doGoogleLogin() {
           :aria-label="t('auth.login.languageLabel')"
         >
           <button
-            v-for="l in ['es', 'en']"
+            v-for="l in LOCALES"
             :key="l"
             class="px-3 py-1.5 border-none text-[9px] font-bold cursor-pointer transition-all duration-150 tracking-[0.3em] uppercase"
             :class="locale === l ? 'bg-acid-green text-black' : 'bg-transparent text-white/30 hover:text-white/60'"
-            @click="locale = l"
+            @click="setLocale(l)"
           >
             {{ l.toUpperCase() }}
           </button>

@@ -1,22 +1,35 @@
 import { nextTick } from 'vue'
 import { getActivePinia } from 'pinia'
-import type { RouteRecordRaw, Router } from 'vue-router'
+import type { RouteLocationNormalized, RouteRecordRaw, Router } from 'vue-router'
 import { hasStoredSession } from '@/utils/sessionKeys'
 import { parsePlanIntent, savePlanIntent } from '@/utils/planIntent'
 import { sanitizePagePath, trackPageView } from '@/utils/analytics'
+import { clearChunkReloadFlag, isChunkLoadError, reloadOnceForChunkError } from '@/utils/chunkReload'
+import { ensureRouteMessages, type MessageScope } from '@/i18n'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /**
+     * Bloques de textos que necesita la ruta, además de `public` (que se carga siempre). Sin
+     * declarar ⇒ `['app']`: una ruta nueva que lo olvide funciona igual, solo que más pesada.
+     * Una ruta pública nueva lo declara (spec 2026-12-14-landing-ligera, §4.2).
+     */
+    messages?: MessageScope[]
+  }
+}
 
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'landing',
     component: () => import('@/views/LandingView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: [] },
   },
   {
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: ['pages'] },
   },
   {
     path: '/auth/callback',
@@ -37,7 +50,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/tour-managers',
     name: 'tour-managers',
     component: () => import('@/views/TourManagersLandingView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: [] },
   },
   {
     // URL antigua de la landing de campañas: se mantiene como redirect.
@@ -52,20 +65,20 @@ export const routes: RouteRecordRaw[] = [
     alias: ['/terminos-y-condiciones'],
     name: 'terms',
     component: () => import('@/views/TermsView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: ['pages'] },
   },
   {
     path: '/privacy',
     alias: ['/politica-de-privacidad', '/privacidad'],
     name: 'privacy',
     component: () => import('@/views/PrivacyView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: ['pages'] },
   },
   {
     path: '/soporte',
     name: 'support',
     component: () => import('@/views/SupportView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: ['pages'] },
   },
   {
     // Portal del crew: enlace personal firmado, sin cuenta. Fuera de AppLayout, sin sesión,
@@ -171,7 +184,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),
-    meta: { public: true },
+    meta: { public: true, messages: [] },
   },
 ]
 
@@ -189,6 +202,16 @@ function authStoreActive(): boolean {
   return getActivePinia()?.state.value.auth !== undefined
 }
 
+/**
+ * Adelanta la descarga de los textos de la ruta para que vaya en paralelo con el chunk de la
+ * vista. Solo cuando la guarda deja pasar: una navegación redirigida (p. ej. /home sin sesión →
+ * /login) no descarga el bloque `app`. Un fallo aquí no importa: `beforeResolve` lo reintenta y
+ * es quien hace fallar la navegación.
+ */
+function prefetchRouteMessages(to: RouteLocationNormalized) {
+  ensureRouteMessages(to).catch(() => {})
+}
+
 /** Registered from main.ts's ViteSSG setup callback, against the router instance it creates. */
 export function setupRouterGuards(router: Router) {
   router.beforeEach(async (to) => {
@@ -196,7 +219,10 @@ export function setupRouterGuards(router: Router) {
     // the client re-runs this guard for real once it hydrates in the browser.
     if (import.meta.env.SSR) return
     // El portal del crew no toca la sesión: ni fetchMe ni redirecciones por login.
-    if (to.meta.crew) return
+    if (to.meta.crew) {
+      prefetchRouteMessages(to)
+      return
+    }
 
     // Visitante anónimo (sin token guardado ni store instanciada) en una ruta sin sesión: una
     // store nueva tendría isLoggedIn=false, user=null e isDemoMode=false, y con eso ninguna rama
@@ -206,7 +232,10 @@ export function setupRouterGuards(router: Router) {
       to.name === 'login' ||
       hasStoredSession() ||
       authStoreActive()
-    if (!needsAuth) return
+    if (!needsAuth) {
+      prefetchRouteMessages(to)
+      return
+    }
 
     const auth = await loadAuthStore()
 
@@ -233,6 +262,14 @@ export function setupRouterGuards(router: Router) {
     if (to.meta.requiresAuth && !to.meta.crewOnly && auth.isCrewOnly) return '/crew-access'
     if (to.meta.requiresSuperuser && !auth.user?.is_superuser) return '/home'
     if ((to.name === 'login' || to.name === 'landing') && auth.isLoggedIn) return '/home'
+    prefetchRouteMessages(to)
+  })
+
+  // Textos de la ruta antes de pintarla. SIN el corte de SSR: también tiene que correr al
+  // prerenderizar, o el HTML sale con claves crudas (`<title>privacy.metaTitle</title>`).
+  // `beforeResolve` y no `beforeEach`: no descarga textos de una navegación que acaba redirigida.
+  router.beforeResolve(async (to) => {
+    await ensureRouteMessages(to)
   })
 
   // page_view virtual para GTM: la SPA no recarga la página y la etiqueta de GA4 tiene
@@ -255,5 +292,16 @@ export function setupRouterGuards(router: Router) {
     await nextTick()
     await new Promise((resolve) => setTimeout(resolve, 0))
     trackPageView(pagePath)
+  })
+
+  // Chunk con hash viejo tras un deploy (vista, store de sesión o bloque de textos): recarga el
+  // destino una vez para traer el index.html nuevo (utils/chunkReload). Sin esto el clic no hace
+  // nada y una recarga dura se queda en la landing sin hidratar.
+  router.afterEach((_to, _from, failure) => {
+    if (!import.meta.env.SSR && !failure) clearChunkReloadFlag()
+  })
+  router.onError((error, to) => {
+    if (import.meta.env.SSR || !isChunkLoadError(error)) return
+    reloadOnceForChunkError(to.fullPath)
   })
 }

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { LOCALES, setLocale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/utils/apiClient'
 import { userInitials } from '@/utils/userInitials'
@@ -361,11 +362,11 @@ async function signOut() {
               </label>
               <div class="flex gap-[3px] bg-glass border border-line rounded-lg p-0.5 w-fit">
                 <button
-                  v-for="l in ['es', 'en']"
+                  v-for="l in LOCALES"
                   :key="l"
                   class="px-5 py-2 rounded-[7px] border-none text-[14px] font-semibold cursor-pointer transition-all duration-150"
                   :class="locale === l ? 'bg-acid text-ink' : 'bg-transparent text-ink-3 hover:text-ink'"
-                  @click="locale = l"
+                  @click="setLocale(l)"
                 >
                   {{ l === 'es' ? 'Español' : 'English' }}
                 </button>

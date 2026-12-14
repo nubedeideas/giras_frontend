@@ -7,6 +7,20 @@ import { useCtaSource } from '@/composables/useCtaSource'
 import { savePlanIntent } from '@/utils/planIntent'
 import LoginView from './LoginView.vue'
 
+// El cambio de idioma pasa por setLocale (carga los textos antes de cambiar; spec
+// 2026-12-14-landing-ligera, §4.2). Espía que delega en la real.
+const setLocaleSpy = vi.hoisted(() => vi.fn())
+vi.mock('@/i18n', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/i18n')>()
+  return {
+    ...real,
+    setLocale: (l: 'es' | 'en') => {
+      setLocaleSpy(l)
+      return real.setLocale(l)
+    },
+  }
+})
+
 beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
@@ -102,6 +116,24 @@ describe('LoginView', () => {
     await w.get('input[type="email"]').trigger('keydown.enter')
     await flushPromises()
     expect(w.text()).toContain('Too many attempts')
+  })
+})
+
+describe('LoginView: idioma', () => {
+  it('los botones ES/EN cambian el idioma con setLocale', async () => {
+    i18n.global.locale.value = 'es'
+    setLocaleSpy.mockClear()
+    const w = mountLogin()
+    const button = (label: string) => w.findAll('button').find((b) => b.text() === label)!
+    await button('EN').trigger('click')
+    await flushPromises()
+    expect(setLocaleSpy).toHaveBeenCalledWith('en')
+    expect(i18n.global.locale.value).toBe('en')
+    expect(w.text()).toContain('Continue with Google')
+    await button('ES').trigger('click')
+    await flushPromises()
+    expect(setLocaleSpy).toHaveBeenLastCalledWith('es')
+    expect(w.text()).toContain('Continuar con Google')
   })
 })
 

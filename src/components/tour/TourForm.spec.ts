@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
@@ -99,6 +99,10 @@ beforeEach(() => {
   i18n.global.locale.value = 'es'
   useToursStore().tours = [storeTour('A', 1), storeTour('B', 2)]
 })
+
+// Desmonta cada TourForm al acabar: sin esto, un timer o un fetch pendiente (búsqueda de artista,
+// closeDropdown) re-renderizaba tras el teardown del entorno y vitest lo contaba como error.
+enableAutoUnmount(afterEach)
 
 afterEach(() => {
   vi.unstubAllGlobals()

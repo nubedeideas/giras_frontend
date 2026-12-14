@@ -1,90 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import {
+  dynamicSpecifiers,
+  reachable,
+  resolve,
+  sources,
+  staticSpecifiers,
+} from './importGraph'
 
-// Grafo de imports estáticos sin build (spec 2026-12-14-landing-ligera, §6.1, parte de F1): lo
-// que se alcanza desde `main.ts` acaba en el chunk de entrada que descarga cualquier página
-// pública. Solo se siguen imports estáticos; `import type` e `import()` no cuentan.
-// (Se lee con ?raw, como test/indexHtml.spec.ts: el proyecto no tiene @types/node.)
-
-const sources = import.meta.glob('/src/**/*.{ts,vue}', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
-
-const stripComments = (code: string) =>
-  code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-
-/**
- * Especificadores de los imports estáticos de un archivo. La cláusula solo admite identificadores,
- * llaves, comas y `* as`, para que un `export type X = {…}` no se trague el import siguiente.
- */
-function staticSpecifiers(code: string): string[] {
-  const out: string[] = []
-  const text = stripComments(code)
-  const re =
-    /(?:^|[\s;}])(import|export)\s+(type\s+)?([\w$*{},\s]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\s;])import\s*['"]([^'"]+)['"]/g
-  for (const m of text.matchAll(re)) {
-    if (m[5]) {
-      out.push(m[5])
-      continue
-    }
-    if (m[2]) continue // import type / export type
-    // `import { type A, type B } from`: todo tipos, se borra al compilar.
-    const names = m[3].replace(/[{}]/g, '').split(',').map((n) => n.trim()).filter(Boolean)
-    if (names.length && names.every((n) => n.startsWith('type '))) continue
-    out.push(m[4])
-  }
-  return out
-}
-
-function dirname(file: string) {
-  return file.slice(0, file.lastIndexOf('/'))
-}
-
-function normalizePath(path: string) {
-  const parts: string[] = []
-  for (const p of path.split('/')) {
-    if (p === '..') parts.pop()
-    else if (p !== '.' && p !== '') parts.push(p)
-  }
-  return '/' + parts.join('/')
-}
-
-/** Archivo de `src` (clave del glob) o, si es un paquete, `pkg:<nombre>`. `null` = css, svg… */
-function resolve(from: string, spec: string): string | null {
-  const bare = spec.split('?')[0]
-  let base: string
-  if (bare.startsWith('@/')) base = '/src/' + bare.slice(2)
-  else if (bare.startsWith('.')) base = normalizePath(`${dirname(from)}/${bare}`)
-  else if (bare.startsWith('/')) base = bare
-  else {
-    const name = bare.startsWith('@') ? bare.split('/').slice(0, 2).join('/') : bare.split('/')[0]
-    return `pkg:${name}`
-  }
-  for (const c of [base, `${base}.ts`, `${base}.vue`, `${base}/index.ts`]) {
-    if (c in sources) return c
-  }
-  if (/\.(css|svg|png|jpe?g|webp|json|html)$/.test(base)) return null
-  throw new Error(`No resuelvo «${spec}» desde ${from}`)
-}
-
-function reachable(root: string): Set<string> {
-  const seen = new Set<string>()
-  const stack = [root]
-  while (stack.length) {
-    const file = stack.pop()!
-    if (seen.has(file)) continue
-    seen.add(file)
-    if (file.startsWith('pkg:')) continue
-    const code = sources[file]
-    if (code === undefined) throw new Error(`No existe ${file}`)
-    for (const spec of staticSpecifiers(code)) {
-      const dep = resolve(file, spec)
-      if (dep) stack.push(dep)
-    }
-  }
-  return seen
-}
+// Grafo de imports estáticos sin build (spec 2026-12-14-landing-ligera, §6.1, F1 y F2): lo que se
+// alcanza desde `main.ts` acaba en el chunk de entrada que descarga cualquier página pública.
+// Solo se siguen imports estáticos; `import type` e `import()` no cuentan. El lector está en
+// test/importGraph.ts.
 
 /** Rutas de producción alcanzadas que caen en alguno de los prohibidos. */
 function forbiddenIn(graph: Set<string>, forbidden: (f: string) => boolean) {
@@ -117,6 +43,7 @@ describe('lector del grafo', () => {
       "} from 'pkg'",
     ].join('\n')
     expect(staticSpecifiers(code)).toEqual(['./a', './e', '@/h', './i', './side.css', 'pkg'])
+    expect(dynamicSpecifiers(code)).toEqual(['./lazy'])
   })
 
   it('control positivo: AppLayout sí alcanza la store de sesión, luxon y apiClient', () => {
@@ -168,5 +95,46 @@ describe('páginas públicas (F1)', () => {
   ])('%s no alcanza stores, luxon ni AppLayout', (root) => {
     const graph = reachable(root)
     expect(forbiddenIn(graph, (f) => isStore(f) || isLuxon(f) || isAppLayout(f))).toEqual([])
+  })
+})
+
+// F2: los textos van por bloques (i18n/index.ts). En el entry solo entra `es.public`.
+const isMessagesAggregator = (f: string) => f === '/src/i18n/es.ts' || f === '/src/i18n/en.ts'
+const isLazyMessages = (f: string) =>
+  /^\/src\/i18n\/(es|en)\.(app|pages)\.ts$/.test(f) || f === '/src/i18n/en.public.ts'
+const isProduction = (f: string) => !f.endsWith('.spec.ts') && !f.startsWith('/src/test/')
+
+describe('chunk de entrada (F2)', () => {
+  const graph = reachable('/src/main.ts')
+
+  it('control positivo: main.ts alcanza los textos `public` en español', () => {
+    expect(graph.has('/src/i18n/es.public.ts')).toBe(true)
+  })
+
+  it('main.ts no alcanza los agregadores es.ts/en.ts', () => {
+    expect(forbiddenIn(graph, isMessagesAggregator)).toEqual([])
+  })
+
+  it('main.ts no alcanza los bloques perezosos (app, pages, en.public)', () => {
+    expect(forbiddenIn(graph, isLazyMessages)).toEqual([])
+  })
+
+  it('ningún archivo de producción importa los agregadores (ni con import())', () => {
+    const offenders = Object.keys(sources)
+      .filter(isProduction)
+      .filter((file) =>
+        [...staticSpecifiers(sources[file]), ...dynamicSpecifiers(sources[file])].some((spec) => {
+          const dep = resolve(file, spec)
+          return dep !== null && isMessagesAggregator(dep)
+        })
+      )
+    expect(offenders).toEqual([])
+  })
+
+  it('control positivo: los specs sí pueden importar los agregadores', () => {
+    const file = '/src/i18n/i18n.spec.ts'
+    expect(staticSpecifiers(sources[file]).map((s) => resolve(file, s))).toContain(
+      '/src/i18n/es.ts'
+    )
   })
 })

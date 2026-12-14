@@ -58,6 +58,26 @@ function stubApi() {
   return fn
 }
 
+/** Textos o atributos que son una clave i18n sin traducir (misma regex que check-dist, §6.3). */
+const RAW_KEY =
+  /^(loginTagline|continueGoogle|loginNote|auth|consent|landing|tmLanding|notFound|termsPage|privacy|support|nav|common)(\.[\w]+)+$/
+
+function rawKeys(root: Element): string[] {
+  const found: string[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent?.trim() ?? ''
+    if (RAW_KEY.test(text)) found.push(text)
+  }
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    for (const attr of ['content', 'aria-label', 'alt', 'title']) {
+      const value = el.getAttribute(attr)?.trim()
+      if (value && RAW_KEY.test(value)) found.push(`${attr}=${value}`)
+    }
+  }
+  return found
+}
+
 const LandingStub = { name: 'LandingView', template: '<main data-test="landing-stub" />' }
 
 async function boot(path: string) {
@@ -84,7 +104,7 @@ async function boot(path: string) {
   await flushPromises()
   await new Promise((resolve) => setTimeout(resolve, 0))
   await flushPromises()
-  return { router, wrapper }
+  return { router, wrapper, i18n }
 }
 
 beforeAll(async () => {
@@ -152,7 +172,7 @@ describe('arranque anónimo con módulos en frío (landing ligera, §6.7)', () =
 
   it('anónimo, / pinta la landing sin llamar a la API ni evaluar la store de sesión', async () => {
     const fetchSpy = stubApi()
-    const { router, wrapper } = await boot('/')
+    const { router, wrapper, i18n } = await boot('/')
 
     expect(router.currentRoute.value.name).toBe('landing')
     expect(wrapper.find('[data-test="landing-stub"]').exists()).toBe(true)
@@ -160,14 +180,29 @@ describe('arranque anónimo con módulos en frío (landing ligera, §6.7)', () =
     expect(fetchSpy).not.toHaveBeenCalled()
     // F1: la store (y con ella luxon y las stores de la app) no se carga para un anónimo.
     expect(storeLoaded.value).toBe(false)
+    // F2: el i18n en frío solo tiene los textos públicos; los de la app no se descargan.
+    expect(i18n.global.te('landing.hero.headlinePart1', 'es')).toBe(true)
+    expect(i18n.global.te('nav.home', 'es')).toBe(false)
   }, 15000)
 
-  it('con token, la guarda sí evalúa la store de sesión', async () => {
+  it('con token, la guarda evalúa la store y /home se pinta con los textos de la app', async () => {
     localStorage.setItem(TOKEN_KEY, 'x')
     stubApi()
-    const { router } = await boot('/home')
+    const { router, wrapper } = await boot('/home')
 
     expect(router.currentRoute.value.name).toBe('home')
     expect(storeLoaded.value).toBe(true)
+    // F2: i18n en frío (sin la precarga de setupI18n): el bloque `app` llega por la guarda
+    // antes de pintar, así que la barra lateral sale traducida y no hay claves crudas.
+    expect(wrapper.get('[data-test="sidebar-nav-home"]').text()).toBe('Inicio')
+    // App.vue tiene varias raíces: se analiza el HTML renderizado completo.
+    const root = document.createElement('div')
+    root.innerHTML = wrapper.html()
+    expect(root.querySelector('[data-test="sidebar-nav-home"]')).not.toBeNull()
+    expect(rawKeys(root)).toEqual([])
+    // Control: el detector sí ve una clave cruda en texto y en atributos.
+    const probe = document.createElement('div')
+    probe.innerHTML = '<p>nav.home</p><button aria-label="common.close"></button>'
+    expect(rawKeys(probe)).toEqual(['nav.home', 'aria-label=common.close'])
   }, 15000)
 })

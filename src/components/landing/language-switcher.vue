@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { setLocale, type Locale } from '@/i18n'
 
 const { t, locale } = useI18n()
 
-type LangOption = { code: 'es' | 'en'; flag: string; name: string }
+type LangOption = { code: Locale; flag: string; name: string }
 
 const options: LangOption[] = [
   { code: 'es', flag: 'fi-es', name: 'Español' },
@@ -20,8 +21,9 @@ const toggle = () => {
   open.value = !open.value
 }
 
-const select = (code: 'es' | 'en') => {
-  locale.value = code
+const select = (code: Locale) => {
+  // Carga los textos del idioma antes de cambiarlo: la bandera cambia cuando ya están.
+  void setLocale(code)
   open.value = false
 }
 
