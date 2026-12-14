@@ -5,6 +5,7 @@ import PublicLayout from '@/layouts/PublicLayout.vue'
 import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
 import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { landingPageSchema } from '@/utils/structuredData'
+import { trackEvent } from '@/utils/analytics'
 import { useLeadForm } from '@/composables/useLeadForm'
 
 const { t } = useI18n()
@@ -140,7 +141,8 @@ let heroWasPlaying = false
 
 // Se llama al modal en el mismo clic (no vía prop + render) para que su play() con sonido
 // cuente como gesto del usuario; el disparador se pasa para devolverle el foco.
-function openDemo(event: MouseEvent) {
+function openDemo(event: MouseEvent, placement: 'hero' | 'steps') {
+  trackEvent('demo_open', { demo_placement: placement })
   heroWasPlaying = heroPlaying.value
   heroVideo.value?.pause()
   demoOpen.value = true
@@ -219,7 +221,7 @@ onBeforeUnmount(() => {
               type="button"
               class="glass flex min-h-[44px] items-center justify-center gap-3 border border-white/20 px-8 py-4 text-lg font-bold uppercase tracking-tighter transition-all hover:border-acid-green"
               data-testid="tm-open-demo"
-              @click="openDemo"
+              @click="openDemo($event, 'hero')"
             >
               <svg
                 class="h-4 w-4 text-acid-green"
@@ -406,7 +408,7 @@ onBeforeUnmount(() => {
           class="group relative mx-auto block aspect-[4/5] w-full overflow-hidden border border-white/15 transition-shadow hover:ring-2 hover:ring-acid-green focus:outline-none focus-visible:ring-4 focus-visible:ring-acid-green md:aspect-[16/10] lg:max-w-4xl"
           :aria-label="t('tmLanding.steps.watchAria')"
           data-testid="tm-open-demo-steps"
-          @click="openDemo"
+          @click="openDemo($event, 'steps')"
         >
           <img
             src="/video/como-funciona.jpg"

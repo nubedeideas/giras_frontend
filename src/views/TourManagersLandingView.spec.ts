@@ -27,8 +27,12 @@ const heroVideo = (w: VueWrapper) =>
 const demoVideo = (w: VueWrapper) =>
   w.get('[role="dialog"] video').element as HTMLVideoElement
 
+const pushedEvents = (name: string) =>
+  (window.dataLayer as Array<Record<string, unknown>>).filter((e) => e.event === name)
+
 beforeEach(() => {
   i18n.global.locale.value = 'es'
+  window.dataLayer = []
   play = vi.fn(function (this: HTMLMediaElement) {
     this.dispatchEvent(new Event('play'))
     return Promise.resolve()
@@ -185,6 +189,13 @@ describe('TourManagersLandingView', () => {
     await button.trigger('click')
     await flushPromises()
     expect(w.get('[role="dialog"]').isVisible()).toBe(true)
+    expect(pushedEvents('demo_open')).toEqual([{ event: 'demo_open', demo_placement: 'steps' }])
+  })
+
+  it('el botón del hero envía demo_open con demo_placement "hero"', async () => {
+    const w = mountView()
+    await w.get('[data-testid="tm-open-demo"]').trigger('click')
+    expect(pushedEvents('demo_open')).toEqual([{ event: 'demo_open', demo_placement: 'hero' }])
   })
 
   it('con prefers-reduced-motion no arranca solo y muestra el botón de reproducir', async () => {
@@ -226,6 +237,10 @@ describe('TourManagersLandingView', () => {
     expect(w.get('[data-testid="tm-cta-success"]').text()).toContain(
       es.tmLanding.cta.successSub
     )
+    const leads = pushedEvents('generate_lead')
+    expect(leads).toHaveLength(1)
+    expect(leads[0]).toMatchObject({ lead_source: 'tm_landing' })
+    expect(JSON.stringify(window.dataLayer)).not.toContain('banda.es')
   })
 
   it('valida el email sin llamar a la API y traduce el 429', async () => {
@@ -241,6 +256,7 @@ describe('TourManagersLandingView', () => {
     await w.get('#prueba form').trigger('submit')
     await flushPromises()
     expect(w.get('#tm-cta-error').text()).toBe(es.landing.cta.errors.rateLimit)
+    expect(pushedEvents('generate_lead')).toEqual([])
   })
 })
 

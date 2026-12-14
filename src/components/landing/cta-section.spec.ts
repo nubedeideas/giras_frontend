@@ -13,6 +13,7 @@ describe('landing cta-section', () => {
 
   it('envía el lead con el último botón pulsado como cta_source', async () => {
     i18n.global.locale.value = 'es'
+    window.dataLayer = []
     useCtaSource().setCtaSource('pricing_premium')
     const fetchMock = mockFetch(jsonResponse({ success: true }, 201))
     const wrapper = mount(CtaSection, { global: { plugins: [i18n] } })
@@ -26,9 +27,13 @@ describe('landing cta-section', () => {
     expect(body.email).toBe('tm@banda.es')
     expect(body.cta_source).toBe('pricing_premium')
     expect(wrapper.text()).toContain(es.landing.cta.successTitle)
+    expect(window.dataLayer).toEqual([
+      { event: 'generate_lead', lead_source: 'pricing_premium', page_path: '/' },
+    ])
   })
 
   it('muestra el error de email que devuelve la API', async () => {
+    window.dataLayer = []
     const error = { message: 'x', status_code: 400, details: { email: ['Dominio no válido.'] } }
     mockFetch(jsonResponse({ success: false, error }, 400))
     const wrapper = mount(CtaSection, { global: { plugins: [i18n] } })
@@ -38,5 +43,6 @@ describe('landing cta-section', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.text()).toContain('Dominio no válido.')
+    expect(window.dataLayer).toEqual([])
   })
 })
