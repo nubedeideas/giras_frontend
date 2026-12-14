@@ -82,6 +82,15 @@ describe('validateMeta', () => {
     ])
   })
 
+  it('slug «autor» reservado para las páginas de autor → error', () => {
+    const r = validate({ ...FULL, slug: 'autor' }, 'autor.md')
+    expect(r.meta).toBeNull()
+    expect(r.errors).toEqual([
+      'autor.md: slug: «autor» está reservado para las páginas de autor (/blog/autor/...)',
+    ])
+    expect(validate({ ...FULL, slug: 'autores' }, 'autores.md').errors).toEqual([])
+  })
+
   it('fecha imposible y updated anterior → error', () => {
     expect(validate({ ...FULL, date: '2026-02-30' }).errors[0]).toMatch(/: date: /)
     expect(validate({ ...FULL, updated: '2026-12-01' }).errors[0]).toMatch(/: updated: no puede/)

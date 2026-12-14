@@ -383,5 +383,12 @@ export default {
       body: 'Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo. Prueba tu primera gira sin tarjeta.',
       button: 'Prueba Giras',
     },
+    author: {
+      metaTitle: '{name} — Blog de Giras',
+      eyebrow: 'Autor',
+      postsTitle: 'Artículos de {name}',
+      empty: '{name} todavía no ha publicado ningún artículo.',
+      emptyCta: 'Ver todos los artículos del blog',
+    },
   },
 }

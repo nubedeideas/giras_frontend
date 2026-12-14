@@ -1,6 +1,7 @@
 // sitemap.xml, llms.txt y blog/rss.xml (spec 2026-12-14-blog §4.7). Puro y determinista: ninguna
 // fecha sale del reloj del build, solo del frontmatter.
 import type { SitemapPage } from '../../seo/sitemapPages'
+import { BLOG_AUTHORS, blogAuthorPath, type BlogAuthor } from '../authors'
 import type { BlogPostMeta } from '../types'
 
 export const SITE_URL = 'https://giras.pro'
@@ -42,8 +43,15 @@ function urlEntry(loc: string, lastmod: string, changefreq: string, priority: st
   ].join('\n')
 }
 
-/** Las páginas fijas en su orden y, si hay artículos publicados, `/blog` y cada artículo. */
-export function buildSitemap(pages: SitemapPage[], posts: BlogPostMeta[]): string {
+/**
+ * Las páginas fijas en su orden y, si hay artículos publicados, `/blog`, cada artículo y la página
+ * de cada autor que tenga página y al menos un artículo publicado (sin artículos es `noindex`).
+ */
+export function buildSitemap(
+  pages: SitemapPage[],
+  posts: BlogPostMeta[],
+  authors: Record<string, BlogAuthor> = BLOG_AUTHORS
+): string {
   const entries = pages.map((p) =>
     urlEntry(`${SITE_URL}${p.path}`, p.lastmod, p.changefreq, p.priority)
   )
@@ -51,6 +59,12 @@ export function buildSitemap(pages: SitemapPage[], posts: BlogPostMeta[]): strin
   if (live.length) {
     entries.push(urlEntry(`${SITE_URL}/blog`, latestLastmod(live), 'weekly', '0.6'))
     for (const p of live) entries.push(urlEntry(postUrl(p.slug), lastmodOf(p), 'monthly', '0.6'))
+    for (const [key, author] of Object.entries(authors).sort(([a], [b]) => a.localeCompare(b))) {
+      const path = blogAuthorPath(author)
+      const own = live.filter((p) => p.author === key)
+      if (path && own.length)
+        entries.push(urlEntry(`${SITE_URL}${path}`, latestLastmod(own), 'monthly', '0.4'))
+    }
   }
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

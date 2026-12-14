@@ -3,10 +3,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import PublicLayout from '@/layouts/PublicLayout.vue'
-import { useJsonLd, useNoIndex, usePageMeta } from '@/composables/usePageMeta'
+import { useJsonLd, useNoIndex, usePageMeta, useRobots } from '@/composables/usePageMeta'
 import { blogPostingSchema, breadcrumbSchema } from '@/utils/structuredData'
-import { blogAuthor } from '@/blog/authors'
-import { formatBlogDate } from '@/blog/format'
+import { blogAuthor, blogAuthorPath } from '@/blog/authors'
+import { blogDateTime, formatBlogDate } from '@/blog/format'
 import { useBlogRssLink } from '@/blog/head'
 import { handleInternalLinkClick } from '@/blog/internalLinks'
 import type { BlogPost } from '@/blog/types'
@@ -24,6 +24,7 @@ const lang = computed<'es' | 'en'>(() => (locale.value === 'en' ? 'en' : 'es'))
 const meta = props.post.meta
 const path = `/blog/${meta.slug}`
 const author = blogAuthor(meta.author)
+const authorPath = blogAuthorPath(author)
 
 usePageMeta({
   title: `${meta.title} — Giras`,
@@ -33,8 +34,10 @@ usePageMeta({
   ogImage: meta.cover ? `https://giras.pro${meta.cover}` : undefined,
   ogImageAlt: meta.coverAlt ?? undefined,
   extraMeta: [
-    { property: 'article:published_time', content: meta.date },
-    { property: 'article:modified_time', content: meta.updated ?? meta.date },
+    // `name="author"` sustituye a la de index.html («Giras»): unhead deduplica por name.
+    { name: 'author', content: author.name },
+    { property: 'article:published_time', content: blogDateTime(meta.date) },
+    { property: 'article:modified_time', content: blogDateTime(meta.updated ?? meta.date) },
     ...meta.tags.map((tag) => ({ property: 'article:tag', content: tag })),
   ],
 })
@@ -47,7 +50,9 @@ useJsonLd(
   ])
 )
 useBlogRssLink()
+// Una sola meta robots: noindex en borrador (solo dev) o vista previa grande en Discover/buscador.
 if (meta.draft) useNoIndex()
+else useRobots('index, follow, max-image-preview:large')
 
 function onArticleClick(event: MouseEvent) {
   handleInternalLinkClick(event, router)
@@ -108,7 +113,25 @@ function onArticleClick(event: MouseEvent) {
           <p
             class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] uppercase tracking-[0.3em] text-white/50"
           >
-            <span>{{ t('blog.by', { author: author.name }) }}</span>
+            <i18n-t
+              keypath="blog.by"
+              tag="span"
+              data-testid="blog-byline"
+            >
+              <template #author>
+                <RouterLink
+                  v-if="authorPath"
+                  :to="authorPath"
+                  rel="author"
+                  class="underline underline-offset-4 hover:text-acid-green transition-colors"
+                >
+                  {{ author.name }}
+                </RouterLink>
+                <template v-else>
+                  {{ author.name }}
+                </template>
+              </template>
+            </i18n-t>
             <span aria-hidden="true">·</span>
             <time :datetime="meta.date">{{ formatBlogDate(meta.date, lang) }}</time>
             <template v-if="meta.updated">

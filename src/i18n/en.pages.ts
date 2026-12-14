@@ -380,5 +380,12 @@ export default {
       body: 'Upload your itinerary and Giras updates every crew member on WhatsApp. Try your first tour with no card.',
       button: 'Try Giras',
     },
+    author: {
+      metaTitle: '{name} — Giras blog',
+      eyebrow: 'Author',
+      postsTitle: 'Articles by {name}',
+      empty: '{name} has not published any articles yet.',
+      emptyCta: 'See all blog articles',
+    },
   },
 }

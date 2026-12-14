@@ -14,12 +14,25 @@ export function embed(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c')
 }
 
-/** Solo los slugs con su import() perezoso: va en el chunk de entrada (lo importa el router). */
-export function routesModuleCode(slugs: string[]): string {
+/** Autor con página propia: clave de BLOG_AUTHORS y slug de `/blog/autor/<slug>`. */
+export interface AuthorPage {
+  key: string
+  slug: string
+}
+
+/**
+ * Solo los slugs con su import() perezoso y las páginas de autor (clave y slug, sin nombre ni bio):
+ * va en el chunk de entrada (lo importa el router).
+ */
+export function routesModuleCode(slugs: string[], authorPages: AuthorPage[] = []): string {
   const entries = slugs.map(
     (slug) => `  ${embed(slug)}: () => import(${embed(POST_ID_PREFIX + slug)}),`
   )
-  return `export const postLoaders = {\n${entries.join('\n')}\n}\n`
+  const authors = embed(authorPages.map(({ key, slug }) => ({ key, slug })))
+  return (
+    `export const postLoaders = {\n${entries.join('\n')}\n}\n` +
+    `export const authorPages = ${authors}\n`
+  )
 }
 
 /** Metadatos de todos los artículos, sin cuerpo (chunk de BlogIndexView). */

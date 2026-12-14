@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import type { Plugin } from 'vite'
+import { blogAuthorPages } from '../src/blog/authors'
 import type { Collection } from '../src/blog/build/collection'
 import { buildCollection } from '../src/blog/build/collection'
 import { buildLlmsTxt, buildRss, buildSitemap } from '../src/blog/build/feeds'
@@ -103,7 +104,11 @@ export function blogPlugin(options: BlogPluginOptions = {}): Plugin {
       if (!id.startsWith(RESOLVED_PREFIX)) return null
       const { posts } = readCollection()
       const virtualId = id.slice(1)
-      if (virtualId === ROUTES_ID) return routesModuleCode(posts.map((p) => p.meta.slug))
+      if (virtualId === ROUTES_ID)
+        return routesModuleCode(
+          posts.map((p) => p.meta.slug),
+          blogAuthorPages()
+        )
       if (virtualId === POSTS_ID) return postsModuleCode(posts.map((p) => p.meta))
       const slug = virtualId.slice(POST_ID_PREFIX.length)
       const post = posts.find((p) => p.meta.slug === slug)

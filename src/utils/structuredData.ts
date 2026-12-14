@@ -1,4 +1,5 @@
-import type { BlogAuthor } from '@/blog/authors'
+import { blogAuthorPath, type BlogAuthor } from '@/blog/authors'
+import { blogDateTime } from '@/blog/format'
 import type { BlogPostMeta } from '@/blog/types'
 
 const SITE_URL = 'https://giras.pro'
@@ -143,8 +144,8 @@ export function blogPostingSchema(meta: BlogPostMeta, author: BlogAuthor) {
     url,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     ...(meta.cover ? { image: absolute(meta.cover) } : {}),
-    datePublished: meta.date,
-    dateModified: meta.updated ?? meta.date,
+    datePublished: blogDateTime(meta.date),
+    dateModified: blogDateTime(meta.updated ?? meta.date),
     author: {
       '@type': author.type,
       name: author.name,
@@ -184,7 +185,29 @@ export function blogSchema(posts: BlogPostMeta[], description: string) {
       '@type': 'BlogPosting',
       headline: p.title,
       url: `${SITE_URL}/blog/${p.slug}`,
-      datePublished: p.date,
+      datePublished: blogDateTime(p.date),
     })),
+  }
+}
+
+/**
+ * Página de un autor del blog (`/blog/autor/<slug>`): ProfilePage con el autor como `mainEntity`.
+ * Null si el autor no tiene página.
+ */
+export function profilePageSchema(author: BlogAuthor) {
+  const path = blogAuthorPath(author)
+  if (!path) return null
+  const url = `${SITE_URL}${path}`
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url,
+    inLanguage: 'es',
+    mainEntity: {
+      '@type': author.type,
+      name: author.name,
+      url,
+      ...(author.bio ? { description: author.bio } : {}),
+    },
   }
 }

@@ -10,7 +10,7 @@ export interface PageMetaOptions {
   path: string
   ogImage?: string
   /** Emite `og:type` (index.html trae `website` por defecto). */
-  ogType?: 'website' | 'article'
+  ogType?: 'website' | 'article' | 'profile'
   /** Texto alternativo de la imagen: `og:image:alt` y `twitter:image:alt`. */
   ogImageAlt?: string
   /** Metas adicionales (p. ej. `article:published_time`, un `article:tag` por tag). */
@@ -58,11 +58,19 @@ export function usePageMeta(options: PageMetaOptions) {
   })
 }
 
+/**
+ * Una sola `<meta name="robots">` para la ruta. unhead deduplica por `name`: si una vista llama a
+ * esto y a `useNoIndex`, gana la última; las vistas eligen una de las dos, nunca ambas.
+ */
+export function useRobots(content: string) {
+  useHead({
+    meta: [{ name: 'robots', content }],
+  })
+}
+
 /** Marks the current route as not-for-indexing — for authenticated app/admin routes. */
 export function useNoIndex() {
-  useHead({
-    meta: [{ name: 'robots', content: 'noindex, nofollow' }],
-  })
+  useRobots('noindex, nofollow')
 }
 
 /** Injects one JSON-LD structured data block (schema.org). */

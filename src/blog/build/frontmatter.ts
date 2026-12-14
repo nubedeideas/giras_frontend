@@ -1,7 +1,7 @@
 // Frontmatter de los artículos (spec 2026-12-14-blog §4.2). Solo lo importan vite-plugins/blog.ts
 // y los tests: nunca el cliente (lo comprueba src/blog/content.spec.ts). Imports relativos.
 import { parse } from 'yaml'
-import { BLOG_AUTHORS } from '../authors'
+import { BLOG_AUTHORS, BLOG_AUTHOR_PATH_SEGMENT } from '../authors'
 import type { BlogPostMeta } from '../types'
 
 export type FrontmatterMeta = Omit<BlogPostMeta, 'readingMinutes'>
@@ -121,6 +121,8 @@ export function validateMeta(data: unknown, ctx: ValidateContext): ValidateResul
   const slug = str('slug', true)
   if (slug !== null) {
     if (!SLUG_RE.test(slug)) err('slug', 'solo minúsculas sin tildes, números y guiones')
+    if (slug === BLOG_AUTHOR_PATH_SEGMENT)
+      err('slug', `«${slug}» está reservado para las páginas de autor (/blog/${slug}/...)`)
     const expected = ctx.file.replace(/\.md$/, '')
     if (slug !== expected) err('slug', `debe ser igual al nombre del archivo («${expected}»)`)
   }

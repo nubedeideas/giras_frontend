@@ -6,6 +6,8 @@ declare module 'virtual:blog/routes' {
     string,
     () => Promise<{ default: import('@/blog/types').BlogPost }>
   >
+  /** Autores con página `/blog/autor/<slug>` (clave de BLOG_AUTHORS y slug). */
+  export const authorPages: { key: string; slug: string }[]
 }
 
 declare module 'virtual:blog/posts' {

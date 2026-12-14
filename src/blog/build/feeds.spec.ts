@@ -102,6 +102,24 @@ describe('buildSitemap', () => {
       '<loc>https://giras.pro/blog/segundo-articulo</loc>\n    <lastmod>2026-12-10</lastmod>'
     )
     expect(xml).not.toContain('borrador')
+    // Los fixtures publicados son de `giras` (sin página) y el de Eddy es borrador: sin autor.
+    expect(xml).not.toContain('/blog/autor/')
+  })
+
+  it('página de autor tras los artículos si tiene página y algún artículo publicado', () => {
+    const byEddy = [
+      makeMeta({ slug: 'de-eddy', author: 'eddy', date: '2026-12-01', updated: '2026-12-12' }),
+      makeMeta({ slug: 'otro-de-eddy', author: 'eddy', date: '2026-12-05', updated: null }),
+      makeMeta({ slug: 'borrador-de-eddy', author: 'eddy', date: '2026-12-20', draft: true }),
+    ]
+    const xml = buildSitemap(SITEMAP_PAGES, [...published, ...byEddy])
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+    expect(locs[locs.length - 1]).toBe('https://giras.pro/blog/autor/eddy')
+    expect(xml).toContain(
+      '<loc>https://giras.pro/blog/autor/eddy</loc>\n    <lastmod>2026-12-12</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.4</priority>'
+    )
+    // Solo borradores: sin página de autor.
+    expect(buildSitemap(SITEMAP_PAGES, [...published, byEddy[2]])).not.toContain('/blog/autor/')
   })
 })
 

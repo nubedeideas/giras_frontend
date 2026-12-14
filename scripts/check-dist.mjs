@@ -5,10 +5,11 @@
 //    JS inicial de las páginas públicas (con autocomprobación de que existen en dist/assets).
 // 3. HTML esencial de cada ruta prerenderizada contra `scripts/prerender-golden.json`
 //    (title, metas, canonical, JSON-LD, h1 y hash del texto visible) y ninguna clave i18n cruda.
-// 4. Artículos del blog (`dist/blog/<slug>/index.html`, spec 2026-12-14-blog-markdown): el mismo
-//    presupuesto de página, marcadores y claves crudas, pero fuera de la golden (es contenido que
-//    cambia cada semana). El índice `/blog` tampoco está en la golden por lo mismo. En
-//    `forbiddenMarkers.routes`, `/blog/*` cubre todos los artículos.
+// 4. Páginas bajo `dist/blog/` a cualquier profundidad (artículos `/blog/<slug>` y páginas de
+//    autor `/blog/autor/<slug>`, spec 2026-12-14-blog-markdown): el mismo presupuesto de página,
+//    marcadores y claves crudas, pero fuera de la golden (es contenido que cambia cada semana).
+//    El índice `/blog` tampoco está en la golden por lo mismo. En `forbiddenMarkers.routes`,
+//    `/blog/*` cubre todas esas páginas.
 //
 // Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
 // regenera la golden: solo cuando un cambio de texto es intencionado y revisado en el diff.
@@ -189,14 +190,22 @@ for (const mk of markers.enabled ?? []) {
 const golden = existsSync(GOLDEN_FILE) ? JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) : {}
 const newGolden = {}
 
-// Artículos del blog publicados en este build (carpetas de dist/blog con index.html).
+// Páginas del blog de este build bajo /blog/ a cualquier profundidad (artículos y páginas de
+// autor): cada carpeta de dist/blog con index.html. `/blog` mismo ya está en PRERENDERED_ROUTES.
 function blogArticleRoutes() {
-  const dir = join(DIST, 'blog')
-  if (!existsSync(dir)) return []
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(dir, d.name, 'index.html')))
-    .map((d) => `/blog/${d.name}`)
-    .sort()
+  const root = join(DIST, 'blog')
+  const out = []
+  const walk = (dir, prefix) => {
+    if (!existsSync(dir)) return
+    for (const d of readdirSync(dir, { withFileTypes: true })) {
+      if (!d.isDirectory()) continue
+      const route = `${prefix}/${d.name}`
+      if (existsSync(join(dir, d.name, 'index.html'))) out.push(route)
+      walk(join(dir, d.name), route)
+    }
+  }
+  walk(root, '/blog')
+  return out.sort()
 }
 
 const markerRoute = (route) =>

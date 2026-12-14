@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes, setupRouterGuards } from './index'
+import { includedRoutesFor } from '@/prerenderRoutes'
 import { peekPlanIntent } from '@/utils/planIntent'
 import { TOKEN_KEY as SESSION_TOKEN_KEY } from '@/utils/sessionKeys'
 
@@ -235,9 +236,24 @@ describe('rutas del blog', () => {
     expect(router.resolve('/blog/borrador').name).toBe('not-found')
   })
 
+  it('/blog/autor/eddy resuelve la página del autor (antes del comodín); un autor sin página, la 404', () => {
+    const router = makeRouter()
+    const eddy = router.resolve('/blog/autor/eddy')
+    expect(eddy.name).toBe('blog-author-eddy')
+    expect(eddy.matched[0].props.default).toEqual({ authorKey: 'eddy' })
+    expect(router.resolve('/blog/autor/giras').name).toBe('not-found')
+    expect(router.resolve('/blog/autor').name).toBe('not-found')
+  })
+
+  it('la página del autor se prerenderiza (includedRoutesFor con las rutas del router)', () => {
+    const paths = routes.map((r) => r.path)
+    expect(paths.indexOf('/blog/autor/eddy')).toBeLessThan(paths.indexOf('/:pathMatch(.*)*'))
+    expect(includedRoutesFor(paths)).toContain('/blog/autor/eddy')
+  })
+
   it('las rutas del blog son públicas y cargan los textos `pages`', () => {
     const router = makeRouter()
-    for (const path of ['/blog', '/blog/primer-articulo']) {
+    for (const path of ['/blog', '/blog/primer-articulo', '/blog/autor/eddy']) {
       expect(router.resolve(path).meta).toMatchObject({ public: true, messages: ['pages'] })
     }
   })

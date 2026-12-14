@@ -71,10 +71,17 @@ const ROUTE_VIEWS: Record<string, string> = {
   blog: '/src/views/BlogIndexView.vue',
   // Una ruta por artículo (`blog-post-<slug>`, src/blog/routes.ts), todas con la misma vista.
   'blog-post-*': '/src/views/BlogPostView.vue',
+  // Una ruta por autor con página (`blog-author-<slug>`), todas con la misma vista.
+  'blog-author-*': '/src/views/BlogAuthorView.vue',
 }
 
-/** Nombre de la tabla para una ruta: los artículos del blog comparten entrada. */
-const tableName = (name: string) => (name.startsWith('blog-post-') ? 'blog-post-*' : name)
+/** Nombre de la tabla para una ruta: los artículos y los autores del blog comparten entrada. */
+const tableName = (name: string) =>
+  name.startsWith('blog-post-')
+    ? 'blog-post-*'
+    : name.startsWith('blog-author-')
+      ? 'blog-author-*'
+      : name
 
 /** Lo que pinta cualquier ruta, además de su vista. */
 const SHELL = ['/src/App.vue', '/src/components/ConsentBanner.vue', '/src/layouts/PublicLayout.vue']
@@ -161,6 +168,7 @@ describe('textos por ruta', () => {
       login: ['pages'],
       blog: ['pages'],
       'blog-post-*': ['pages'],
+      'blog-author-*': ['pages'],
     })
     expect(sorted(new Set(declared.map(([name]) => name)))).toEqual(
       sorted(Object.keys(ROUTE_VIEWS))
@@ -179,7 +187,7 @@ describe('textos por ruta', () => {
     expect(outside(roots, PUBLIC_NAMESPACES)).toEqual([])
   })
 
-  it.each(['support', 'terms', 'privacy', 'login', 'blog', 'blog-post-*'])(
+  it.each(['support', 'terms', 'privacy', 'login', 'blog', 'blog-post-*', 'blog-author-*'])(
     '%s solo usa textos de public y pages',
     (name) => {
       const allowed = [...PUBLIC_NAMESPACES, ...PAGES_NAMESPACES]

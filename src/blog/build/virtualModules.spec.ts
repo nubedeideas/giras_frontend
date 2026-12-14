@@ -23,8 +23,18 @@ describe('módulos virtuales', () => {
     expect(loaders['primer-articulo']()).toBe('virtual:blog/post/primer-articulo')
   })
 
-  it('routes sin artículos: objeto vacío', () => {
+  it('routes sin artículos: objeto vacío y sin páginas de autor', () => {
     expect(evaluate(routesModuleCode([])).postLoaders).toEqual({})
+    expect(evaluate(routesModuleCode([])).authorPages).toEqual([])
+  })
+
+  it('routes: páginas de autor solo con clave y slug (ni nombre ni bio en el entry)', () => {
+    const code = routesModuleCode(
+      [],
+      [{ key: 'eddy', slug: 'eddy', name: 'Eddy', bio: 'Bio larga' } as never]
+    )
+    expect(evaluate(code).authorPages).toEqual([{ key: 'eddy', slug: 'eddy' }])
+    expect(code).not.toMatch(/Bio larga|name/)
   })
 
   it('posts: metadatos sin html', () => {

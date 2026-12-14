@@ -12,6 +12,15 @@ describe('index.html', () => {
     expect(metas[0]).toContain('viewport-fit=cover')
   })
 
+  it('og:site_name y og:locale, una vez cada una (todas las páginas las heredan)', () => {
+    expect(html.match(/<meta property="og:site_name"[^>]*>/g)).toEqual([
+      '<meta property="og:site_name" content="Giras" />',
+    ])
+    expect(html.match(/<meta property="og:locale"[^>]*>/g)).toEqual([
+      '<meta property="og:locale" content="es_ES" />',
+    ])
+  })
+
   it('GTM no se carga en /crew/, /w/ (enlace de Wallet) ni /auth/callback', () => {
     const gtm = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
       .map((m) => m[1])

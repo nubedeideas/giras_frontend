@@ -24,3 +24,20 @@ export function blogPostRoutes(loaders: Record<string, BlogPostLoader>): RouteRe
       },
     }))
 }
+
+/**
+ * Una ruta estática por autor con página (`/blog/autor/<slug>`, prerenderizada como los
+ * artículos). Recibe solo clave y slug (`virtual:blog/routes`): nombre, bio y artículos los lee la
+ * vista perezosa, fuera del chunk de entrada.
+ */
+export function blogAuthorRoutes(pages: { key: string; slug: string }[]): RouteRecordRaw[] {
+  return [...pages]
+    .sort((a, b) => a.slug.localeCompare(b.slug))
+    .map(({ key, slug }) => ({
+      path: `/blog/autor/${slug}`,
+      name: `blog-author-${slug}`,
+      meta: { public: true, messages: ['pages'] },
+      component: () => import('@/views/BlogAuthorView.vue'),
+      props: { authorKey: key },
+    }))
+}

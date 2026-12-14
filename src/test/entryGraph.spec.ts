@@ -93,6 +93,7 @@ describe('páginas públicas (F1)', () => {
     '/src/views/PrivacyView.vue',
     '/src/views/BlogIndexView.vue',
     '/src/views/BlogPostView.vue',
+    '/src/views/BlogAuthorView.vue',
     '/src/layouts/PublicLayout.vue',
   ])('%s no alcanza stores, luxon ni AppLayout', (root) => {
     const graph = reachable(root)
@@ -157,10 +158,19 @@ describe('chunk de entrada (blog)', () => {
     expect(forbiddenIn(graph, isBlogBuild)).toEqual([])
     expect(graph.has('/src/views/BlogIndexView.vue')).toBe(false)
     expect(graph.has('/src/views/BlogPostView.vue')).toBe(false)
+    expect(graph.has('/src/views/BlogAuthorView.vue')).toBe(false)
+  })
+
+  it('main.ts no alcanza los datos de los autores (nombre y bio van en la vista perezosa)', () => {
+    expect(graph.has('/src/blog/authors.ts')).toBe(false)
   })
 
   it('las vistas del blog tampoco alcanzan el build (ni con import())', () => {
-    for (const root of ['/src/views/BlogIndexView.vue', '/src/views/BlogPostView.vue']) {
+    for (const root of [
+      '/src/views/BlogIndexView.vue',
+      '/src/views/BlogPostView.vue',
+      '/src/views/BlogAuthorView.vue',
+    ]) {
       expect(forbiddenIn(reachable(root, { dynamic: true }), isBlogBuild)).toEqual([])
     }
   })
