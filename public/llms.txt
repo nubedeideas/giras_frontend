@@ -1,24 +1,22 @@
 # Giras
 
-> Giras es una plataforma de gestión logística para giras musicales. Sincroniza Google Calendar y notifica automáticamente al equipo de la gira (tour manager, crew, músicos) vía WhatsApp cuando hay eventos, cambios de horario o información logística relevante.
+> Giras (giras.pro) es un software de logística para giras musicales pensado para tour managers. Importa el itinerario de la gira desde Excel, PDF, fotos, iCal, hojas de cálculo o un calendario, lo convierte en una agenda revisable y avisa automáticamente a cada persona del equipo por WhatsApp (API oficial de WhatsApp Business) y email: horarios, cambios de última hora y un Day Sheet personal cada noche.
 
-## Qué resuelve
+Giras es un producto de Nube de Ideas (España). Web y producto en español; también disponible en inglés.
 
-- Elimina el envío manual y repetitivo de "lobby calls" y avisos de horarios al equipo de una gira.
-- Sincroniza automáticamente los eventos de Google Calendar de la gira.
-- Envía notificaciones por WhatsApp Business a los contactos correctos según el tipo de evento.
-- Permite importar contactos masivamente desde Google Contacts.
-- Busca artistas vía Spotify al crear una gira.
+## Para quién
 
-## Planes
+- Tour managers y production managers de giras musicales.
+- Artistas, promotores y agencias que gestionan una o varias giras a la vez.
 
-- **Starter** — 179€ por gira, límite de notificaciones y shows para giras chicas.
-- **Premium** — 300€ por gira, el plan más elegido, mayor límite de notificaciones y shows.
-- **Custom** — precio a medida para giras grandes, cupo de notificaciones/shows asignado por el equipo de Giras.
+## Páginas principales
 
-## Páginas
+- [Inicio](https://giras.pro/): qué hace Giras, cómo funciona, planes y precios.
+- [Giras para tour managers](https://giras.pro/tour-managers): avisos por WhatsApp a todo el equipo, demo en vídeo de 45 segundos y prueba de la primera gira sin tarjeta.
+- [Centro de soporte y preguntas frecuentes](https://giras.pro/soporte): importación, notificaciones, Day Sheet, integraciones, planes y cupo.
+- [Descripción completa para asistentes de IA](https://giras.pro/llms-full.txt)
 
-- Landing principal: https://giras.pro/
-- Términos y condiciones: https://giras.pro/terms
-- Política de privacidad: https://giras.pro/privacy
-- Centro de soporte / FAQ: https://giras.pro/soporte
+## Legal
+
+- [Términos y condiciones](https://giras.pro/terms)
+- [Política de privacidad](https://giras.pro/privacy)

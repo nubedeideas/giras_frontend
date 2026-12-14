@@ -6,6 +6,10 @@ export interface PlanOffer {
   priceCurrency?: string
 }
 
+/** Perfiles públicos de Giras (los mismos que enlaza el footer de la landing). */
+export const SOCIAL_PROFILES = ['https://x.com/giraspro_', 'https://www.instagram.com/giraspro/']
+
+/** `logoUrl` debe ser raster cuadrado ≥ 112 px: Google no acepta SVG como logo de Organization. */
 export function organizationSchema(logoUrl: string, description: string) {
   return {
     '@context': 'https://schema.org',
@@ -14,6 +18,7 @@ export function organizationSchema(logoUrl: string, description: string) {
     url: SITE_URL,
     logo: logoUrl,
     description,
+    sameAs: SOCIAL_PROFILES,
   }
 }
 

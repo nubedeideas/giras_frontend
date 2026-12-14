@@ -22,7 +22,7 @@ usePageMeta({
   path: '/',
 })
 
-useJsonLd(organizationSchema('https://giras.pro/favicon.svg', t('landing.meta.description')))
+useJsonLd(organizationSchema('https://giras.pro/web-app-manifest-512x512.png', t('landing.meta.description')))
 
 useJsonLd(
   softwareApplicationSchema(t('landing.meta.description'), [

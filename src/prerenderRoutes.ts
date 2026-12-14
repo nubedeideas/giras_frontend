@@ -15,4 +15,6 @@ export const PRERENDERED_ROUTES = [
   '/privacidad',
   '/soporte',
   '/tour-managers',
+  // Página 404 (ruta comodín `not-found`): nginx la sirve con `error_page 404`.
+  '/404',
 ] as const

@@ -1,0 +1,65 @@
+# Giras — descripción completa
+
+> Giras (giras.pro) es un software de logística para giras musicales pensado para tour managers. Importa el itinerario de la gira, monta la agenda y avisa automáticamente a cada persona del equipo por WhatsApp y email: horarios, cambios y un Day Sheet personal cada noche. El objetivo es que el tour manager deje de enviar a mano los mismos mensajes ("lobby call a las 8:00") a 15 o 20 personas.
+
+Producto de Nube de Ideas (España). Web: https://giras.pro. Contacto: giras@nubedeideas.com. Última actualización de este archivo: diciembre de 2026.
+
+## Qué problema resuelve
+
+En una gira, el tour manager reenvía horarios uno a uno por WhatsApp, responde decenas de mensajes del tipo "¿a qué hora es la prueba?" y, cuando cambia un horario, tiene que avisar a cada persona afectada. Giras automatiza esa comunicación: cada actividad de la agenda (vuelo, traslado, hotel, prueba de sonido, show) programa sus avisos para el grupo correcto, y cada cambio genera un aviso solo para quien le afecta.
+
+## Cómo funciona
+
+1. **Sube lo que tengas.** Excel, PDF, fotos (incluso una foto de un day sheet en papel), iCal, una hoja de cálculo o un calendario vinculado. El asistente de IA de Giras lee el documento y propone las actividades.
+2. **Revisa.** Antes de crear nada, ves las actividades propuestas, corriges, descartas y confirmas. Giras sugiere los traslados y check-ins que faltan a partir de vuelos y shows, detecta solapes de horario, completa datos de vuelo y calcula distancias y tiempos entre hotel, aeropuerto y venue.
+3. **Confirma.** Giras programa los avisos y los envía a cada persona por WhatsApp y email en el momento configurado.
+
+## Funcionalidades
+
+- **Recordatorios por tipo de actividad:** vuelos, hoteles, traslados, pruebas de sonido y shows, cada uno con su antelación y su canal.
+- **Grupos por rol:** backline, producción, músicos, catering, iluminación… Giras sugiere los grupos a partir del equipo y el tour manager los ajusta.
+- **Confirmación de lectura:** cada mensaje lleva un botón para confirmar; el tour manager ve quién lo ha leído y puede recordárselo a quien no.
+- **Avisos bajo demanda:** un aviso urgente a toda la gira o a un grupo, enviado al momento.
+- **Day Sheet cada noche:** a las 23:55 (hora de la gira), cada miembro del equipo recibe por WhatsApp y email su día siguiente: horas clave, agenda, traslados con tiempos y contactos del día. Se abre desde un enlace personal y firmado, sin instalar nada ni crear cuenta.
+- **Alerta del día de show:** la mañana del show, la agenda del día a todo el equipo.
+- **Cambios sincronizados:** si cambia un evento en el calendario o en la hoja vinculada, el cambio llega a revisión y, al confirmarlo, Giras reprograma los recordatorios.
+- **Portal del equipo:** cada persona ve la gira y los documentos compartidos desde su enlace personal.
+- **Datos del artista:** datos públicos del artista y de su audiencia por países y ciudades (Chartmetric) en la ficha de la gira.
+
+## Canales
+
+- WhatsApp por la API oficial de WhatsApp Business (plantillas aprobadas por Meta).
+- Email.
+- Bandeja de avisos dentro de la app.
+
+Si se agota el cupo de WhatsApp del plan, los avisos siguen saliendo por email y por la app; nunca se envía nada que no esté incluido en el plan.
+
+## Planes y precios (por gira)
+
+- **Starter — 179 € por gira.** Hasta 10 shows y 500 notificaciones incluidas. Importación del itinerario, WhatsApp Business, motor de reglas, gestión del equipo, 1 gira activa, soporte por email.
+- **Premium — 300 € por gira.** Hasta 20 shows y 1.000 notificaciones. Todo lo de Starter más formateo de mensajes con IA, grupos multi-crew, Day Sheet automático, confirmación en tiempo real, informes de gira y soporte prioritario.
+- **Custom — precio a medida, anual.** Para agencias con varias giras a la vez: más de 20 shows por gira, volumen de notificaciones a medida, panel multi-gira con roles, onboarding a medida y gestor de cuenta.
+
+La primera gira se puede probar sin tarjeta: https://giras.pro/tour-managers
+
+## Preguntas frecuentes
+
+**¿El equipo tiene que instalar algo?** No. Reciben los avisos por WhatsApp y email, y el Day Sheet se abre en el navegador del móvil desde un enlace personal.
+
+**¿Qué pasa si cambia un horario?** Editas la actividad en Giras (o cambia en tu calendario u hoja vinculada), revisas el cambio y Giras reprograma los recordatorios y, si quieres, avisa solo a las personas afectadas.
+
+**¿Giras escribe en mi calendario?** No. El calendario vinculado es de solo lectura.
+
+**¿Cuánto se tarda en montar una gira?** Unos minutos: sube el itinerario, revisa las actividades propuestas y confirma.
+
+**¿Funciona para giras internacionales?** Sí. Los horarios y los avisos usan la zona horaria de la gira, también en vuelos entre países.
+
+## Enlaces
+
+- Inicio: https://giras.pro/
+- Para tour managers: https://giras.pro/tour-managers
+- Soporte y FAQ: https://giras.pro/soporte
+- Términos: https://giras.pro/terms
+- Privacidad: https://giras.pro/privacy
+- X: https://x.com/giraspro_
+- Instagram: https://www.instagram.com/giraspro/

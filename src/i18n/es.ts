@@ -1360,7 +1360,7 @@ export default {
 
   landing: {
     meta: {
-      title: 'Giras — Tu gira en piloto automático',
+      title: 'Giras — Software de logística para giras musicales y tour managers',
       description:
         'Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.',
     },
@@ -1372,9 +1372,9 @@ export default {
       langSwitcher: { label: 'Idioma / Language' },
     },
     hero: {
-      headlinePart1: 'Tu Gira, ',
-      headlineHighlight: 'En Piloto',
-      headlineLine2: 'Automático.',
+      headlinePart1: 'Tu gira, ',
+      headlineHighlight: 'en piloto',
+      headlineLine2: 'automático.',
       subheadLine1: 'La IA de Giras lee tus documentos',
       sources: { pdf: 'PDF', excel: 'Excel', calendar: 'Calendario', photo: 'Foto' },
       subheadLine2: 'monta el itinerario y avisa de cada cambio al equipo correcto.',
@@ -1704,6 +1704,16 @@ export default {
       close: 'Cerrar el vídeo',
       closeText: 'Cerrar',
     },
+  },
+
+  notFound: {
+    metaTitle: 'Página no encontrada — Giras',
+    title: 'Esta página no existe',
+    body: 'Puede que el enlace esté mal escrito o que la página se haya movido. Sigue desde aquí:',
+    navLabel: 'Páginas principales',
+    home: 'Ir al inicio',
+    tourManagers: 'Giras para tour managers',
+    support: 'Centro de soporte',
   },
 
   termsPage: {

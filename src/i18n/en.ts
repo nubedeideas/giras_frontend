@@ -1350,7 +1350,7 @@ export default {
 
   landing: {
     meta: {
-      title: 'Giras — Your tour on autopilot',
+      title: 'Giras — Tour logistics software for music tours and tour managers',
       description:
         'Import your itinerary, Giras builds the schedule and alerts your crew by WhatsApp, email and day sheet. No manual lobby calls, no backstage chaos.',
     },
@@ -1362,9 +1362,9 @@ export default {
       langSwitcher: { label: 'Idioma / Language' },
     },
     hero: {
-      headlinePart1: 'Your Tour, ',
-      headlineHighlight: 'On Auto',
-      headlineLine2: 'Pilot.',
+      headlinePart1: 'Your tour, ',
+      headlineHighlight: 'on auto',
+      headlineLine2: 'pilot.',
       subheadLine1: 'The Giras AI reads your documents',
       sources: { pdf: 'PDF', excel: 'Excel', calendar: 'Calendar', photo: 'Photo' },
       subheadLine2: 'builds the itinerary and alerts the right people of every change.',
@@ -1694,6 +1694,16 @@ export default {
       close: 'Close video',
       closeText: 'Close',
     },
+  },
+
+  notFound: {
+    metaTitle: 'Page not found — Giras',
+    title: 'This page does not exist',
+    body: 'The link may be mistyped or the page may have moved. Carry on from here:',
+    navLabel: 'Main pages',
+    home: 'Go to home',
+    tourManagers: 'Giras for tour managers',
+    support: 'Support centre',
   },
 
   termsPage: {

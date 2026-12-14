@@ -166,6 +166,12 @@ describe('router guards', () => {
     expect((views[0] as { page_path: string }).page_path).toBe('/soporte?utm_source=x')
   })
 
+  it('una URL pública inexistente resuelve la página 404 (not-found)', async () => {
+    const router = makeRouter()
+    await router.push('/no-existe/de-verdad')
+    expect(router.currentRoute.value.name).toBe('not-found')
+  })
+
   it('los enlaces antiguos tours/... redirigen (a /login sin sesión)', async () => {
     const router = makeRouter()
     await router.push('/tours/abc/activities/def')

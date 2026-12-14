@@ -164,6 +164,14 @@ export const routes: RouteRecordRaw[] = [
       },
     ],
   },
+  {
+    // Comodín: cualquier URL que no exista. Se prerenderiza como /404 (prerenderRoutes.ts) y
+    // nginx la sirve con código 404; aquí la SPA la pinta igual en navegación interna.
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { public: true },
+  },
 ]
 
 /** Registered from main.ts's ViteSSG setup callback, against the router instance it creates. */
