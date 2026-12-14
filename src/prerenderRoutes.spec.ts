@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import html from '../index.html?raw'
 import viteConfig from '../vite.config.ts?raw'
-import { PRERENDERED_ROUTES } from './prerenderRoutes'
+import {
+  PRERENDERED_PREFIXES,
+  PRERENDERED_ROUTES,
+  includedRoutesFor,
+  isPrerendered,
+} from './prerenderRoutes'
 
 // index.html repite a mano la lista de rutas prerenderizadas en el script de arranque
 // (spa-boot). Si alguien añade una ruta a vite-ssg y no la copia aquí, esa página pública
@@ -15,9 +20,9 @@ function bootScript(): string {
   return boot
 }
 
-function inlineList(): string[] {
-  const match = bootScript().match(/var pre=(\[[^\]]*\])/)
-  if (!match) throw new Error('script de arranque sin lista de rutas')
+function inlineList(name = 'pre'): string[] {
+  const match = bootScript().match(new RegExp(`var ${name}=(\\[[^\\]]*\\])`))
+  if (!match) throw new Error(`script de arranque sin la lista ${name}`)
   return JSON.parse(match[1])
 }
 
@@ -38,11 +43,15 @@ describe('rutas prerenderizadas', () => {
     expect(inlineList()).toEqual([...PRERENDERED_ROUTES])
   })
 
-  it('vite.config.ts importa PRERENDERED_ROUTES y la usa en includedRoutes', () => {
+  it('la lista inline de prefijos de index.html es igual a PRERENDERED_PREFIXES', () => {
+    expect(inlineList('pfx')).toEqual([...PRERENDERED_PREFIXES])
+  })
+
+  it('vite.config.ts importa includedRoutesFor y la usa en includedRoutes', () => {
     expect(viteConfig).toMatch(
-      /import \{ PRERENDERED_ROUTES \} from '\.\/src\/prerenderRoutes'/
+      /import \{[^}]*includedRoutesFor[^}]*\} from '\.\/src\/prerenderRoutes'/
     )
-    expect(viteConfig).toMatch(/includedRoutes\(\) \{[\s\S]*?PRERENDERED_ROUTES/)
+    expect(viteConfig).toMatch(/includedRoutes\(paths\) \{[\s\S]*?includedRoutesFor\(paths\)/)
   })
 
   it('en el index.html fuente, el <style> y el script van antes de GTM y ocultan con visibility', () => {
@@ -62,6 +71,16 @@ describe('script de arranque', () => {
     expect(runBootAt('/').contains('spa-boot')).toBe(false)
     expect(runBootAt('/soporte/').contains('spa-boot')).toBe(false)
     expect(runBootAt('/privacy').contains('spa-boot')).toBe(false)
+  })
+
+  it('no marca /blog ni lo que cuelga de /blog/ (artículos o 404 prerenderizada)', () => {
+    for (const path of ['/blog', '/blog/', '/blog/que-es-un-day-sheet', '/blog/no-existe']) {
+      expect(runBootAt(path).contains('spa-boot')).toBe(false)
+    }
+  })
+
+  it('/blogger no es del blog: se marca como cualquier URL desconocida', () => {
+    expect(runBootAt('/blogger').contains('spa-boot')).toBe(true)
   })
 
   it('marca las rutas de la app y del crew con fondo papel', () => {
@@ -90,5 +109,39 @@ describe('script de arranque', () => {
     expect(c.contains('spa-boot')).toBe(true)
     vi.advanceTimersByTime(1)
     expect(c.contains('spa-boot')).toBe(false)
+  })
+})
+
+describe('includedRoutesFor e isPrerendered', () => {
+  const paths = [
+    '/',
+    '/blog',
+    '/blog/b',
+    '/blog/:slug',
+    '/home',
+    '/crew/:token',
+    '/blog/a',
+    '/blog/a',
+    '/:pathMatch(.*)*',
+    '/blog/x*',
+  ]
+
+  it('las fijas y después las concretas bajo /blog/, ordenadas y sin duplicados', () => {
+    expect(PRERENDERED_ROUTES).toHaveLength(10)
+    expect(includedRoutesFor(paths)).toEqual([...PRERENDERED_ROUTES, '/blog/a', '/blog/b'])
+  })
+
+  it('sin artículos, solo las fijas', () => {
+    expect(includedRoutesFor(['/', '/home'])).toEqual([...PRERENDERED_ROUTES])
+  })
+
+  it('isPrerendered: exactas o concretas bajo un prefijo', () => {
+    expect(isPrerendered('/')).toBe(true)
+    expect(isPrerendered('/blog')).toBe(true)
+    expect(isPrerendered('/blog/a')).toBe(true)
+    expect(isPrerendered('/blog/:slug')).toBe(false)
+    expect(isPrerendered('/blogger')).toBe(false)
+    expect(isPrerendered('/home')).toBe(false)
+    expect(isPrerendered('/crew/:token')).toBe(false)
   })
 })

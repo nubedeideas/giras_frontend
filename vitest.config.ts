@@ -1,11 +1,22 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import { blogPlugin } from './vite-plugins/blog'
 
 // Config separada de vite.config.ts para no arrastrar las opciones de vite-ssg (ssgOptions,
 // onPageRendered) al runner de tests.
 export default defineConfig({
-  plugins: [vue()],
+  // Módulos virtuales del blog con los artículos de prueba (src/test/blog-fixtures), no con lo que
+  // haya en content/blog esa semana: el router los importa en muchos tests.
+  plugins: [
+    vue(),
+    blogPlugin({
+      contentDir: 'src/test/blog-fixtures',
+      includeDrafts: false,
+      checkCovers: false,
+      emitFeeds: false,
+    }),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

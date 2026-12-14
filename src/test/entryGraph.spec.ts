@@ -91,6 +91,8 @@ describe('páginas públicas (F1)', () => {
     '/src/views/SupportView.vue',
     '/src/views/TermsView.vue',
     '/src/views/PrivacyView.vue',
+    '/src/views/BlogIndexView.vue',
+    '/src/views/BlogPostView.vue',
     '/src/layouts/PublicLayout.vue',
   ])('%s no alcanza stores, luxon ni AppLayout', (root) => {
     const graph = reachable(root)
@@ -136,5 +138,30 @@ describe('chunk de entrada (F2)', () => {
     expect(staticSpecifiers(sources[file]).map((s) => resolve(file, s))).toContain(
       '/src/i18n/es.ts'
     )
+  })
+})
+
+// Blog (spec 2026-12-14-blog-markdown): el router lleva al entry el mapa de loaders de los
+// artículos (`virtual:blog/routes`) y `blog/routes.ts`; nada del build (markdown-it, yaml).
+describe('chunk de entrada (blog)', () => {
+  const graph = reachable('/src/main.ts')
+  const isBlogBuild = (f: string) =>
+    f.startsWith('/src/blog/build/') || f === 'pkg:markdown-it' || f === 'pkg:yaml'
+
+  it('control positivo: main.ts alcanza las rutas del blog y su módulo virtual', () => {
+    expect(graph.has('/src/blog/routes.ts')).toBe(true)
+    expect(graph.has('pkg:virtual:blog')).toBe(true)
+  })
+
+  it('main.ts no alcanza el build del blog ni sus vistas', () => {
+    expect(forbiddenIn(graph, isBlogBuild)).toEqual([])
+    expect(graph.has('/src/views/BlogIndexView.vue')).toBe(false)
+    expect(graph.has('/src/views/BlogPostView.vue')).toBe(false)
+  })
+
+  it('las vistas del blog tampoco alcanzan el build (ni con import())', () => {
+    for (const root of ['/src/views/BlogIndexView.vue', '/src/views/BlogPostView.vue']) {
+      expect(forbiddenIn(reachable(root, { dynamic: true }), isBlogBuild)).toEqual([])
+    }
   })
 })

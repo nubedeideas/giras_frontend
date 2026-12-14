@@ -2,10 +2,12 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { transformHtmlTemplate } from '@unhead/vue/server'
-import { PRERENDERED_ROUTES } from './src/prerenderRoutes'
+import { includedRoutesFor } from './src/prerenderRoutes'
+import { blogPlugin } from './vite-plugins/blog'
 
-export default defineConfig({
-  plugins: [vue()],
+export default defineConfig(({ mode }) => ({
+  // Blog (spec 2026-12-14-blog-markdown): los borradores solo existen en `pnpm dev`.
+  plugins: [vue(), blogPlugin({ includeDrafts: mode === 'development' })],
   // vue-i18n solo con la Composition API (createI18n usa legacy: false): fuera el código de la
   // API legacy y de devtools del bundle (≈ 2,9 KB br en el entry, spec 2026-12-14-landing-ligera
   // §4.2). FULL_INSTALL sigue en true por el componente <i18n-t>.
@@ -28,9 +30,10 @@ export default defineConfig({
     // Only prerender the public marketing/content routes — everything else needs a live
     // session (dashboard) or is a transient redirect target (auth callbacks), neither of
     // which makes sense as a static snapshot.
-    includedRoutes() {
+    // `paths` son las rutas del router: de ahí salen los artículos del blog (/blog/<slug>).
+    includedRoutes(paths) {
       // Lista compartida con el script de arranque de index.html (src/prerenderRoutes.ts).
-      return [...PRERENDERED_ROUTES]
+      return includedRoutesFor(paths)
     },
     // "nested" writes e.g. dist/soporte/index.html instead of dist/soporte.html — required
     // for a standard SPA-fallback static host (nginx `try_files $uri $uri/ /index.html`) to
@@ -44,4 +47,4 @@ export default defineConfig({
       return transformHtmlTemplate(appCtx.head, renderedHTML)
     },
   },
-})
+}))

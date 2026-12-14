@@ -6,6 +6,8 @@ import { parsePlanIntent, savePlanIntent } from '@/utils/planIntent'
 import { sanitizePagePath, trackPageView } from '@/utils/analytics'
 import { clearChunkReloadFlag, isChunkLoadError, reloadOnceForChunkError } from '@/utils/chunkReload'
 import { ensureRouteMessages, type MessageScope } from '@/i18n'
+import { postLoaders } from 'virtual:blog/routes'
+import { blogPostRoutes } from '@/blog/routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -178,6 +180,15 @@ export const routes: RouteRecordRaw[] = [
       },
     ],
   },
+  {
+    // Blog (spec 2026-12-14-blog-markdown): índice y una ruta estática por artículo publicado,
+    // todas prerenderizadas. Sin guarda de sesión: con sesión, /blog tampoco redirige.
+    path: '/blog',
+    name: 'blog',
+    component: () => import('@/views/BlogIndexView.vue'),
+    meta: { public: true, messages: ['pages'] },
+  },
+  ...blogPostRoutes(postLoaders),
   {
     // Comodín: cualquier URL que no exista. Se prerenderiza como /404 (prerenderRoutes.ts) y
     // nginx la sirve con código 404; aquí la SPA la pinta igual en navegación interna.

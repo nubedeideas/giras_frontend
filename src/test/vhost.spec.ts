@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import vhost from '../../deploy/cloudpanel-vhost.conf?raw'
 import { routes } from '@/router'
-import { PRERENDERED_ROUTES } from '@/prerenderRoutes'
+import { PRERENDERED_PREFIXES, isPrerendered } from '@/prerenderRoutes'
 
 // nginx solo sirve index.html (la SPA) en las rutas de la lista del bloque `location ~` del
 // vhost; cualquier otra URL que no sea un archivo o una página prerenderizada responde 404.
@@ -28,9 +28,8 @@ const firstSegment = (path: string) => path.split('/')[1] ?? ''
 describe('vhost de CloudPanel', () => {
   it('toda ruta no prerenderizada del router está en la lista de la SPA del vhost', () => {
     const allowed = new Set(spaSegments())
-    const prerendered = new Set<string>(PRERENDERED_ROUTES)
     const missing = routePaths()
-      .filter((p) => !prerendered.has(p))
+      .filter((p) => !isPrerendered(p))
       // Comodín 404, /landing (301 en nginx) y la raíz prerenderizada.
       .filter((p) => !p.startsWith('/:pathMatch') && p !== '/landing' && p !== '/')
       .map(firstSegment)
@@ -53,5 +52,29 @@ describe('vhost de CloudPanel', () => {
     expect(re.test('/tour')).toBe(true)
     expect(re.test('/tour/import/abc')).toBe(true)
     expect(re.test('/auth/verify')).toBe(true)
+  })
+})
+
+describe('vhost y prefijos prerenderizados (blog)', () => {
+  const spa = () => new RegExp(`^/(${spaSegments().join('|')})(/|$)`)
+
+  it('ningún prefijo prerenderizado está en la lista de la SPA', () => {
+    const segments = PRERENDERED_PREFIXES.map(firstSegment)
+    expect(segments).toEqual(['blog'])
+    expect(segments.filter((s) => spaSegments().includes(s))).toEqual([])
+  })
+
+  it('la regex de la SPA no casa con /blog ni con /blog/x (un slug inexistente debe dar 404)', () => {
+    expect(spa().test('/blog')).toBe(false)
+    expect(spa().test('/blog/')).toBe(false)
+    expect(spa().test('/blog/no-existe')).toBe(false)
+  })
+
+  it('toda ruta del router bajo /blog/ es concreta (sin parámetros ni comodines)', () => {
+    const blogRoutes = routePaths().filter((p) =>
+      PRERENDERED_PREFIXES.some((prefix) => p.startsWith(prefix))
+    )
+    expect(blogRoutes.length).toBeGreaterThan(0)
+    expect(blogRoutes.filter((p) => /[:*]/.test(p))).toEqual([])
   })
 })

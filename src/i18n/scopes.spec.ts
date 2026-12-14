@@ -68,7 +68,13 @@ const ROUTE_VIEWS: Record<string, string> = {
   terms: '/src/views/TermsView.vue',
   privacy: '/src/views/PrivacyView.vue',
   login: '/src/views/LoginView.vue',
+  blog: '/src/views/BlogIndexView.vue',
+  // Una ruta por artículo (`blog-post-<slug>`, src/blog/routes.ts), todas con la misma vista.
+  'blog-post-*': '/src/views/BlogPostView.vue',
 }
+
+/** Nombre de la tabla para una ruta: los artículos del blog comparten entrada. */
+const tableName = (name: string) => (name.startsWith('blog-post-') ? 'blog-post-*' : name)
 
 /** Lo que pinta cualquier ruta, además de su vista. */
 const SHELL = ['/src/App.vue', '/src/components/ConsentBanner.vue', '/src/layouts/PublicLayout.vue']
@@ -144,7 +150,7 @@ describe('textos por ruta', () => {
   it('cada ruta que declara meta.messages está en la tabla del test (y al revés)', () => {
     const declared = routes
       .filter((r) => r.meta?.messages !== undefined)
-      .map((r) => [String(r.name), r.meta!.messages] as const)
+      .map((r) => [tableName(String(r.name)), r.meta!.messages] as const)
     expect(Object.fromEntries(declared)).toEqual({
       landing: [],
       'tour-managers': [],
@@ -153,8 +159,14 @@ describe('textos por ruta', () => {
       terms: ['pages'],
       privacy: ['pages'],
       login: ['pages'],
+      blog: ['pages'],
+      'blog-post-*': ['pages'],
     })
-    expect(sorted(declared.map(([name]) => name))).toEqual(sorted(Object.keys(ROUTE_VIEWS)))
+    expect(sorted(new Set(declared.map(([name]) => name)))).toEqual(
+      sorted(Object.keys(ROUTE_VIEWS))
+    )
+    // Con los artículos de prueba hay dos rutas de artículo.
+    expect(declared.filter(([name]) => name === 'blog-post-*')).toHaveLength(2)
   })
 
   it('las rutas con meta.messages [] solo usan textos de public', () => {
@@ -167,10 +179,13 @@ describe('textos por ruta', () => {
     expect(outside(roots, PUBLIC_NAMESPACES)).toEqual([])
   })
 
-  it.each(['support', 'terms', 'privacy', 'login'])('%s solo usa textos de public y pages', (name) => {
-    const allowed = [...PUBLIC_NAMESPACES, ...PAGES_NAMESPACES]
-    expect(outside([...SHELL, ROUTE_VIEWS[name]], allowed)).toEqual([])
-  })
+  it.each(['support', 'terms', 'privacy', 'login', 'blog', 'blog-post-*'])(
+    '%s solo usa textos de public y pages',
+    (name) => {
+      const allowed = [...PUBLIC_NAMESPACES, ...PAGES_NAMESPACES]
+      expect(outside([...SHELL, ROUTE_VIEWS[name]], allowed)).toEqual([])
+    }
+  )
 
   it('control positivo: AppLayout sí usa textos de app', () => {
     expect(outside(['/src/layouts/AppLayout.vue'], PUBLIC_NAMESPACES).length).toBeGreaterThan(0)

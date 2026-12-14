@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes, setupRouterGuards } from './index'
 import { peekPlanIntent } from '@/utils/planIntent'
+import { TOKEN_KEY as SESSION_TOKEN_KEY } from '@/utils/sessionKeys'
 
 const fetchMe = vi.hoisted(() => vi.fn())
 const useAuthStore = vi.hoisted(() =>
@@ -113,7 +114,7 @@ describe('router guards', () => {
 
   it('las demás rutas siguen validando la sesión y empujando page_view', async () => {
     // Desde F1 la validación solo ocurre con sesión guardada.
-    localStorage.setItem('gs_access_token', 'x')
+    localStorage.setItem(SESSION_TOKEN_KEY, 'x')
     const router = makeRouter()
     await router.push('/soporte')
     await settle()
@@ -218,6 +219,45 @@ describe('router guards', () => {
       const router = makeRouter()
       await router.push('/login')
       expect(router.currentRoute.value.path).toBe('/home')
+    } finally {
+      useAuthStore.mockImplementation(original)
+    }
+  })
+})
+
+describe('rutas del blog', () => {
+  it('/blog y un artículo publicado resuelven sus rutas; un slug inexistente o un borrador, la 404', () => {
+    const router = makeRouter()
+    expect(router.resolve('/blog').name).toBe('blog')
+    expect(router.resolve('/blog/primer-articulo').name).toBe('blog-post-primer-articulo')
+    expect(router.resolve('/blog/segundo-articulo').name).toBe('blog-post-segundo-articulo')
+    expect(router.resolve('/blog/no-existe').name).toBe('not-found')
+    expect(router.resolve('/blog/borrador').name).toBe('not-found')
+  })
+
+  it('las rutas del blog son públicas y cargan los textos `pages`', () => {
+    const router = makeRouter()
+    for (const path of ['/blog', '/blog/primer-articulo']) {
+      expect(router.resolve(path).meta).toMatchObject({ public: true, messages: ['pages'] })
+    }
+  })
+
+  it('con sesión, /blog no redirige a /home', async () => {
+    localStorage.setItem(SESSION_TOKEN_KEY, 'x')
+    const original = useAuthStore.getMockImplementation()!
+    useAuthStore.mockImplementation(() => ({
+      accessToken: 'access',
+      user: { email: 'me@x.es' } as never,
+      isDemoMode: false,
+      isLoggedIn: true,
+      fetchMe,
+    }))
+    try {
+      const router = makeRouter()
+      await router.push('/blog')
+      expect(router.currentRoute.value.path).toBe('/blog')
+      await router.push('/blog/primer-articulo')
+      expect(router.currentRoute.value.name).toBe('blog-post-primer-articulo')
     } finally {
       useAuthStore.mockImplementation(original)
     }
@@ -715,7 +755,7 @@ describe('page_view en el recorrido de login (landing ligera, §6.5)', () => {
     await settle()
 
     // El login guarda el token; la guarda valida la sesión con fetchMe al entrar en /home.
-    localStorage.setItem(TOKEN_KEY, 'x')
+    localStorage.setItem(SESSION_TOKEN_KEY, 'x')
     store.accessToken = 'x'
     store.isLoggedIn = true
     fetchMe.mockImplementation(async () => {
@@ -790,7 +830,7 @@ describe('textos por ruta (F2, §6.4)', () => {
       isCrewOnly: false,
       fetchMe,
     }))
-    localStorage.setItem('gs_access_token', 'x')
+    localStorage.setItem(SESSION_TOKEN_KEY, 'x')
     const { router, te } = await freshRouter()
     await router.push('/home')
     expect(router.currentRoute.value.name).toBe('home')

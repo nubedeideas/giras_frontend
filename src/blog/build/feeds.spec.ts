@@ -141,8 +141,10 @@ describe('buildRss', () => {
 })
 
 describe('buildLlmsTxt', () => {
-  it('la base es el antiguo public/llms.txt', () => {
+  it('la base es el antiguo public/llms.txt, que ya no existe en public/', () => {
     expect(llmsBase).toBe(OLD_LLMS)
+    // Con el mismo nombre en public/ chocarían con los assets que emite el build.
+    expect(Object.keys(import.meta.glob('/public/{sitemap.xml,llms.txt}'))).toEqual([])
   })
 
   it('sin artículos devuelve la base intacta', () => {
