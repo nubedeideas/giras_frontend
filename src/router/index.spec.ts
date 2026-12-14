@@ -30,6 +30,17 @@ function makeRouter() {
   return router
 }
 
+// El page_view se empuja tras el render y el setTimeout(0) de unhead (ver router/index.ts).
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+const pageViews = () =>
+  window.dataLayer.filter((e) => (e as { event?: string }).event === 'page_view') as Array<{
+    page_path: string
+    page_title: string
+  }>
+
 beforeEach(() => {
   setActivePinia(createPinia())
   fetchMe.mockReset()
@@ -86,6 +97,7 @@ describe('router guards', () => {
   it('las demás rutas siguen validando la sesión y empujando page_view', async () => {
     const router = makeRouter()
     await router.push('/soporte')
+    await settle()
     expect(fetchMe).toHaveBeenCalled()
     expect(window.dataLayer.some((e) => (e as { event?: string }).event === 'page_view')).toBe(
       true
@@ -95,6 +107,7 @@ describe('router guards', () => {
   it('el page_view del callback de OAuth no incluye code ni state', async () => {
     const router = makeRouter()
     await router.push('/auth/callback?code=SECRET_CODE&state=SECRET_STATE&scope=openid')
+    await settle()
     const views = window.dataLayer.filter((e) => (e as { event?: string }).event === 'page_view')
     expect(views).toHaveLength(1)
     expect((views[0] as { page_path: string }).page_path).toBe('/auth/callback')
@@ -104,15 +117,51 @@ describe('router guards', () => {
   it('el page_view del enlace mágico no incluye el token (también vía /auth/verify)', async () => {
     const router = makeRouter()
     await router.push('/auth/verify?token=SECRET_TOKEN')
+    await settle()
     const views = window.dataLayer.filter((e) => (e as { event?: string }).event === 'page_view')
     expect(views).toHaveLength(1)
     expect((views[0] as { page_path: string }).page_path).toBe('/auth/verify')
     expect(JSON.stringify(window.dataLayer)).not.toMatch(/SECRET_TOKEN/)
   })
 
+  it('page_path conserva utm_* y gclid y quita el resto de la query', async () => {
+    const router = makeRouter()
+    await router.push(
+      '/tour-managers?utm_source=ig&email=a%40b.es&session_id=S1&gtm_debug=1&gclid=G1&token=T'
+    )
+    await settle()
+    expect(pageViews()).toHaveLength(1)
+    expect(pageViews()[0].page_path).toBe('/tour-managers?utm_source=ig&gclid=G1')
+  })
+
+  it('un page_view por navegación: ni la ruta repetida ni el cambio de #ancla duplican', async () => {
+    const router = makeRouter()
+    await router.push('/tour-managers')
+    await router.push('/tour-managers')
+    await router.push('/tour-managers#prueba')
+    await settle()
+    expect(pageViews()).toHaveLength(1)
+    await router.push('/soporte')
+    await settle()
+    expect(pageViews().map((v) => v.page_path)).toEqual(['/tour-managers', '/soporte'])
+  })
+
+  it('page_title es el título de la página nueva (lo pone la vista al montar)', async () => {
+    document.title = 'Anterior'
+    const router = makeRouter()
+    router.beforeResolve((to) => {
+      // Simula unhead: el título cambia en un setTimeout(0) programado durante el montaje.
+      void Promise.resolve().then(() => setTimeout(() => (document.title = `T ${to.path}`), 0))
+    })
+    await router.push('/soporte')
+    await settle()
+    expect(pageViews()[0].page_title).toBe('T /soporte')
+  })
+
   it('las demás rutas conservan la query en page_path', async () => {
     const router = makeRouter()
     await router.push('/soporte?utm_source=x')
+    await settle()
     const views = window.dataLayer.filter((e) => (e as { event?: string }).event === 'page_view')
     expect((views[0] as { page_path: string }).page_path).toBe('/soporte?utm_source=x')
   })

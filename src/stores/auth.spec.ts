@@ -188,3 +188,21 @@ describe('app_access (acceso solo TM)', () => {
     expect(auth.isCrewOnly).toBe(false)
   })
 })
+
+describe('eventos de GTM (login y logout)', () => {
+  it('loginDemo empuja login con un user_id opaco y logout borra user_id sin evento', async () => {
+    window.dataLayer = []
+    const auth = useAuthStore()
+    auth.loginDemo()
+    expect(window.dataLayer).toEqual([{ event: 'login', method: 'demo', user_id: 'demo-user' }])
+    await auth.logout()
+    expect(window.dataLayer[1]).toEqual({ user_id: undefined })
+    expect(window.dataLayer).toHaveLength(2)
+  })
+
+  it('logout sin sesión no toca el dataLayer', async () => {
+    window.dataLayer = []
+    await useAuthStore().logout()
+    expect(window.dataLayer).toEqual([])
+  })
+})

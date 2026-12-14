@@ -27,16 +27,28 @@ describe('index.html', () => {
       .map((m) => m[1])
       .find((s) => s.includes("'consent', 'default'"))
 
+    // Estado efectivo tras el script: el default y, si lo hay, el update guardado.
     const runDefault = () => {
       window.dataLayer = []
       new Function(consentScript as string)()
-      const call = window.dataLayer.find(
-        (e) => (e as IArguments)[0] === 'consent' && (e as IArguments)[1] === 'default'
-      ) as IArguments
-      return call[2] as Record<string, string>
+      const calls = (window.dataLayer as IArguments[]).filter((e) => e[0] === 'consent')
+      expect(calls[0][1]).toBe('default')
+      expect(calls[0][2]).toMatchObject({
+        analytics_storage: 'denied',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        wait_for_update: 500,
+      })
+      return Object.assign({}, ...calls.map((c) => c[2])) as Record<string, string>
     }
 
     afterEach(() => localStorage.clear())
+
+    it('el default de consentimiento va antes del snippet de GTM', () => {
+      expect(html.indexOf("'consent', 'default'")).toBeGreaterThan(-1)
+      expect(html.indexOf("'consent', 'default'")).toBeLessThan(html.indexOf('googletagmanager'))
+    })
 
     it('sin elección guardada todo arranca denegado', () => {
       expect(runDefault()).toMatchObject({
@@ -47,7 +59,7 @@ describe('index.html', () => {
       })
     })
 
-    it('quien ya aceptó arranca concedido', () => {
+    it('quien ya aceptó: default denegado y update concedido antes de GTM', () => {
       localStorage.setItem('gs_cookie_consent', 'granted')
       expect(runDefault()).toMatchObject({
         analytics_storage: 'granted',

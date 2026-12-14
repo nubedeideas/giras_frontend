@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLeadEnrichment } from '@/composables/useLeadEnrichment'
 import type { CtaSource } from '@/composables/useCtaSource'
-import { trackEvent } from '@/utils/analytics'
+import { trackLead } from '@/utils/analytics'
 import { ApiError, apiClient } from '@/utils/apiClient'
 
 const EMAIL_REGEX =
@@ -56,11 +56,8 @@ export function useLeadForm(options: LeadFormOptions = {}) {
       await apiClient.post('/leads/', { email: normalized, ...enrichment }, { auth: false })
       submitted.value = true
       email.value = ''
-      // Conversión para GTM/GA4: solo el origen del botón y la ruta, nunca el email.
-      trackEvent('generate_lead', {
-        lead_source: enrichment.cta_source ?? 'unknown',
-        page_path: window.location.pathname,
-      })
+      // Conversión para GTM/GA4: solo el código de origen, nunca el email.
+      trackLead(enrichment.cta_source ?? 'unknown')
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) {
         emailError.value = t('landing.cta.errors.rateLimit')

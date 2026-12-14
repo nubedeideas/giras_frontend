@@ -5,7 +5,7 @@ import PublicLayout from '@/layouts/PublicLayout.vue'
 import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
 import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { landingPageSchema } from '@/utils/structuredData'
-import { trackEvent } from '@/utils/analytics'
+import { trackDemoOpen, type DemoPlacement } from '@/utils/analytics'
 import { useLeadForm } from '@/composables/useLeadForm'
 
 const { t } = useI18n()
@@ -141,8 +141,8 @@ let heroWasPlaying = false
 
 // Se llama al modal en el mismo clic (no vía prop + render) para que su play() con sonido
 // cuente como gesto del usuario; el disparador se pasa para devolverle el foco.
-function openDemo(event: MouseEvent, placement: 'hero' | 'steps') {
-  trackEvent('demo_open', { demo_placement: placement })
+function openDemo(event: MouseEvent, placement: DemoPlacement) {
+  trackDemoOpen(placement)
   heroWasPlaying = heroPlaying.value
   heroVideo.value?.pause()
   demoOpen.value = true

@@ -18,21 +18,28 @@
       window.gtag = function () {
         window.dataLayer.push(arguments)
       }
-      // Recupera la elección guardada por el banner (useConsent.ts, clave gs_cookie_consent):
-      // sin esto, quien ya aceptó vuelve a empezar denegado en cada visita.
-      var savedConsent = 'denied'
+      // Consent Mode v2: todo denegado por defecto, antes de que cargue GTM.
+      window.gtag('consent', 'default', {
+        analytics_storage: 'denied',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        wait_for_update: 500,
+      })
+      // Si el banner ya guardó una aceptación (useConsent.ts, clave gs_cookie_consent), se
+      // aplica antes de GTM: sin esto quien ya aceptó vuelve a empezar denegado en cada visita.
       try {
-        if (localStorage.getItem('gs_cookie_consent') === 'granted') savedConsent = 'granted'
+        if (localStorage.getItem('gs_cookie_consent') === 'granted') {
+          window.gtag('consent', 'update', {
+            analytics_storage: 'granted',
+            ad_storage: 'granted',
+            ad_user_data: 'granted',
+            ad_personalization: 'granted',
+          })
+        }
       } catch (e) {
         // localStorage bloqueado (modo privado estricto): se queda denegado.
       }
-      window.gtag('consent', 'default', {
-        analytics_storage: savedConsent,
-        ad_storage: savedConsent,
-        ad_user_data: savedConsent,
-        ad_personalization: savedConsent,
-        wait_for_update: 500,
-      })
     </script>
     <!-- ── Google Tag Manager ── -->
     <!-- No se carga en el portal del crew (/crew/<token>), en su enlace de Wallet (/w/<token>) ni

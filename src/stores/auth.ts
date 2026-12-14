@@ -7,6 +7,7 @@ import { useGoogleStore } from '@/stores/google'
 import { useInboxStore } from '@/stores/inbox'
 import { useToursStore } from '@/stores/tours'
 import { clearPlanIntent } from '@/utils/planIntent'
+import { clearAnalyticsUser, trackLogin } from '@/utils/analytics'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -118,6 +119,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function clearSession() {
+    // Quien sale no deja su user_id en el dataLayer para los eventos siguientes.
+    if (user.value || isDemoMode.value) clearAnalyticsUser()
     // El estado de Google es del usuario que sale: no puede verlo el siguiente.
     useGoogleStore().reset()
     useInboxStore().reset()
@@ -137,11 +140,6 @@ export const useAuthStore = defineStore('auth', () => {
   function applyLoginResponse(data: LoginResponse) {
     saveTokens(data.access_token, data.refresh_token)
     user.value = data.user
-  }
-
-  function trackLogin(method: 'google' | 'magic_link' | 'demo', userId: string) {
-    window.dataLayer = window.dataLayer || []
-    window.dataLayer.push({ event: 'login', method, user_id: userId })
   }
 
   // ─── Token refresh ───────────────────────────────────────────────────────────

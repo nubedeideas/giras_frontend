@@ -28,7 +28,7 @@ describe('landing cta-section', () => {
     expect(body.cta_source).toBe('pricing_premium')
     expect(wrapper.text()).toContain(es.landing.cta.successTitle)
     expect(window.dataLayer).toEqual([
-      { event: 'generate_lead', lead_source: 'pricing_premium', page_path: '/' },
+      { event: 'generate_lead', lead_source: 'pricing_premium' },
     ])
   })
 

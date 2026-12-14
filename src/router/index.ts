@@ -1,6 +1,8 @@
+import { nextTick } from 'vue'
 import type { RouteRecordRaw, Router } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { parsePlanIntent, savePlanIntent } from '@/utils/planIntent'
+import { sanitizePagePath, trackPageView } from '@/utils/analytics'
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -200,22 +202,25 @@ export function setupRouterGuards(router: Router) {
     if ((to.name === 'login' || to.name === 'landing') && auth.isLoggedIn) return '/home'
   })
 
-  // Virtual pageviews for GTM — SPA navigations don't trigger a native page load
-  router.afterEach((to) => {
+  // page_view virtual para GTM: la SPA no recarga la página y la etiqueta de GA4 tiene
+  // send_page_view=false, así que este es el único page_view (carga inicial incluida).
+  router.afterEach(async (to, from, failure) => {
     if (import.meta.env.SSR) return
-    // El token del portal del crew no puede llegar a GTM.
+    // Navegación fallida o duplicada (pulsar el enlace de la ruta actual): no hay página nueva.
+    if (failure) return
+    // El token del portal del crew y del enlace de Wallet va en la ruta: no puede llegar a GTM.
     if (to.meta.crew) return
-    window.dataLayer = window.dataLayer || []
-    window.dataLayer.push({
-      event: 'page_view',
-      // El callback de OAuth lleva `code` y `state` de Google en la query: no pueden llegar a GTM.
-      // Sin query en las rutas de auth: el token del enlace mágico no debe llegar a GTM
-      // ni el uuid del pago ni el id de la sesión de la pasarela (vuelta del checkout).
-      page_path:
-        to.name === 'auth-callback' || to.name === 'auth-magic-link' || to.name === 'billing-return'
-          ? to.path
-          : to.fullPath,
-      page_title: document.title,
-    })
+    // Solo cambia el #ancla (botones de la landing que bajan al formulario): misma página.
+    const withoutHash = (fullPath: string) => fullPath.split('#')[0]
+    if (from.matched.length && withoutHash(to.fullPath) === withoutHash(from.fullPath)) return
+
+    // Query filtrada en utils/analytics (fuera tokens, code/state de OAuth, ids de sesión...).
+    const [, query = ''] = withoutHash(to.fullPath).split('?')
+    const pagePath = sanitizePagePath(to.path, query)
+    // El título lo pone unhead al montar la vista nueva, en un setTimeout(0) posterior al
+    // afterEach: se espera al render y a ese timer para no enviar el título de la página anterior.
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    trackPageView(pagePath)
   })
 }
