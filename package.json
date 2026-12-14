@@ -8,6 +8,7 @@
     "build": "vue-tsc && vite-ssg build",
     "preview": "vite preview",
     "check:dist": "node scripts/check-dist.mjs",
+    "check:blog": "node scripts/check-blog-dist.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . --ext .vue,.js,.ts --fix",

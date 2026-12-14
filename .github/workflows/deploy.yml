@@ -65,6 +65,9 @@ jobs:
       - name: Presupuesto de JS y HTML prerenderizado (scripts/check-dist.mjs)
         run: pnpm check:dist
 
+      - name: Comprobar el blog (artículos, sitemap, llms.txt, RSS)
+        run: pnpm check:blog
+
       - name: Comprobar la build
         run: |
           test -f dist/index.html
@@ -125,4 +128,8 @@ jobs:
           curl -fsS "https://giras.pro/assets/$API_CHUNK" | grep -q "${{ vars.VITE_API_URL }}" \
             || { echo "El chunk apiClient publicado no contiene VITE_API_URL esperado"; exit 1; }
           curl -fsS -o /dev/null https://giras.pro/soporte/
+          curl -fsS -o /dev/null https://giras.pro/blog/
+          # `date` solo inventa un slug que no existe: un artículo inexistente debe dar 404 real.
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://giras.pro/blog/no-existe-$(date +%s))" = "404" \
+            || { echo "/blog/<slug inexistente> no responde 404"; exit 1; }
           echo "Frontend desplegado"

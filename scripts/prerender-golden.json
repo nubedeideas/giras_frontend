@@ -134,25 +134,6 @@
     "h1": "Deja de ser el call center de tu gira.",
     "bodyTextSha256": "fd7518b3f41406f6ff5d596ff3adfcd927a0978e8ab9450367dfbb7f868eaa55"
   },
-  "/blog": {
-    "lang": "es",
-    "titleCount": 1,
-    "title": "Blog de Giras: logística de giras para tour managers",
-    "description": "Guías prácticas para tour managers: day sheets, avisos al equipo, hojas de ruta y logística de gira sin caos.",
-    "robots": "noindex, nofollow",
-    "canonical": "https://giras.pro/blog",
-    "og:title": "Blog de Giras: logística de giras para tour managers",
-    "og:description": "Guías prácticas para tour managers: day sheets, avisos al equipo, hojas de ruta y logística de gira sin caos.",
-    "og:url": "https://giras.pro/blog",
-    "twitter:title": "Blog de Giras: logística de giras para tour managers",
-    "jsonLd": [
-      "{\"@context\":\"https://schema.org\",\"@type\":\"Blog\",\"blogPost\":[],\"description\":\"Guías prácticas para tour managers: day sheets, avisos al equipo, hojas de ruta y logística de gira sin caos.\",\"inLanguage\":\"es\",\"name\":\"Blog de Giras\",\"publisher\":{\"@type\":\"Organization\",\"logo\":{\"@type\":\"ImageObject\",\"url\":\"https://giras.pro/web-app-manifest-512x512.png\"},\"name\":\"Giras\",\"url\":\"https://giras.pro\"},\"url\":\"https://giras.pro/blog\"}",
-      "{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/blog\",\"name\":\"Blog\",\"position\":2}]}"
-    ],
-    "h1Count": 1,
-    "h1": "Logística de gira, sin caos",
-    "bodyTextSha256": "63a2242a589807fb46656588416bb7ba5f7d6289b714048d2868ea946c707594"
-  },
   "/404": {
     "lang": "es",
     "titleCount": 1,

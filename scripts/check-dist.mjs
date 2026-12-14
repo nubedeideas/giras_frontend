@@ -7,7 +7,8 @@
 //    (title, metas, canonical, JSON-LD, h1 y hash del texto visible) y ninguna clave i18n cruda.
 // 4. Artículos del blog (`dist/blog/<slug>/index.html`, spec 2026-12-14-blog-markdown): el mismo
 //    presupuesto de página, marcadores y claves crudas, pero fuera de la golden (es contenido que
-//    cambia cada semana). En `forbiddenMarkers.routes`, `/blog/*` cubre todos los artículos.
+//    cambia cada semana). El índice `/blog` tampoco está en la golden por lo mismo. En
+//    `forbiddenMarkers.routes`, `/blog/*` cubre todos los artículos.
 //
 // Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
 // regenera la golden: solo cuando un cambio de texto es intencionado y revisado en el diff.
@@ -241,7 +242,9 @@ function checkPage(route, { inGolden }) {
   }
 }
 
-for (const route of routes) checkPage(route, { inGolden: true })
+// `/blog` cambia con cada artículo publicado: mismo trato que los artículos (fuera de la golden).
+const OUT_OF_GOLDEN = new Set(['/blog'])
+for (const route of routes) checkPage(route, { inGolden: !OUT_OF_GOLDEN.has(route) })
 for (const route of blogArticleRoutes()) checkPage(route, { inGolden: false })
 
 const pad = (s, n) => String(s).padStart(n)
