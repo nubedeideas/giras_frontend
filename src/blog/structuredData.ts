@@ -1,6 +1,6 @@
 // JSON-LD del blog (spec 2026-12-14-blog §4.6 y página de autor). Solo lo importan las vistas del
 // blog: nunca src/utils/structuredData.ts, que va en los chunks de la landing y el soporte.
-import { blogAuthorPath, type BlogAuthor } from './authors'
+import { blogAuthorPath, blogAuthorUrl, type BlogAuthor } from './authors'
 import type { BlogPostMeta } from './types'
 
 const SITE_URL = 'https://giras.pro'
@@ -34,7 +34,7 @@ export function blogPostingSchema(meta: BlogPostMeta, author: BlogAuthor) {
     author: {
       '@type': author.type,
       name: author.name,
-      ...(author.url ? { url: author.url } : {}),
+      ...(blogAuthorUrl(author) ? { url: blogAuthorUrl(author) } : {}),
     },
     publisher: publisherSchema(),
     inLanguage: 'es',

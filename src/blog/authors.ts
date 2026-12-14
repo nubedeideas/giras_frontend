@@ -5,6 +5,8 @@
 export interface BlogAuthor {
   name: string
   type: 'Person' | 'Organization'
+  /** Perfil externo para autores sin página propia. Con `slug`, la url es siempre su página
+   *  (`blogAuthorUrl`): no se escribe a mano para que firma y JSON-LD no diverjan. */
   url?: string
   /** Segmento de su página `/blog/autor/<slug>` (sin slug, sin página). */
   slug?: string
@@ -21,7 +23,6 @@ export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
     name: 'Eddy',
     type: 'Person',
     slug: 'eddy',
-    url: 'https://giras.pro/blog/autor/eddy',
     bio: 'Eddy es el avatar editorial de Giras. Firma los artículos del blog sobre logística de giras, day sheets y comunicación con el equipo, que se escriben con ayuda de inteligencia artificial y que el equipo de Giras revisa antes de publicarlos.',
   },
 }
@@ -36,6 +37,12 @@ export function blogAuthor(key: string): BlogAuthor {
 /** Ruta de la página del autor, o null si no tiene. */
 export function blogAuthorPath(author: BlogAuthor): string | null {
   return author.slug ? `/blog/${BLOG_AUTHOR_PATH_SEGMENT}/${author.slug}` : null
+}
+
+/** URL absoluta del autor: su página si tiene `slug`; si no, `url` (o null). */
+export function blogAuthorUrl(author: BlogAuthor): string | null {
+  const path = blogAuthorPath(author)
+  return path ? `https://giras.pro${path}` : (author.url ?? null)
 }
 
 /** Claves de BLOG_AUTHORS con página propia, por slug. */
