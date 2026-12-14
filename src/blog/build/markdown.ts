@@ -35,6 +35,8 @@ export function readingMinutes(body: string): number {
 function normalizeOwnLink(href: string): string {
   if (!OWN_SITE.test(href)) return href
   const rest = href.replace(OWN_SITE, '')
+  // `https://giras.pro//otro.com` → `//otro.com` sería otro dominio: se deja como externo.
+  if (rest.startsWith('//')) return href
   return rest.startsWith('/') ? rest : `/${rest}`
 }
 

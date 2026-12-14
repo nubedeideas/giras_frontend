@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleInternalLinkClick } from './internalLinks'
 
 const push = vi.fn()
-const router = { push }
+const resolve = vi.fn((href: string) => ({ name: href.startsWith('/no-existe') ? 'not-found' : 'x' }))
+const router = { push, resolve } as never
 
 function clickOn(html: string, selector: string, init: MouseEventInit = {}) {
   const root = document.createElement('div')
@@ -53,4 +54,12 @@ describe('handleInternalLinkClick', () => {
     expect(clickOn('<p>texto</p>', 'p').handled).toBe(false)
     expect(push).not.toHaveBeenCalled()
   })
+
+  it.each(['/blog/rss.xml', '/llms.txt', '/blog/portada.jpg?v=2', '/docs/guia.pdf#p2', '/no-existe'])(
+    '%s: archivo estático o ruta desconocida → lo sirve el navegador',
+    (href) => {
+      expect(clickOn(`<a href="${href}">x</a>`, 'a').handled).toBe(false)
+      expect(push).not.toHaveBeenCalled()
+    }
+  )
 })

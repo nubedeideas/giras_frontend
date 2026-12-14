@@ -75,7 +75,7 @@ function onArticleClick(event: MouseEvent) {
               to="/blog"
               class="inline-flex min-h-[44px] items-center hover:text-acid-green transition-colors"
             >
-              Blog
+              {{ t('blog.eyebrow') }}
             </RouterLink>
           </li>
         </ol>

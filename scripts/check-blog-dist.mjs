@@ -4,8 +4,9 @@
 // verifica en dist/ lo que generan el plugin y vite-ssg. Uso: `pnpm check:blog` tras `pnpm build`.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = new URL('..', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DIST = join(ROOT, 'dist')
 const CONTENT = join(ROOT, 'content/blog')
 const SITE = 'https://giras.pro'
@@ -19,7 +20,12 @@ function frontmatterField(raw, key) {
   const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)
   if (!m) return undefined
   const line = m[1].split(/\r?\n/).find((l) => l.startsWith(`${key}:`))
-  return line?.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
+  // Sin comentario YAML final (`draft: true # pendiente`) ni comillas.
+  return line
+    ?.slice(key.length + 1)
+    .replace(/\s+#.*$/, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
 }
 
 const published = []

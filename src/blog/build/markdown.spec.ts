@@ -19,6 +19,12 @@ describe('renderMarkdown', () => {
     expect(out).not.toContain('<a')
   })
 
+  it('https://giras.pro//otro.com no se reduce a //otro.com: queda externo con target y rel', () => {
+    const { html } = renderMarkdown('[c](https://giras.pro//evil.com)')
+    expect(html).not.toContain('href="//evil.com"')
+    expect(html).toContain('href="https://giras.pro//evil.com" target="_blank" rel="noopener noreferrer"')
+  })
+
   it('externo en pestaña nueva; internos (también https://giras.pro) como ruta, sin target', () => {
     const out = html(
       '[a](https://example.com) [b](/soporte) [c](https://giras.pro/soporte) [d](#seccion) [e](https://giras.pro)'
