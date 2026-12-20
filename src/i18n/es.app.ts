@@ -1111,7 +1111,17 @@ export default {
       'Para no enviar algo, descártalo o deshaz el cambio en la actividad antes de las {time}',
     changes: 'Cambios',
     notices: 'Avisos al equipo',
-    noticesCount: '{n} aviso | {n} avisos',
+    noticesCount: '{n} aviso de cambio | {n} avisos de cambio',
+    // Desglose por canal de `summary.notices.by_channel`: cuenta mensajes, no avisos.
+    messages: {
+      pending: 'se enviarán en {list}',
+      sent: 'se enviaron en {list}',
+      other: 'en {list}',
+      whatsapp: '{n} WhatsApp | {n} WhatsApp',
+      email: '{n} email | {n} emails',
+      in_app: '{n} mensaje en la app | {n} mensajes en la app',
+      and: ' y ',
+    },
     added: 'Añadido',
     removed: 'Quitados',
     remindersNow: 'Recordatorios que tocaba enviar ya',
@@ -1147,6 +1157,9 @@ export default {
         'El conector de WhatsApp está apagado: los avisos se enviaron como en el modo automático',
       noQuota: 'No se ha enviado: la gira no tiene cupo de WhatsApp disponible',
       notificationsPaused: 'No se ha enviado: los avisos de la gira están en pausa',
+      noRecipient: 'No había ningún TM con WhatsApp activo para aprobarlo',
+      approverLost:
+        'Quien aprobaba ya no es TM de la gira: los avisos se enviaron como en el modo automático',
     },
     via: {
       whatsapp: 'Por WhatsApp',
@@ -1194,6 +1207,8 @@ export default {
       // C5: «faltan por confirmar» (`resend_unconfirmed`), sin ejecución automática.
       resendUnconfirmed: {
         connectorDisabled: 'El conector de WhatsApp está apagado: no se ha reenviado el aviso',
+        noRecipient: 'No había ningún TM con WhatsApp activo para pedírselo',
+        approverLost: 'Quien lo recibió ya no es TM de la gira: no se ha reenviado el aviso',
         approveTitle: '¿Reenviar el aviso a quien falta por confirmar en la gira {tour}?',
         deadline: 'Puedes hacerlo hasta las {time}',
         approving: 'Reenviando…',
@@ -1582,6 +1597,7 @@ export default {
       errors: {
         channelRequired: 'Necesitas tener activado tu WhatsApp para elegir este modo',
         notTm: 'Solo un tour manager de la gira puede recibir las aprobaciones',
+        actionsDisabled: 'La aprobación por WhatsApp no está disponible ahora mismo',
       },
       recommended: 'Recomendado',
       help: 'Los recordatorios se reprograman siempre a la hora nueva. Lo que cambia es si los avisos de cambio salen solos o esperan a que los envíes.',

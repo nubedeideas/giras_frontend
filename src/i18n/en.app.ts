@@ -1100,7 +1100,17 @@ export default {
     howToSkip: 'To skip something, discard it or undo the change in the activity before {time}',
     changes: 'Changes',
     notices: 'Team notices',
-    noticesCount: '{n} notice | {n} notices',
+    noticesCount: '{n} change notice | {n} change notices',
+    // Channel breakdown of `summary.notices.by_channel`: counts messages, not notices.
+    messages: {
+      pending: 'will go out in {list}',
+      sent: 'went out in {list}',
+      other: 'in {list}',
+      whatsapp: '{n} WhatsApp | {n} WhatsApps',
+      email: '{n} email | {n} emails',
+      in_app: '{n} in-app message | {n} in-app messages',
+      and: ' and ',
+    },
     added: 'Added',
     removed: 'Removed',
     remindersNow: 'Reminders due now',
@@ -1136,6 +1146,9 @@ export default {
         'The WhatsApp connector is off: the notices were sent as in automatic mode',
       noQuota: 'Not sent: the tour has no WhatsApp quota left',
       notificationsPaused: "Not sent: the tour's notifications are paused",
+      noRecipient: 'There was no tour manager with WhatsApp active to approve it',
+      approverLost:
+        'The approver is no longer a tour manager of this tour: the notices were sent as in automatic mode',
     },
     via: {
       whatsapp: 'On WhatsApp',
@@ -1183,6 +1196,8 @@ export default {
       // C5: "missing confirmations" (`resend_unconfirmed`), never executed automatically.
       resendUnconfirmed: {
         connectorDisabled: 'The WhatsApp connector is off: the notice was not resent',
+        noRecipient: 'There was no tour manager with WhatsApp active to ask',
+        approverLost: 'The recipient is no longer a tour manager of this tour: the notice was not resent',
         approveTitle: "Resend the notice to those who haven't confirmed yet on {tour}?",
         deadline: 'You can do it until {time}',
         approving: 'Resending…',
@@ -1570,6 +1585,7 @@ export default {
       errors: {
         channelRequired: 'You need your WhatsApp turned on to choose this mode',
         notTm: 'Only a tour manager of this tour can receive approvals',
+        actionsDisabled: 'WhatsApp approval is not available right now',
       },
       recommended: 'Recommended',
       help: 'Reminders are always rescheduled to the new time. The mode decides whether change notices go out on their own or wait for you to send them.',

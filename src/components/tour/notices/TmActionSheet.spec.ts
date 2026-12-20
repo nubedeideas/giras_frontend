@@ -6,6 +6,7 @@ import { jsonResponse } from '@/test/http'
 import { stubFetch, stubMatchMedia } from '@/test/reminders'
 import { tmActionDetail, tmError } from '@/test/tmActions'
 import type { TmActionDetail } from '@/composables/useTmActions'
+import { useTmActionsStore } from '@/stores/tmActions'
 import TmActionSheet from './TmActionSheet.vue'
 
 // Hoja del lote (spec 2026-12-19-conector §7.3, C3). Horas en la zona de la acción
@@ -90,7 +91,7 @@ describe('TmActionSheet', () => {
     expect(changes).toContain('Traslado al recinto')
     expect(changes).toContain('Antes: 12/12 a las 15:00 · Hotel Arts')
     const notices = w.get('[data-test="tm-sheet-notices"]').text()
-    expect(notices).toContain('2 avisos · 1 WhatsApp · 1 email')
+    expect(notices).toContain('2 avisos de cambio · se enviarán en 1 WhatsApp y 1 email')
     expect(notices).toContain('Luis')
     expect(notices).toContain('Marta')
     expect(notices).toContain('(Añadido)')
@@ -151,6 +152,44 @@ describe('TmActionSheet', () => {
     expect(w.get('[data-test="tm-sheet-status"]').text()).toBe('Aprobado en la app a las 18:22H')
     expect(w.find('[data-test="tm-sheet-approve"]').exists()).toBe(false)
     expect(w.find('[data-test="tm-sheet-countdown"]').exists()).toBe(false)
+  })
+
+  it('cifras en una sola unidad: el número es `counts.notices` y el desglose son mensajes', async () => {
+    const d = tmActionDetail({ counts: { changes: 1, notices: 7 } })
+    d.summary.notices = { count: 5, by_channel: { whatsapp: 4, email: 1, in_app: 0 } }
+    setup({ details: [d] })
+    const w = await mountSheet()
+    expect(w.get('[data-test="tm-sheet-notices"]').text()).toContain(
+      '7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email'
+    )
+  })
+
+  it('cambiar de gira con «Enviar ahora» en curso: la respuesta no entra en la nueva', async () => {
+    const approved = tmActionDetail({ status: 'executed', resolved_via: 'app' })
+    let resolve: (r: Response) => void = () => undefined
+    const fn = setup()
+    const base = fn.getMockImplementation()!
+    fn.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/approve/')) {
+        return new Promise<Response>((r) => {
+          resolve = r
+        })
+      }
+      return base(input, init)
+    })
+    const store = useTmActionsStore()
+    store.reset('T1')
+    const w = await mountSheet()
+    await w.get('[data-test="tm-sheet-approve"]').trigger('click')
+    await flushPromises()
+    // Cambio de gira con el envío en vuelo.
+    store.reset('T2')
+    await w.setProps({ tourUuid: 'T2' })
+    resolve(jsonResponse(approved))
+    await flushPromises()
+    expect(store.tourUuid).toBe('T2')
+    expect(store.details.has('TA1')).toBe(false)
+    expect(store.items).toEqual([])
   })
 
   it('409 action_stale: mensaje i18n y recarga el detalle con la versión nueva', async () => {

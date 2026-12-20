@@ -434,6 +434,7 @@ describe('TourForm: aprobación por WhatsApp (spec 2026-12-19-conector §7.2)', 
   it.each([
     ['whatsapp_channel_required', 'Necesitas tener activado tu WhatsApp para elegir este modo'],
     ['approval_user_not_tm', 'Solo un tour manager de la gira puede recibir las aprobaciones'],
+    ['whatsapp_actions_disabled', 'La aprobación por WhatsApp no está disponible ahora mismo'],
   ])('400 %s: texto i18n, nunca el código', async (code, text) => {
     const detail = full('B', { change_notice_mode: 'automatic' })
     setupFetch(detail, (url, init) =>

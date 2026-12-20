@@ -7,6 +7,7 @@ import { zonedDateClock } from '@/utils/changeNotices'
 import { tmActionBadge } from '@/utils/statusBadge'
 import { actionZone } from '@/utils/tmActionLink'
 import {
+  closeReasonKey,
   tmActionBadgeLabel,
   tmActionCountdown,
   tmActionErrorMessage,
@@ -85,8 +86,10 @@ function when(a: TmAction): string {
   return zonedDateClock(a.resolved_at ?? a.created_at, actionZone(a), locale.value)
 }
 
+/** Motivo del cierre si lo hay (sin TM al que pedirlo, aprobador perdido…); si no, la vía. */
 function rowMeta(a: TmAction): string {
-  return tmActionViaLabel(a.resolved_via, t)
+  const reason = closeReasonKey(a.type, a.close_reason)
+  return reason ? t(reason) : tmActionViaLabel(a.resolved_via, t)
 }
 
 function pendingLine(a: TmAction): { key: string; time: string } | null {

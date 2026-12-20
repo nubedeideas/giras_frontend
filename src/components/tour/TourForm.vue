@@ -220,6 +220,10 @@ function changeModeErrorKey(e: unknown): string | null {
     return 'tourForm.changeNotices.errors.channelRequired'
   }
   if (codes.includes('approval_user_not_tm')) return 'tourForm.changeNotices.errors.notTm'
+  // Conector apagado en el servidor (C3).
+  if (codes.includes('whatsapp_actions_disabled')) {
+    return 'tourForm.changeNotices.errors.actionsDisabled'
+  }
   return null
 }
 

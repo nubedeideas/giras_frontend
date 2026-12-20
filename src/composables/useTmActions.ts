@@ -141,6 +141,10 @@ export type TmLinkCloseReason =
   | 'nothing_held'
   | 'mode_changed'
   | 'connector_disabled'
+  // Nadie a quien pedir la aprobación (ningún TM con WhatsApp activo) y aprobador que dejó de ser
+  // TM de la gira: lo retenido se liberó como en automático.
+  | 'no_recipient'
+  | 'approver_lost'
 
 /** `result` de `TmLinkView`: solo cantidades (nunca importes). */
 export interface TmLinkResult {

@@ -88,6 +88,8 @@ export const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   nothing_held: `${RESEND_KEYS}.notPending`,
   mode_changed: `${RESEND_KEYS}.notPending`,
   connector_disabled: `${RESEND_KEYS}.connectorDisabled`,
+  no_recipient: `${RESEND_KEYS}.noRecipient`,
+  approver_lost: `${RESEND_KEYS}.approverLost`,
 }
 
 /** Motivos de cierre de C3 (lote de cambios), con texto propio en cualquier tipo de acción. */
@@ -95,6 +97,8 @@ export const BATCH_CLOSE_REASON_KEYS: Partial<Record<TmLinkCloseReason, string>>
   nothing_held: 'tmActions.closeReason.nothingHeld',
   mode_changed: 'tmActions.closeReason.modeChanged',
   connector_disabled: 'tmActions.closeReason.connectorDisabled',
+  no_recipient: 'tmActions.closeReason.noRecipient',
+  approver_lost: 'tmActions.closeReason.approverLost',
 }
 
 /** Texto del `close_reason` de una «faltan por confirmar» ya cerrada; `null` si no hay. */

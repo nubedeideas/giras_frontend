@@ -7,6 +7,7 @@ import {
   notPendingCloseReason,
   tmActionErrorCodes,
   type TmAction,
+  type TmActionDetail,
   type TmActionResult,
   type TmLinkCloseReason,
 } from '@/composables/useTmActions'
@@ -46,6 +47,8 @@ const GENERIC_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   nothing_held: 'tmActions.closeReason.nothingHeld',
   mode_changed: 'tmActions.closeReason.modeChanged',
   connector_disabled: 'tmActions.closeReason.connectorDisabled',
+  no_recipient: 'tmActions.closeReason.noRecipient',
+  approver_lost: 'tmActions.closeReason.approverLost',
 }
 
 /**
@@ -162,6 +165,45 @@ export function tmActionResultLine(
   const reason = result.reminders_reason
   const reasonKey = typeof reason === 'string' ? REMINDERS_REASON_KEYS[reason] : undefined
   if (reasonKey) parts.push(t(reasonKey))
+  return parts.join(' · ')
+}
+
+// ─── Avisos del lote (una sola unidad) ───────────────────────────────────────
+
+const MESSAGE_CHANNELS = ['whatsapp', 'email', 'in_app'] as const
+
+/**
+ * «7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email». El número principal es
+ * `counts.notices` (avisos, ítems por persona: la misma unidad que el WhatsApp al TM y la respuesta);
+ * `summary.notices.by_channel` cuenta mensajes (un WhatsApp por persona agrupada) y se dice como
+ * tales. Vacío si no hay ninguna de las dos cosas.
+ */
+export function tmActionNoticesLine(
+  action: Pick<TmActionDetail, 'status' | 'counts' | 'summary'>,
+  t: Plural & Translate
+): string {
+  const parts: string[] = []
+  const n = action.counts?.notices
+  if (typeof n === 'number' && n > 0) parts.push(t('tmActions.noticesCount', { n }, n))
+  const byChannel = action.summary?.notices?.by_channel
+  const items = byChannel
+    ? MESSAGE_CHANNELS.filter((c) => (byChannel[c] ?? 0) > 0).map((c) =>
+        t(`tmActions.messages.${c}`, { n: byChannel[c] }, byChannel[c] ?? 0)
+      )
+    : []
+  if (items.length) {
+    const list =
+      items.length === 1
+        ? items[0]
+        : `${items.slice(0, -1).join(', ')}${t('tmActions.messages.and')}${items[items.length - 1]}`
+    const tense =
+      action.status === 'pending'
+        ? 'pending'
+        : action.status === 'executed' || action.status === 'auto_executed'
+          ? 'sent'
+          : 'other'
+    parts.push(t(`tmActions.messages.${tense}`, { list }))
+  }
   return parts.join(' · ')
 }
 

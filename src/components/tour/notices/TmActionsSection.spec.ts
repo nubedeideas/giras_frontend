@@ -76,6 +76,17 @@ describe('TmActionsSection', () => {
     expect(rows[0].find('[data-status="sent"]').exists()).toBe(true)
   })
 
+  it('historial: un cierre con motivo enseña el motivo, no «Resuelto en la app»', async () => {
+    setup([
+      tmAction({ uuid: 'TA5', status: 'dismissed', close_reason: 'approver_lost' }),
+      tmAction({ uuid: 'TA6', status: 'dismissed', close_reason: 'no_recipient' }),
+    ])
+    const w = await mountSection()
+    const rows = w.findAll('[data-test="tm-action-row"]')
+    expect(rows[0].text()).toContain('Quien aprobaba ya no es TM de la gira')
+    expect(rows[1].text()).toContain('No había ningún TM con WhatsApp activo para aprobarlo')
+  })
+
   it('al pulsar una fila abre la hoja con esa acción', async () => {
     setup([tmAction(), executed])
     const w = await mountSection()

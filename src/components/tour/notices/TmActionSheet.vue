@@ -7,7 +7,7 @@ import { useTmActionPresence } from '@/composables/useTmActionPresence'
 import { useModalA11y } from '@/composables/useModalA11y'
 import { useTmActionsStore } from '@/stores/tmActions'
 import { useChangeNoticesStore } from '@/stores/changeNotices'
-import { channelCountsLabel, channelLabel, zonedDateClock } from '@/utils/changeNotices'
+import { channelLabel, zonedDateClock } from '@/utils/changeNotices'
 import { formatOffset } from '@/utils/reminders'
 import { tmActionBadge } from '@/utils/statusBadge'
 import { RESEND_UNCONFIRMED } from '@/utils/tmActionLink'
@@ -17,6 +17,7 @@ import {
   tmActionClock,
   tmActionCountdown,
   tmActionErrorMessage,
+  tmActionNoticesLine,
   tmActionResultLine,
   tmActionStatusLine,
 } from '@/utils/tmActions'
@@ -163,13 +164,8 @@ const changes = computed(() => summary.value.changes ?? [])
 const remindersNow = computed(() => summary.value.reminders_now ?? [])
 const remindersMoved = computed(() => summary.value.reminders_rescheduled ?? [])
 const excluded = computed(() => summary.value.excluded ?? [])
-const noticesLine = computed(() => {
-  const n = summary.value.notices
-  if (!n) return ''
-  const channels = channelCountsLabel(n.by_channel, t)
-  const total = t('tmActions.noticesCount', { n: n.count }, n.count)
-  return channels ? `${total} · ${channels}` : total
-})
+/** «7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email» (avisos y mensajes, sin mezclar). */
+const noticesLine = computed(() => (detail.value ? tmActionNoticesLine(detail.value, t) : ''))
 
 /** Personas por canal; los añadidos a mano llevan «Añadido». */
 const peopleByChannel = computed(() => {
@@ -251,13 +247,18 @@ async function approve() {
   if (!d || busy.value || d.status !== 'pending') return
   busy.value = true
   actionError.value = ''
+  // Gira en la que se pulsó: si cambias de gira con el envío en curso, la respuesta no se mete en
+  // el historial (ni en la hoja) de la nueva.
+  const tour = props.tourUuid
   try {
     const updated = await api.approveAction(d.uuid, d.version)
-    store.setDetail(updated)
+    if (props.tourUuid !== tour) return
+    store.setDetail(updated, tour)
     if (currentUuid.value === updated.uuid) detail.value = updated
-    store.invalidate(props.tourUuid)
-    changeNotices.refreshAfterChange(props.tourUuid, null)
+    store.invalidate(tour)
+    changeNotices.refreshAfterChange(tour, null)
   } catch (e) {
+    if (props.tourUuid !== tour) return
     actionError.value = tmActionErrorMessage(e, t, 'tmActions.errors.approve', d.type)
     // `action_stale` (el lote ha cambiado) o `action_not_pending`: se enseña el estado real.
     if (isTmActionConflict(e)) {

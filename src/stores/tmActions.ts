@@ -116,8 +116,12 @@ export const useTmActionsStore = defineStore('tmActions', () => {
     }
   }
 
-  /** Detalle recibido (GET, `approve/`): se guarda y se refleja en el historial. */
-  function setDetail(d: TmActionDetail) {
+  /**
+   * Detalle recibido (GET, `approve/`): se guarda y se refleja en el historial. Con `tour`, solo si
+   * el store sigue en esa gira: una respuesta que llega tras cambiar de gira no se mete en la nueva.
+   */
+  function setDetail(d: TmActionDetail, tour?: string | null) {
+    if (tour !== undefined && tourUuid.value !== tour) return
     details.value = new Map(details.value).set(d.uuid, d)
     const item = toListItem(d)
     const i = items.value.findIndex((a) => a.uuid === d.uuid)

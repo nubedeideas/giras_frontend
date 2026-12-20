@@ -76,4 +76,13 @@ describe('useTmActionsStore', () => {
     expect(store.items).toEqual([])
     expect(store.loaded).toBe(true)
   })
+
+  it('setDetail con gira: ignora la respuesta si el store ya está en otra', () => {
+    const store = useTmActionsStore()
+    store.reset('T2')
+    store.setDetail(tmActionDetail({ status: 'executed' }), 'T1')
+    expect(store.details.has('TA1')).toBe(false)
+    store.setDetail(tmActionDetail({ status: 'executed' }), 'T2')
+    expect(store.details.has('TA1')).toBe(true)
+  })
 })

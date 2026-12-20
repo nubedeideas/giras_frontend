@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { ApiError } from '@/utils/apiClient'
-import { tmAction, tmError } from '@/test/tmActions'
+import { tmAction, tmActionDetail, tmError } from '@/test/tmActions'
 import { linkResultMessage } from './tmActionLink'
 import {
   closeReasonKey,
   tmActionBadgeLabel,
   tmActionCountdown,
   tmActionErrorMessage,
+  tmActionNoticesLine,
   tmActionResultLine,
   tmActionStatusLine,
   tmActionViaLabel,
@@ -211,6 +212,11 @@ describe('motivos de cierre de C3', () => {
       'connector_disabled',
       'El conector de WhatsApp está apagado: los avisos se enviaron como en el modo automático',
     ],
+    ['no_recipient', 'No había ningún TM con WhatsApp activo para aprobarlo'],
+    [
+      'approver_lost',
+      'Quien aprobaba ya no es TM de la gira: los avisos se enviaron como en el modo automático',
+    ],
   ] as const)('%s en la hoja y en el enlace', (reason, text) => {
     expect(tmActionStatusLine(tmAction({ status: 'dismissed', close_reason: reason }), t)).toBe(text)
     const msg = linkResultMessage({
@@ -227,6 +233,17 @@ describe('motivos de cierre de C3', () => {
       resolved_at: null,
     })
     expect(msg && t(msg.key, msg.params)).toBe(text)
+  })
+
+  it('historial: `dismissed` con no_recipient no dice «Resuelto en la app»', () => {
+    const line = tmActionStatusLine(
+      tmAction({ status: 'dismissed', close_reason: 'no_recipient' }),
+      t
+    )
+    expect(line).not.toBe('Resuelto en la app')
+    expect(closeReasonKey('approve_change_batch', 'approver_lost')).toBe(
+      'tmActions.closeReason.approverLost'
+    )
   })
 
   it('«faltan por confirmar» con el conector apagado', () => {
@@ -246,5 +263,41 @@ describe('motivos de cierre de C3', () => {
     expect(tmActionErrorMessage(e, t, 'tmActions.errors.approve')).toBe(
       'Esta acción ya no está pendiente.'
     )
+  })
+})
+
+describe('tmActionNoticesLine', () => {
+  it('avisos (counts.notices) y mensajes por canal, sin mezclar unidades', () => {
+    const d = tmActionDetail({ counts: { notices: 7 } })
+    d.summary.notices = { count: 5, by_channel: { whatsapp: 4, email: 1, in_app: 0 } }
+    expect(tmActionNoticesLine(d, t)).toBe('7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email')
+  })
+
+  it('ya enviada: pasado; tres canales con coma e «y»', () => {
+    const d = tmActionDetail({ status: 'executed', counts: { notices: 1 } })
+    d.summary.notices = { count: 3, by_channel: { whatsapp: 1, email: 2, in_app: 1 } }
+    expect(tmActionNoticesLine(d, t)).toBe(
+      '1 aviso de cambio · se enviaron en 1 WhatsApp, 2 emails y 1 mensaje en la app'
+    )
+  })
+
+  it('sin desglose: solo los avisos; nada: vacío', () => {
+    const d = tmActionDetail({ counts: { notices: 2 } })
+    d.summary = {}
+    expect(tmActionNoticesLine(d, t)).toBe('2 avisos de cambio')
+    expect(tmActionNoticesLine(tmActionDetail({ counts: {}, summary: {} }), t)).toBe('')
+  })
+
+  it('en inglés', () => {
+    i18n.global.locale.value = 'en'
+    try {
+      const d = tmActionDetail({ counts: { notices: 7 } })
+      d.summary.notices = { count: 5, by_channel: { whatsapp: 4, email: 1, in_app: 0 } }
+      expect(tmActionNoticesLine(d, t)).toBe(
+        '7 change notices · will go out in 4 WhatsApps and 1 email'
+      )
+    } finally {
+      i18n.global.locale.value = 'es'
+    }
   })
 })
