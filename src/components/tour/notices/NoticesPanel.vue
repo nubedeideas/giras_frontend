@@ -16,6 +16,7 @@ import {
 } from '@/utils/notices'
 import NoticeSheet from './NoticeSheet.vue'
 import NoticeChangeDetails from './NoticeChangeDetails.vue'
+import ChangeNoticesSection from './ChangeNoticesSection.vue'
 
 /**
  * Pestaña "Avisos" del hub de gira (C2.2), solo admins: borradores pendientes (Cirium y
@@ -228,6 +229,12 @@ onUnmounted(() => {
         {{ t('notices.subtitle') }}
       </p>
     </div>
+
+    <!-- Avisos de cambios de actividad (spec 2026-12-19, §5.14) -->
+    <ChangeNoticesSection
+      v-if="!forbidden"
+      :tour-uuid="tourUuid"
+    />
 
     <!-- Cargando -->
     <div

@@ -6,6 +6,7 @@ import { oauthRedirectUri, randomLoginState, savePending } from '@/utils/googleO
 import { useGoogleStore } from '@/stores/google'
 import { useInboxStore } from '@/stores/inbox'
 import { useToursStore } from '@/stores/tours'
+import { useChangeNoticesStore } from '@/stores/changeNotices'
 import { clearPlanIntent } from '@/utils/planIntent'
 import { clearAnalyticsUser, trackLogin } from '@/utils/analytics'
 import { TOKEN_KEY } from '@/utils/sessionKeys'
@@ -127,6 +128,8 @@ export const useAuthStore = defineStore('auth', () => {
     useInboxStore().reset()
     // Giras y gira activa también: la de soporte (F5-f) no puede pasar a la siguiente sesión.
     useToursStore().reset()
+    // Avisos de cambios (listados, detalles con nombres y sondeo) del usuario que sale.
+    useChangeNoticesStore().reset(null)
     user.value = null
     accessToken.value = null
     refreshToken.value = null
@@ -336,6 +339,7 @@ export const useAuthStore = defineStore('auth', () => {
   function loginDemo() {
     useGoogleStore().reset()
     useInboxStore().reset()
+    useChangeNoticesStore().reset(null)
     isDemoMode.value = true
     isLoggedIn.value = true
     user.value = {

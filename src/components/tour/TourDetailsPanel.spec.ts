@@ -185,6 +185,22 @@ describe('TourDetailsPanel', () => {
     ).toBe(false)
   })
 
+  it('línea de estado de los avisos de cambios (y nada sin el campo)', () => {
+    expect(
+      mountPanel({ tour: detail({ change_notice_mode: 'automatic' }) })
+        .get('[data-testid="tour-details-change-notices"]')
+        .text()
+    ).toBe('Avisos de cambios: automáticos')
+    expect(
+      mountPanel({ tour: detail({ change_notice_mode: 'manual' }) })
+        .get('[data-testid="tour-details-change-notices"]')
+        .text()
+    ).toBe('Avisos de cambios: manuales')
+    expect(
+      mountPanel({ tour: detail() }).find('[data-testid="tour-details-change-notices"]').exists()
+    ).toBe(false)
+  })
+
   it('alerta con hora por defecto y desactivada', () => {
     expect(
       mountPanel({ tour: detail({ show_day_alert_time: null }) })

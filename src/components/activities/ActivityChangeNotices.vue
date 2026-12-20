@@ -1,63 +1,84 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useNotices, type Notice, type NoticeDetail } from '@/composables/useNotices'
-import { useNoticesStore } from '@/stores/notices'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Translation as I18nT, useI18n } from 'vue-i18n'
 import {
-  isChangeOrigin,
-  isGroupedNotice,
-  noticeConcernsActivity,
-  noticeErrorMessage,
-  noticeSummary,
-} from '@/utils/notices'
-import NoticeChangeDetails from '@/components/tour/notices/NoticeChangeDetails.vue'
-import NoticeSheet from '@/components/tour/notices/NoticeSheet.vue'
+  useChangeNotices,
+  type ChangeNotice,
+  type ChangeNoticeDetail,
+  type NotifyExtraResponse,
+} from '@/composables/useChangeNotices'
+import { useChangeNoticesStore } from '@/stores/changeNotices'
+import { useAuthStore } from '@/stores/auth'
+import {
+  activityNotStarted,
+  changeNoticeErrorMessage,
+  changeStatusLabel,
+  heldCounts,
+  isStaleChangeNotice,
+  latestBannerNotice,
+  latestNotifiableChange,
+  zonedClock,
+} from '@/utils/changeNotices'
+import { formatOffset } from '@/utils/reminders'
+import { changeNoticeBadge } from '@/utils/statusBadge'
+import ChangeNoticeLine from '@/components/tour/notices/ChangeNoticeLine.vue'
+import ChangeNoticeSheet from '@/components/tour/notices/ChangeNoticeSheet.vue'
+import ChangeNoticeConfirm from '@/components/tour/notices/ChangeNoticeConfirm.vue'
+import NotifyExtraModal from '@/components/activities/NotifyExtraModal.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
-import { useAuthStore } from '@/stores/auth'
 
 /**
- * Banner de la ficha de una actividad con los borradores pendientes de cambio o cancelación que
- * la afectan (plantillas v2, §4.4): los sueltos de esta actividad y los agrupados por día que la
- * incluyen en `params.items[]`. «Revisar y enviar» abre la hoja del aviso; «Ahora no» descarta
- * el borrador (solo en los sueltos: descartar un agrupado afectaría a otras actividades, y ese
- * se descarta desde su hoja). Lee `useNoticesStore` y solo lo carga si aún no tiene esta gira.
+ * Banner de avisos de cambios de la ficha (spec 2026-12-19, §5.14 y §5.16), solo TM. Lee
+ * `GET /change-notices/?tour=&activity=` (ya no los borradores `OnDemandNotice` de cambio) en los
+ * dos modos y enseña el aviso más reciente con estado distinto de `none`:
+ * - `held` (manual): avisos preparados, «Enviar» y «Descartar», con el resumen del lote;
+ * - `pending` (automático): a quién y a qué hora sale, y «Cancelar envío»;
+ * - `sent`/`partial`: a cuántos se avisó (y cuántos sin entregar); `day_sheet`; `cancelled`.
+ * Debajo, «Avisar a alguien más» si la actividad no ha empezado y tiene algún cambio registrado.
+ * Un fallo de carga deja la ficha sin banner (no es un error de la actividad).
  */
-const props = defineProps<{ activityUuid: string; tourUuid: string }>()
+const props = defineProps<{ activityUuid: string; tourUuid: string; scheduledAt?: string | null }>()
 
 const { t } = useI18n()
-const store = useNoticesStore()
-const api = useNotices()
+const api = useChangeNotices()
+const store = useChangeNoticesStore()
 const auth = useAuthStore()
 
-const openUuid = ref<string | null>(null)
-const drafts = ref(new Map<string, Record<string, string>>())
-const busyUuid = ref<string | null>(null)
+const busy = ref(false)
 const errorMessage = ref('')
+const confirmOpen = ref(false)
+const sheetUuid = ref<string | null>(null)
+const notifyOpen = ref(false)
+const okMessage = ref('')
+let okTimer: ReturnType<typeof setTimeout> | null = null
 
-const notices = computed<Notice[]>(() =>
-  store.tourUuid === props.tourUuid
-    ? store.pending.filter(
-        (n) => isChangeOrigin(n.origin) && noticeConcernsActivity(n, props.activityUuid)
-      )
-    : []
+const list = computed<ChangeNotice[]>(() =>
+  store.tourUuid === props.tourUuid ? store.forActivity(props.activityUuid) : []
+)
+const notice = computed(() => latestBannerNotice(list.value))
+const detail = computed<ChangeNoticeDetail | null>(() =>
+  notice.value ? (store.details.get(notice.value.uuid) ?? null) : null
+)
+const zone = computed(() => notice.value?.activity?.timezone ?? null)
+
+const notifiable = computed(() => latestNotifiableChange(list.value))
+const canNotifyExtra = computed(
+  () => !!notifiable.value && activityNotStarted(props.scheduledAt ?? notice.value?.activity?.scheduled_at)
 )
 
-function bannerText(n: Notice): string {
-  if (isGroupedNotice(n)) return t('activities.changeBanner.grouped')
-  return n.origin === 'activity_cancelled'
-    ? t('activities.changeBanner.cancelled')
-    : t('activities.changeBanner.changed')
+function load() {
+  // En demo no hay API de avisos: no se pide nada.
+  if (!props.tourUuid || !props.activityUuid || auth.isDemoMode) return
+  void store.loadActivity(props.tourUuid, props.activityUuid, { quiet: true }).catch(() => undefined)
 }
 
 watch(
-  () => props.tourUuid,
-  (uuid) => {
+  () => [props.tourUuid, props.activityUuid] as const,
+  () => {
     errorMessage.value = ''
-    // En demo no hay API de avisos: no se pide nada.
-    if (!uuid || auth.isDemoMode || store.isLoadingOrLoaded(uuid)) return
-    // Sin permiso (403) o sin red: la ficha sigue sin banner, no es un error de la actividad.
-    void store.load(uuid, { quiet: true }).catch(() => undefined)
+    load()
   },
   { immediate: true }
 )
@@ -65,90 +86,299 @@ watch(
 watch(
   () => props.activityUuid,
   () => {
-    errorMessage.value = ''
-    openUuid.value = null
+    sheetUuid.value = null
+    confirmOpen.value = false
+    notifyOpen.value = false
+    okMessage.value = ''
   }
 )
 
-async function dismiss(n: Notice) {
-  if (busyUuid.value) return
-  busyUuid.value = n.uuid
+// Detalle (resumen, `channel_note`) solo de lo que aún no ha salido; se pide de nuevo si el
+// listado cambia (estado o recuentos).
+const noticeVersion = computed(() => {
+  const n = notice.value
+  return n ? `${n.uuid}|${n.status}|${JSON.stringify(n.counts)}|${n.due_at ?? ''}` : ''
+})
+watch(
+  noticeVersion,
+  () => {
+    const n = notice.value
+    if (!n || (n.status !== 'held' && n.status !== 'pending')) return
+    const cached = store.details.get(n.uuid)
+    const same =
+      cached &&
+      cached.status === n.status &&
+      JSON.stringify(cached.counts) === JSON.stringify(n.counts)
+    if (!same) void store.fetchDetail(n.uuid, { force: true }).catch(() => undefined)
+  },
+  { immediate: true }
+)
+
+const heldInfo = computed(() => (notice.value ? heldCounts(notice.value, detail.value) : null))
+
+const headline = computed(() => {
+  const n = notice.value
+  if (!n) return ''
+  switch (n.status) {
+    case 'held': {
+      const info = heldInfo.value ?? { notices: 0, people: 0 }
+      const people = t('activities.changeBanner.people', { n: info.people }, info.people)
+      return t('activities.changeBanner.held', { n: info.notices, people }, info.notices)
+    }
+    case 'sent':
+    case 'partial': {
+      const count = n.counts.sent + n.counts.failed
+      return n.released_via === 'app'
+        ? t('activities.changeBanner.sentByYou', { n: count }, count)
+        : t('activities.changeBanner.autoSent', { n: count }, count)
+    }
+    case 'day_sheet':
+      return t('activities.changeBanner.autoDaySheet')
+    case 'cancelled':
+      return t('activities.changeBanner.cancelledNotice')
+    default:
+      return ''
+  }
+})
+
+const summaryPeople = computed(() =>
+  (detail.value?.summary?.people ?? []).map((p) => p.name).filter(Boolean).join(', ')
+)
+const remindersMoved = computed(() =>
+  (detail.value?.summary?.reminders_rescheduled ?? []).map((r) =>
+    t('activities.changeBanner.remindersMoved', {
+      step: formatOffset(r.step_minutes, t),
+      old: zonedClock(r.old_at, zone.value),
+      new: zonedClock(r.new_at, zone.value),
+    })
+  )
+)
+
+// ─── Acciones ─────────────────────────────────────────────────────────────────
+
+function afterAction(d: ChangeNoticeDetail) {
+  store.setDetail(d)
+  store.refreshAfterChange(props.tourUuid, null)
+}
+
+async function sendHeld() {
+  const n = notice.value
+  if (!n || busy.value) return
+  busy.value = true
   errorMessage.value = ''
   try {
-    const d = await api.discard(n.uuid)
-    onChanged(d)
+    afterAction(await api.send(n.uuid))
   } catch (e) {
-    errorMessage.value = noticeErrorMessage(e, t, 'notices.errors.action')
-    void store.load(props.tourUuid, { quiet: true }).catch(() => undefined)
+    errorMessage.value = changeNoticeErrorMessage(e, t, 'notices.changes.errors.action')
+    if (isStaleChangeNotice(e)) load()
   } finally {
-    busyUuid.value = null
+    busy.value = false
   }
 }
 
-function onChanged(d: NoticeDetail) {
-  const before = store.items.find((n) => n.uuid === d.uuid)?.status
-  store.setDetail(d)
-  if (d.status !== 'pending') drafts.value.delete(d.uuid)
-  if (before !== undefined && before !== d.status && !store.loading) {
-    void store.load(props.tourUuid, { quiet: true }).catch(() => undefined)
+async function cancelNotice() {
+  const n = notice.value
+  if (!n || busy.value) return
+  busy.value = true
+  errorMessage.value = ''
+  try {
+    afterAction(await api.cancel(n.uuid))
+    confirmOpen.value = false
+  } catch (e) {
+    confirmOpen.value = false
+    errorMessage.value = changeNoticeErrorMessage(e, t, 'notices.changes.errors.action')
+    if (isStaleChangeNotice(e)) load()
+  } finally {
+    busy.value = false
   }
 }
 
-const openDrafts = computed(() => (openUuid.value ? drafts.value.get(openUuid.value) ?? {} : {}))
-
-function onDrafts(uuid: string, next: Record<string, string>) {
-  if (Object.keys(next).length) drafts.value.set(uuid, next)
-  else drafts.value.delete(uuid)
+function onSheetChanged() {
+  store.refreshAfterChange(props.tourUuid, null)
 }
+
+function onNotified(res: NotifyExtraResponse) {
+  notifyOpen.value = false
+  store.setDetail(res.change)
+  store.refreshAfterChange(props.tourUuid, props.activityUuid)
+  const parts = [t('activities.notifyExtra.sent', { n: res.sent.length })]
+  if (res.skipped.length) parts.push(t('activities.notifyExtra.skipped', { n: res.skipped.length }))
+  okMessage.value = parts.join(' · ')
+  if (okTimer) clearTimeout(okTimer)
+  okTimer = setTimeout(() => {
+    okMessage.value = ''
+  }, 6000)
+}
+
+// Sondeo de 60 s mientras haya algo en espera (lo gestiona el store).
+let releasePolling: (() => void) | null = null
+onMounted(() => {
+  releasePolling = store.subscribePolling()
+})
+onBeforeUnmount(() => {
+  releasePolling?.()
+  if (okTimer) clearTimeout(okTimer)
+})
 </script>
 
 <template>
   <div>
     <div
-      v-if="notices.length || errorMessage"
+      v-if="notice || errorMessage || canNotifyExtra || okMessage"
       class="space-y-2 mb-4"
       data-test="activity-change-notices"
     >
       <div
-        v-for="n in notices"
-        :key="n.uuid"
-        class="bg-pending-bg text-pending-fg rounded-lg p-3"
+        v-if="notice"
+        class="bg-bg-3 border border-line rounded-lg p-3"
         role="status"
         data-test="activity-change-banner"
-        :data-origin="n.origin"
+        :data-notice-status="notice.status"
       >
-        <p class="text-[15px] font-semibold">
-          {{ bannerText(n) }}
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-[11px] font-bold text-ink-2 tracking-[0.8px] uppercase">
+            {{ t('notices.changes.title') }}
+          </p>
+          <StatusBadge
+            :status="changeNoticeBadge(notice.status)"
+            :label="changeStatusLabel(notice.status, t)"
+            size="sm"
+          />
+        </div>
+        <p
+          class="text-[15px] font-semibold text-ink mt-1.5"
+          data-test="activity-change-headline"
+        >
+          <I18nT
+            v-if="notice.status === 'pending'"
+            keypath="activities.changeBanner.autoPending"
+            :plural="notice.counts.pending"
+            tag="span"
+          >
+            <template #n>
+              {{ notice.counts.pending }}
+            </template>
+            <template #time>
+              <span
+                class="font-time tnum"
+                data-test="activity-change-time"
+              >{{ zonedClock(notice.due_at, zone) }}</span>
+            </template>
+          </I18nT>
+          <template v-else>
+            {{ headline }}
+          </template>
+          <span
+            v-if="(notice.status === 'sent' || notice.status === 'partial') && notice.counts.failed > 0"
+            class="text-failed-fg"
+            data-test="activity-change-failed"
+          > · {{ t('activities.changeBanner.autoFailed', { n: notice.counts.failed }) }}</span>
         </p>
-        <p class="text-[14px] mt-0.5 break-words">
-          {{ noticeSummary(n, t) }}
-        </p>
-        <NoticeChangeDetails
-          :notice="n"
-          compact
+        <ChangeNoticeLine
+          :notice="notice"
+          class="text-[14px] text-ink-2 mt-0.5"
         />
+        <p
+          v-if="detail?.channel_note === 'email_fallback' && (notice.status === 'held' || notice.status === 'pending')"
+          class="text-[13px] text-pending-fg bg-pending-bg rounded-sm px-2.5 py-1.5 mt-2"
+          data-test="activity-change-email-fallback"
+        >
+          {{ t('activities.changeBanner.emailFallback') }}
+        </p>
+
+        <!-- Resumen del lote preparado (manual) -->
+        <div
+          v-if="notice.status === 'held' && detail?.summary"
+          class="mt-2 space-y-0.5"
+          data-test="activity-change-summary"
+        >
+          <p
+            v-if="summaryPeople"
+            class="text-[13px] text-ink-2 break-words"
+          >
+            {{ summaryPeople }}
+          </p>
+          <p
+            v-for="line in remindersMoved"
+            :key="line"
+            class="text-[13px] text-ink-2 font-time tnum"
+            data-test="activity-change-reminder"
+          >
+            {{ line }}
+          </p>
+          <p class="text-[13px] text-ink-2">
+            {{ t('activities.changeBanner.heldDue') }}
+          </p>
+        </div>
+
         <div class="flex flex-wrap gap-2 mt-2.5">
-          <BtnPrimary
-            type="button"
-            small
-            data-test="activity-change-review"
-            @click="openUuid = n.uuid"
-          >
-            {{ t('activities.changeBanner.review') }}
-          </BtnPrimary>
+          <template v-if="notice.status === 'held'">
+            <BtnPrimary
+              type="button"
+              small
+              class="min-h-[44px] lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="busy"
+              data-test="activity-change-send"
+              @click="sendHeld"
+            >
+              {{ busy ? t('activities.changeBanner.sending') : t('activities.changeBanner.send') }}
+            </BtnPrimary>
+            <BtnSecondary
+              type="button"
+              small
+              class="min-h-[44px] lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="busy"
+              data-test="activity-change-discard"
+              @click="confirmOpen = true"
+            >
+              {{ t('activities.changeBanner.discard') }}
+            </BtnSecondary>
+          </template>
           <BtnSecondary
-            v-if="!isGroupedNotice(n)"
+            v-else-if="notice.status === 'pending'"
             type="button"
             small
-            class="disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="busyUuid === n.uuid"
-            data-test="activity-change-dismiss"
-            @click="dismiss(n)"
+            class="min-h-[44px] lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="busy"
+            data-test="activity-change-cancel"
+            @click="confirmOpen = true"
           >
-            {{ t('activities.changeBanner.dismiss') }}
+            {{ t('activities.changeBanner.cancelSend') }}
           </BtnSecondary>
+          <button
+            type="button"
+            class="min-h-[44px] lg:min-h-0 px-1 text-[14px] font-semibold text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer"
+            data-test="activity-change-detail"
+            @click="sheetUuid = notice.uuid"
+          >
+            {{
+              notice.status === 'held' || notice.status === 'pending'
+                ? t('notices.changes.recipients.edit')
+                : t('activities.changeBanner.viewDetail')
+            }}
+          </button>
         </div>
       </div>
+
+      <BtnSecondary
+        v-if="canNotifyExtra"
+        type="button"
+        small
+        class="min-h-[44px] lg:min-h-0"
+        data-test="activity-notify-extra"
+        @click="notifyOpen = true"
+      >
+        {{ t('activities.notifyExtra.button') }}
+      </BtnSecondary>
+
+      <p
+        v-if="okMessage"
+        class="text-[13px] text-sent-fg bg-sent-bg rounded-sm px-2.5 py-1.5"
+        role="status"
+        data-test="activity-notify-extra-ok"
+      >
+        {{ okMessage }}
+      </p>
       <p
         v-if="errorMessage"
         class="text-[13px] text-failed-fg"
@@ -159,14 +389,38 @@ function onDrafts(uuid: string, next: Record<string, string>) {
       </p>
     </div>
 
-    <NoticeSheet
-      :show="!!openUuid"
-      :notice-uuid="openUuid"
+    <ChangeNoticeConfirm
+      :show="confirmOpen"
+      :busy="busy"
+      :message="
+        notice?.status === 'held'
+          ? t('activities.changeBanner.discardConfirm')
+          : t('activities.changeBanner.cancelConfirm')
+      "
+      :confirm-label="
+        notice?.status === 'held'
+          ? t('activities.changeBanner.discard')
+          : t('activities.changeBanner.cancelSend')
+      "
+      @confirm="cancelNotice"
+      @close="confirmOpen = false"
+    />
+
+    <ChangeNoticeSheet
+      :show="!!sheetUuid"
+      :change-uuid="sheetUuid"
       :tour-uuid="tourUuid"
-      :drafts="openDrafts"
-      @close="openUuid = null"
-      @changed="onChanged"
-      @update:drafts="onDrafts"
+      @close="sheetUuid = null"
+      @changed="onSheetChanged"
+    />
+
+    <NotifyExtraModal
+      :show="notifyOpen"
+      :tour-uuid="tourUuid"
+      :activity-uuid="activityUuid"
+      :change="notifiable"
+      @close="notifyOpen = false"
+      @sent="onNotified"
     />
   </div>
 </template>

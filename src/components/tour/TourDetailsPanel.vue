@@ -425,6 +425,18 @@ function ddClass(filled: unknown, extra = ''): string {
               </dd>
             </div>
             <div
+              v-if="tour.change_notice_mode"
+              data-testid="tour-details-change-notices"
+            >
+              <dd :class="DD">
+                {{
+                  tour.change_notice_mode === 'automatic'
+                    ? t('tourHub.details.changeNoticesAutomatic')
+                    : t('tourHub.details.changeNoticesManual')
+                }}
+              </dd>
+            </div>
+            <div
               v-if="isAdmin && tour.date_order"
               data-testid="tour-details-date-order"
             >

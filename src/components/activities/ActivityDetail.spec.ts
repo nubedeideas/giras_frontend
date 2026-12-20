@@ -389,7 +389,11 @@ describe('ActivityDetail › plantillas v2', () => {
     const w = await mountActivity({ tour: 'T1' })
     const banner = w.findComponent({ name: 'ActivityChangeNotices' })
     expect(banner.exists()).toBe(true)
-    expect(banner.props()).toEqual({ activityUuid: 'A1', tourUuid: 'T1' })
+    expect(banner.props()).toEqual({
+      activityUuid: 'A1',
+      tourUuid: 'T1',
+      scheduledAt: '2027-03-03T20:00:00Z',
+    })
   })
 
   it('al pedir borrar, sugiere cancelar para poder avisar', async () => {
