@@ -290,6 +290,39 @@ describe('ruta tour-import (F1)', () => {
   })
 })
 
+describe('enlace de acción del TM (conector C2)', () => {
+  const ACTION_TOKEN = 'Abc_def-123456789012345678901234'
+
+  it('/tours/acciones/<token> resuelve la vista sin sesión, sin fetchMe ni page_view', async () => {
+    const router = makeRouter()
+    await router.push(`/tours/acciones/${ACTION_TOKEN}`)
+    await settle()
+    expect(router.currentRoute.value.name).toBe('tm-action-link')
+    expect(router.currentRoute.value.meta.tokenLink).toBe(true)
+    expect(router.currentRoute.value.meta.requiresAuth).toBeUndefined()
+    expect(fetchMe).not.toHaveBeenCalled()
+    expect(pageViews()).toEqual([])
+    expect(JSON.stringify(window.dataLayer)).not.toContain(ACTION_TOKEN)
+  })
+
+  it('con sesión guardada carga la store (fetchMe) y no redirige ni manda page_view', async () => {
+    localStorage.setItem(SESSION_TOKEN_KEY, 'access')
+    const router = makeRouter()
+    await router.push(`/tours/acciones/${ACTION_TOKEN}`)
+    await settle()
+    expect(router.currentRoute.value.name).toBe('tm-action-link')
+    expect(fetchMe).toHaveBeenCalled()
+    expect(pageViews()).toEqual([])
+  })
+
+  it('va antes del catch-all de /tours/ y no se prerenderiza', () => {
+    const router = makeRouter()
+    expect(router.resolve(`/tours/acciones/${ACTION_TOKEN}`).name).toBe('tm-action-link')
+    expect(router.resolve('/tours/abc/notifications').name).not.toBe('tm-action-link')
+    expect(includedRoutesFor(routes.map((r) => r.path))).not.toContain('/tours/acciones/:token')
+  })
+})
+
 describe('enlace mágico', () => {
   it('/auth/verify (enlace del email) resuelve la misma vista que /auth/magic-link', () => {
     const router = makeRouter()

@@ -14,8 +14,8 @@ onMounted(() => {
 
 <template>
   <RouterView />
-  <!-- El portal del crew no carga GTM: no hay nada que consentir -->
-  <ClientOnly v-if="!route.meta.crew">
+  <!-- El portal del crew y los enlaces con token no cargan GTM: no hay nada que consentir -->
+  <ClientOnly v-if="!route.meta.crew && !route.meta.tokenLink">
     <ConsentBanner />
   </ClientOnly>
 </template>

@@ -11,6 +11,29 @@ beforeEach(() => {
 })
 
 describe('apiClient', () => {
+  it('keepalive: llega a fetch con sesión y sin ella, también al reintentar tras 401', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse({ detail: 'Token expirado' }, 401),
+      jsonResponse({ access_token: 'new-access', refresh_token: 'new-refresh' }),
+      jsonResponse({ status: 'pending' }),
+      jsonResponse({ ok: true })
+    )
+
+    await apiClient.post('/tm-actions/a1/presence/', { state: 'closed' }, { keepalive: true })
+    await apiClient.post('/public/', undefined, { auth: false, keepalive: true })
+
+    expect(callAt(fetchMock, 0).init.keepalive).toBe(true)
+    expect(callAt(fetchMock, 2).init.keepalive).toBe(true)
+    expect(callAt(fetchMock, 2).headers.Authorization).toBe('Bearer new-access')
+    expect(callAt(fetchMock, 3).init.keepalive).toBe(true)
+  })
+
+  it('sin keepalive no lo añade a la petición', async () => {
+    const fetchMock = mockFetch(jsonResponse({ ok: true }))
+    await apiClient.get('/tours/')
+    expect('keepalive' in callAt(fetchMock, 0).init).toBe(false)
+  })
+
   it('en un 401 refresca el token y reintenta una vez con el nuevo', async () => {
     const fetchMock = mockFetch(
       jsonResponse({ detail: 'Token expirado' }, 401),

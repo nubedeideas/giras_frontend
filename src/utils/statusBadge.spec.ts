@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  tmActionBadge,
   crewAccessBadge,
   crewLinkBadge,
   activityBadge,
@@ -187,5 +188,20 @@ describe('crewAccessBadge', () => {
     expect(crewAccessBadge('active')).toBe('sent')
     expect(crewAccessBadge('no_link')).toBe('off')
     expect(crewAccessBadge('otro')).toBe('off')
+  })
+})
+
+describe('tmActionBadge', () => {
+  it.each([
+    ['pending', 'pending'],
+    ['executed', 'sent'],
+    ['auto_executed', 'sent'],
+    ['superseded', 'off'],
+    ['expired', 'off'],
+    ['rejected_stale', 'off'],
+    ['dismissed', 'off'],
+    ['otro', 'off'],
+  ])('%s → %s', (status, badge) => {
+    expect(tmActionBadge(status)).toBe(badge)
   })
 })

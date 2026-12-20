@@ -43,13 +43,14 @@
       }
     </script>
     <!-- ── Google Tag Manager ── -->
-    <!-- No se carga en el portal del crew (/crew/<token>), en su enlace de Wallet (/w/<token>) ni
-         en el callback de OAuth (/auth/callback?code=...&state=...): ni el token ni el código
-         pueden llegar a GTM -->
+    <!-- No se carga en el portal del crew (/crew/<token>), en su enlace de Wallet (/w/<token>), en
+         los enlaces de acción del TM (/tours/acciones/<token>) ni en el callback de OAuth
+         (/auth/callback?code=...&state=...): ni el token ni el código pueden llegar a GTM -->
     <script>
       if (
         location.pathname.indexOf('/crew/') !== 0 &&
         location.pathname.indexOf('/w/') !== 0 &&
+        location.pathname.indexOf('/tours/acciones/') !== 0 &&
         location.pathname.indexOf('/auth/callback') !== 0
       ) {
         (function (w, d, s, l, i) {

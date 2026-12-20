@@ -1071,6 +1071,33 @@ export default {
     logout: 'Sign out',
   },
 
+  // TM actions on WhatsApp connector, phase C2 (spec 2026-12-19 §7.4-§7.5): public link view
+  // `/tours/acciones/:token`. The sheet and history keys come with C3.
+  tmActions: {
+    pending: 'Pending',
+    link: {
+      pageTitle: 'Pending action · Giras',
+      loading: 'Opening the link…',
+      redirecting: 'Taking you to Giras…',
+      approveTitle: 'Send the notices of {tour} to your team now?',
+      deadline: 'Deadline: {time}',
+      approve: 'OK, go ahead',
+      approving: 'Sending…',
+      review: 'Review in Giras',
+      done: 'Done: the notices are on their way',
+      alreadyDone: 'It was already approved at {time}',
+      alreadyAuto: 'It was already sent automatically at {time}',
+      stale: 'This change is no longer current, check it in the app',
+      used: 'This link has already been used',
+      invalid: 'This link is no longer valid',
+      otherAccount: 'This link belongs to another account. Sign in with the account that received the message.',
+      error: "We couldn't open the link. Check your connection and try again.",
+      approveError: "It couldn't be sent. Try again.",
+      retry: 'Try again',
+      goHome: 'Go to Giras',
+    },
+  },
+
   notifPause: {
     active: 'Notifications on',
     paused: 'Notifications paused',

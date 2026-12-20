@@ -1,0 +1,331 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { createHead } from '@unhead/vue/client'
+import { Settings } from 'luxon'
+import i18n from '@/i18n'
+import { jsonResponse } from '@/test/http'
+import { useToursStore } from '@/stores/tours'
+import { POST_LOGIN_REDIRECT_KEY } from '@/utils/postLoginRedirect'
+import type { TmLinkView } from '@/composables/useTmActions'
+import TmActionLinkView from './TmActionLinkView.vue'
+
+const TOKEN = 'Tok_en-1234567890abcdefghijKLMN'
+const BASE = 'http://api.test/api'
+
+function linkView(overrides: Partial<TmLinkView> = {}): TmLinkView {
+  return {
+    purpose: 'approve',
+    action_uuid: 'act-1',
+    tour_uuid: 'tour-1',
+    tour_name: 'Gira 2026',
+    status: 'pending',
+    // 17:40 UTC = 18:40 en Madrid (invierno): la hora sale en la zona de la gira, no del runner.
+    deadline_at: '2026-12-20T17:40:00Z',
+    tour_timezone: 'Europe/Madrid',
+    headline: '3 cambios · 7 avisos',
+    outcome: null,
+    resolved_at: null,
+    ...overrides,
+  }
+}
+
+type Handler = (init: RequestInit | undefined) => Response | Promise<Response>
+let routes: Record<string, Handler>
+let fetchFn: ReturnType<typeof vi.fn<typeof fetch>>
+
+/** Error con el envoltorio real del backend (`apps/tm_actions/exceptions.py`). */
+function coded(status: number, code: string, message = 'Mensaje del backend') {
+  return jsonResponse(
+    {
+      success: false,
+      error: {
+        message: 'Error en la solicitud',
+        status_code: status,
+        details: { code: [code], message: [message] },
+      },
+    },
+    status
+  )
+}
+
+/** `fetch` por URL (la vista y la presencia piden en paralelo). */
+function stubFetch() {
+  fetchFn = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input)
+    for (const [path, handler] of Object.entries(routes)) {
+      if (url === `${BASE}${path}`) return handler(init)
+    }
+    return jsonResponse({ detail: 'not mocked' }, 404)
+  })
+  vi.stubGlobal('fetch', fetchFn)
+}
+
+const calls = (path: string) => fetchFn.mock.calls.filter(([u]) => String(u) === `${BASE}${path}`)
+
+async function mountAt(token = TOKEN) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/tours/acciones/:token', component: TmActionLinkView },
+      { path: '/:pathMatch(.*)*', component: { template: '<div data-testid="elsewhere" />' } },
+    ],
+  })
+  await router.push(`/tours/acciones/${token}`)
+  await router.isReady()
+  const replace = vi.spyOn(router, 'replace')
+  const w = mount(
+    { template: '<RouterView />' },
+    { global: { plugins: [router, i18n, createHead()] } }
+  )
+  await flushPromises()
+  return { w, router, replace }
+}
+
+function login() {
+  localStorage.setItem('gs_access_token', 'access')
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  i18n.global.locale.value = 'es'
+  Settings.defaultZone = 'America/New_York'
+  Settings.now = () => Date.parse('2026-12-20T17:20:00Z')
+  routes = {}
+  stubFetch()
+})
+
+afterEach(() => {
+  Settings.defaultZone = 'system'
+  Settings.now = () => Date.now()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('TmActionLinkView: aprobar (email)', () => {
+  it('abre con POST open/ sin sesión y pinta la confirmación con la hora de la gira', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    const { w } = await mountAt()
+
+    const open = calls(`/tm-actions/links/${TOKEN}/open/`)
+    expect(open).toHaveLength(1)
+    expect(open[0][1]?.method).toBe('POST')
+    expect((open[0][1]?.headers as Record<string, string>).Authorization).toBeUndefined()
+
+    const card = w.get('[data-testid="tm-action-link-approve"]')
+    expect(card.text()).toContain('¿Enviar ahora a tu equipo los avisos de la gira Gira 2026?')
+    expect(card.text()).toContain('3 cambios · 7 avisos')
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toContain('18:40H')
+    expect(card.text()).toContain('Pendiente')
+    // Sin sesión no hay latido de presencia (la ruta exige TM).
+    expect(fetchFn.mock.calls.some(([u]) => String(u).includes('/presence/'))).toBe(false)
+  })
+
+  it('«OK, adelante» → POST approve/ y el texto del resultado', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        linkView({ status: 'executed', outcome: 'executed', resolved_at: '2026-12-20T17:21:00Z' })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+
+    const approve = calls(`/tm-actions/links/${TOKEN}/approve/`)
+    expect(approve).toHaveLength(1)
+    expect(approve[0][1]?.method).toBe('POST')
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Hecho: los avisos están en camino'
+    )
+    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['already_executed', 'Ya estaba aprobado a las 18:21H'],
+    ['auto_executed', 'Ya se envió automáticamente a las 18:21H'],
+    ['stale', 'Este cambio ya no está vigente, revísalo en la app'],
+    ['superseded', 'Este cambio ya no está vigente, revísalo en la app'],
+  ] as const)('outcome %s → «%s»', async (outcome, text) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(linkView({ status: 'executed', outcome, resolved_at: '2026-12-20T17:21:00Z' }))
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+  })
+
+  it('acción ya ejecutada sola al abrir: sin botón de aprobar', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ status: 'auto_executed', resolved_at: '2026-12-20T17:40:00Z' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Ya se envió automáticamente a las 18:40H'
+    )
+    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+  })
+
+  it('409 link_used → «Este enlace ya se ha usado», nunca el código', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      coded(409, 'link_used', 'Este enlace ya se ha usado (backend).')
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe('Este enlace ya se ha usado')
+    expect(w.text()).not.toContain('link_used')
+    expect(w.text()).not.toContain('(backend)')
+  })
+
+  it('400 link_purpose al aprobar: texto propio, nunca el del backend', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      coded(400, 'link_purpose', 'Este enlace no sirve para aprobar (backend).')
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-approve-error"]').text()).toBe(
+      'No se ha podido enviar. Inténtalo de nuevo.'
+    )
+    expect(w.text()).not.toContain('(backend)')
+  })
+
+  it('500 al aprobar: texto propio y el botón sigue disponible', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () => jsonResponse({ detail: 'Boom' }, 500)
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-approve-error"]').text()).toBe(
+      'No se ha podido enviar. Inténtalo de nuevo.'
+    )
+    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(true)
+  })
+
+  it('con sesión: presencia open al abrir y closed al aprobar', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+    routes['/tm-actions/act-1/presence/'] = () =>
+      jsonResponse({
+        status: 'pending',
+        deadline_at: '2026-12-20T17:50:00Z',
+        hard_deadline_at: '2026-12-21T12:45:00Z',
+        paused: true,
+        heartbeat_seconds: 60,
+      })
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(linkView({ status: 'executed', outcome: 'executed' }))
+    const { w } = await mountAt()
+
+    const presence = () =>
+      calls('/tm-actions/act-1/presence/').map(([, init]) => ({
+        state: JSON.parse(String(init?.body)).state,
+        keepalive: init?.keepalive === true,
+      }))
+    expect(presence()).toEqual([{ state: 'open', keepalive: false }])
+    // La hora límite se actualiza con la del latido.
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toContain('18:50H')
+
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(presence().slice(-1)[0]).toEqual({ state: 'closed', keepalive: true })
+    w.unmount()
+  })
+})
+
+describe('TmActionLinkView: revisar', () => {
+  it('con sesión → setActiveTourByUuid y replace a Mi Gira → Avisos con la acción', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ purpose: 'review' }))
+    const tours = useToursStore()
+    const loadTours = vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    const setActive = vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+
+    const { replace, router } = await mountAt()
+
+    expect(loadTours).toHaveBeenCalled()
+    expect(setActive).toHaveBeenCalledWith('tour-1')
+    expect(replace).toHaveBeenCalledWith('/tour?tab=notices&approval=act-1')
+    expect(router.currentRoute.value.fullPath).toBe('/tour?tab=notices&approval=act-1')
+    // `review` no pasa por la presencia aquí: la mantiene la hoja de Mi Gira (C3).
+    expect(fetchFn.mock.calls.some(([u]) => String(u).includes('/presence/'))).toBe(false)
+  })
+
+  it('con sesión y la gira no está en las suyas → «Este enlace es de otra cuenta»', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ purpose: 'review' }))
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(false)
+
+    const { w, replace } = await mountAt()
+
+    expect(w.get('[data-testid="tm-action-link-other-account"]').text()).toContain(
+      'Este enlace es de otra cuenta. Entra con la cuenta que recibió el mensaje.'
+    )
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('sin sesión → guarda la vuelta y va a /login', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ purpose: 'review' }))
+    const { replace } = await mountAt()
+
+    expect(replace).toHaveBeenCalledWith('/login')
+    const saved = JSON.parse(localStorage.getItem(POST_LOGIN_REDIRECT_KEY) ?? 'null')
+    expect(saved.path).toBe(`/tours/acciones/${TOKEN}`)
+  })
+})
+
+describe('TmActionLinkView: errores', () => {
+  it.each([
+    [404, 'link_invalid'],
+    [410, 'link_expired'],
+  ])('%i %s → «Este enlace ya no es válido» con botón al inicio', async (status, code) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => coded(status, code)
+    const { w, replace } = await mountAt()
+    const box = w.get('[data-testid="tm-action-link-invalid"]')
+    expect(box.text()).toContain('Este enlace ya no es válido')
+    expect(w.text()).not.toContain('link_')
+    await box.get('button').trigger('click')
+    expect(replace).toHaveBeenCalledWith('/home')
+  })
+
+  it('500 → texto propio (no el del backend) y «Reintentar» vuelve a abrir', async () => {
+    let n = 0
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      n++ === 0 ? jsonResponse({ detail: 'Server exploded' }, 500) : jsonResponse(linkView())
+    const { w } = await mountAt()
+    const box = w.get('[data-testid="tm-action-link-error"]')
+    expect(box.text()).toContain('No hemos podido abrir el enlace')
+    expect(w.text()).not.toContain('Server exploded')
+    await box.get('button').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="tm-action-link-approve"]').exists()).toBe(true)
+  })
+
+  it('429 → common.tooManyRequests', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse({ detail: 'Throttled' }, 429)
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-error"]').text()).toContain(
+      'Has hecho demasiadas solicitudes'
+    )
+  })
+
+  it('EN: textos traducidos', async () => {
+    i18n.global.locale.value = 'en'
+    try {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(linkView())
+      const { w } = await mountAt()
+      expect(w.text()).toContain('Send the notices of Gira 2026 to your team now?')
+      expect(w.text()).toContain('OK, go ahead')
+      expect(w.text()).toContain('Review in Giras')
+    } finally {
+      i18n.global.locale.value = 'es'
+    }
+  })
+})

@@ -172,6 +172,12 @@ export interface RequestOptions extends ApiErrorOptions {
   signal?: AbortSignal
   /** `blob` para descargas de archivos. Por defecto, JSON (o texto si no es JSON). */
   responseType?: 'json' | 'blob'
+  /**
+   * `fetch` con `keepalive`: la petición sigue aunque la página se cierre (latido de presencia
+   * `closed` en `pagehide`, spec del conector de acciones del TM §7.3). Solo para cuerpos
+   * pequeños: el navegador limita a 64 KiB lo pendiente con `keepalive`.
+   */
+  keepalive?: boolean
 }
 
 type Body = FormData | Record<string, unknown> | unknown[] | object | undefined
@@ -202,9 +208,10 @@ async function request<T>(
   body?: Body,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { auth = true, headers = {}, signal, responseType = 'json' } = options
+  const { auth = true, headers = {}, signal, responseType = 'json', keepalive } = options
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   const init: RequestInit = { method, signal, headers: { ...headers } }
+  if (keepalive) init.keepalive = true
   if (body !== undefined) init.body = isForm ? (body as FormData) : JSON.stringify(body)
   if (!auth && !isForm) {
     init.headers = { 'Content-Type': 'application/json', ...headers }

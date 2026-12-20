@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useGoogleStore } from '@/stores/google'
 import { googleErrorCode, googleIntegrationApi } from '@/composables/useGoogleIntegration'
+import { consumePostLoginRedirect } from '@/utils/postLoginRedirect'
 import {
   clearOnboardingResume,
   DEFAULT_RETURN_TO,
@@ -56,7 +57,8 @@ async function handleLogin(code: string | undefined, oauthError: string | undefi
   }
   try {
     await auth.loginWithGoogle(code, oauthRedirectUri())
-    router.replace('/home')
+    // Vuelta a un enlace de acción del TM (`/tours/acciones/…`) si se guardó antes del login.
+    router.replace(consumePostLoginRedirect() ?? '/home')
   } catch {
     failAndGo(auth.error ?? t('googleAuth.callback.loginError'), '/login')
   }

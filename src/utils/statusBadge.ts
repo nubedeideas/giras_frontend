@@ -237,3 +237,14 @@ export function tmChannelBadge(status: string): BadgeStatus {
   if (status === 'pending') return 'pending'
   return 'off'
 }
+
+/**
+ * Spec 2026-12-19 (conector, C2 §7.3): estado de una acción del TM. Esperando el OK → `pending`;
+ * ejecutada (por el TM o sola) → `sent`; sustituida, caducada, no vigente o resuelta en la app →
+ * `off`. Un estado desconocido (backend más nuevo) → `off`.
+ */
+export function tmActionBadge(status: string): BadgeStatus {
+  if (status === 'pending') return 'pending'
+  if (status === 'executed' || status === 'auto_executed') return 'sent'
+  return 'off'
+}

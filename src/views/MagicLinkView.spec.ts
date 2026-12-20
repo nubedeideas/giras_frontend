@@ -4,7 +4,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import { jsonResponse, mockFetch } from '@/test/http'
+import { useAuthStore } from '@/stores/auth'
 import MagicLinkView from './MagicLinkView.vue'
+import { POST_LOGIN_REDIRECT_KEY, savePostLoginRedirect } from '@/utils/postLoginRedirect'
 
 async function mountAt(query: Record<string, string>) {
   const router = createRouter({
@@ -45,5 +47,21 @@ describe('MagicLinkView', () => {
     const w = await mountAt({ token: 'abc' })
     expect(w.text()).toContain('This sign-in link is invalid or has expired.')
     expect(w.text()).not.toContain('Token expirado')
+  })
+
+  it('token válido con vuelta guardada: va al enlace de acción del TM, no a /home', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      const back = `/tours/acciones/${'m'.repeat(32)}`
+      savePostLoginRedirect(back)
+      vi.spyOn(useAuthStore(), 'verifyMagicLink').mockResolvedValue()
+      const w = await mountAt({ token: 'abc' })
+      expect(localStorage.getItem(POST_LOGIN_REDIRECT_KEY)).toBeNull()
+      vi.advanceTimersByTime(1500)
+      await flushPromises()
+      expect(w.vm.$router.currentRoute.value.path).toBe(back)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
