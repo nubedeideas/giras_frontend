@@ -1099,3 +1099,18 @@ export function reextractErrorText(
   if (key === 'importer.errors.throttled') return { key: 'importer.reextract.throttled', params: {} }
   return { key, params: {} }
 }
+
+// ─── Aplicado automáticamente (sincronización F3, spec 2026-12-19 §6.3) ───────
+
+/** Cambio de hora o lugar que el backend aplicó solo: va al bloque de solo lectura, no a revisión. */
+export function isAutoAppliedRow(r: Pick<ImportActivityRow, 'auto_applied'>): boolean {
+  return r.auto_applied === true
+}
+
+/** `result.auto_applied` del job (0 si falta: jobs anteriores o sin aplicación automática). */
+export function autoAppliedResultCount(result: unknown): number {
+  if (!result || typeof result !== 'object') return 0
+  const auto = (result as { auto_applied?: unknown }).auto_applied
+  const n = auto && typeof auto === 'object' ? (auto as { count?: unknown }).count : undefined
+  return typeof n === 'number' && n > 0 ? n : 0
+}

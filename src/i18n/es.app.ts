@@ -3873,6 +3873,12 @@ export default {
     review: 'Revisar',
     close: 'Cerrar',
     retry: 'Probar otra vez',
+    // Sincronización F3 (spec 2026-12-19, §6.3): cambios aplicados solos.
+    autoApplied: {
+      title: 'Aplicado automáticamente ({n})',
+      help: 'Cambios de hora o lugar de actividades ya vinculadas. El equipo recibe el aviso según tus reglas.',
+      status: 'Aplicado automáticamente',
+    },
     modal: {
       team: {
         title: 'Importar equipo',

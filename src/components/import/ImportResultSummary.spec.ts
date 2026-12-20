@@ -487,4 +487,56 @@ describe('ImportResultSummary · propuestas de Giras', () => {
     )
     expect(mountWith({}).find('[data-test="import-result-proposals"]').exists()).toBe(false)
   })
+
+  // Forma real (backend F3): el cierre automático trae la de un `confirm` con recuentos a 0.
+  const autoApplied = { count: 2, activity_uuids: ['A1', 'A2'], applied_at: '2026-12-02T10:00:00Z' }
+  const autoClosed: ImportResult = {
+    contacts_created: 0,
+    contacts_linked: 0,
+    linked_late: 0,
+    already_in_tour: 0,
+    added_to_group: 0,
+    skipped: 0,
+    team_group_uuid: '',
+    team_group_is_default: true,
+    contact_uuids: [],
+    activities_created: 0,
+    activities_replaced: 2,
+    activities_skipped: 0,
+    activity_uuids: ['A1', 'A2'],
+    post_import: { status: 'done', reminders_created: null, first_send_at: null },
+    auto_applied: autoApplied,
+    closed_by: 'auto_apply',
+  }
+
+  it('F3: closed_by=auto_apply → «Aplicado automáticamente», sin recuentos ni «sin recordatorios»', () => {
+    const w = mount(ImportResultSummary, {
+      props: { job: { result: autoClosed, team_group: null } },
+      global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(w.get('[data-test="import-result-badge"]').text()).toBe('Aplicado automáticamente')
+    expect(w.get('[data-test="import-result-auto-applied"]').text()).toContain(
+      'El equipo recibe el aviso según tus reglas.'
+    )
+    expect(w.find('[data-test="import-result-summary"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-result-activities"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-result-reminders-none"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-result-reminders"]').exists()).toBe(false)
+    expect(w.find('[data-test="import-result-contacts"]').exists()).toBe(false)
+  })
+
+  it('F3: confirm manual con auto_applied previo → el resumen de siempre', () => {
+    const w = mount(ImportResultSummary, {
+      props: {
+        job: {
+          result: { ...result, auto_applied: { count: 1 } },
+          team_group: null,
+        },
+      },
+      global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } },
+    })
+    expect(w.find('[data-test="import-result-auto-applied"]').exists()).toBe(false)
+    expect(w.get('[data-test="import-result-badge"]').text()).not.toBe('Aplicado automáticamente')
+    expect(w.find('[data-test="import-result-summary"]').exists()).toBe(true)
+  })
 })

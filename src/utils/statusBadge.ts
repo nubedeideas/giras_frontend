@@ -87,6 +87,28 @@ export function importJobBadge(status: string): BadgeStatus {
   return Object.prototype.hasOwnProperty.call(IMPORT_JOB, status) ? IMPORT_JOB[status] : 'off'
 }
 
+export interface ImportJobBadge {
+  status: BadgeStatus
+  /** Clave i18n de la etiqueta. */
+  key: string
+}
+
+/**
+ * Sincronización F3 (spec 2026-12-19, §6.3): un job `done` con `result.auto_applied.count` > 0 se
+ * presenta como «Aplicado automáticamente» (tono de `done`). `null` en el resto: la etiqueta sigue
+ * siendo la de siempre.
+ */
+export function importJobAutoAppliedBadge(job: {
+  status: string
+  result?: unknown
+}): ImportJobBadge | null {
+  if (job.status !== 'done') return null
+  const auto = (job.result as { auto_applied?: unknown } | null | undefined)?.auto_applied
+  const n = auto && typeof auto === 'object' ? (auto as { count?: unknown }).count : undefined
+  if (typeof n !== 'number' || n <= 0) return null
+  return { status: importJobBadge('done'), key: 'importer.autoApplied.status' }
+}
+
 const IMPORT_ROW: Record<string, BadgeStatus> = {
   new: 'scheduled',
   existing: 'sent',

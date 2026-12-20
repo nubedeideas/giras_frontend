@@ -688,6 +688,14 @@ export interface ImportActivityRow {
    * resto. Ausente en jobs anteriores al despliegue: tratar `undefined` como `null`.
    */
   proposal?: ImportRuleProposal | null
+  /**
+   * Sincronización F3 (spec 2026-12-19, §6.1): cambio de hora o lugar de una actividad vinculada
+   * que el backend aplicó solo (la fila queda `skip`). Ausentes en jobs anteriores: tratar
+   * `undefined` como `false`/`null`.
+   */
+  auto_applied?: boolean
+  /** ISO UTC de la aplicación automática; `null` o ausente si no se aplicó sola. */
+  auto_applied_at?: string | null
 }
 
 export interface ImportDraft {
@@ -795,6 +803,25 @@ export interface ImportResult {
   linked_uuids?: string[]
   /** Propuestas (fase 1): actividades creadas en este `confirm` desde filas de propuesta. */
   proposals_created?: number
+  /**
+   * Sincronización F3 (spec 2026-12-19, §6.1): filas aplicadas solas, en `ready` y en `done`.
+   * Ausente en jobs anteriores.
+   */
+  auto_applied?: ImportAutoApplied
+  /**
+   * F3: `auto_apply` si el job se cerró solo por la aplicación automática (trae la forma completa de
+   * un `confirm` con los recuentos a 0 salvo `activities_replaced`). Ausente tras un `confirm`
+   * y en jobs anteriores.
+   */
+  closed_by?: 'auto_apply'
+}
+
+/** `result.auto_applied` (sincronización F3). */
+export interface ImportAutoApplied {
+  count: number
+  activity_uuids?: string[]
+  /** ISO UTC. */
+  applied_at?: string | null
 }
 
 /** Lo escribe `task_post_import` al terminar; el front sondea mientras sea `pending` (máx. 60 s). */

@@ -7,6 +7,7 @@ import {
   flightBadge,
   importActivityBadge,
   importConfidenceBadge,
+  importJobAutoAppliedBadge,
   importJobBadge,
   importProposalBadge,
   importRowBadge,
@@ -187,5 +188,26 @@ describe('crewAccessBadge', () => {
     expect(crewAccessBadge('active')).toBe('sent')
     expect(crewAccessBadge('no_link')).toBe('off')
     expect(crewAccessBadge('otro')).toBe('off')
+  })
+})
+
+describe('importJobAutoAppliedBadge (sincronización F3)', () => {
+  it('done con result.auto_applied > 0 → «Aplicado automáticamente» en tono de done', () => {
+    expect(importJobAutoAppliedBadge({ status: 'done', result: { auto_applied: { count: 2, activity_uuids: ['A1', 'A2'], applied_at: '2026-12-02T10:00:00Z' } } })).toEqual({
+      status: 'sent',
+      key: 'importer.autoApplied.status',
+    })
+  })
+
+  it.each([
+    [{ status: 'done', result: {} }],
+    [{ status: 'done', result: { auto_applied: { count: 0, activity_uuids: [] } } }],
+    // Forma antigua del borrador del contrato (número): no cuenta.
+    [{ status: 'done', result: { auto_applied: 2 } }],
+    [{ status: 'done' }],
+    [{ status: 'done', result: null }],
+    [{ status: 'ready', result: { auto_applied: { count: 3 } } }],
+  ])('sin badge propio en %j', (job) => {
+    expect(importJobAutoAppliedBadge(job)).toBeNull()
   })
 })

@@ -11,6 +11,9 @@
 // F5a §4.3: "Comparte la agenda con tu equipo" (`ImportCrewLinks`) con las personas confirmadas, y
 // el enlace a Mi Gira › Crew pasa a "Gestionar enlaces".
 // Propuestas, fase 1 §4.7: "De ellas, {n} propuestas por Giras" con `proposals_created > 0`.
+// Sincronización F3 (spec 2026-12-19, §6.3): un job que pasó a `done` solo por la aplicación
+// automática (`result.closed_by = "auto_apply"`) se titula «Aplicado automáticamente» y no pinta
+// los recuentos del `confirm` ni el estado de los recordatorios.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Translation, useI18n } from 'vue-i18n'
@@ -57,6 +60,14 @@ const defaultGroupName = computed(() => props.job.team_group?.default_group_name
 const confirmerOutside = computed(() => result.value.confirmer_in_team === false)
 
 // ─── Actividades (F2) ─────────────────────────────────────────────────────────
+
+/**
+ * F3: cerrado solo por la aplicación automática. Trae la forma completa de un `confirm` (recuentos a
+ * 0, `post_import` sin `reminders_created`): no se pintan. Tras un `confirm` manual, el resumen de
+ * siempre y el bloque de la vista cuenta lo aplicado solo.
+ */
+const autoOnly = computed(() => result.value.closed_by === 'auto_apply')
+const showCounts = computed(() => !autoOnly.value)
 
 /** Job con actividades: los de F1 no traen `activities_created`. */
 const hasActivities = computed(() => result.value.activities_created !== undefined)
@@ -161,6 +172,7 @@ type RemindersState = 'scheduling' | 'later' | 'done' | 'none'
 
 const remindersState = computed<RemindersState | null>(() => {
   const p = post.value
+  if (autoOnly.value) return null
   if (!hasActivities.value || activitiesTouched.value === 0 || !p) return null
   if (p.status === 'pending') return pollExpired.value ? 'later' : 'scheduling'
   if (p.status === 'failed') return 'later'
@@ -244,6 +256,11 @@ async function backToDraft() {
   backToDraftOpen.value = false
 }
 
+const titleLabel = computed(() => {
+  if (autoOnly.value) return t('importer.autoApplied.status')
+  return hasActivities.value ? t('importer.result.titleAll') : t('importer.result.title')
+})
+
 const showPausedBadge = computed(
   () => pausedHere.value || (tourIsDraft.value && alreadyPaused.value)
 )
@@ -255,12 +272,16 @@ const BTN_SECONDARY_CLASS =
   'inline-flex items-center gap-1.5 rounded-sm bg-bg-3 text-ink border border-line-2 font-medium transition-colors duration-200 hover:bg-glass-hover cursor-pointer min-h-[44px] lg:min-h-0 px-4 py-2.5 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive'
 
 /** "Ver agenda" también tras una confirmación que solo cancela. */
-const showSchedule = computed(() => activitiesTouched.value > 0 || cancelled.value > 0)
+const showSchedule = computed(
+  () => activitiesTouched.value > 0 || cancelled.value > 0 || autoOnly.value
+)
 
 /** Administra la gira y no es la cuenta demo (la API de enlaces del portal no aplica en demo). */
 const portalAdmin = computed(() => tour.value?.current_user_is_admin === true && !auth.isDemoMode)
 
-const canSendPortal = computed(() => activitiesTouched.value > 0 && portalAdmin.value)
+const canSendPortal = computed(
+  () => activitiesTouched.value > 0 && portalAdmin.value && !autoOnly.value
+)
 
 /**
  * Personas confirmadas a las que pasar su enlace del portal (solo quien administra la gira: la API
@@ -283,12 +304,20 @@ const showCrewLinks = computed(
     <div class="flex items-center gap-2">
       <StatusBadge
         status="sent"
-        :label="hasActivities ? t('importer.result.titleAll') : t('importer.result.title')"
+        :label="titleLabel"
+        data-test="import-result-badge"
       />
     </div>
+    <p
+      v-if="autoOnly"
+      class="text-[14px] text-ink-2"
+      data-test="import-result-auto-applied"
+    >
+      {{ t('importer.autoApplied.help') }}
+    </p>
 
     <p
-      v-if="hasActivities"
+      v-if="showCounts && hasActivities"
       class="text-[15px] text-ink"
       data-test="import-result-activities"
     >
@@ -301,14 +330,14 @@ const showCrewLinks = computed(
       }}
     </p>
     <p
-      v-if="hasActivities && proposalsCreated > 0"
+      v-if="showCounts && hasActivities && proposalsCreated > 0"
       class="text-[14px] text-ink-2"
       data-test="import-result-proposals"
     >
       {{ t('importer.proposals.result', { n: proposalsCreated }, proposalsCreated) }}
     </p>
     <p
-      v-if="hasTeam"
+      v-if="showCounts && hasTeam"
       class="text-[15px] text-ink"
       data-test="import-result-summary"
     >
@@ -321,21 +350,21 @@ const showCrewLinks = computed(
       }}
     </p>
     <p
-      v-if="cancelled > 0"
+      v-if="showCounts && cancelled > 0"
       class="text-[15px] text-ink"
       data-test="import-result-cancelled"
     >
       {{ t('importer.result.cancelled', { n: cancelled }, cancelled) }}
     </p>
     <p
-      v-if="activitiesLinked > 0"
+      v-if="showCounts && activitiesLinked > 0"
       class="text-[15px] text-ink"
       data-test="import-result-linked"
     >
       {{ t('importer.result.linked', { n: activitiesLinked }, activitiesLinked) }}
     </p>
     <ul
-      v-if="n(result.already_in_tour) || n(result.skipped) || flights || cancelSkipped"
+      v-if="showCounts && (n(result.already_in_tour) || n(result.skipped) || flights || cancelSkipped)"
       class="flex flex-col gap-0.5 text-[14px] text-ink-2"
     >
       <li v-if="n(result.already_in_tour)">
@@ -454,7 +483,7 @@ const showCrewLinks = computed(
 
     <!-- Pausa (F0) -->
     <NotificationsPauseToggle
-      v-if="hasActivities && tour"
+      v-if="showCounts && hasActivities && tour"
       :tour="tour"
     />
 

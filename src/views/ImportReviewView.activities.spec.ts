@@ -712,3 +712,63 @@ describe('ImportReviewView · propuestas de Giras (fase 1)', () => {
     expect(w.find('[data-test="import-proposals-error"]').exists()).toBe(false)
   })
 })
+
+describe('ImportReviewView · aplicado automáticamente (sincronización F3)', () => {
+  it('ready: las filas auto_applied salen de Listas y van al bloque plegado de solo lectura', async () => {
+    const auto = calendarChangedRow({
+      client_id: 'a9',
+      action: 'skip',
+      auto_applied: true,
+      auto_applied_at: '2026-12-02T10:00:00Z',
+    })
+    // En `ready` el job ya trae `result.auto_applied` (objeto).
+    setupFetch(
+      activityJob([activityRow({ needs_action: true }), auto], {
+        result: { auto_applied: { count: 1, activity_uuids: ['ACT-1'] } } as unknown as ImportJob['result'],
+      })
+    )
+    const w = await mountView()
+    const block = w.get('[data-test="import-block-activities"]')
+    expect(block.find('[data-row="a1"]').exists()).toBe(true)
+    expect(block.find('[data-row="a9"]').exists()).toBe(false)
+    const autoBlock = w.get('[data-test="import-auto-applied"]')
+    expect(autoBlock.text()).toContain('Aplicado automáticamente (1)')
+    await autoBlock.get('[data-test="import-auto-applied-toggle"]').trigger('click')
+    expect(autoBlock.find('[data-row="a9"]').exists()).toBe(true)
+  })
+
+  it('done solo por la aplicación automática: título propio y bloque con el recuento del job', async () => {
+    const auto = calendarChangedRow({ action: 'skip', auto_applied: true, auto_applied_at: '2026-12-02T10:00:00Z' })
+    setupFetch(
+      activityJob([auto], {
+        status: 'done',
+        result: {
+          contacts_created: 0,
+          contacts_linked: 0,
+          linked_late: 0,
+          already_in_tour: 0,
+          added_to_group: 0,
+          skipped: 0,
+          team_group_uuid: '',
+          team_group_is_default: true,
+          contact_uuids: [],
+          activities_created: 0,
+          activities_replaced: 1,
+          activities_skipped: 0,
+          post_import: { status: 'done', reminders_created: null, first_send_at: null },
+          auto_applied: { count: 1, activity_uuids: ['ACT-1'], applied_at: '2026-12-02T10:00:00Z' },
+          closed_by: 'auto_apply',
+        },
+      })
+    )
+    const w = await mountView()
+    expect(w.get('[data-test="import-result-badge"]').text()).toBe('Aplicado automáticamente')
+    expect(w.get('[data-test="import-auto-applied"]').text()).toContain('Aplicado automáticamente (1)')
+  })
+
+  it('jobs sin los campos nuevos: sin bloque', async () => {
+    setupFetch(activityJob([activityRow()]))
+    const w = await mountView()
+    expect(w.find('[data-test="import-auto-applied"]').exists()).toBe(false)
+  })
+})
