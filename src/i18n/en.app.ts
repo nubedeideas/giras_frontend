@@ -1146,9 +1146,8 @@ export default {
         'The WhatsApp connector is off: the notices were sent as in automatic mode',
       noQuota: 'Not sent: the tour has no WhatsApp quota left',
       notificationsPaused: "Not sent: the tour's notifications are paused",
-      noRecipient: 'There was no tour manager with WhatsApp active to approve it',
-      approverLost:
-        'The approver is no longer a tour manager of this tour: the notices were sent as in automatic mode',
+      noRecipient: 'The person who had to approve it is no longer a tour manager; the current approver will be asked',
+      approverLost: 'The approver is no longer a tour manager of this tour',
     },
     via: {
       whatsapp: 'On WhatsApp',
@@ -1164,6 +1163,7 @@ export default {
       remindersRescheduled: '{n} reminder rescheduled | {n} reminders rescheduled',
       skippedAtCap: '{n} not resent (limit reached) | {n} not resent (limit reached)',
       resent: 'Resent to {n} person | Resent to {n} people',
+      noticesMerged: '{n} included in the reminder | {n} included in the reminder',
     },
     errors: {
       load: 'Could not load the WhatsApp actions.',
@@ -1586,6 +1586,7 @@ export default {
         channelRequired: 'You need your WhatsApp turned on to choose this mode',
         notTm: 'Only a tour manager of this tour can receive approvals',
         actionsDisabled: 'WhatsApp approval is not available right now',
+        approverUnchanged: "Who receives the messages hasn't changed. Try again later.",
       },
       recommended: 'Recommended',
       help: 'Reminders are always rescheduled to the new time. The mode decides whether change notices go out on their own or wait for you to send them.',

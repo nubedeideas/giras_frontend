@@ -147,6 +147,18 @@ describe('tmActionResultLine', () => {
   it('sin resultado: vacío', () => {
     expect(tmActionResultLine(tmAction(), t)).toBe('')
   })
+
+  it('avisos incluidos en el recordatorio (notices_merged), solo si > 0', () => {
+    expect(
+      tmActionResultLine(tmAction({ result: { notices_sent: 3, notices_merged: 2 } }), t)
+    ).toBe('3 avisos enviados · 2 incluidos en el recordatorio')
+    expect(tmActionResultLine(tmAction({ result: { notices_merged: 1 } }), t)).toBe(
+      '1 incluido en el recordatorio'
+    )
+    expect(tmActionResultLine(tmAction({ result: { notices_sent: 1, notices_merged: 0 } }), t)).toBe(
+      '1 aviso enviado'
+    )
+  })
 })
 
 describe('etiquetas', () => {
@@ -212,11 +224,8 @@ describe('motivos de cierre de C3', () => {
       'connector_disabled',
       'El conector de WhatsApp está apagado: los avisos se enviaron como en el modo automático',
     ],
-    ['no_recipient', 'No había ningún TM con WhatsApp activo para aprobarlo'],
-    [
-      'approver_lost',
-      'Quien aprobaba ya no es TM de la gira: los avisos se enviaron como en el modo automático',
-    ],
+    ['no_recipient', 'Quien debía aprobarlo ya no es TM; se pedirá al aprobador actual'],
+    ['approver_lost', 'Quien aprobaba ya no es TM de la gira'],
   ] as const)('%s en la hoja y en el enlace', (reason, text) => {
     expect(tmActionStatusLine(tmAction({ status: 'dismissed', close_reason: reason }), t)).toBe(text)
     const msg = linkResultMessage({
@@ -273,8 +282,18 @@ describe('tmActionNoticesLine', () => {
     expect(tmActionNoticesLine(d, t)).toBe('7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email')
   })
 
-  it('ya enviada: pasado; tres canales con coma e «y»', () => {
-    const d = tmActionDetail({ status: 'executed', counts: { notices: 1 } })
+  it('ya enviada sin cifras reales: tiempo neutro, nunca «se enviaron»', () => {
+    const d = tmActionDetail({ status: 'executed', counts: { notices: 5 }, result: {} })
+    d.summary.notices = { count: 5, by_channel: { whatsapp: 4, email: 1, in_app: 0 } }
+    expect(tmActionNoticesLine(d, t)).toBe('5 avisos de cambio · en 4 WhatsApp y 1 email')
+    const auto = tmActionDetail({ status: 'auto_executed', counts: { notices: 5 } })
+    auto.summary.notices = { count: 5, by_channel: { whatsapp: 4, email: 1, in_app: 0 } }
+    auto.result = { notices_sent: 0, reminders_sent: 2 }
+    expect(tmActionNoticesLine(auto, t)).not.toContain('se enviaron')
+  })
+
+  it('ya enviada con cifras reales: pasado; tres canales con coma e «y»', () => {
+    const d = tmActionDetail({ status: 'executed', counts: { notices: 1 }, result: { notices_sent: 4 } })
     d.summary.notices = { count: 3, by_channel: { whatsapp: 1, email: 2, in_app: 1 } }
     expect(tmActionNoticesLine(d, t)).toBe(
       '1 aviso de cambio · se enviaron en 1 WhatsApp, 2 emails y 1 mensaje en la app'

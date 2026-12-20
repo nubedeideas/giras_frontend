@@ -138,6 +138,7 @@ const RESULT_PARTS: [Exclude<keyof TmActionResult, 'reminders_reason'>, string][
   ['notices_sent', 'tmActions.resultParts.noticesSent'],
   ['notices_failed', 'tmActions.resultParts.noticesFailed'],
   ['email_fallback', 'tmActions.resultParts.emailFallback'],
+  ['notices_merged', 'tmActions.resultParts.noticesMerged'],
   ['reminders_sent', 'tmActions.resultParts.remindersSent'],
   ['reminders_rescheduled', 'tmActions.resultParts.remindersRescheduled'],
   ['reminders_skipped_at_cap', 'tmActions.resultParts.skippedAtCap'],
@@ -173,13 +174,14 @@ export function tmActionResultLine(
 const MESSAGE_CHANNELS = ['whatsapp', 'email', 'in_app'] as const
 
 /**
- * «7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email». El número principal es
+ * «7 avisos de cambio · se enviarán en 4 WhatsApp y 1 email» (pendiente; ya resuelta, en pasado solo
+ * con cifras reales en `result`, si no en tiempo neutro). El número principal es
  * `counts.notices` (avisos, ítems por persona: la misma unidad que el WhatsApp al TM y la respuesta);
  * `summary.notices.by_channel` cuenta mensajes (un WhatsApp por persona agrupada) y se dice como
  * tales. Vacío si no hay ninguna de las dos cosas.
  */
 export function tmActionNoticesLine(
-  action: Pick<TmActionDetail, 'status' | 'counts' | 'summary'>,
+  action: Pick<TmActionDetail, 'status' | 'counts' | 'summary' | 'result'>,
   t: Plural & Translate
 ): string {
   const parts: string[] = []
@@ -196,12 +198,11 @@ export function tmActionNoticesLine(
       items.length === 1
         ? items[0]
         : `${items.slice(0, -1).join(', ')}${t('tmActions.messages.and')}${items[items.length - 1]}`
-    const tense =
-      action.status === 'pending'
-        ? 'pending'
-        : action.status === 'executed' || action.status === 'auto_executed'
-          ? 'sent'
-          : 'other'
+    // El desglose es el previsto en la propuesta: en pasado solo si hay cifras reales de envío; si
+    // no, tiempo neutro («en 4 WhatsApp y 1 email»).
+    const executed = action.status === 'executed' || action.status === 'auto_executed'
+    const sentReal = (action.result?.notices_sent ?? 0) + (action.result?.notices_merged ?? 0)
+    const tense = action.status === 'pending' ? 'pending' : executed && sentReal > 0 ? 'sent' : 'other'
     parts.push(t(`tmActions.messages.${tense}`, { list }))
   }
   return parts.join(' · ')

@@ -1157,9 +1157,8 @@ export default {
         'El conector de WhatsApp está apagado: los avisos se enviaron como en el modo automático',
       noQuota: 'No se ha enviado: la gira no tiene cupo de WhatsApp disponible',
       notificationsPaused: 'No se ha enviado: los avisos de la gira están en pausa',
-      noRecipient: 'No había ningún TM con WhatsApp activo para aprobarlo',
-      approverLost:
-        'Quien aprobaba ya no es TM de la gira: los avisos se enviaron como en el modo automático',
+      noRecipient: 'Quien debía aprobarlo ya no es TM; se pedirá al aprobador actual',
+      approverLost: 'Quien aprobaba ya no es TM de la gira',
     },
     via: {
       whatsapp: 'Por WhatsApp',
@@ -1175,6 +1174,7 @@ export default {
       remindersRescheduled: '{n} recordatorio reprogramado | {n} recordatorios reprogramados',
       skippedAtCap: '{n} sin reenviar por el tope | {n} sin reenviar por el tope',
       resent: 'Reenviado a {n} persona | Reenviado a {n} personas',
+      noticesMerged: '{n} incluido en el recordatorio | {n} incluidos en el recordatorio',
     },
     errors: {
       load: 'No se han podido cargar las acciones por WhatsApp.',
@@ -1598,6 +1598,8 @@ export default {
         channelRequired: 'Necesitas tener activado tu WhatsApp para elegir este modo',
         notTm: 'Solo un tour manager de la gira puede recibir las aprobaciones',
         actionsDisabled: 'La aprobación por WhatsApp no está disponible ahora mismo',
+        approverUnchanged:
+          'No se ha cambiado quién recibe los mensajes. Inténtalo de nuevo más tarde.',
       },
       recommended: 'Recomendado',
       help: 'Los recordatorios se reprograman siempre a la hora nueva. Lo que cambia es si los avisos de cambio salen solos o esperan a que los envíes.',

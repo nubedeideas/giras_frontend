@@ -238,7 +238,12 @@ async function becomeApprover() {
       change_notice_mode: 'whatsapp_approval',
     })
     // El PATCH devuelve el aprobador (`change_approval_user`): el backend lo fija con el usuario.
+    // Con el conector apagado y la gira ya en este modo, el backend guarda sin tocar el aprobador
+    // (200): si no he pasado a ser yo, se dice en vez de dar un éxito silencioso.
     changeNotices.approver = updated.change_approval_user ?? null
+    if (changeNotices.approver?.uuid !== authStore.user?.uuid) {
+      approverError.value = t('tourForm.changeNotices.errors.approverUnchanged')
+    }
   } catch (e) {
     const key = changeModeErrorKey(e)
     approverError.value = key ? t(key) : errorMessage(e, 'tourForm.saveError')

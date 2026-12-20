@@ -43,6 +43,8 @@ export interface TmActionResult {
   reminders_rescheduled?: number
   reminders_skipped_at_cap?: number
   email_fallback?: number
+  /** C3: avisos que salieron dentro del recordatorio de la misma persona (no aparte). */
+  notices_merged?: number
   /** Código (no cantidad) si un reenvío no salió: sin cupo o avisos en pausa (`RESULT_KEYS`). */
   reminders_reason?: 'plan_limit_reached' | 'plan_limit_unavailable' | 'tour_notifications_blocked'
 }
@@ -141,8 +143,10 @@ export type TmLinkCloseReason =
   | 'nothing_held'
   | 'mode_changed'
   | 'connector_disabled'
-  // Nadie a quien pedir la aprobación (ningún TM con WhatsApp activo) y aprobador que dejó de ser
-  // TM de la gira: lo retenido se liberó como en automático.
+  // `no_recipient`: el destinatario de la pendiente dejó de ser TM y el lote se vuelve a proponer al
+  // aprobador vigente (no se libera nada). `approver_lost`: quien aprobaba dejó de ser TM; según el
+  // caso se re-propone a otro aprobador o salen los avisos (o, en modo manual efectivo, solo los
+  // recordatorios).
   | 'no_recipient'
   | 'approver_lost'
 

@@ -381,6 +381,59 @@ describe('TourForm: aprobación por WhatsApp (spec 2026-12-19-conector §7.2)', 
     )
   })
 
+  it('«Recibirlos yo» con el conector apagado (400 whatsapp_actions_disabled): texto i18n', async () => {
+    setUser('U-me')
+    const detail = full('B', {
+      change_notice_mode: 'whatsapp_approval',
+      change_approval_user: { uuid: 'U-ana', name: 'Ana' },
+    })
+    setupFetch(detail, (url, init) =>
+      init?.method === 'PATCH'
+        ? jsonResponse(
+            {
+              success: false,
+              error: {
+                message: 'x',
+                status_code: 400,
+                details: { change_notice_mode: ['whatsapp_actions_disabled'] },
+              },
+            },
+            400
+          )
+        : channel('active')(url)
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="change-notice-become-approver"]').trigger('click')
+    await flushPromises()
+    const err = w.get('[data-testid="change-notice-approver-error"]').text()
+    expect(err).toBe('La aprobación por WhatsApp no está disponible ahora mismo')
+    expect(w.get('[data-testid="change-notice-approver"]').text()).toContain(
+      'Los mensajes los recibe Ana'
+    )
+  })
+
+  it('«Recibirlos yo» con 200 y el mismo aprobador: lo dice, sin éxito silencioso', async () => {
+    setUser('U-me')
+    const detail = full('B', {
+      change_notice_mode: 'whatsapp_approval',
+      change_approval_user: { uuid: 'U-ana', name: 'Ana' },
+    })
+    setupFetch(detail, (url, init) =>
+      init?.method === 'PATCH' ? jsonResponse(detail) : channel('active')(url)
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="change-notice-become-approver"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="change-notice-approver-error"]').text()).toBe(
+      'No se ha cambiado quién recibe los mensajes. Inténtalo de nuevo más tarde.'
+    )
+    expect(w.get('[data-testid="change-notice-approver"]').text()).toContain(
+      'Los mensajes los recibe Ana'
+    )
+  })
+
   it('el aprobador sale de la respuesta del PATCH, no del usuario actual', async () => {
     setUser('U-me')
     const detail = full('B', { change_notice_mode: 'automatic', change_approval_user: null })

@@ -84,7 +84,7 @@ describe('TmActionsSection', () => {
     const w = await mountSection()
     const rows = w.findAll('[data-test="tm-action-row"]')
     expect(rows[0].text()).toContain('Quien aprobaba ya no es TM de la gira')
-    expect(rows[1].text()).toContain('No había ningún TM con WhatsApp activo para aprobarlo')
+    expect(rows[1].text()).toContain('Quien debía aprobarlo ya no es TM; se pedirá al aprobador actual')
   })
 
   it('al pulsar una fila abre la hoja con esa acción', async () => {
