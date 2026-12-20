@@ -24,6 +24,7 @@ import UrgentNoticeModal from '@/components/activities/UrgentNoticeModal.vue'
 import WhatsAppPreviewModal from '@/components/activities/WhatsAppPreviewModal.vue'
 import ActivityChangeNotices from '@/components/activities/ActivityChangeNotices.vue'
 import { useNoticesStore } from '@/stores/notices'
+import { useChangeNoticesStore } from '@/stores/changeNotices'
 import { getConfirmationSummary } from '@/composables/useConfirmations'
 import { useToursStore } from '@/stores/tours'
 import { canCreateNotificationIn, isTourManagerOf } from '@/utils/notificationAccess'
@@ -152,6 +153,8 @@ function refreshNotices() {
   const tour = activity.value?.tour
   if (!tour || !isTourAdmin.value || authStore.isDemoMode) return
   void useNoticesStore().load(tour, { quiet: true }).catch(() => undefined)
+  // Avisos de cambios (spec 2026-12-19): el motor registra el cambio al guardar.
+  useChangeNoticesStore().refreshAfterChange(tour, activity.value?.uuid)
 }
 
 function onSaved(act: Parameters<typeof store.applyDetail>[0]) {
@@ -573,11 +576,12 @@ async function confirmDelete() {
           {{ actionError }}
         </p>
 
-        <!-- Borradores de aviso de cambio o cancelación pendientes (solo TM) -->
+        <!-- Avisos de cambios y «Avisar a alguien más» (solo TM) -->
         <ActivityChangeNotices
           v-if="isTourAdmin && activity.tour"
           :activity-uuid="activity.uuid"
           :tour-uuid="activity.tour"
+          :scheduled-at="activity.scheduled_at"
         />
 
         <!-- Actions -->

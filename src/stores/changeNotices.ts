@@ -1,0 +1,257 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import {
+  useChangeNotices,
+  type ChangeNotice,
+  type ChangeNoticeDetail,
+} from '@/composables/useChangeNotices'
+
+/** Sondeo mientras haya avisos en espera (`pending`) visibles (spec 2026-12-19, §5.14). */
+export const CHANGE_NOTICES_POLL_MS = 60_000
+
+function toListItem(d: ChangeNoticeDetail): ChangeNotice {
+  const item: ChangeNotice & Partial<Pick<ChangeNoticeDetail, 'people' | 'summary' | 'channel_note'>> =
+    { ...d }
+  delete item.people
+  delete item.summary
+  delete item.channel_note
+  return item
+}
+
+/**
+ * Avisos de cambios de la gira activa: el listado de la gira (pestaña Avisos), los de cada
+ * actividad abierta (banner de la ficha, `?activity=`) y la caché de detalles por uuid del cambio.
+ * Las llamadas las hace `useChangeNotices`. Las cargas llevan guardia de respuesta obsoleta: al
+ * cambiar de gira a mitad de una petición no se pintan datos de la anterior.
+ */
+export const useChangeNoticesStore = defineStore('changeNotices', () => {
+  const api = useChangeNotices()
+
+  const tourUuid = ref<string | null>(null)
+  const items = ref<ChangeNotice[]>([])
+  const loaded = ref(false)
+  const loading = ref(false)
+  /** Último error de carga del listado (el componente lo traduce); null tras un éxito. */
+  const error = ref<unknown>(null)
+  const byActivity = ref(new Map<string, ChangeNotice[]>())
+  const activityLoading = ref(new Set<string>())
+  const activityErrors = ref(new Map<string, unknown>())
+  const details = ref(new Map<string, ChangeNoticeDetail>())
+
+  let request = 0
+  // Sondeo (declarado antes de `reset`, que lo para).
+  let subscribers = 0
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const activityRequests = new Map<string, number>()
+
+  const held = computed(() => items.value.filter((n) => n.status === 'held'))
+  /** Historial: todo lo que no espera al TM, salvo los cambios que no avisaban a nadie. */
+  const history = computed(() =>
+    items.value.filter((n) => n.status !== 'held' && n.status !== 'none')
+  )
+  const hasPending = computed(
+    () =>
+      items.value.some((n) => n.status === 'pending') ||
+      [...byActivity.value.values()].some((list) => list.some((n) => n.status === 'pending'))
+  )
+
+  function reset(uuid: string | null) {
+    request++
+    clearPoll()
+    activityRequests.clear()
+    tourUuid.value = uuid
+    items.value = []
+    loaded.value = false
+    loading.value = false
+    error.value = null
+    byActivity.value = new Map()
+    activityLoading.value = new Set()
+    activityErrors.value = new Map()
+    details.value = new Map()
+  }
+
+  function ensureTour(uuid: string) {
+    if (tourUuid.value !== uuid) reset(uuid)
+  }
+
+  function isLoadingOrLoaded(uuid: string): boolean {
+    return tourUuid.value === uuid && (loaded.value || loading.value)
+  }
+
+  /** Listado de la gira (una página de 50). En `quiet`, un fallo no borra lo que ya se ve. */
+  async function load(uuid: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
+    ensureTour(uuid)
+    const req = ++request
+    loading.value = true
+    try {
+      const list = await api.list(uuid)
+      if (req !== request) return
+      items.value = list
+      loaded.value = true
+      error.value = null
+    } catch (e) {
+      if (req !== request) return
+      error.value = e
+      if (!quiet) items.value = []
+      throw e
+    } finally {
+      if (req === request) loading.value = false
+      schedulePoll()
+    }
+  }
+
+  /** Cambios de una actividad (banner y «Avisar a alguien más»). */
+  async function loadActivity(
+    uuid: string,
+    activityUuid: string,
+    { quiet = false }: { quiet?: boolean } = {}
+  ): Promise<void> {
+    ensureTour(uuid)
+    const tourReq = request
+    const req = (activityRequests.get(activityUuid) ?? 0) + 1
+    activityRequests.set(activityUuid, req)
+    const fresh = () => tourReq === request && activityRequests.get(activityUuid) === req
+    activityLoading.value = new Set(activityLoading.value).add(activityUuid)
+    try {
+      const list = await api.list(uuid, { activity: activityUuid })
+      if (!fresh()) return
+      byActivity.value = new Map(byActivity.value).set(activityUuid, list)
+      const errors = new Map(activityErrors.value)
+      errors.delete(activityUuid)
+      activityErrors.value = errors
+    } catch (e) {
+      if (!fresh()) return
+      activityErrors.value = new Map(activityErrors.value).set(activityUuid, e)
+      if (!quiet) {
+        const next = new Map(byActivity.value)
+        next.delete(activityUuid)
+        byActivity.value = next
+      }
+      throw e
+    } finally {
+      if (fresh()) {
+        const next = new Set(activityLoading.value)
+        next.delete(activityUuid)
+        activityLoading.value = next
+      }
+      schedulePoll()
+    }
+  }
+
+  function activityLoaded(activityUuid: string): boolean {
+    return byActivity.value.has(activityUuid)
+  }
+
+  function forActivity(activityUuid: string): ChangeNotice[] {
+    return byActivity.value.get(activityUuid) ?? []
+  }
+
+  /** Detalle recibido (GET o acción): se guarda y se refleja en los listados. */
+  function setDetail(d: ChangeNoticeDetail) {
+    details.value = new Map(details.value).set(d.uuid, d)
+    const item = toListItem(d)
+    const i = items.value.findIndex((n) => n.uuid === d.uuid)
+    if (i >= 0) items.value.splice(i, 1, item)
+    const activityUuid = d.activity?.uuid
+    if (activityUuid && byActivity.value.has(activityUuid)) {
+      const list = [...(byActivity.value.get(activityUuid) ?? [])]
+      const j = list.findIndex((n) => n.uuid === d.uuid)
+      if (j >= 0) list.splice(j, 1, item)
+      else list.unshift(item)
+      byActivity.value = new Map(byActivity.value).set(activityUuid, list)
+    }
+    schedulePoll()
+  }
+
+  /** Detalle del cambio (siempre del servidor con `force`). Lanza el error para la hoja. */
+  async function fetchDetail(
+    uuid: string,
+    { force = false }: { force?: boolean } = {}
+  ): Promise<ChangeNoticeDetail> {
+    const cached = details.value.get(uuid)
+    if (cached && !force) return cached
+    const tour = tourUuid.value
+    const d = await api.get(uuid)
+    if (tourUuid.value === tour) setDetail(d)
+    return d
+  }
+
+  /**
+   * Tras guardar, cancelar o cambiar el estado de una actividad (o tras enviar un aviso): recarga
+   * sus cambios y, si está cargado, el listado de la gira. Sin lanzar.
+   */
+  function refreshAfterChange(uuid: string, activityUuid?: string | null) {
+    if (tourUuid.value !== uuid) return
+    if (activityUuid && byActivity.value.has(activityUuid)) {
+      void loadActivity(uuid, activityUuid, { quiet: true }).catch(() => undefined)
+    }
+    if (loaded.value) void load(uuid, { quiet: true }).catch(() => undefined)
+  }
+
+  // ─── Sondeo ───────────────────────────────────────────────────────────────
+
+  function clearPoll() {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+  }
+
+  function schedulePoll() {
+    clearPoll()
+    if (subscribers === 0 || !hasPending.value || !tourUuid.value) return
+    timer = setTimeout(poll, CHANGE_NOTICES_POLL_MS)
+  }
+
+  function poll() {
+    timer = null
+    const uuid = tourUuid.value
+    if (!uuid) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      schedulePoll()
+      return
+    }
+    if (loaded.value) void load(uuid, { quiet: true }).catch(() => undefined)
+    for (const [activityUuid, list] of byActivity.value) {
+      if (list.some((n) => n.status === 'pending')) {
+        void loadActivity(uuid, activityUuid, { quiet: true }).catch(() => undefined)
+      }
+    }
+  }
+
+  /** Un componente visible pide el sondeo; devuelve la función para soltarlo (en el unmount). */
+  function subscribePolling(): () => void {
+    subscribers++
+    schedulePoll()
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      subscribers = Math.max(0, subscribers - 1)
+      if (subscribers === 0) clearPoll()
+    }
+  }
+
+  return {
+    tourUuid,
+    items,
+    held,
+    history,
+    hasPending,
+    loaded,
+    loading,
+    error,
+    byActivity,
+    activityLoading,
+    activityErrors,
+    details,
+    reset,
+    isLoadingOrLoaded,
+    load,
+    loadActivity,
+    activityLoaded,
+    forActivity,
+    setDetail,
+    fetchDetail,
+    refreshAfterChange,
+    subscribePolling,
+  }
+})
