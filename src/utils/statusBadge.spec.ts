@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activityChangeBadge,
   crewAccessBadge,
   crewLinkBadge,
   activityBadge,
@@ -187,5 +188,11 @@ describe('crewAccessBadge', () => {
     expect(crewAccessBadge('active')).toBe('sent')
     expect(crewAccessBadge('no_link')).toBe('off')
     expect(crewAccessBadge('otro')).toBe('off')
+  })
+})
+
+describe('activityChangeBadge', () => {
+  it('«Cambiado» del Day Sheet en ámbar', () => {
+    expect(activityChangeBadge()).toBe('pending')
   })
 })

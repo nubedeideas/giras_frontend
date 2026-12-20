@@ -348,6 +348,10 @@ export default {
 
   daySheet: {
     highlight: 'Este es tu aviso',
+    changed: 'Cambiado',
+    before: 'antes {time}',
+    beforeOn: 'antes {day} {time}',
+    cancelledSinceLast: 'Canceladas desde el último Day Sheet',
     confirm: {
       button: 'Confirmar',
       sending: 'Confirmando…',

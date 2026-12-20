@@ -69,6 +69,33 @@ export interface DayConfirmationSummary {
   total: number
 }
 
+/**
+ * Cambio neto de la actividad desde el último Day Sheet (spec 2026-12-19 §7.2, F4;
+ * `apps/crew/services/day_sheet_changes.py::serialize_change`). `before_time` es «HH:MM» local
+ * (zona de la actividad) y `before_date` su fecha «YYYY-MM-DD»; las dos `null` si antes era de
+ * todo el día o solo cambió el lugar. En `cancelled` siempre vienen.
+ */
+export interface DayActivityChange {
+  kind: 'changed' | 'cancelled' | 'reactivated' | (string & {})
+  before_time: string | null
+  before_date?: string | null
+  /** Campos cambiados en neto (`scheduled_at`, `location_name`…); puede venir vacío */
+  fields: string[]
+}
+
+/**
+ * Actividad del día cancelada desde el último Day Sheet (`cancelled_since_last`): las mismas que
+ * en `activities[]` llevan `change.kind === 'cancelled'`.
+ */
+export interface DayCancelledActivity {
+  activity_uuid: string
+  title: string
+  /** «HH:MM» local que tenía; `null` si era de todo el día */
+  before_time: string | null
+  /** «YYYY-MM-DD» local de `before_time`; `null` con ella. Ausente en backends anteriores. */
+  before_date?: string | null
+}
+
 export interface DayActivity extends CrewActivity {
   /** activity_type.code === 'transport' */
   is_transfer: boolean
@@ -81,6 +108,8 @@ export interface DayActivity extends CrewActivity {
   confirmation?: DayConfirmation | null
   /** TM: «X/Y confirmados». Ausente en backends anteriores a F5 (= `null`). */
   confirmation_summary?: DayConfirmationSummary | null
+  /** Cambiada desde el último Day Sheet. Ausente en backends anteriores a F4 (= `null`). */
+  change?: DayActivityChange | null
 }
 
 export interface DayContact {
@@ -125,6 +154,8 @@ export interface CrewDaySheet {
   /** Orden cronológico real, sin draft */
   activities: DayActivity[]
   contacts: DayContact[]
+  /** Canceladas desde el último Day Sheet. Ausente en backends anteriores a F4 (= `[]`). */
+  cancelled_since_last?: DayCancelledActivity[]
   /** null con viewer=member */
   portal_range: { from: string; to: string } | null
   /** ISO UTC con Z */

@@ -342,6 +342,10 @@ export default {
 
   daySheet: {
     highlight: 'This is your notice',
+    changed: 'Changed',
+    before: 'was {time}',
+    beforeOn: 'was {day} {time}',
+    cancelledSinceLast: 'Cancelled since the last Day Sheet',
     confirm: {
       button: 'Confirm',
       sending: 'Confirming…',
