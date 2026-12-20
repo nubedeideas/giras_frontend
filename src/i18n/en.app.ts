@@ -3274,6 +3274,7 @@ export default {
       auto: 'Sent automatically',
       byYou: 'Sent by you',
       empty: 'No change notices yet',
+      more: 'Show more',
       dueAt: 'Goes out at {time}',
       status: {
         held: 'Ready',

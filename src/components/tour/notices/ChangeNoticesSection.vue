@@ -77,7 +77,7 @@ async function send(n: ChangeNotice) {
 async function discard() {
   const uuid = confirmUuid.value
   if (!uuid || busyUuid.value) return
-  const n = store.items.find((x) => x.uuid === uuid)
+  const n = store.heldItems.find((x) => x.uuid === uuid)
   busyUuid.value = uuid
   actionError.value = ''
   try {
@@ -89,6 +89,15 @@ async function discard() {
   } finally {
     busyUuid.value = null
     confirmUuid.value = null
+  }
+}
+
+async function loadMore() {
+  actionError.value = ''
+  try {
+    await store.loadMoreHistory()
+  } catch (e) {
+    actionError.value = changeNoticeErrorMessage(e, t, 'notices.changes.errors.load')
   }
 }
 
@@ -271,6 +280,16 @@ onBeforeUnmount(() => releasePolling?.())
             </button>
           </li>
         </ul>
+        <button
+          v-if="store.hasMoreHistory && mine"
+          type="button"
+          class="mt-2 min-h-[44px] lg:min-h-0 text-[14px] font-semibold text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          :disabled="store.loadingMore"
+          data-test="change-history-more"
+          @click="loadMore"
+        >
+          {{ t('notices.changes.more') }}
+        </button>
       </div>
     </template>
 

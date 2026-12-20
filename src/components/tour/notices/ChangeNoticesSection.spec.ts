@@ -20,9 +20,17 @@ beforeEach(() => {
 
 enableAutoUnmount(afterEach)
 
+/** Lista filtrada por `status` como el backend. */
+function filtered(list: ChangeNotice[], url: URL) {
+  const status = url.searchParams.get('status')
+  return status ? list.filter((n) => status.split(',').includes(n.status)) : list
+}
+
 function setup(list: ChangeNotice[], action?: (path: string) => Response) {
   return stubFetch((url) => {
-    if (url.pathname === '/api/notifications/change-notices/') return jsonResponse(page(list))
+    if (url.pathname === '/api/notifications/change-notices/') {
+      return jsonResponse(page(filtered(list, url)))
+    }
     if (action && /\/(send|cancel)\/$/.test(url.pathname)) return action(url.pathname)
     return jsonResponse(changeDetail())
   })
@@ -76,6 +84,60 @@ describe('ChangeNoticesSection', () => {
     )
     expect(rows[1].text()).toContain('Enviado por ti')
     expect(w.text()).not.toMatch(/USD|€/)
+  })
+
+  it('los held se piden aparte (`status=held`, todas las páginas): no caen de la página', async () => {
+    // 60 cambios sin aviso más recientes que el borrador preparado.
+    const noise = Array.from({ length: 60 }, (_, i) =>
+      changeNotice({ uuid: `N${i}`, status: 'none', created_at: '2099-12-11T19:00:00Z' })
+    )
+    let heldPage2 = false
+    const fn = stubFetch((url) => {
+      if (url.pathname !== '/api/notifications/change-notices/') return jsonResponse(changeDetail())
+      const status = url.searchParams.get('status')
+      if (status === 'held') {
+        if (url.searchParams.get('page') === '2') {
+          heldPage2 = true
+          return jsonResponse(page([heldNotice({ uuid: 'H2' })]))
+        }
+        return jsonResponse({
+          count: 2,
+          next: 'http://localhost:8000/api/notifications/change-notices/?tour=T1&status=held&page=2',
+          previous: null,
+          results: [heldNotice({ uuid: 'H1' })],
+        })
+      }
+      return jsonResponse(page(filtered([...noise, sentAuto], url).slice(0, 50)))
+    })
+    const w = await mountSection()
+    expect(heldPage2).toBe(true)
+    expect(w.findAll('[data-test="change-held-card"]')).toHaveLength(2)
+    const history = fn.mock.calls
+      .map(([u]) => new URL(String(u)))
+      .find((u) => u.searchParams.get('status') !== 'held')
+    expect(history?.searchParams.get('status')?.split(',')).not.toContain('none')
+    expect(history?.searchParams.get('status')?.split(',')).not.toContain('held')
+    expect(w.findAll('[data-test="change-history-row"]')).toHaveLength(1)
+  })
+
+  it('«Ver más» añade la página siguiente del historial', async () => {
+    stubFetch((url) => {
+      if (url.pathname !== '/api/notifications/change-notices/') return jsonResponse(changeDetail())
+      if (url.searchParams.get('status') === 'held') return jsonResponse(page([]))
+      if (url.searchParams.get('page') === '2') return jsonResponse(page([sentByYou]))
+      return jsonResponse({
+        count: 2,
+        next: 'http://localhost:8000/api/notifications/change-notices/?tour=T1&page=2',
+        previous: null,
+        results: [sentAuto],
+      })
+    })
+    const w = await mountSection()
+    expect(w.findAll('[data-test="change-history-row"]')).toHaveLength(1)
+    await w.get('[data-test="change-history-more"]').trigger('click')
+    await flushPromises()
+    expect(w.findAll('[data-test="change-history-row"]')).toHaveLength(2)
+    expect(w.find('[data-test="change-history-more"]').exists()).toBe(false)
   })
 
   it('vacío', async () => {

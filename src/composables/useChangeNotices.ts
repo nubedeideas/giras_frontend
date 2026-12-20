@@ -157,6 +157,16 @@ export interface NotifyExtraResponse {
   skipped: { contact_uuid: string; reason: 'already_notified' | string }[]
 }
 
+export interface ChangeNoticePage {
+  results: ChangeNotice[]
+  next: string | null
+}
+
+function toPage(data: Paginated<ChangeNotice> | ChangeNotice[] | undefined): ChangeNoticePage {
+  if (Array.isArray(data)) return { results: data, next: null }
+  return { results: data?.results ?? [], next: data?.next ?? null }
+}
+
 // ─── Composable ───────────────────────────────────────────────────────────────
 
 const BASE = '/notifications/change-notices/'
@@ -180,6 +190,49 @@ export function useChangeNotices() {
       fallback: 'No se han podido cargar los avisos de cambios',
     })
     return Array.isArray(page) ? page : (page?.results ?? [])
+  }
+
+  /** Una página con su `next` (URL absoluta de DRF, para «Ver más»). */
+  async function listPage(
+    tourUuid: string,
+    { activity, status, pageSize = CHANGE_NOTICES_PAGE_SIZE }: ChangeNoticeListParams = {}
+  ): Promise<ChangeNoticePage> {
+    const qs = buildQuery({
+      tour: tourUuid,
+      activity,
+      status: status?.length ? status.join(',') : undefined,
+      page_size: pageSize,
+    })
+    return toPage(
+      await apiClient.get<Paginated<ChangeNotice> | ChangeNotice[]>(`${BASE}?${qs}`, {
+        fallback: 'No se han podido cargar los avisos de cambios',
+      })
+    )
+  }
+
+  /** Página siguiente a partir del `next` devuelto por el backend. */
+  async function listNext(next: string): Promise<ChangeNoticePage> {
+    return toPage(
+      await apiClient.get<Paginated<ChangeNotice> | ChangeNotice[]>(next, {
+        fallback: 'No se han podido cargar los avisos de cambios',
+      })
+    )
+  }
+
+  /** Todas las páginas (para los `held`, que nunca pueden quedarse fuera). */
+  function listAll(
+    tourUuid: string,
+    { activity, status }: Omit<ChangeNoticeListParams, 'pageSize'> = {}
+  ): Promise<ChangeNotice[]> {
+    const qs = buildQuery({
+      tour: tourUuid,
+      activity,
+      status: status?.length ? status.join(',') : undefined,
+      page_size: 100,
+    })
+    return apiClient.getAll<ChangeNotice>(`${BASE}?${qs}`, {
+      fallback: 'No se han podido cargar los avisos de cambios',
+    })
   }
 
   function get(uuid: string): Promise<ChangeNoticeDetail> {
@@ -223,5 +276,5 @@ export function useChangeNotices() {
     )
   }
 
-  return { list, get, send, cancel, editRecipients, notifyExtra }
+  return { list, listPage, listNext, listAll, get, send, cancel, editRecipients, notifyExtra }
 }

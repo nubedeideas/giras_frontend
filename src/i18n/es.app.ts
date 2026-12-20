@@ -3294,6 +3294,7 @@ export default {
       auto: 'Enviado automáticamente',
       byYou: 'Enviado por ti',
       empty: 'Aún no hay avisos de cambios',
+      more: 'Ver más',
       dueAt: 'Sale a las {time}',
       status: {
         held: 'Preparado',

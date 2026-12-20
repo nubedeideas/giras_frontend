@@ -4,10 +4,14 @@ import {
   useChangeNotices,
   type ChangeNotice,
   type ChangeNoticeDetail,
+  type ChangeNoticeStatus,
 } from '@/composables/useChangeNotices'
 
 /** Sondeo mientras haya avisos en espera (`pending`) visibles (spec 2026-12-19, §5.14). */
 export const CHANGE_NOTICES_POLL_MS = 60_000
+
+/** Estados del historial de la pestaña Avisos (sin `held`, que va aparte, ni `none`). */
+const HISTORY_STATUSES: ChangeNoticeStatus[] = ['pending', 'sent', 'partial', 'day_sheet', 'cancelled']
 
 function toListItem(d: ChangeNoticeDetail): ChangeNotice {
   const item: ChangeNotice & Partial<Pick<ChangeNoticeDetail, 'people' | 'summary' | 'channel_note'>> =
@@ -28,7 +32,12 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
   const api = useChangeNotices()
 
   const tourUuid = ref<string | null>(null)
+  /** Historial (paginado, sin `held` ni `none`). */
   const items = ref<ChangeNotice[]>([])
+  /** «Por enviar»: todos los `held`, pedidos aparte (nunca se quedan fuera de la página). */
+  const heldItems = ref<ChangeNotice[]>([])
+  const historyNext = ref<string | null>(null)
+  const loadingMore = ref(false)
   const loaded = ref(false)
   const loading = ref(false)
   /** Último error de carga del listado (el componente lo traduce); null tras un éxito. */
@@ -44,11 +53,12 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
   let timer: ReturnType<typeof setTimeout> | null = null
   const activityRequests = new Map<string, number>()
 
-  const held = computed(() => items.value.filter((n) => n.status === 'held'))
+  const held = computed(() => heldItems.value.filter((n) => n.status === 'held'))
   /** Historial: todo lo que no espera al TM, salvo los cambios que no avisaban a nadie. */
   const history = computed(() =>
     items.value.filter((n) => n.status !== 'held' && n.status !== 'none')
   )
+  const hasMoreHistory = computed(() => !!historyNext.value)
   const hasPending = computed(
     () =>
       items.value.some((n) => n.status === 'pending') ||
@@ -61,6 +71,9 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
     activityRequests.clear()
     tourUuid.value = uuid
     items.value = []
+    heldItems.value = []
+    historyNext.value = null
+    loadingMore.value = false
     loaded.value = false
     loading.value = false
     error.value = null
@@ -78,25 +91,55 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
     return tourUuid.value === uuid && (loaded.value || loading.value)
   }
 
-  /** Listado de la gira (una página de 50). En `quiet`, un fallo no borra lo que ya se ve. */
+  /**
+   * Pestaña Avisos: todos los `held` (todas las páginas, `status=held`) y la primera página del
+   * historial (sin `held` ni `none`, que no avisaban a nadie). En `quiet`, un fallo no borra lo
+   * que ya se ve.
+   */
   async function load(uuid: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     ensureTour(uuid)
     const req = ++request
     loading.value = true
     try {
-      const list = await api.list(uuid)
+      const [heldList, page] = await Promise.all([
+        api.listAll(uuid, { status: ['held'] }),
+        api.listPage(uuid, { status: HISTORY_STATUSES }),
+      ])
       if (req !== request) return
-      items.value = list
+      heldItems.value = heldList
+      items.value = page.results
+      historyNext.value = page.next
       loaded.value = true
       error.value = null
     } catch (e) {
       if (req !== request) return
       error.value = e
-      if (!quiet) items.value = []
+      if (!quiet) {
+        items.value = []
+        heldItems.value = []
+        historyNext.value = null
+      }
       throw e
     } finally {
       if (req === request) loading.value = false
       schedulePoll()
+    }
+  }
+
+  /** «Ver más» del historial: añade la página siguiente (sin duplicar). */
+  async function loadMoreHistory(): Promise<void> {
+    const next = historyNext.value
+    if (!next || loadingMore.value) return
+    const req = request
+    loadingMore.value = true
+    try {
+      const page = await api.listNext(next)
+      if (req !== request) return
+      const seen = new Set(items.value.map((n) => n.uuid))
+      items.value = [...items.value, ...page.results.filter((n) => !seen.has(n.uuid))]
+      historyNext.value = page.next
+    } finally {
+      if (req === request) loadingMore.value = false
     }
   }
 
@@ -152,6 +195,17 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
     const item = toListItem(d)
     const i = items.value.findIndex((n) => n.uuid === d.uuid)
     if (i >= 0) items.value.splice(i, 1, item)
+    else if (d.status !== 'held' && d.status !== 'none' && loaded.value) {
+      items.value = [item, ...items.value]
+    }
+    // «Por enviar»: sale al dejar de estar preparado; entra si pasa a preparado.
+    const h = heldItems.value.findIndex((n) => n.uuid === d.uuid)
+    if (d.status === 'held') {
+      if (h >= 0) heldItems.value.splice(h, 1, item)
+      else if (loaded.value) heldItems.value = [item, ...heldItems.value]
+    } else if (h >= 0) {
+      heldItems.value = heldItems.value.filter((n) => n.uuid !== d.uuid)
+    }
     const activityUuid = d.activity?.uuid
     if (activityUuid && byActivity.value.has(activityUuid)) {
       const list = [...(byActivity.value.get(activityUuid) ?? [])]
@@ -233,7 +287,12 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
   return {
     tourUuid,
     items,
+    heldItems,
     held,
+    historyNext,
+    hasMoreHistory,
+    loadingMore,
+    loadMoreHistory,
     history,
     hasPending,
     loaded,
