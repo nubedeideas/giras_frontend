@@ -385,6 +385,26 @@ describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () =
     }
   )
 
+  it.each([
+    ['plan_limit_unavailable', 'No se ha reenviado: la gira no tiene cupo de WhatsApp disponible'],
+    ['tour_notifications_blocked', 'No se ha reenviado: los avisos de la gira están en pausa'],
+  ] as const)('executed sin close_reason y reminders_reason %s → «%s»', async (reason, text) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'executed',
+          outcome: 'executed',
+          resolved_at: '2026-12-20T17:21:00Z',
+          result: { reminders_sent: 0, reminders_reason: reason },
+        })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+  })
+
   it.each(['dismissed', 'expired'] as const)(
     'sin close_reason (status %s): texto neutro, sin suponer el motivo',
     async (status) => {
@@ -476,6 +496,59 @@ describe('TmActionLinkView: revisar', () => {
     expect(router.currentRoute.value.fullPath).toBe('/tour?tab=notices&approval=act-1')
     // `review` no pasa por la presencia aquí: la mantiene la hoja de Mi Gira (C3).
     expect(fetchFn.mock.calls.some(([u]) => String(u).includes('/presence/'))).toBe(false)
+  })
+
+  it('con review_path → fija la gira activa y navega a esa ruta', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        linkView({
+          purpose: 'review',
+          type: 'resend_unconfirmed',
+          review_path: '/events?activity=act-9',
+        })
+      )
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    const setActive = vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+
+    const { replace, router } = await mountAt()
+
+    expect(setActive).toHaveBeenCalledWith('tour-1')
+    expect(setActive.mock.invocationCallOrder[0]).toBeLessThan(replace.mock.invocationCallOrder[0])
+    expect(replace).toHaveBeenCalledWith('/events?activity=act-9')
+    expect(router.currentRoute.value.fullPath).toBe('/events?activity=act-9')
+  })
+
+  it('«Revisar en Giras» desde la tarjeta de aprobar también usa review_path', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ type: 'resend_unconfirmed', review_path: '/events?activity=act-9' }))
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    const setActive = vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+    const { w, replace } = await mountAt()
+    await w.get('[data-testid="tm-action-link-review-btn"]').trigger('click')
+    await flushPromises()
+    expect(setActive).toHaveBeenCalledWith('tour-1')
+    expect(replace).toHaveBeenCalledWith('/events?activity=act-9')
+  })
+
+  it.each([
+    ['null', null],
+    ['externa', 'https://evil.example/x'],
+    ['protocol-relative', '//evil.example/x'],
+    ['barra invertida', '/\\evil.example/x'],
+    ['relativa', 'events?activity=1'],
+  ])('review_path %s → la ruta de siempre', async (_label, review_path) => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ purpose: 'review', review_path }))
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+    const { replace } = await mountAt()
+    expect(replace).toHaveBeenCalledWith('/tour?tab=notices&approval=act-1')
   })
 
   it('con sesión y la gira no está en las suyas → «Este enlace es de otra cuenta»', async () => {

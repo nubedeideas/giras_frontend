@@ -27,6 +27,17 @@ export function actionZone(view: Pick<TmLinkView, 'timezone' | 'tour_timezone'>)
   return view.timezone || view.tour_timezone
 }
 
+/**
+ * Ruta interna de «Revisar en Giras»: `review_path` del backend si es una ruta de la app (empieza
+ * por `/`, no por `//` ni `/` + barra invertida, sin espacios); si no, Mi Gira → Avisos con la
+ * acción. Nunca navega fuera de la app (sin open redirect).
+ */
+export function reviewPath(view: Pick<TmLinkView, 'review_path' | 'action_uuid'>): string {
+  const path = view.review_path
+  if (typeof path === 'string' && /^\/(?![/\\])/.test(path) && !/[\s]/.test(path)) return path
+  return `/tour?tab=notices&approval=${encodeURIComponent(view.action_uuid)}`
+}
+
 export interface LinkMessage {
   key: string
   params?: Record<string, string>
@@ -96,9 +107,23 @@ function closedMessage(view: TmLinkView): LinkMessage {
   return { key: 'tmActions.link.stale' }
 }
 
+/** Texto de `result.reminders_reason` (sin cupo o avisos en pausa); `null` si no hay. */
+const REMINDERS_REASON_KEYS: Record<string, string> = {
+  plan_limit_reached: `${RESEND_KEYS}.noQuota`,
+  plan_limit_unavailable: `${RESEND_KEYS}.noQuota`,
+  tour_notifications_blocked: `${RESEND_KEYS}.notificationsPaused`,
+}
+
 /** «Faltan por confirmar» ejecutada sin reenviar a nadie (`result.reminders_sent === 0`). */
 function resentToNobody(view: TmLinkView): boolean {
   return view.type === RESEND_UNCONFIRMED && view.result?.reminders_sent === 0
+}
+
+/** Texto de una «faltan por confirmar» que no reenvió a nadie: el motivo si lo hay. */
+function nobodyMessage(view: TmLinkView): LinkMessage {
+  const reason = view.result?.reminders_reason
+  const key = reason ? REMINDERS_REASON_KEYS[reason] : undefined
+  return { key: key ?? `${RESEND_KEYS}.nobodyResent` }
 }
 
 /**
@@ -110,7 +135,7 @@ export function linkResultMessage(view: TmLinkView): LinkMessage | null {
   const time = actionClock(view.resolved_at, actionZone(view))
   const withTime = (key: string): LinkMessage =>
     time ? { key, params: { time } } : { key: copy.done }
-  const nobody: LinkMessage = { key: `${RESEND_KEYS}.nobodyResent` }
+  const nobody = nobodyMessage(view)
 
   // Un OK sin cupo o con los avisos en pausa se cierra con su motivo, sea cual sea el `status`.
   const reason = resendCloseReasonMessage(view)

@@ -23,6 +23,7 @@ import {
   actionZone,
   linkCopy,
   linkResultMessage,
+  reviewPath,
   type LinkMessage,
 } from '@/utils/tmActionLink'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
@@ -35,8 +36,9 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
  *
  * - Al montar, `POST links/{token}/open/` (público): abre la pausa de la cuenta atrás. Un GET del
  *   HTML no cuenta, así que los escáneres de enlaces del correo no pausan ni aprueban nada.
- * - `review`: con sesión, a Mi Gira → Avisos con la acción (`/tour?tab=notices&approval=…`); sin
- *   sesión, guarda la vuelta (`utils/postLoginRedirect`) y manda a `/login`.
+ * - `review`: con sesión, fija la gira activa y va a `review_path` (validada como ruta interna; si
+ *   falta, Mi Gira → Avisos con la acción); sin sesión, guarda la vuelta a este enlace
+ *   (`utils/postLoginRedirect`) y manda a `/login`: al volver se repite este camino.
  * - `approve`: tarjeta con el titular y la hora límite; «OK, adelante» hace el POST explícito de un
  *   solo uso. Con sesión, mantiene la presencia (latido) mientras la tarjeta está abierta.
  *
@@ -141,7 +143,7 @@ async function load() {
   }
 }
 
-/** A Mi Gira → Avisos con la acción abierta (o a `/login`, con la vuelta guardada). */
+/** A `review_path` con la gira activa fijada (o a `/login`, con la vuelta guardada). */
 async function goReview(v: TmLinkView) {
   const auth = useAuthStore()
   if (!auth.isLoggedIn) {
@@ -168,7 +170,7 @@ async function goReview(v: TmLinkView) {
     return
   }
   presence.stop()
-  await router.replace(`/tour?tab=notices&approval=${encodeURIComponent(v.action_uuid)}`)
+  await router.replace(reviewPath(v))
 }
 
 async function approve() {

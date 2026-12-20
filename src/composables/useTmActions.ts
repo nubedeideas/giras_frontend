@@ -61,8 +61,14 @@ export interface TmAction {
   headline: string
   counts: TmActionCounts
   result: TmActionResult
-  /** Zona para pintar las horas (hora límite y resolución). */
+  /** Zona de la gira. */
   tour_timezone: string
+  /** Zona en la que se expresan las horas de esta acción; si falta, `tour_timezone`. */
+  timezone?: string
+  /** Motivo del cierre sin efecto (`null` o ausente si no aplica). */
+  close_reason?: string | null
+  /** Ruta interna de «Revisar en Giras» (`null` si el tipo es desconocido). */
+  review_path?: string | null
 }
 
 /** Evento de auditoría de GET /api/tm-actions/{uuid}/ (últimos 20, sin `detail`). */
@@ -118,7 +124,12 @@ export type TmLinkCloseReason =
 /** `result` de `TmLinkView`: solo cantidades (nunca importes). */
 export interface TmLinkResult {
   reminders_sent?: number
-  reminders_reason?: string
+  /** Solo si no se reenvió por cupo o pausa (`plan_limit_unavailable` = sin cupo). */
+  reminders_reason?:
+    | 'plan_limit_reached'
+    | 'plan_limit_unavailable'
+    | 'tour_notifications_blocked'
+    | string
   reminders_skipped_at_cap?: number
 }
 
@@ -152,6 +163,11 @@ export interface TmLinkView {
    */
   timezone?: string
   headline: string
+  /**
+   * Ruta interna de «Revisar en Giras» (`/events?activity=…` en `resend_unconfirmed`,
+   * `/tour?tab=notices&approval=…` en los demás); `null` si el tipo es desconocido.
+   */
+  review_path?: string | null
   /** Por qué se cerró sin efecto; `null` (o ausente) si no aplica o el backend no lo manda. */
   close_reason?: TmLinkCloseReason | null
   /** Cantidades tras ejecutar; vacío o ausente mientras no ha terminado. */
