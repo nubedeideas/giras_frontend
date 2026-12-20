@@ -111,9 +111,15 @@ jobs:
         run: |
           test -n "$DEPLOY_PATH" || { echo "Falta el secreto DEPLOY_PATH"; exit 1; }
           case "$DEPLOY_PATH" in /*) ;; *) echo "DEPLOY_PATH debe ser absoluto"; exit 1;; esac
-          ssh -i ~/.ssh/id_deploy -p "$PORT" "$USER@$HOST" "mkdir -p '$DEPLOY_PATH'"
+          # Algunos runners no consiguen conectar a la primera (SYN sin respuesta, ops/vps.md
+          # 2026-12-20): se reintenta solo el primer ssh (mkdir -p es idempotente).
+          for i in 1 2 3 4 5; do
+            ssh -i ~/.ssh/id_deploy -p "$PORT" -o ConnectTimeout=15 "$USER@$HOST" "mkdir -p '$DEPLOY_PATH'" && break
+            [ "$i" = 5 ] && { echo "Sin conexión SSH tras 5 intentos"; exit 1; }
+            echo "Conexión SSH fallida (intento $i/5), reintento en 10 s"; sleep 10
+          done
           rsync -az --delete \
-            -e "ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes" \
+            -e "ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes -o ConnectTimeout=15" \
             dist/ "$USER@$HOST:$DEPLOY_PATH/"
 
       - name: Smoke test público
