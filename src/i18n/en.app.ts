@@ -1101,6 +1101,22 @@ export default {
       approveError: "It couldn't be sent. Try again.",
       retry: 'Try again',
       goHome: 'Go to Giras',
+      // C5: "missing confirmations" (`resend_unconfirmed`), never executed automatically.
+      resendUnconfirmed: {
+        approveTitle: "Resend the notice to those who haven't confirmed yet on {tour}?",
+        deadline: 'You can do it until {time}',
+        approving: 'Resending…',
+        done: "Done: the notice has been resent to those who hadn't confirmed",
+        alreadyDone: 'It was already resent at {time}',
+        allConfirmed: 'No need: everyone has confirmed',
+        started: 'The activity has already started: the notice can no longer be resent',
+        activityGone: 'The activity has been cancelled: the notice no longer needs resending',
+        noQuota: "Not resent: the tour has no WhatsApp quota available",
+        notificationsPaused: "Not resent: the tour's notifications are paused",
+        activityChanged: 'The activity time has changed: check it in Giras',
+        notPending: 'This action is no longer pending',
+        nobodyResent: 'It was not resent to anyone',
+      },
     },
   },
 

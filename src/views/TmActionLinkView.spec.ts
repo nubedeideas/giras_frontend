@@ -235,6 +235,250 @@ describe('TmActionLinkView: aprobar (email)', () => {
   })
 })
 
+describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () => {
+  // Sin ejecución automática; la hora límite es el inicio de la actividad (§5.11).
+  const resend = (overrides: Partial<TmLinkView> = {}) =>
+    linkView({
+      type: 'resend_unconfirmed',
+      headline: 'Prueba de sonido a las 18:40: faltan 3 por confirmar',
+      ...overrides,
+    })
+
+  it('pendiente: titular del backend, hora límite y los dos botones', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    const { w } = await mountAt()
+
+    const card = w.get('[data-testid="tm-action-link-approve"]')
+    expect(card.text()).toContain(
+      '¿Reenviar el aviso a quien falta por confirmar en la gira Gira 2026?'
+    )
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Prueba de sonido a las 18:40: faltan 3 por confirmar'
+    )
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toBe(
+      'Puedes hacerlo hasta las 18:40H'
+    )
+    expect(w.get('[data-testid="tm-action-link-approve-btn"]').text()).toBe('OK, adelante')
+    expect(w.get('[data-testid="tm-action-link-review-btn"]').text()).toBe('Revisar en Giras')
+  })
+
+  it('«OK, adelante» → POST approve/ y «reenviado»', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        resend({ status: 'executed', outcome: 'executed', resolved_at: '2026-12-20T17:21:00Z' })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(calls(`/tm-actions/links/${TOKEN}/approve/`)).toHaveLength(1)
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Hecho: el aviso se ha reenviado a quien faltaba por confirmar'
+    )
+    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+  })
+
+  it('hora límite en la zona de la acción (`timezone`), no en la de la gira', async () => {
+    // 17:40 UTC = 11:40 en Ciudad de México (actividad) y 18:40 en Madrid (gira).
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(resend({ timezone: 'America/Mexico_City' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toBe(
+      'Puedes hacerlo hasta las 11:40H'
+    )
+  })
+
+  it('ya reenviada: la hora de resolución también va en la zona de la acción', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'executed',
+          timezone: 'America/Mexico_City',
+          resolved_at: '2026-12-20T17:21:00Z',
+          result: { reminders_sent: 3 },
+        })
+      )
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Ya se reenvió a las 11:21H'
+    )
+  })
+
+  it.each([
+    ['all_confirmed', 'dismissed', 'Ya no hace falta: han confirmado todos'],
+    ['deadline_passed', 'expired', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
+    [
+      'activity_gone',
+      'dismissed',
+      'La actividad se ha cancelado: ya no hace falta reenviar el aviso',
+    ],
+    [
+      'plan_limit_reached',
+      'dismissed',
+      'No se ha reenviado: la gira no tiene cupo de WhatsApp disponible',
+    ],
+    [
+      'tour_notifications_blocked',
+      'dismissed',
+      'No se ha reenviado: los avisos de la gira están en pausa',
+    ],
+    ['stale', 'rejected_stale', 'La actividad ha cambiado de hora: revísala en Giras'],
+  ] as const)('al aprobar, close_reason %s (status %s) → «%s»', async (reason, status, text) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        resend({
+          status,
+          close_reason: reason,
+          outcome: 'stale',
+          resolved_at: '2026-12-20T17:21:00Z',
+        })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+  })
+
+  it.each(['plan_limit_reached', 'tour_notifications_blocked'] as const)(
+    'OK cerrado por %s con outcome executed: manda el motivo, no «Hecho»',
+    async (reason) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+      routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+        jsonResponse(
+          resend({
+            status: 'executed',
+            close_reason: reason,
+            outcome: 'executed',
+            resolved_at: '2026-12-20T17:21:00Z',
+            result: { reminders_sent: 0, reminders_reason: reason },
+          })
+        )
+      const { w } = await mountAt()
+      await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+      await flushPromises()
+      const text = w.get('[data-testid="tm-action-link-result"]').text()
+      expect(text).toMatch(/^No se ha reenviado: /)
+    }
+  )
+
+  it.each(['executed', 'already_executed'] as const)(
+    'outcome %s con reminders_sent 0 → «No se ha reenviado a nadie»',
+    async (outcome) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+      routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+        jsonResponse(
+          resend({
+            status: 'executed',
+            outcome,
+            resolved_at: '2026-12-20T17:21:00Z',
+            result: { reminders_sent: 0, reminders_skipped_at_cap: 2 },
+          })
+        )
+      const { w } = await mountAt()
+      await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+        'No se ha reenviado a nadie'
+      )
+    }
+  )
+
+  it.each([
+    ['plan_limit_unavailable', 'No se ha reenviado: la gira no tiene cupo de WhatsApp disponible'],
+    ['tour_notifications_blocked', 'No se ha reenviado: los avisos de la gira están en pausa'],
+  ] as const)('executed sin close_reason y reminders_reason %s → «%s»', async (reason, text) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'executed',
+          outcome: 'executed',
+          resolved_at: '2026-12-20T17:21:00Z',
+          result: { reminders_sent: 0, reminders_reason: reason },
+        })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+  })
+
+  it.each(['dismissed', 'expired'] as const)(
+    'sin close_reason (status %s): texto neutro, sin suponer el motivo',
+    async (status) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+      routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+        jsonResponse(resend({ status, outcome: 'stale', resolved_at: '2026-12-20T17:21:00Z' }))
+      const { w } = await mountAt()
+      await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+        'Esta acción ya no está pendiente'
+      )
+    }
+  )
+
+  it.each([
+    ['executed', null, 'Ya se reenvió a las 18:21H'],
+    ['dismissed', 'all_confirmed', 'Ya no hace falta: han confirmado todos'],
+    ['expired', 'deadline_passed', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
+    ['expired', null, 'Esta acción ya no está pendiente'],
+  ] as const)(
+    'ya resuelta al abrir (%s, %s): «%s» y sin botón de aprobar',
+    async (status, close_reason, text) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+        jsonResponse(resend({ status, close_reason, resolved_at: '2026-12-20T17:21:00Z' }))
+      const { w } = await mountAt()
+      expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+      expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+      expect(w.find('[data-testid="tm-action-link-review-btn"]').exists()).toBe(true)
+    }
+  )
+
+  it('sin `type` en la respuesta: textos genéricos del lote', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ status: 'dismissed', resolved_at: '2026-12-20T17:21:00Z' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Este cambio ya no está vigente, revísalo en la app'
+    )
+  })
+
+  it('EN: textos traducidos', async () => {
+    i18n.global.locale.value = 'en'
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'expired',
+          close_reason: 'deadline_passed',
+          resolved_at: '2026-12-20T17:40:00Z',
+        })
+      )
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'The activity has already started: the notice can no longer be resent'
+    )
+  })
+
+  it('EN: sin cupo, sin importes', async () => {
+    i18n.global.locale.value = 'en'
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'dismissed',
+          close_reason: 'plan_limit_reached',
+          resolved_at: '2026-12-20T17:40:00Z',
+        })
+      )
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Not resent: the tour has no WhatsApp quota available'
+    )
+  })
+})
+
 describe('TmActionLinkView: revisar', () => {
   it('con sesión → setActiveTourByUuid y replace a Mi Gira → Avisos con la acción', async () => {
     login()
@@ -252,6 +496,59 @@ describe('TmActionLinkView: revisar', () => {
     expect(router.currentRoute.value.fullPath).toBe('/tour?tab=notices&approval=act-1')
     // `review` no pasa por la presencia aquí: la mantiene la hoja de Mi Gira (C3).
     expect(fetchFn.mock.calls.some(([u]) => String(u).includes('/presence/'))).toBe(false)
+  })
+
+  it('con review_path → fija la gira activa y navega a esa ruta', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        linkView({
+          purpose: 'review',
+          type: 'resend_unconfirmed',
+          review_path: '/events?activity=act-9',
+        })
+      )
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    const setActive = vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+
+    const { replace, router } = await mountAt()
+
+    expect(setActive).toHaveBeenCalledWith('tour-1')
+    expect(setActive.mock.invocationCallOrder[0]).toBeLessThan(replace.mock.invocationCallOrder[0])
+    expect(replace).toHaveBeenCalledWith('/events?activity=act-9')
+    expect(router.currentRoute.value.fullPath).toBe('/events?activity=act-9')
+  })
+
+  it('«Revisar en Giras» desde la tarjeta de aprobar también usa review_path', async () => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ type: 'resend_unconfirmed', review_path: '/events?activity=act-9' }))
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    const setActive = vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+    const { w, replace } = await mountAt()
+    await w.get('[data-testid="tm-action-link-review-btn"]').trigger('click')
+    await flushPromises()
+    expect(setActive).toHaveBeenCalledWith('tour-1')
+    expect(replace).toHaveBeenCalledWith('/events?activity=act-9')
+  })
+
+  it.each([
+    ['null', null],
+    ['externa', 'https://evil.example/x'],
+    ['protocol-relative', '//evil.example/x'],
+    ['barra invertida', '/\\evil.example/x'],
+    ['relativa', 'events?activity=1'],
+  ])('review_path %s → la ruta de siempre', async (_label, review_path) => {
+    login()
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ purpose: 'review', review_path }))
+    const tours = useToursStore()
+    vi.spyOn(tours, 'loadTours').mockResolvedValue()
+    vi.spyOn(tours, 'setActiveTourByUuid').mockReturnValue(true)
+    const { replace } = await mountAt()
+    expect(replace).toHaveBeenCalledWith('/tour?tab=notices&approval=act-1')
   })
 
   it('con sesión y la gira no está en las suyas → «Este enlace es de otra cuenta»', async () => {

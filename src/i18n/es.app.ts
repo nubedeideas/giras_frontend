@@ -1111,6 +1111,22 @@ export default {
       approveError: 'No se ha podido enviar. Inténtalo de nuevo.',
       retry: 'Reintentar',
       goHome: 'Ir a Giras',
+      // C5: «faltan por confirmar» (`resend_unconfirmed`), sin ejecución automática.
+      resendUnconfirmed: {
+        approveTitle: '¿Reenviar el aviso a quien falta por confirmar en la gira {tour}?',
+        deadline: 'Puedes hacerlo hasta las {time}',
+        approving: 'Reenviando…',
+        done: 'Hecho: el aviso se ha reenviado a quien faltaba por confirmar',
+        alreadyDone: 'Ya se reenvió a las {time}',
+        allConfirmed: 'Ya no hace falta: han confirmado todos',
+        started: 'La actividad ya ha empezado: ya no se puede reenviar el aviso',
+        activityGone: 'La actividad se ha cancelado: ya no hace falta reenviar el aviso',
+        noQuota: 'No se ha reenviado: la gira no tiene cupo de WhatsApp disponible',
+        notificationsPaused: 'No se ha reenviado: los avisos de la gira están en pausa',
+        activityChanged: 'La actividad ha cambiado de hora: revísala en Giras',
+        notPending: 'Esta acción ya no está pendiente',
+        nobodyResent: 'No se ha reenviado a nadie',
+      },
     },
   },
 

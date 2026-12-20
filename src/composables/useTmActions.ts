@@ -61,8 +61,12 @@ export interface TmAction {
   headline: string
   counts: TmActionCounts
   result: TmActionResult
-  /** Zona para pintar las horas (hora límite y resolución). */
+  /** Zona de la gira. */
   tour_timezone: string
+  /** Zona en la que se expresan las horas de esta acción; si falta, `tour_timezone`. */
+  timezone?: string
+  /** Motivo del cierre sin efecto (`null` o ausente si no aplica). */
+  close_reason?: string | null
 }
 
 /** Evento de auditoría de GET /api/tm-actions/{uuid}/ (últimos 20, sin `detail`). */
@@ -103,6 +107,26 @@ export interface TmActionDetail extends TmAction {
 
 export type TmLinkPurpose = 'review' | 'approve'
 
+/**
+ * Motivo de cierre sin efecto que expone `TmLinkView` (C5). `plan_limit_reached` y
+ * `tour_notifications_blocked` cierran un OK que no pudo reenviar (sin cupo / avisos en pausa).
+ */
+export type TmLinkCloseReason =
+  | 'all_confirmed'
+  | 'activity_gone'
+  | 'deadline_passed'
+  | 'plan_limit_reached'
+  | 'tour_notifications_blocked'
+  | 'stale'
+
+/** `result` de `TmLinkView`: solo cantidades (nunca importes). */
+export interface TmLinkResult {
+  reminders_sent?: number
+  /** Solo si no se reenvió por cupo o pausa (`plan_limit_unavailable` = sin cupo). */
+  reminders_reason?: 'plan_limit_reached' | 'plan_limit_unavailable' | 'tour_notifications_blocked'
+  reminders_skipped_at_cap?: number
+}
+
 export type TmLinkOutcome =
   | 'executed'
   | 'already_executed'
@@ -116,13 +140,32 @@ export type TmLinkOutcome =
  */
 export interface TmLinkView {
   purpose: TmLinkPurpose
+  /**
+   * Clave del catálogo (`approve_change_batch`, `resend_unconfirmed`…), igual que `TmAction.type`.
+   * Opcional: la vista usa textos genéricos si falta o es un tipo que no conoce (C5).
+   */
+  type?: string
   action_uuid: string
   tour_uuid: string
   tour_name: string
   status: TmActionStatus
   deadline_at: string | null
   tour_timezone: string
+  /**
+   * Zona IANA en la que se expresan las horas de esta acción (en `resend_unconfirmed`, la de la
+   * actividad; si no, la de la gira). Si falta, `tour_timezone`.
+   */
+  timezone?: string
   headline: string
+  /**
+   * Ruta interna de «Revisar en Giras» (`/events?activity=…` en `resend_unconfirmed`,
+   * `/tour?tab=notices&approval=…` en los demás); `null` si el tipo es desconocido.
+   */
+  review_path?: string | null
+  /** Por qué se cerró sin efecto; `null` (o ausente) si no aplica o el backend no lo manda. */
+  close_reason?: TmLinkCloseReason | null
+  /** Cantidades tras ejecutar; vacío o ausente mientras no ha terminado. */
+  result?: TmLinkResult
   /** Solo en la respuesta de `approve/`; `null` (o ausente) en `open/`. */
   outcome?: TmLinkOutcome | null
   resolved_at: string | null

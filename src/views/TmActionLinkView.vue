@@ -18,7 +18,14 @@ import { useToursStore } from '@/stores/tours'
 import { ApiError } from '@/utils/apiClient'
 import { savePostLoginRedirect } from '@/utils/postLoginRedirect'
 import { tmActionBadge } from '@/utils/statusBadge'
-import { actionClock, linkResultMessage, type LinkMessage } from '@/utils/tmActionLink'
+import {
+  actionClock,
+  actionZone,
+  linkCopy,
+  linkResultMessage,
+  reviewPath,
+  type LinkMessage,
+} from '@/utils/tmActionLink'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -29,8 +36,9 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
  *
  * - Al montar, `POST links/{token}/open/` (público): abre la pausa de la cuenta atrás. Un GET del
  *   HTML no cuenta, así que los escáneres de enlaces del correo no pausan ni aprueban nada.
- * - `review`: con sesión, a Mi Gira → Avisos con la acción (`/tour?tab=notices&approval=…`); sin
- *   sesión, guarda la vuelta (`utils/postLoginRedirect`) y manda a `/login`.
+ * - `review`: con sesión, fija la gira activa y va a `review_path` (validada como ruta interna; si
+ *   falta, Mi Gira → Avisos con la acción); sin sesión, guarda la vuelta a este enlace
+ *   (`utils/postLoginRedirect`) y manda a `/login`: al volver se repite este camino.
  * - `approve`: tarjeta con el titular y la hora límite; «OK, adelante» hace el POST explícito de un
  *   solo uso. Con sesión, mantiene la presencia (latido) mientras la tarjeta está abierta.
  *
@@ -69,7 +77,7 @@ const deadlineTime = computed(() => {
   const v = view.value
   if (!v) return ''
   const deadline = presence.state.value?.deadline_at ?? v.deadline_at
-  return actionClock(deadline, v.tour_timezone)
+  return actionClock(deadline, actionZone(v))
 })
 
 /** El latido dice que la acción ya no está pendiente (se ejecutó sola mientras miraba). */
@@ -85,6 +93,9 @@ const result = computed<LinkMessage | null>(() =>
 )
 
 const isPending = computed(() => !used.value && result.value === null)
+
+/** Claves de la tarjeta según el tipo (lote de cambios o «faltan por confirmar»). */
+const copy = computed(() => linkCopy(view.value ?? {}))
 
 function isInvalidLink(e: unknown): boolean {
   if (!(e instanceof ApiError)) return false
@@ -132,7 +143,7 @@ async function load() {
   }
 }
 
-/** A Mi Gira → Avisos con la acción abierta (o a `/login`, con la vuelta guardada). */
+/** A `review_path` con la gira activa fijada (o a `/login`, con la vuelta guardada). */
 async function goReview(v: TmLinkView) {
   const auth = useAuthStore()
   if (!auth.isLoggedIn) {
@@ -159,7 +170,7 @@ async function goReview(v: TmLinkView) {
     return
   }
   presence.stop()
-  await router.replace(`/tour?tab=notices&approval=${encodeURIComponent(v.action_uuid)}`)
+  await router.replace(reviewPath(v))
 }
 
 async function approve() {
@@ -308,7 +319,7 @@ onMounted(load)
             size="sm"
           />
           <h1 class="mt-3 text-[18px] font-semibold text-ink leading-snug">
-            {{ t('tmActions.link.approveTitle', { tour: view.tour_name }) }}
+            {{ t(copy.approveTitle, { tour: view.tour_name }) }}
           </h1>
           <p
             v-if="view.headline"
@@ -323,7 +334,7 @@ onMounted(load)
             data-testid="tm-action-link-deadline"
           >
             <I18nT
-              keypath="tmActions.link.deadline"
+              :keypath="copy.deadline"
               tag="span"
             >
               <template #time>
@@ -347,7 +358,7 @@ onMounted(load)
               data-testid="tm-action-link-approve-btn"
               @click="approve"
             >
-              {{ t(approving ? 'tmActions.link.approving' : 'tmActions.link.approve') }}
+              {{ t(approving ? copy.approving : 'tmActions.link.approve') }}
             </BtnPrimary>
             <BtnSecondary
               type="button"
