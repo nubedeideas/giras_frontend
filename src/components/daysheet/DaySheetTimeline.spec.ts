@@ -98,4 +98,30 @@ describe('DaySheetTimeline', () => {
     expect(badges.map((b) => b.text())).toEqual(['Cancelada', 'Retrasada'])
     expect(w.html()).not.toMatch(/opacity-/)
   })
+
+  it('hora anterior: con el día corto solo si era de otro día que el del Day Sheet', () => {
+    const change = (before_date: string | null) => ({
+      kind: 'changed',
+      before_time: '15:00',
+      before_date,
+      fields: ['scheduled_at'],
+    })
+    const w = mount(DaySheetTimeline, {
+      props: {
+        activities: [
+          dayActivity({ uuid: 'same', change: change('2026-12-19') }),
+          dayActivity({ uuid: 'other', change: change('2026-12-18') }),
+          dayActivity({ uuid: 'legacy', change: change(null) }),
+        ],
+        zone: 'Europe/Madrid',
+        date: '2026-12-19',
+      },
+      global: { plugins: [i18n] },
+    })
+    const before = (uuid: string) =>
+      w.get(`[data-activity-uuid="${uuid}"] [data-testid="day-activity-before"]`).text()
+    expect(before('same')).toBe('antes 15:00H')
+    expect(before('other')).toBe('antes vie 18/12 15:00H')
+    expect(before('legacy')).toBe('antes 15:00H')
+  })
 })

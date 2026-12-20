@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   tmActionBadge,
+  activityChangeBadge,
   crewAccessBadge,
   crewLinkBadge,
   activityBadge,
@@ -225,5 +226,11 @@ describe('importJobAutoAppliedBadge (sincronización F3)', () => {
     [{ status: 'ready', result: { auto_applied: { count: 3 } } }],
   ])('sin badge propio en %j', (job) => {
     expect(importJobAutoAppliedBadge(job)).toBeNull()
+  })
+})
+
+describe('activityChangeBadge', () => {
+  it('«Cambiado» del Day Sheet en ámbar', () => {
+    expect(activityChangeBadge()).toBe('pending')
   })
 })

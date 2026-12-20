@@ -16,6 +16,7 @@ import DaySheetKeyTimes from '@/components/daysheet/DaySheetKeyTimes.vue'
 import DaySheetTimeline from '@/components/daysheet/DaySheetTimeline.vue'
 import DaySheetContacts from '@/components/daysheet/DaySheetContacts.vue'
 import DaySheetBottomBar from '@/components/daysheet/DaySheetBottomBar.vue'
+import DaySheetCancelled from '@/components/daysheet/DaySheetCancelled.vue'
 import CrewFarewellCard from '@/components/crew/CrewFarewellCard.vue'
 import { BTN_PRIMARY_CLASS } from '@/components/ui/btnClasses'
 import { httpsUrl, longDate } from '@/utils/crewPortal'
@@ -75,6 +76,9 @@ function refresh() {
 // ─── Derivados ───────────────────────────────────────────────────────────────
 
 const isDayOff = computed(() => sheet.value?.day_kind === 'day_off')
+
+/** Canceladas desde el último Day Sheet (F4); ausente en backends anteriores = ninguna. */
+const cancelledSinceLast = computed(() => sheet.value?.cancelled_since_last ?? [])
 const showBar = computed(() => !!sheet.value && !isDayOff.value)
 
 const zoneText = computed(() => {
@@ -387,9 +391,16 @@ watch(
             v-if="sheet.activities.length"
             :activities="sheet.activities"
             :zone="sheet.timezone"
+            :date="sheet.date"
             :highlight-uuid="shownHighlight"
             :confirm-states="confirmStates"
             @confirm="onConfirm"
+          />
+          <DaySheetCancelled
+            v-if="cancelledSinceLast.length"
+            :items="cancelledSinceLast"
+            :zone="sheet.timezone"
+            :date="sheet.date"
           />
           <section
             v-if="sheet.contacts.length"
@@ -424,6 +435,7 @@ watch(
               v-if="sheet.activities.length"
               :activities="sheet.activities"
               :zone="sheet.timezone"
+              :date="sheet.date"
               :highlight-uuid="shownHighlight"
               :confirm-states="confirmStates"
               @confirm="onConfirm"
@@ -434,6 +446,12 @@ watch(
             >
               {{ t('daySheet.noActivities') }}
             </p>
+            <DaySheetCancelled
+              v-if="cancelledSinceLast.length"
+              :items="cancelledSinceLast"
+              :zone="sheet.timezone"
+              :date="sheet.date"
+            />
             <CrewFarewellCard v-if="farewell" />
           </section>
 

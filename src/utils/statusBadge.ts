@@ -47,6 +47,14 @@ export function tourBadge(status: TourStatus): BadgeStatus {
   return TOUR[status] ?? 'off'
 }
 
+/**
+ * Marca «Cambiado» de una actividad en el Day Sheet (spec 2026-12-19 §7.2): ámbar para cualquier
+ * `kind` (hora, lugar, reactivada o uno nuevo). Las canceladas van en su propio bloque.
+ */
+export function activityChangeBadge(): BadgeStatus {
+  return 'pending'
+}
+
 const ADMIN_TOUR: Record<string, BadgeStatus> = {
   active: 'sent',
   paused: 'pending',

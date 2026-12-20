@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import {
+  beforeChangeText,
+  beforeDayIfOther,
+  beforeDayLabel,
+  beforeTimeLabel,
   dayKindLabel,
   distanceLabel,
   durationLabel,
@@ -98,5 +102,58 @@ describe('fullDayLabel y dayKindLabel', () => {
   it('tipo de día traducido', () => {
     i18n.global.locale.value = 'es'
     expect(dayKindLabel('travel_rehearsal', t)).toBe('Viaje y prueba')
+  })
+})
+
+describe('beforeTimeLabel', () => {
+  it('hora ya formateada: «HH:mmH», con cero a la izquierda y sin duplicar la H', () => {
+    expect(beforeTimeLabel('15:00', 'Europe/Madrid')).toBe('15:00H')
+    expect(beforeTimeLabel('9:05', 'Europe/Madrid')).toBe('09:05H')
+    expect(beforeTimeLabel('15:00H', 'Europe/Madrid')).toBe('15:00H')
+    expect(beforeTimeLabel('15:00:00', 'Europe/Madrid')).toBe('15:00H')
+  })
+
+  it('ISO: en la zona pedida, sea cual sea el offset de origen', () => {
+    expect(beforeTimeLabel('2026-12-04T14:00:00Z', 'Europe/Madrid')).toBe('15:00H')
+    expect(beforeTimeLabel('2026-12-04T15:00:00+01:00', 'America/New_York')).toBe('09:00H')
+    expect(beforeTimeLabel('2026-12-04T15:00:00+01:00', '')).toBe('15:00H')
+  })
+
+  it('vacío o null: cadena vacía; texto desconocido, tal cual', () => {
+    expect(beforeTimeLabel(null, 'Europe/Madrid')).toBe('')
+    expect(beforeTimeLabel(undefined, 'Europe/Madrid')).toBe('')
+    expect(beforeTimeLabel('  ', 'Europe/Madrid')).toBe('')
+    expect(beforeTimeLabel('mediodía', 'Europe/Madrid')).toBe('mediodía')
+    expect(beforeTimeLabel('2026-13-45Tzz', 'Europe/Madrid')).toBe('2026-13-45Tzz')
+  })
+})
+
+describe('hora anterior de otro día', () => {
+  it('beforeDayLabel: «vie 18/12» en es y «Fri 12/18» en en', () => {
+    expect(beforeDayLabel('2026-12-18', 'es')).toBe('vie 18/12')
+    expect(beforeDayLabel('2026-12-18', 'en')).toBe('Fri 12/18')
+    expect(beforeDayLabel('nope', 'es')).toBe('')
+  })
+
+  it('beforeDayIfOther: vacío el mismo día o sin alguna de las dos fechas', () => {
+    expect(beforeDayIfOther('2026-12-18', '2026-12-19', 'es')).toBe('vie 18/12')
+    expect(beforeDayIfOther('2026-12-19', '2026-12-19', 'es')).toBe('')
+    expect(beforeDayIfOther(null, '2026-12-19', 'es')).toBe('')
+    expect(beforeDayIfOther('2026-12-18', undefined, 'es')).toBe('')
+  })
+
+  it('beforeChangeText: «antes 15:00H» el mismo día, con el día si era otro', () => {
+    i18n.global.locale.value = 'es'
+    const z = 'Europe/Madrid'
+    expect(beforeChangeText('15:00', '2026-12-19', '2026-12-19', z, t, 'es')).toBe('antes 15:00H')
+    expect(beforeChangeText('15:00', '2026-12-18', '2026-12-19', z, t, 'es')).toBe(
+      'antes vie 18/12 15:00H'
+    )
+    expect(beforeChangeText(null, '2026-12-18', '2026-12-19', z, t, 'es')).toBe('')
+    i18n.global.locale.value = 'en'
+    expect(beforeChangeText('15:00', '2026-12-18', '2026-12-19', z, t, 'en')).toBe(
+      'was Fri 12/18 15:00H'
+    )
+    i18n.global.locale.value = 'es'
   })
 })
