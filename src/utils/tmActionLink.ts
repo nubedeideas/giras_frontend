@@ -1,6 +1,10 @@
 import { DateTime } from 'luxon'
 import { clockLabel } from '@/utils/clock'
-import type { TmLinkCloseReason, TmLinkView } from '@/composables/useTmActions'
+import {
+  CIRIUM_FLIGHT_NOTICE,
+  type TmLinkCloseReason,
+  type TmLinkView,
+} from '@/composables/useTmActions'
 
 /**
  * Helpers puros de la vista pública del enlace de acción del TM (`TmActionLinkView`, spec
@@ -70,9 +74,21 @@ const RESEND_COPY: LinkCopy = {
   alreadyDone: 'tmActions.link.resendUnconfirmed.alreadyDone',
 }
 
+const CIRIUM_KEYS = 'tmActions.link.cirium'
+
+const CIRIUM_COPY: LinkCopy = {
+  approveTitle: `${CIRIUM_KEYS}.approveTitle`,
+  deadline: `${CIRIUM_KEYS}.deadline`,
+  approving: `${CIRIUM_KEYS}.approving`,
+  done: `${CIRIUM_KEYS}.done`,
+  alreadyDone: `${CIRIUM_KEYS}.alreadyDone`,
+}
+
 /** Textos de la tarjeta para el tipo de la acción; los genéricos (lote de cambios) si no lo hay. */
 export function linkCopy(view: Pick<TmLinkView, 'type'>): LinkCopy {
-  return view.type === RESEND_UNCONFIRMED ? RESEND_COPY : GENERIC_COPY
+  if (view.type === RESEND_UNCONFIRMED) return RESEND_COPY
+  if (view.type === CIRIUM_FLIGHT_NOTICE) return CIRIUM_COPY
+  return GENERIC_COPY
 }
 
 const RESEND_KEYS = 'tmActions.link.resendUnconfirmed'
@@ -90,6 +106,14 @@ export const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   connector_disabled: `${RESEND_KEYS}.connectorDisabled`,
   no_recipient: `${RESEND_KEYS}.noRecipient`,
   approver_lost: `${RESEND_KEYS}.approverLost`,
+  // Motivos de C4: no se dan en «faltan por confirmar».
+  notice_sent: `${RESEND_KEYS}.notPending`,
+  notice_discarded: `${RESEND_KEYS}.notPending`,
+  notice_expired: `${RESEND_KEYS}.notPending`,
+  notice_gone: `${RESEND_KEYS}.notPending`,
+  flight_departed: `${RESEND_KEYS}.notPending`,
+  no_longer_applies: `${RESEND_KEYS}.notPending`,
+  no_recipients: `${RESEND_KEYS}.notPending`,
 }
 
 /** Motivos de cierre de C3 (lote de cambios), con texto propio en cualquier tipo de acción. */
@@ -99,6 +123,31 @@ export const BATCH_CLOSE_REASON_KEYS: Partial<Record<TmLinkCloseReason, string>>
   connector_disabled: 'tmActions.closeReason.connectorDisabled',
   no_recipient: 'tmActions.closeReason.noRecipient',
   approver_lost: 'tmActions.closeReason.approverLost',
+}
+
+/**
+ * Texto de cada motivo de cierre del aviso de vuelo de Cirium (C4, plan §3.3). Los comunes del
+ * modo aprobación (`mode_changed`, `approver_lost`…) reutilizan los de C3.
+ */
+export const CIRIUM_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
+  all_confirmed: 'tmActions.link.stale',
+  nothing_held: `${CIRIUM_KEYS}.noticeExpired`,
+  mode_changed: 'tmActions.closeReason.modeChanged',
+  connector_disabled: 'tmActions.closeReason.connectorDisabled',
+  no_recipient: 'tmActions.closeReason.noRecipient',
+  approver_lost: 'tmActions.closeReason.approverLost',
+  activity_gone: `${CIRIUM_KEYS}.activityGone`,
+  deadline_passed: `${CIRIUM_KEYS}.noticeExpired`,
+  plan_limit_reached: 'tmActions.closeReason.noQuota',
+  tour_notifications_blocked: `${CIRIUM_KEYS}.notificationsPaused`,
+  stale: 'tmActions.link.stale',
+  notice_sent: `${CIRIUM_KEYS}.noticeSent`,
+  notice_discarded: `${CIRIUM_KEYS}.noticeDiscarded`,
+  notice_expired: `${CIRIUM_KEYS}.noticeExpired`,
+  notice_gone: `${CIRIUM_KEYS}.noticeExpired`,
+  flight_departed: `${CIRIUM_KEYS}.flightDeparted`,
+  no_longer_applies: `${CIRIUM_KEYS}.noLongerApplies`,
+  no_recipients: `${CIRIUM_KEYS}.noRecipients`,
 }
 
 /** Texto del `close_reason` de una «faltan por confirmar» ya cerrada; `null` si no hay. */
@@ -117,6 +166,10 @@ function resendCloseReasonMessage(view: TmLinkView): LinkMessage | null {
 function closedMessage(view: TmLinkView): LinkMessage {
   if (view.type === RESEND_UNCONFIRMED) {
     return resendCloseReasonMessage(view) ?? { key: `${RESEND_KEYS}.notPending` }
+  }
+  if (view.type === CIRIUM_FLIGHT_NOTICE) {
+    const key = view.close_reason ? CIRIUM_CLOSE_REASON_KEYS[view.close_reason] : undefined
+    return { key: key ?? 'tmActions.link.stale' }
   }
   const key = view.close_reason ? BATCH_CLOSE_REASON_KEYS[view.close_reason] : undefined
   return { key: key ?? 'tmActions.link.stale' }

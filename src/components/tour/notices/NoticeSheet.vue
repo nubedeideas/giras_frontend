@@ -10,6 +10,9 @@ import {
 } from '@/composables/useNotices'
 import { useToursStore } from '@/stores/tours'
 import { useNoticesStore } from '@/stores/notices'
+import { useTmActionsStore } from '@/stores/tmActions'
+import { useTmActionPresence } from '@/composables/useTmActionPresence'
+import { actionClock, actionZone } from '@/utils/tmActionLink'
 import { ApiError } from '@/utils/apiClient'
 import type { ReminderChannel } from '@/utils/reminders'
 import {
@@ -43,6 +46,11 @@ import { hasApiErrorCode } from '@/utils/notificationErrors'
  * con "Enviar ahora" o con "Guardar textos". Cerrar con textos sin guardar pide confirmación.
  * Antes de enviar se confirma con el recuento y el canal. Enviado, descartado o caducado: solo
  * lectura con el motivo. Un 409 recarga el aviso y conserva los borradores aplicables.
+ *
+ * C4: si el aviso (de Cirium) espera el OK del TM por WhatsApp (`tm_action` pendiente), un banner
+ * dice a qué hora saldrá solo y, mientras la hoja está abierta, la presencia pausa la cuenta atrás
+ * (la misma regla que `TmActionSheet`). Con `externalPresence` la presencia la lleva quien abre la
+ * hoja (la hoja de la acción, que sigue montada debajo). Un fallo de presencia no se enseña.
  */
 const props = defineProps<{
   show: boolean
@@ -50,6 +58,8 @@ const props = defineProps<{
   tourUuid: string
   /** Borradores de texto de este aviso (por clave). */
   drafts?: Record<string, string>
+  /** La presencia de la acción del TM ya la mantiene el padre (no se arranca otra). */
+  externalPresence?: boolean
 }>()
 const emit = defineEmits<{
   close: []
@@ -61,6 +71,8 @@ const { t, locale } = useI18n()
 const api = useNotices()
 const toursStore = useToursStore()
 const noticesStore = useNoticesStore()
+const tmActionsStore = useTmActionsStore()
+const presence = useTmActionPresence()
 
 const detail = ref<NoticeDetail | null>(null)
 const loading = ref(false)
@@ -185,6 +197,99 @@ const channelNote = computed(() => {
   return preview.value.allowed_channels.includes('whatsapp') ? '' : t('notices.whatsappPending')
 })
 
+// ─── OK del TM por WhatsApp (C4) ─────────────────────────────────────────────
+
+/** Acción del TM pendiente sobre este aviso (solo si el aviso sigue pendiente). */
+const tmAction = computed(() => {
+  const d = detail.value
+  if (!d || d.status !== 'pending') return null
+  return d.tm_action?.status === 'pending' ? d.tm_action : null
+})
+
+/** uuid con la presencia en marcha (no se reinicia si solo cambia la hora límite). */
+let presenceUuid: string | null = null
+
+watch(
+  [() => props.show, () => tmAction.value?.uuid, () => props.externalPresence],
+  ([show, uuid, external]) => {
+    if (show && uuid && !external) {
+      if (presenceUuid === uuid) return
+      presenceUuid = uuid
+      presence.start(uuid)
+    } else if (presenceUuid !== null) {
+      presenceUuid = null
+      presence.stop()
+    }
+  },
+  { immediate: true }
+)
+
+/** Último latido de esta acción (si la presencia es de esta hoja). */
+const live = computed(() => {
+  const p = presence.state.value
+  return p && presence.active.value && presenceUuid === tmAction.value?.uuid ? p : null
+})
+
+watch(
+  () => presence.state.value?.status,
+  (status) => {
+    if (!status || status === 'pending' || !tmAction.value || !presenceUuid) return
+    // Resuelta mientras la mirabas (OK por WhatsApp, hora límite…): estado real del aviso.
+    void load({ keepError: true, force: true })
+    tmActionsStore.invalidate(props.tourUuid)
+  }
+)
+
+// La hora se pinta en la zona de la acción (la de salida del vuelo), que trae su detalle. Sin él
+// (un admin que no es TM no puede pedirlo), la de la gira.
+const tmActionZone = ref<string | null>(null)
+let zoneRequest = 0
+
+watch(
+  () => tmAction.value?.uuid,
+  (uuid) => {
+    const req = ++zoneRequest
+    tmActionZone.value = null
+    if (!uuid) return
+    const cached = tmActionsStore.details.get(uuid)
+    if (cached) {
+      tmActionZone.value = actionZone(cached)
+      return
+    }
+    tmActionsStore
+      .fetchDetail(uuid)
+      .then((d) => {
+        if (req === zoneRequest) tmActionZone.value = actionZone(d)
+      })
+      .catch(() => undefined)
+  },
+  { immediate: true }
+)
+
+const tourZone = computed(
+  () =>
+    toursStore.tours.find((tour) => tour.uuid === props.tourUuid)?.timezone ??
+    toursStore.activeTour?.timezone ??
+    null
+)
+
+/** Banner: «saldrá sola a las 10:55H» o «en pausa · como tarde a las 11:00H». */
+const tmActionBanner = computed(() => {
+  const a = tmAction.value
+  if (!a) return null
+  const p = live.value
+  const paused = !!props.externalPresence || (p ? p.paused : a.paused)
+  const deadline = p ? p.deadline_at : a.deadline_at
+  const hard = p ? p.hard_deadline_at : a.hard_deadline_at
+  const zone = tmActionZone.value || tourZone.value
+  if (paused) {
+    const time = actionClock(hard || deadline, zone)
+    return { paused: true, key: time ? 'notices.tmAction.pausedUntil' : 'notices.tmAction.paused', time }
+  }
+  const time = actionClock(deadline || hard, zone)
+  return time ? { paused: false, key: 'notices.tmAction.pending', time } : null
+})
+
 // ─── Acciones ─────────────────────────────────────────────────────────────────
 
 async function run(fn: () => Promise<NoticeDetail>): Promise<boolean> {
@@ -250,16 +355,21 @@ async function send() {
   const uuid = detail.value?.uuid
   if (!uuid || hasBlankTexts.value) return
   const edit = pendingTextEdit.value
+  const held = !!tmAction.value
   const ok = await run(() => api.send(uuid, Object.keys(edit).length ? { ...edit } : undefined))
   confirm.value = null
   if (ok) justSent.value = true
+  // El backend cierra la acción del TM al enviar desde la app: el historial se refresca.
+  if (ok && held) tmActionsStore.invalidate(props.tourUuid)
 }
 
 async function discard() {
   const uuid = detail.value?.uuid
   if (!uuid) return
-  await run(() => api.discard(uuid))
+  const held = !!tmAction.value
+  const ok = await run(() => api.discard(uuid))
   confirm.value = null
+  if (ok && held) tmActionsStore.invalidate(props.tourUuid)
 }
 
 /** Cualquier vía de cierre (×, overlay móvil, Esc...). Con textos sin guardar, se confirma. */
@@ -373,6 +483,34 @@ async function saveAndClose() {
 
         <!-- Pendiente: editable -->
         <template v-if="isPending && preview">
+          <div
+            v-if="tmAction"
+            class="mb-3"
+            data-test="notice-tm-action"
+          >
+            <p
+              v-if="tmActionBanner"
+              class="text-[14px] rounded-sm px-2.5 py-1.5"
+              :class="tmActionBanner.paused ? 'bg-scheduled-bg text-scheduled-fg' : 'bg-pending-bg text-pending-fg'"
+              :data-paused="tmActionBanner.paused"
+              data-test="notice-tm-action-banner"
+            >
+              <i18n-t
+                :keypath="tmActionBanner.key"
+                tag="span"
+              >
+                <template #time>
+                  <span class="font-time tnum font-semibold">{{ tmActionBanner.time }}</span>
+                </template>
+              </i18n-t>
+            </p>
+            <p
+              class="text-[13px] text-ink-2 mt-1"
+              data-test="notice-tm-action-edit-note"
+            >
+              {{ t('notices.tmAction.editNote') }}
+            </p>
+          </div>
           <p
             v-if="expiredByClock"
             class="text-[14px] text-brand-orange mb-3"

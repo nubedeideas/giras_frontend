@@ -1118,6 +1118,31 @@ export default {
     stepBefore: '{offset} before',
     changeN: 'Change {n}',
     seeNewer: 'See the newer notice',
+    // C4: flight change detected by Cirium (`cirium_flight_notice`). No amounts.
+    cirium: {
+      title: 'Change to flight {flight}',
+      noFlightNumber: 'no number',
+      kind: {
+        delay: 'Delayed',
+        early: 'Early',
+        cancelled: 'Cancelled',
+        diverted: 'Diverted',
+        other: 'Change',
+      },
+      newDeparture: 'New departure: {time}',
+      people: 'Will notify {n} person | Will notify {n} people',
+      peopleDone: '{n} person on the flight | {n} people on the flight',
+      peopleChannels: '{people}: {list}',
+      channels: {
+        whatsapp: '{n} by WhatsApp | {n} by WhatsApp',
+        email: '{n} by email | {n} by email',
+        in_app: '{n} in the app | {n} in the app',
+      },
+      noQuota: 'No WhatsApp quota: the notice will go by email',
+      edit: 'Edit the notice',
+      approve: 'OK, go ahead',
+      howToSkip: 'To skip it, open the notice and discard it before {time}',
+    },
     badge: {
       pending: 'Pending',
       executed: 'Approved',
@@ -1164,6 +1189,7 @@ export default {
       skippedAtCap: '{n} not resent (limit reached) | {n} not resent (limit reached)',
       resent: 'Resent to {n} person | Resent to {n} people',
       noticesMerged: '{n} included in the reminder | {n} included in the reminder',
+      ciriumSent: '{n} person on the flight notified | {n} people on the flight notified',
     },
     errors: {
       load: 'Could not load the WhatsApp actions.',
@@ -1211,6 +1237,22 @@ export default {
         activityChanged: 'The activity time has changed: check it in Giras',
         notPending: 'This action is no longer pending',
         nobodyResent: 'It was not resent to anyone',
+      },
+      // C4: flight change notice (`cirium_flight_notice`).
+      cirium: {
+        approveTitle: 'Notify the flight change in the tour {tour} now?',
+        deadline: "If you don't answer, it will be sent automatically at {time}",
+        approving: 'Notifying…',
+        done: 'Done: the flight notice is on its way',
+        alreadyDone: 'Already notified at {time}',
+        noticeSent: 'You already sent this notice from the app',
+        noticeDiscarded: 'You discarded this notice in the app',
+        noticeExpired: 'This notice is no longer valid',
+        flightDeparted: 'The flight has already taken off: no need to notify',
+        noLongerApplies: 'The delay no longer applies: nobody was notified',
+        noRecipients: 'Nobody on the flight can be notified on this channel: check it in Giras',
+        notificationsPaused: "Nobody was notified: the tour's notifications are paused",
+        activityGone: 'The flight is no longer in the tour: nobody was notified',
       },
     },
   },
@@ -1577,7 +1619,7 @@ export default {
       automatic: 'Automatic: Giras notifies changes on its own, right on time',
       manual: 'Manual: Giras prepares the notices and you decide when to send them',
       whatsappApproval:
-        "WhatsApp approval: Giras asks for your OK before notifying the team. If you don't answer, it notifies on its own at the deadline.",
+        "WhatsApp approval: Giras asks for your OK before notifying the team, also when a flight changes. If you don't answer, it notifies on its own at the deadline.",
       needsChannel: 'Turn on your WhatsApp in Settings first',
       approver: 'Messages go to {name}',
       approverYou: 'Messages come to you',
@@ -3421,6 +3463,13 @@ export default {
   },
   notices: {
     tab: 'Notices',
+    // C4: Cirium notice held until the TM's OK on WhatsApp.
+    tmAction: {
+      pending: 'Waiting for the OK on WhatsApp. If you do nothing, Giras will send it at {time}',
+      paused: 'Countdown paused while you review it',
+      pausedUntil: 'Countdown paused while you review it · at the latest at {time}',
+      editNote: 'If you edit it, the WhatsApp OK will send the edited version',
+    },
     changes: {
       title: 'Change notices',
       toSend: 'To send',

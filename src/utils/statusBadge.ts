@@ -320,3 +320,13 @@ export function tmActionBadge(status: string): BadgeStatus {
   if (status === 'executed' || status === 'auto_executed') return 'sent'
   return 'off'
 }
+
+/**
+ * Plan C4 (2026-12-20 §4.2): tipo de cambio de un vuelo de Cirium en la hoja de la acción.
+ * Retraso o adelanto → `pending`; cancelado o desviado → `failed`; desconocido → `off`.
+ */
+export function ciriumKindBadge(kind: string | null | undefined): BadgeStatus {
+  if (kind === 'delay' || kind === 'early') return 'pending'
+  if (kind === 'cancelled' || kind === 'diverted') return 'failed'
+  return 'off'
+}

@@ -2,14 +2,16 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { useTmActions, type TmActionDetail } from '@/composables/useTmActions'
+import { ciriumSummary, useTmActions, type TmActionDetail } from '@/composables/useTmActions'
+import type { NoticeDetail } from '@/composables/useNotices'
 import { useTmActionPresence } from '@/composables/useTmActionPresence'
 import { useModalA11y } from '@/composables/useModalA11y'
 import { useTmActionsStore } from '@/stores/tmActions'
 import { useChangeNoticesStore } from '@/stores/changeNotices'
+import { useNoticesStore } from '@/stores/notices'
 import { channelLabel, zonedDateClock } from '@/utils/changeNotices'
 import { formatOffset } from '@/utils/reminders'
-import { tmActionBadge } from '@/utils/statusBadge'
+import { ciriumKindBadge, tmActionBadge } from '@/utils/statusBadge'
 import { RESEND_UNCONFIRMED } from '@/utils/tmActionLink'
 import {
   isTmActionConflict,
@@ -25,6 +27,7 @@ import { actionZone } from '@/utils/tmActionLink'
 import NoticeSheetShell from './NoticeSheetShell.vue'
 import ChangeNoticeLine from './ChangeNoticeLine.vue'
 import ChangeNoticeSheet from './ChangeNoticeSheet.vue'
+import NoticeSheet from './NoticeSheet.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
@@ -36,6 +39,10 @@ import BtnSecondary from '@/components/ui/BtnSecondary.vue'
  * `ChangeNoticeSheet`) y «Enviar ahora». No hay botón de rechazar: para no enviar algo, se descarta
  * o se deshace el cambio en la actividad. Mientras está abierta con la acción pendiente, la
  * presencia (`useTmActionPresence`) pausa la ejecución automática. Horas en la zona de la acción.
+ *
+ * C4 (`cirium_flight_notice`): vuelo y tipo de cambio, nueva salida, a cuántas personas se avisará
+ * por canal y «Editar el aviso», que apila `NoticeSheet` encima sin desmontar esta hoja: la
+ * presencia sigue en marcha aquí mientras editas (la del aviso no arranca otra).
  */
 const props = defineProps<{ show: boolean; actionUuid: string | null; tourUuid: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -44,6 +51,7 @@ const { t, locale } = useI18n()
 const api = useTmActions()
 const store = useTmActionsStore()
 const changeNotices = useChangeNoticesStore()
+const notices = useNoticesStore()
 const presence = useTmActionPresence()
 
 /** Acción que se ve: la pedida o, tras «Ver la más reciente», la que la sustituyó. */
@@ -54,6 +62,9 @@ const loadError = ref('')
 const actionError = ref('')
 const busy = ref(false)
 const noticeSheetUuid = ref<string | null>(null)
+/** Borrador de Cirium abierto encima («Editar el aviso») y sus textos sin guardar. */
+const ciriumNoticeUuid = ref<string | null>(null)
+const ciriumDrafts = ref(new Map<string, Record<string, string>>())
 const heading = ref<HTMLElement | null>(null)
 let request = 0
 
@@ -66,7 +77,7 @@ useModalA11y(
   () => props.show,
   heading,
   () => {
-    if (!noticeSheetUuid.value) close()
+    if (!noticeSheetUuid.value && !ciriumNoticeUuid.value) close()
   }
 )
 
@@ -99,6 +110,8 @@ watch(
     if (!show) {
       request++
       noticeSheetUuid.value = null
+      ciriumNoticeUuid.value = null
+      ciriumDrafts.value = new Map()
       return
     }
     currentUuid.value = uuid
@@ -170,7 +183,8 @@ const noticesLine = computed(() => (detail.value ? tmActionNoticesLine(detail.va
 /** Personas por canal; los añadidos a mano llevan «Añadido». */
 const peopleByChannel = computed(() => {
   const groups = new Map<string, { name: string; added: boolean }[]>()
-  for (const p of summary.value.people ?? []) {
+  const people = Array.isArray(summary.value.people) ? summary.value.people : []
+  for (const p of people) {
     const key = p.channel ?? 'none'
     const list = groups.get(key) ?? []
     list.push({ name: p.name, added: !!p.manual_added })
@@ -182,6 +196,84 @@ const peopleByChannel = computed(() => {
     people,
   }))
 })
+
+// ─── Cirium (C4) ──────────────────────────────────────────────────────────────
+
+const cirium = computed(() => ciriumSummary(detail.value))
+const CIRIUM_KINDS = ['delay', 'early', 'cancelled', 'diverted']
+const ciriumKind = computed(() => {
+  const kind = cirium.value?.kind
+  return typeof kind === 'string' && CIRIUM_KINDS.includes(kind) ? kind : 'other'
+})
+const ciriumTitle = computed(() =>
+  t('tmActions.cirium.title', {
+    flight: cirium.value?.flight_number || t('tmActions.cirium.noFlightNumber'),
+  })
+)
+/** Nueva salida (retraso o adelanto) en la zona de salida del vuelo, como el aviso al equipo. */
+const ciriumNewDeparture = computed(() => {
+  const c = cirium.value
+  const d = detail.value
+  if (!c || !d || (ciriumKind.value !== 'delay' && ciriumKind.value !== 'early')) return ''
+  return zonedDateClock(c.expected_departure, c.timezone || actionZone(d), locale.value)
+})
+/** «Avisará a 6 personas: 5 por WhatsApp y 1 por email» (pendiente) o «6 personas del vuelo». */
+const ciriumPeopleLine = computed(() => {
+  const c = cirium.value
+  if (!c || typeof c.people !== 'number') return ''
+  const n = c.people
+  const people =
+    detail.value?.status === 'pending'
+      ? t('tmActions.cirium.people', { n }, n)
+      : t('tmActions.cirium.peopleDone', { n }, n)
+  const byChannel = c.by_channel ?? {}
+  const items = (['whatsapp', 'email', 'in_app'] as const)
+    .filter((ch) => (byChannel[ch] ?? 0) > 0)
+    .map((ch) => t(`tmActions.cirium.channels.${ch}`, { n: byChannel[ch] }, byChannel[ch] ?? 0))
+  if (!items.length) return people
+  const list =
+    items.length === 1
+      ? items[0]
+      : `${items.slice(0, -1).join(', ')}${t('tmActions.messages.and')}${items[items.length - 1]}`
+  return t('tmActions.cirium.peopleChannels', { people, list })
+})
+const ciriumCanEdit = computed(
+  () => detail.value?.status === 'pending' && !!cirium.value?.notice_uuid
+)
+const ciriumOpenDrafts = computed(() =>
+  ciriumNoticeUuid.value ? ciriumDrafts.value.get(ciriumNoticeUuid.value) ?? {} : {}
+)
+
+function openCiriumNotice() {
+  const uuid = cirium.value?.notice_uuid
+  if (uuid) ciriumNoticeUuid.value = uuid
+}
+
+function onCiriumDrafts(uuid: string, next: Record<string, string>) {
+  const map = new Map(ciriumDrafts.value)
+  if (Object.keys(next).length) map.set(uuid, next)
+  else map.delete(uuid)
+  ciriumDrafts.value = map
+}
+
+/** Enviado o descartado desde el aviso: el backend cierra la acción; se recarga todo. */
+function onCiriumNoticeChanged(d: NoticeDetail) {
+  const before = notices.items.find((n) => n.uuid === d.uuid)?.status
+  notices.setDetail(d)
+  if (d.status === 'pending') return
+  onCiriumDrafts(d.uuid, {})
+  void load({ keepError: true })
+  store.invalidate(props.tourUuid)
+  if (before !== undefined && before !== d.status && notices.tourUuid === props.tourUuid) {
+    void notices.load(props.tourUuid, { quiet: true }).catch(() => undefined)
+  }
+}
+
+function onCiriumNoticeClose() {
+  ciriumNoticeUuid.value = null
+  void load()
+  store.invalidate(props.tourUuid)
+}
 
 /** Título de una actividad del lote (para los recordatorios reprogramados). */
 function activityTitle(activityUuid: string): string {
@@ -384,6 +476,83 @@ function onNoticeChanged() {
           </p>
         </template>
 
+        <!-- Cambio de vuelo (C4) -->
+        <section
+          v-if="cirium"
+          class="mt-4 bg-bg-2 border border-line rounded-sm px-3 py-2.5"
+          data-test="tm-sheet-cirium"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <p
+              class="text-[15px] font-semibold text-ink break-words min-w-0"
+              data-test="tm-sheet-cirium-flight"
+            >
+              {{ ciriumTitle }}
+              <span
+                v-if="cirium.route"
+                class="font-normal text-ink-2"
+              >· {{ cirium.route }}</span>
+            </p>
+            <StatusBadge
+              :status="ciriumKindBadge(ciriumKind)"
+              :label="t(`tmActions.cirium.kind.${ciriumKind}`)"
+              size="sm"
+              data-test="tm-sheet-cirium-kind"
+            />
+          </div>
+          <p
+            v-if="ciriumNewDeparture"
+            class="text-[14px] text-ink mt-1"
+            data-test="tm-sheet-cirium-departure"
+          >
+            <i18n-t
+              keypath="tmActions.cirium.newDeparture"
+              tag="span"
+            >
+              <template #time>
+                <span class="font-time tnum font-semibold">{{ ciriumNewDeparture }}</span>
+              </template>
+            </i18n-t>
+          </p>
+          <p
+            v-if="ciriumPeopleLine"
+            class="text-[14px] text-ink mt-1"
+            data-test="tm-sheet-cirium-people"
+          >
+            {{ ciriumPeopleLine }}
+          </p>
+          <p
+            v-if="detail.status === 'pending' && cirium.email_fallback_expected"
+            class="text-[13px] mt-1.5 rounded-sm px-2 py-1 bg-pending-bg text-pending-fg"
+            data-test="tm-sheet-cirium-no-quota"
+          >
+            {{ t('tmActions.cirium.noQuota') }}
+          </p>
+          <p
+            v-if="ciriumCanEdit && skipTime"
+            class="text-[13px] text-ink-2 mt-2"
+            data-test="tm-sheet-cirium-skip"
+          >
+            <i18n-t
+              keypath="tmActions.cirium.howToSkip"
+              tag="span"
+            >
+              <template #time>
+                <span class="font-time tnum">{{ skipTime }}</span>
+              </template>
+            </i18n-t>
+          </p>
+          <button
+            v-if="ciriumCanEdit"
+            type="button"
+            class="mt-1 min-h-[44px] lg:min-h-0 text-[14px] font-semibold text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive rounded-sm"
+            data-test="tm-sheet-cirium-edit"
+            @click="openCiriumNotice"
+          >
+            {{ t('tmActions.cirium.edit') }}
+          </button>
+        </section>
+
         <!-- Cambios -->
         <section
           v-if="changes.length"
@@ -530,7 +699,7 @@ function onNoticeChanged() {
 
         <!-- Cómo no enviar algo (no hay «Rechazar») -->
         <div
-          v-if="detail.status === 'pending' && !isResend && skipTime"
+          v-if="detail.status === 'pending' && !isResend && !cirium && skipTime"
           class="mt-4"
           data-test="tm-sheet-how-to-skip"
         >
@@ -597,7 +766,9 @@ function onNoticeChanged() {
               ? t('tmActions.sending')
               : isResend
                 ? t('tmActions.resendNow')
-                : t('tmActions.sendNow')
+                : cirium
+                  ? t('tmActions.cirium.approve')
+                  : t('tmActions.sendNow')
           }}
         </BtnPrimary>
       </div>
@@ -611,5 +782,16 @@ function onNoticeChanged() {
     :tour-uuid="tourUuid"
     @close="onNoticeSheetClose"
     @changed="onNoticeChanged"
+  />
+  <!-- «Editar el aviso» (C4): la presencia la mantiene esta hoja, que sigue montada debajo. -->
+  <NoticeSheet
+    :show="!!ciriumNoticeUuid"
+    :notice-uuid="ciriumNoticeUuid"
+    :tour-uuid="tourUuid"
+    :drafts="ciriumOpenDrafts"
+    external-presence
+    @close="onCiriumNoticeClose"
+    @changed="onCiriumNoticeChanged"
+    @update:drafts="onCiriumDrafts"
   />
 </template>

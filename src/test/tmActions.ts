@@ -82,3 +82,40 @@ export const tmPage = (results: TmAction[], next: string | null = null) => ({
 export function tmError(status: number, details: Record<string, unknown>) {
   return { success: false, error: { message: 'x', status_code: status, details } }
 }
+
+/**
+ * Acción de C4 (`cirium_flight_notice`, plan 2026-12-20 §3.3): retraso de 45 min del IB3100 con
+ * salida en Europe/Madrid. `expected_departure` 10:15Z → «11:15H» en Madrid (el runner va en UTC).
+ */
+export function ciriumActionDetail(overrides: Partial<TmActionDetail> = {}): TmActionDetail {
+  return {
+    ...tmAction({
+      type: 'cirium_flight_notice',
+      headline: 'Vuelo IB3100 retrasado 45 min',
+      counts: { people: 6 },
+      deadline_at: '2099-12-12T09:55:00Z',
+      hard_deadline_at: '2099-12-12T10:00:00Z',
+    }),
+    version: 'cv1',
+    summary: {
+      notice_uuid: 'N1',
+      activity_uuid: 'A1',
+      kind: 'delay',
+      flight_number: 'IB3100',
+      route: 'MAD→BCN',
+      flight_status_label: 'Retrasado 45 min (sale a las 11:15)',
+      delay_minutes: 45,
+      shift_minutes: 0,
+      scheduled_departure: '2099-12-12T09:30:00Z',
+      expected_departure: '2099-12-12T10:15:00Z',
+      timezone: 'Europe/Madrid',
+      people: 6,
+      by_channel: { whatsapp: 5, email: 1 },
+      email_fallback_expected: false,
+    },
+    change_notice_uuids: [],
+    events: [],
+    heartbeat_seconds: 60,
+    ...overrides,
+  }
+}

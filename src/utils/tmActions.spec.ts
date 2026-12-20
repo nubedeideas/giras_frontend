@@ -320,3 +320,40 @@ describe('tmActionNoticesLine', () => {
     }
   })
 })
+
+describe('Cirium (C4)', () => {
+  const cirium = (overrides: Parameters<typeof tmAction>[0] = {}) =>
+    tmAction({ type: 'cirium_flight_notice', ...overrides })
+
+  it('closeReasonKey usa el mapa de Cirium', () => {
+    expect(closeReasonKey('cirium_flight_notice', 'flight_departed')).toBe(
+      'tmActions.link.cirium.flightDeparted'
+    )
+    expect(closeReasonKey('cirium_flight_notice', 'notice_sent')).toBe(
+      'tmActions.link.cirium.noticeSent'
+    )
+    expect(closeReasonKey('cirium_flight_notice', 'mode_changed')).toBe(
+      'tmActions.closeReason.modeChanged'
+    )
+    // En otro tipo, un motivo de Cirium no rompe: texto neutro.
+    expect(closeReasonKey('approve_change_batch', 'flight_departed')).toBe('tmActions.status.stale')
+  })
+
+  it('línea de resultado: personas avisadas y por email', () => {
+    expect(
+      tmActionResultLine(cirium({ result: { notices_sent: 6, email_fallback: 6 } }), t)
+    ).toBe('Avisadas 6 personas del vuelo · 6 por email')
+    expect(tmActionResultLine(cirium({ result: { notices_sent: 1 } }), t)).toBe(
+      'Avisada 1 persona del vuelo'
+    )
+  })
+
+  it('estado cerrado con motivo propio', () => {
+    expect(
+      tmActionStatusLine(
+        cirium({ status: 'dismissed', close_reason: 'no_longer_applies', resolved_at: null }),
+        t
+      )
+    ).toBe('El retraso ya no aplica: no se ha avisado a nadie')
+  })
+})
