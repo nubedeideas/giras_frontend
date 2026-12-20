@@ -269,3 +269,13 @@ export function changePersonBadge(status: string): BadgeStatus {
     ? CHANGE_PERSON[status]
     : 'off'
 }
+
+/**
+ * Spec 2026-12-19 (conector, C1 §7.1): canal de WhatsApp del TM. Activo → `sent`; esperando la
+ * pulsación de «Activar» → `pending`; sin canal o revocado → `off`.
+ */
+export function tmChannelBadge(status: string): BadgeStatus {
+  if (status === 'active') return 'sent'
+  if (status === 'pending') return 'pending'
+  return 'off'
+}
