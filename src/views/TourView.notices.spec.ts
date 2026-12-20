@@ -18,10 +18,15 @@ beforeEach(() => {
   stubMatchMedia(false)
 })
 
-async function mountView(query: Record<string, string>) {
+async function mountView(query: Record<string, string>, mode = 'automatic') {
   const fn = stubFetch((url) => {
     if (url.pathname.endsWith('/tours/T1/')) {
-      return jsonResponse({ uuid: 'T1', current_user_is_admin: true, can_manage_crew: false })
+      return jsonResponse({
+        uuid: 'T1',
+        current_user_is_admin: true,
+        can_manage_crew: false,
+        change_notice_mode: mode,
+      })
     }
     if (url.pathname.endsWith('/notices/')) {
       return jsonResponse({ count: 1, next: null, previous: null, results: [notice()] })
@@ -63,6 +68,27 @@ describe('TourView: pestaña Avisos', () => {
     expect(panel.props('initialNotice')).toBe('N1')
     expect(replace).toHaveBeenCalledTimes(1)
     expect(replace.mock.calls[0][0]).toEqual({ query: { tab: undefined, notice: undefined } })
+  })
+
+  it('deep link tab+approval (C3): abre Avisos con la hoja del lote y limpia la query', async () => {
+    const { w, replace } = await mountView({ tab: 'notices', approval: 'TA1' }, 'whatsapp_approval')
+    const panel = w.findComponent({ name: 'NoticesPanel' })
+    expect(panel.props('initialApproval')).toBe('TA1')
+    expect(panel.props('initialNotice')).toBeNull()
+    expect(panel.props('approvalMode')).toBe(true)
+    expect(replace).toHaveBeenCalledTimes(1)
+    const q = replace.mock.calls[0][0] as { query: Record<string, unknown> }
+    expect(q.query.approval).toBeUndefined()
+    expect(q.query.tab).toBeUndefined()
+    expect('approval' in q.query).toBe(true)
+  })
+
+  it('approval sin tab también lleva a Avisos', async () => {
+    const { w } = await mountView({ approval: 'TA1' })
+    const panel = w.findComponent({ name: 'NoticesPanel' })
+    expect(panel.exists()).toBe(true)
+    expect(panel.props('initialApproval')).toBe('TA1')
+    expect(panel.props('approvalMode')).toBe(false)
   })
 
   it('contador de pendientes con una sola petición de listado', async () => {

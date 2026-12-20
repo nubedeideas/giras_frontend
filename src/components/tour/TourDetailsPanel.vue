@@ -432,7 +432,9 @@ function ddClass(filled: unknown, extra = ''): string {
                 {{
                   tour.change_notice_mode === 'automatic'
                     ? t('tourHub.details.changeNoticesAutomatic')
-                    : t('tourHub.details.changeNoticesManual')
+                    : tour.change_notice_mode === 'whatsapp_approval'
+                      ? t('tourHub.details.changeNoticesWhatsapp')
+                      : t('tourHub.details.changeNoticesManual')
                 }}
               </dd>
             </div>

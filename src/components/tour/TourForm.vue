@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { useToursStore } from '@/stores/tours'
-import type { ChangeNoticeMode, TourFull, UpdateTourPayload } from '@/composables/useTours'
+import { useAuthStore } from '@/stores/auth'
+import type {
+  ChangeApprovalUser,
+  ChangeNoticeMode,
+  TourFull,
+  UpdateTourPayload,
+} from '@/composables/useTours'
+import { useTmChannel } from '@/composables/useTmChannel'
 import {
   useNotificationGroups,
   type NotificationGroupListItem,
@@ -151,8 +159,92 @@ const changeNotices = reactive({
   loaded: false,
   mode: 'automatic' as ChangeNoticeMode,
   initial: 'automatic' as ChangeNoticeMode,
+  /** Quién recibe los mensajes de aprobación (C3, `change_approval_user`). */
+  approver: null as ChangeApprovalUser | null,
 })
-const CHANGE_NOTICE_MODES: ChangeNoticeMode[] = ['automatic', 'manual']
+const CHANGE_NOTICE_MODES: ChangeNoticeMode[] = ['automatic', 'manual', 'whatsapp_approval']
+const CHANGE_NOTICE_LABELS: Record<ChangeNoticeMode, string> = {
+  automatic: 'tourForm.changeNotices.automatic',
+  manual: 'tourForm.changeNotices.manual',
+  whatsapp_approval: 'tourForm.changeNotices.whatsappApproval',
+}
+
+/**
+ * Modo «Aprobación por WhatsApp» (spec 2026-12-19-conector §7.2): solo se puede elegir con el
+ * WhatsApp del TM activo (`GET /tm-actions/channel/`). `null` mientras no se sabe.
+ */
+const tmChannelApi = useTmChannel()
+const authStore = useAuthStore()
+const channelActive = ref<boolean | null>(null)
+const becomingApprover = ref(false)
+const approverError = ref('')
+let channelRequest = 0
+
+async function loadChannel() {
+  const req = ++channelRequest
+  channelActive.value = null
+  try {
+    const channel = await tmChannelApi.getChannel()
+    if (req === channelRequest) channelActive.value = channel?.status === 'active'
+  } catch {
+    if (req === channelRequest) channelActive.value = false
+  }
+}
+
+/** La tercera opción, deshabilitada sin canal activo (salvo que ya sea el modo de la gira). */
+function modeDisabled(option: ChangeNoticeMode): boolean {
+  return (
+    option === 'whatsapp_approval' &&
+    channelActive.value !== true &&
+    changeNotices.initial !== 'whatsapp_approval'
+  )
+}
+
+const approverIsMe = computed(
+  () => !!changeNotices.approver && changeNotices.approver.uuid === authStore.user?.uuid
+)
+/** El modo guardado es el de aprobación: se dice quién recibe los mensajes. */
+const showApprover = computed(
+  () =>
+    changeNotices.initial === 'whatsapp_approval' &&
+    changeNotices.mode === 'whatsapp_approval' &&
+    !!changeNotices.approver
+)
+
+/** Códigos de `details.change_notice_mode` (lista) → texto i18n; `null` si no hay ninguno conocido. */
+function changeModeErrorKey(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.status !== 400) return null
+  const raw = e.fieldErrors?.change_notice_mode
+  const codes = Array.isArray(raw) ? raw : raw ? [raw] : []
+  if (codes.includes('whatsapp_channel_required')) {
+    return 'tourForm.changeNotices.errors.channelRequired'
+  }
+  if (codes.includes('approval_user_not_tm')) return 'tourForm.changeNotices.errors.notTm'
+  return null
+}
+
+/** «Recibirlos yo»: el mismo modo desde otro TM con canal activo cambia el aprobador. */
+async function becomeApprover() {
+  const tour = props.tour
+  if (!tour || becomingApprover.value) return
+  becomingApprover.value = true
+  approverError.value = ''
+  try {
+    const updated = await toursStore.updateTour(tour.uuid, {
+      change_notice_mode: 'whatsapp_approval',
+    })
+    const user = authStore.user
+    const fromServer = (updated as { change_approval_user?: ChangeApprovalUser | null })
+      .change_approval_user
+    changeNotices.approver =
+      fromServer ?? (user ? { uuid: user.uuid, name: user.first_name || user.full_name || user.email } : null)
+  } catch (e) {
+    const key = changeModeErrorKey(e)
+    approverError.value = key ? t(key) : errorMessage(e, 'tourForm.saveError')
+  } finally {
+    becomingApprover.value = false
+  }
+}
 
 const posterUrl = ref<string | null>(null)
 /** Alta: cartel elegido, en local hasta que exista la gira (la subida necesita el uuid). */
@@ -207,14 +299,22 @@ function fillFromTour(tour: TourFull) {
     defaultTime: tour.show_day_alert_default_time ?? '',
     available: tour.show_day_alert_available ?? true,
   })
-  if (tour.change_notice_mode === 'automatic' || tour.change_notice_mode === 'manual') {
+  approverError.value = ''
+  if (tour.change_notice_mode && CHANGE_NOTICE_MODES.includes(tour.change_notice_mode)) {
     Object.assign(changeNotices, {
       loaded: true,
       mode: tour.change_notice_mode,
       initial: tour.change_notice_mode,
+      approver: tour.change_approval_user ?? null,
     })
+    void loadChannel()
   } else {
-    Object.assign(changeNotices, { loaded: false, mode: 'automatic', initial: 'automatic' })
+    Object.assign(changeNotices, {
+      loaded: false,
+      mode: 'automatic',
+      initial: 'automatic',
+      approver: null,
+    })
   }
   if (tour.date_order && DATE_ORDERS.includes(tour.date_order)) {
     Object.assign(dateOrder, { loaded: true, value: tour.date_order })
@@ -523,7 +623,18 @@ async function submitEdit() {
       form.base_city = serverCity
       savedBaseCity.value = serverCity
     }
-    if (payload.change_notice_mode) changeNotices.initial = payload.change_notice_mode
+    if (payload.change_notice_mode) {
+      changeNotices.initial = payload.change_notice_mode
+      // Quien elige el modo pasa a ser el aprobador (el backend lo fija con `request.user`).
+      const fromServer = (updated as { change_approval_user?: ChangeApprovalUser | null })
+        .change_approval_user
+      const user = authStore.user
+      changeNotices.approver =
+        payload.change_notice_mode !== 'whatsapp_approval'
+          ? null
+          : (fromServer ??
+            (user ? { uuid: user.uuid, name: user.first_name || user.full_name || user.email } : null))
+    }
     emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {
     // F5a: un `date_order` rechazado llega como error del campo (`details.date_order`).
@@ -542,7 +653,7 @@ async function submitEdit() {
       e.fieldErrors &&
       'change_notice_mode' in e.fieldErrors
     ) {
-      formError.value = t('tourForm.saveError')
+      formError.value = t(changeModeErrorKey(e) ?? 'tourForm.saveError')
     } else {
       formError.value = errorMessage(e, 'tourForm.saveError')
     }
@@ -1132,28 +1243,79 @@ const TEXTAREA =
             <legend class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase mb-2">
               {{ t('tourForm.changeNotices.title') }}
             </legend>
-            <label
+            <div
               v-for="option in CHANGE_NOTICE_MODES"
               :key="option"
-              class="flex items-start gap-2.5 min-h-[44px] rounded-sm border px-3 py-2.5 cursor-pointer transition-colors"
-              :class="changeNotices.mode === option ? 'border-olive bg-acid-dim' : 'border-line bg-glass'"
-              :data-testid="`change-notice-mode-${option}`"
             >
-              <input
-                v-model="changeNotices.mode"
-                type="radio"
-                name="change-notice-mode"
-                :value="option"
-                class="mt-1 accent-[var(--olive)] focus-visible:ring-2 focus-visible:ring-olive"
+              <label
+                class="flex items-start gap-2.5 min-h-[44px] rounded-sm border px-3 py-2.5 transition-colors"
+                :class="[
+                  changeNotices.mode === option ? 'border-olive bg-acid-dim' : 'border-line bg-glass',
+                  modeDisabled(option) ? 'cursor-not-allowed' : 'cursor-pointer',
+                ]"
+                :data-testid="`change-notice-mode-${option}`"
               >
-              <span class="text-[14px] text-ink leading-snug">
-                {{ t(`tourForm.changeNotices.${option}`) }}
+                <input
+                  v-model="changeNotices.mode"
+                  type="radio"
+                  name="change-notice-mode"
+                  :value="option"
+                  :disabled="modeDisabled(option)"
+                  class="mt-1 accent-[var(--olive)] focus-visible:ring-2 focus-visible:ring-olive disabled:opacity-50"
+                >
                 <span
-                  v-if="option === 'automatic'"
-                  class="ml-1 inline-block text-[12px] font-semibold text-olive"
-                >{{ t('tourForm.changeNotices.recommended') }}</span>
-              </span>
-            </label>
+                  class="text-[14px] leading-snug"
+                  :class="modeDisabled(option) ? 'text-ink-2' : 'text-ink'"
+                >
+                  {{ t(CHANGE_NOTICE_LABELS[option]) }}
+                  <span
+                    v-if="option === 'automatic'"
+                    class="ml-1 inline-block text-[12px] font-semibold text-olive"
+                  >{{ t('tourForm.changeNotices.recommended') }}</span>
+                </span>
+              </label>
+              <p
+                v-if="option === 'whatsapp_approval' && modeDisabled(option) && channelActive === false"
+                class="text-[12px] text-ink-2 mt-1 pl-1"
+                data-testid="change-notice-needs-channel"
+              >
+                <RouterLink
+                  :to="{ path: '/settings', query: { tab: 'general' } }"
+                  class="inline-flex items-center min-h-[44px] lg:min-h-0 font-semibold text-olive hover:text-olive-strong"
+                >
+                  {{ t('tourForm.changeNotices.needsChannel') }} →
+                </RouterLink>
+              </p>
+              <div
+                v-if="option === 'whatsapp_approval' && showApprover"
+                class="text-[12px] text-ink-2 mt-1 pl-1 flex flex-wrap items-center gap-x-2"
+                data-testid="change-notice-approver"
+              >
+                <span>{{
+                  approverIsMe
+                    ? t('tourForm.changeNotices.approverYou')
+                    : t('tourForm.changeNotices.approver', { name: changeNotices.approver?.name })
+                }}</span>
+                <button
+                  v-if="!approverIsMe && channelActive"
+                  type="button"
+                  class="min-h-[44px] lg:min-h-0 font-semibold text-olive hover:text-olive-strong bg-transparent border-none cursor-pointer p-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  :disabled="becomingApprover"
+                  data-testid="change-notice-become-approver"
+                  @click="becomeApprover"
+                >
+                  {{ t('tourForm.changeNotices.becomeApprover') }}
+                </button>
+              </div>
+              <p
+                v-if="option === 'whatsapp_approval' && approverError"
+                class="text-[12px] text-failed-fg mt-1 pl-1"
+                role="alert"
+                data-testid="change-notice-approver-error"
+              >
+                {{ approverError }}
+              </p>
+            </div>
             <p class="text-[12px] text-ink-2 leading-relaxed">
               {{ t('tourForm.changeNotices.help') }}
             </p>

@@ -1,0 +1,229 @@
+import { ApiError } from '@/utils/apiClient'
+import { isTmOnly } from '@/utils/notificationErrors'
+import type { Translate } from '@/utils/reminders'
+import {
+  ACTION_NOT_PENDING,
+  ACTION_STALE,
+  notPendingCloseReason,
+  tmActionErrorCodes,
+  type TmAction,
+  type TmActionResult,
+  type TmLinkCloseReason,
+} from '@/composables/useTmActions'
+import {
+  REMINDERS_REASON_KEYS,
+  RESEND_CLOSE_REASON_KEYS,
+  RESEND_UNCONFIRMED,
+  actionClock,
+  actionZone,
+} from '@/utils/tmActionLink'
+
+/**
+ * Helpers puros de la hoja del lote y del historial de acciones del TM en Mi Gira → Avisos (spec
+ * 2026-12-19-conector-acciones-tm-whatsapp §7.3, fase C3). Las horas, en la zona de la acción
+ * (`actionZone`: `timezone` o, si falta, `tour_timezone`), con el formato «HH:mmH» de la app.
+ */
+
+type Plural = (key: string, named: Record<string, unknown>, plural: number) => string
+
+type ZonedAction = Pick<TmAction, 'timezone' | 'tour_timezone'>
+
+/** «14:45H» de un instante de la acción, en su zona. */
+export function tmActionClock(action: ZonedAction, iso: string | null | undefined): string {
+  return actionClock(iso, actionZone(action))
+}
+
+// ─── Motivos de cierre ───────────────────────────────────────────────────────
+
+/** Motivos de cierre de las acciones que no son «faltan por confirmar» (lote de cambios…). */
+const GENERIC_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
+  plan_limit_reached: 'tmActions.closeReason.noQuota',
+  tour_notifications_blocked: 'tmActions.closeReason.notificationsPaused',
+  deadline_passed: 'tmActions.status.expired',
+  stale: 'tmActions.status.stale',
+  all_confirmed: RESEND_CLOSE_REASON_KEYS.all_confirmed,
+  activity_gone: RESEND_CLOSE_REASON_KEYS.activity_gone,
+}
+
+/**
+ * Clave i18n del `close_reason` público de una acción cerrada sin efecto (o del 409
+ * `action_not_pending`). Reutiliza los textos del enlace para «faltan por confirmar». `null` si
+ * no hay motivo o es uno que esta versión no conoce.
+ */
+export function closeReasonKey(
+  type: string | null | undefined,
+  reason: string | null | undefined
+): string | null {
+  if (!reason) return null
+  const map: Record<string, string> =
+    type === RESEND_UNCONFIRMED ? RESEND_CLOSE_REASON_KEYS : GENERIC_CLOSE_REASON_KEYS
+  return map[reason] ?? null
+}
+
+// ─── Estado ──────────────────────────────────────────────────────────────────
+
+/** Etiqueta corta del `StatusBadge` (los colores salen de `tmActionBadge`). */
+export function tmActionBadgeLabel(status: string, t: Translate): string {
+  const key = `tmActions.badge.${status}`
+  const s = t(key)
+  return s === key ? t('tmActions.badge.dismissed') : s
+}
+
+const EXECUTED_VIA_KEYS: Record<string, string> = {
+  whatsapp: 'tmActions.status.executedWhatsapp',
+  email_link: 'tmActions.status.executedEmail',
+  app: 'tmActions.status.executedApp',
+  auto: 'tmActions.status.autoExecuted',
+}
+
+const CLOSED_KEYS: Record<string, string> = {
+  superseded: 'tmActions.status.superseded',
+  rejected_stale: 'tmActions.status.stale',
+  expired: 'tmActions.status.expired',
+  dismissed: 'tmActions.status.dismissed',
+}
+
+/**
+ * Cómo se resolvió la acción: «Aprobado por WhatsApp a las 14:12H», «Enviado solo a la hora límite
+ * (14:45H)», «Enviado al momento: no había margen…», el motivo del cierre o «Ya no vigente». Vacío
+ * si sigue pendiente.
+ */
+export function tmActionStatusLine(
+  action: Pick<
+    TmAction,
+    | 'type'
+    | 'status'
+    | 'delivery'
+    | 'resolved_at'
+    | 'resolved_via'
+    | 'close_reason'
+    | 'timezone'
+    | 'tour_timezone'
+  >,
+  t: Translate
+): string {
+  if (action.status === 'pending') return ''
+  const time = tmActionClock(action, action.resolved_at)
+  const timed = (key: string) => (time ? t(key, { time }) : t('tmActions.status.executedPlain'))
+
+  if (action.status === 'executed' || action.status === 'auto_executed') {
+    // Sin margen para esperar: se ejecutó al momento y el mensaje al TM fue informativo.
+    if (action.delivery === 'whatsapp_info') return t('tmActions.status.info')
+    if (action.status === 'auto_executed') return timed('tmActions.status.autoExecuted')
+    const key = action.resolved_via ? EXECUTED_VIA_KEYS[action.resolved_via] : undefined
+    return timed(key ?? 'tmActions.status.executed')
+  }
+  const reason = closeReasonKey(action.type, action.close_reason)
+  if (reason) return t(reason)
+  return t(CLOSED_KEYS[action.status] ?? 'tmActions.status.stale')
+}
+
+/** Vía de la resolución para el historial («Por WhatsApp», «En la app»…); vacío si no hay. */
+export function tmActionViaLabel(via: string | null | undefined, t: Translate): string {
+  if (!via) return ''
+  const key = `tmActions.via.${via}`
+  const s = t(key)
+  return s === key ? '' : s
+}
+
+// ─── Resultado (solo cantidades, nunca importes) ─────────────────────────────
+
+const RESULT_PARTS: [Exclude<keyof TmActionResult, 'reminders_reason'>, string][] = [
+  ['notices_sent', 'tmActions.resultParts.noticesSent'],
+  ['notices_failed', 'tmActions.resultParts.noticesFailed'],
+  ['email_fallback', 'tmActions.resultParts.emailFallback'],
+  ['reminders_sent', 'tmActions.resultParts.remindersSent'],
+  ['reminders_rescheduled', 'tmActions.resultParts.remindersRescheduled'],
+  ['reminders_skipped_at_cap', 'tmActions.resultParts.skippedAtCap'],
+]
+
+/**
+ * «6 avisos enviados · 1 sin entregar · 2 por email»: las cantidades de `result` mayores que 0,
+ * más el motivo si un reenvío no salió (sin cupo, avisos en pausa). Vacío si no hay nada.
+ */
+export function tmActionResultLine(
+  action: Pick<TmAction, 'type' | 'result'>,
+  t: Plural & Translate
+): string {
+  const result = action.result ?? {}
+  const parts: string[] = []
+  for (const [field, key] of RESULT_PARTS) {
+    const n = result[field]
+    if (typeof n !== 'number' || n <= 0) continue
+    const k =
+      field === 'reminders_sent' && action.type === RESEND_UNCONFIRMED
+        ? 'tmActions.resultParts.resent'
+        : key
+    parts.push(t(k, { n }, n))
+  }
+  const reason = result.reminders_reason
+  const reasonKey = typeof reason === 'string' ? REMINDERS_REASON_KEYS[reason] : undefined
+  if (reasonKey) parts.push(t(reasonKey))
+  return parts.join(' · ')
+}
+
+// ─── Cuenta atrás ────────────────────────────────────────────────────────────
+
+export interface TmCountdown {
+  key: string
+  time: string
+}
+
+/**
+ * Línea de la hora límite de una acción pendiente:
+ * - con ejecución automática: «Si no haces nada, se enviará solo a las {time}» o, en pausa, «En
+ *   pausa mientras lo revisas · como tarde a las {hardTime}»;
+ * - sin ella (faltan por confirmar): «Puedes hacerlo hasta las {time}».
+ * `null` si no está pendiente o no hay hora.
+ */
+export function tmActionCountdown(
+  action: Pick<
+    TmAction,
+    'status' | 'auto_execute' | 'paused' | 'deadline_at' | 'hard_deadline_at' | 'timezone' | 'tour_timezone'
+  >
+): TmCountdown | null {
+  if (action.status !== 'pending') return null
+  if (!action.auto_execute) {
+    const time = tmActionClock(action, action.deadline_at || action.hard_deadline_at)
+    return time ? { key: 'tmActions.until', time } : null
+  }
+  if (action.paused) {
+    const time = tmActionClock(action, action.hard_deadline_at || action.deadline_at)
+    return time ? { key: 'tmActions.paused', time } : null
+  }
+  const time = tmActionClock(action, action.deadline_at)
+  return time ? { key: 'tmActions.autoAt', time } : null
+}
+
+// ─── Errores ─────────────────────────────────────────────────────────────────
+
+/** 409 de `approve/`: la hoja recarga el detalle para enseñar el estado real. */
+export function isTmActionConflict(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409
+}
+
+/**
+ * Mensaje de un error de las rutas de acciones con sesión (§5.8). Nunca el código crudo ni el
+ * inglés de DRF: 429, `tm_only`, 403, 404, `action_stale`, `action_not_pending` (con su
+ * `close_reason` si el backend lo manda) o el texto i18n de respaldo.
+ */
+export function tmActionErrorMessage(
+  e: unknown,
+  t: Translate,
+  fallbackKey: string,
+  type?: string | null
+): string {
+  if (e instanceof ApiError) {
+    if (e.status === 429) return t('common.tooManyRequests')
+    if (isTmOnly(e)) return t('errors.tm_only')
+    if (e.status === 403) return t('notices.errors.notAdmin')
+    if (e.status === 404) return t('tmActions.errors.notFound')
+    const codes = tmActionErrorCodes(e)
+    if (codes.includes(ACTION_STALE)) return t('tmActions.errors.stale')
+    if (codes.includes(ACTION_NOT_PENDING)) {
+      const reason = closeReasonKey(type, notPendingCloseReason(e))
+      return t(reason ?? 'tmActions.errors.notPending')
+    }
+  }
+  return t(fallbackKey)
+}

@@ -197,6 +197,11 @@ describe('TourDetailsPanel', () => {
         .text()
     ).toBe('Avisos de cambios: manuales')
     expect(
+      mountPanel({ tour: detail({ change_notice_mode: 'whatsapp_approval' }) })
+        .get('[data-testid="tour-details-change-notices"]')
+        .text()
+    ).toBe('Avisos de cambios: con aprobación por WhatsApp')
+    expect(
       mountPanel({ tour: detail() }).find('[data-testid="tour-details-change-notices"]').exists()
     ).toBe(false)
   })

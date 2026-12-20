@@ -17,6 +17,7 @@ import {
 import NoticeSheet from './NoticeSheet.vue'
 import NoticeChangeDetails from './NoticeChangeDetails.vue'
 import ChangeNoticesSection from './ChangeNoticesSection.vue'
+import TmActionsSection from './TmActionsSection.vue'
 
 /**
  * Pestaña "Avisos" del hub de gira (C2.2), solo admins: borradores pendientes (Cirium y
@@ -26,8 +27,15 @@ import ChangeNoticesSection from './ChangeNoticesSection.vue'
  * `initialNotice` (deep link del inbox) abre su hoja. Los borradores de texto se guardan aquí por
  * uuid para no perderlos al cerrar y reabrir un aviso.
  */
-const props = defineProps<{ tourUuid: string; initialNotice?: string | null }>()
-const emit = defineEmits<{ 'initial-consumed': [] }>()
+const props = defineProps<{
+  tourUuid: string
+  initialNotice?: string | null
+  /** Enlace profundo `?approval=<uuid>`: abre la hoja del lote (C3). */
+  initialApproval?: string | null
+  /** La gira está en modo «Aprobación por WhatsApp». */
+  approvalMode?: boolean
+}>()
+const emit = defineEmits<{ 'initial-consumed': []; 'initial-approval-consumed': [] }>()
 
 const { t, locale } = useI18n()
 const store = useNoticesStore()
@@ -229,6 +237,15 @@ onUnmounted(() => {
         {{ t('notices.subtitle') }}
       </p>
     </div>
+
+    <!-- Acciones por WhatsApp (spec 2026-12-19-conector, §7.3) -->
+    <TmActionsSection
+      v-if="!forbidden"
+      :tour-uuid="tourUuid"
+      :approval-mode="approvalMode"
+      :initial-approval="initialApproval"
+      @initial-consumed="emit('initial-approval-consumed')"
+    />
 
     <!-- Avisos de cambios de actividad (spec 2026-12-19, §5.14) -->
     <ChangeNoticesSection

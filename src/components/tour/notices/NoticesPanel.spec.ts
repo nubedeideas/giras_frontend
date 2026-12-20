@@ -43,7 +43,7 @@ function handler(pending: Notice[], history: Notice[] = []): Handler {
 async function mountPanel(props: Record<string, unknown> = {}) {
   const w = mount(NoticesPanel, {
     props: { tourUuid: 'T1', ...props },
-    global: { plugins: [i18n], stubs: { NoticeSheet: true } },
+    global: { plugins: [i18n], stubs: { NoticeSheet: true, TmActionsSection: true } },
   })
   await flushPromises()
   return w

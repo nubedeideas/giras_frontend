@@ -2,8 +2,18 @@ import { apiClient } from '@/utils/apiClient'
 import type { TourStatus } from '@/types'
 import type { DateOrderSetting } from '@/composables/useImportJobs'
 
-/** Modo de los avisos de cambios de la gira. */
-export type ChangeNoticeMode = 'manual' | 'automatic'
+/**
+ * Modo de los avisos de cambios de la gira. `whatsapp_approval` (spec 2026-12-19-conector-acciones-
+ * tm-whatsapp §5.5, fase C3): Giras pide el OK al aprobador por WhatsApp y, si no contesta, avisa
+ * sola a la hora límite.
+ */
+export type ChangeNoticeMode = 'manual' | 'automatic' | 'whatsapp_approval'
+
+/** Aprobador de la gira en modo `whatsapp_approval` (`change_approval_user`, solo lectura). */
+export interface ChangeApprovalUser {
+  uuid: string
+  name: string
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -249,6 +259,11 @@ export interface TourFull extends TourListItem {
    * `manual`. Solo el TM lo cambia (403 `tm_only`). Opcional hasta que lo despliegue el backend.
    */
   change_notice_mode?: ChangeNoticeMode
+  /**
+   * TM que recibe los mensajes de aprobación (C3, solo lectura; lo fija el PATCH que elige
+   * `whatsapp_approval`). `null` fuera de ese modo. Opcional hasta que lo despliegue el backend.
+   */
+  change_approval_user?: ChangeApprovalUser | null
 }
 
 /**

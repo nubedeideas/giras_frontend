@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest'
+import i18n from '@/i18n'
+import { ApiError } from '@/utils/apiClient'
+import { tmAction, tmError } from '@/test/tmActions'
+import {
+  closeReasonKey,
+  tmActionBadgeLabel,
+  tmActionCountdown,
+  tmActionErrorMessage,
+  tmActionResultLine,
+  tmActionStatusLine,
+  tmActionViaLabel,
+} from './tmActions'
+
+// Helpers puros de la hoja del lote y del historial (spec 2026-12-19-conector §7.3, C3). Las horas
+// salen en la zona de la acción (Europe/Madrid, UTC+1 en diciembre), no en la del runner.
+
+const t = i18n.global.t as unknown as (
+  key: string,
+  named?: Record<string, unknown>,
+  plural?: number
+) => string
+
+describe('tmActionCountdown', () => {
+  it('pendiente con ejecución automática: hora límite en la zona de la acción', () => {
+    expect(tmActionCountdown(tmAction())).toEqual({ key: 'tmActions.autoAt', time: '18:40H' })
+  })
+
+  it('en pausa: la hora límite segura', () => {
+    expect(tmActionCountdown(tmAction({ paused: true }))).toEqual({
+      key: 'tmActions.paused',
+      time: '13:45H',
+    })
+  })
+
+  it('usa `timezone` antes que `tour_timezone`', () => {
+    expect(
+      tmActionCountdown(tmAction({ timezone: 'America/Mexico_City', tour_timezone: 'Europe/Madrid' }))
+    ).toEqual({ key: 'tmActions.autoAt', time: '11:40H' })
+  })
+
+  it('sin ejecución automática: «Puedes hacerlo hasta…»', () => {
+    expect(tmActionCountdown(tmAction({ auto_execute: false }))).toEqual({
+      key: 'tmActions.until',
+      time: '18:40H',
+    })
+  })
+
+  it('resuelta o sin hora: nada', () => {
+    expect(tmActionCountdown(tmAction({ status: 'executed' }))).toBeNull()
+    expect(tmActionCountdown(tmAction({ deadline_at: null }))).toBeNull()
+  })
+})
+
+describe('tmActionStatusLine', () => {
+  const resolved = { resolved_at: '2099-12-11T17:22:00Z' }
+
+  it('pendiente: vacío', () => {
+    expect(tmActionStatusLine(tmAction(), t)).toBe('')
+  })
+
+  it('aprobada por cada vía, con la hora', () => {
+    const line = (via: 'whatsapp' | 'email_link' | 'app') =>
+      tmActionStatusLine(tmAction({ status: 'executed', resolved_via: via, ...resolved }), t)
+    expect(line('whatsapp')).toBe('Aprobado por WhatsApp a las 18:22H')
+    expect(line('email_link')).toBe('Aprobado desde el email a las 18:22H')
+    expect(line('app')).toBe('Aprobado en la app a las 18:22H')
+  })
+
+  it('enviada sola a la hora límite', () => {
+    expect(
+      tmActionStatusLine(
+        tmAction({ status: 'auto_executed', resolved_via: 'auto', ...resolved }),
+        t
+      )
+    ).toBe('Enviado solo a la hora límite (18:22H)')
+  })
+
+  it('sin margen (mensaje informativo)', () => {
+    expect(
+      tmActionStatusLine(
+        tmAction({ status: 'executed', delivery: 'whatsapp_info', resolved_via: 'auto', ...resolved }),
+        t
+      )
+    ).toBe('Enviado al momento: no había margen para esperar')
+  })
+
+  it('cerradas: sustituida, no vigente, caducada, resuelta en la app', () => {
+    expect(tmActionStatusLine(tmAction({ status: 'superseded' }), t)).toBe(
+      'Sustituido por un aviso más reciente'
+    )
+    expect(tmActionStatusLine(tmAction({ status: 'rejected_stale' }), t)).toBe('Ya no vigente')
+    expect(tmActionStatusLine(tmAction({ status: 'expired' }), t)).toBe('Caducado')
+    expect(tmActionStatusLine(tmAction({ status: 'dismissed' }), t)).toBe('Resuelto en la app')
+  })
+
+  it('el `close_reason` manda sobre el estado (sin cupo)', () => {
+    expect(
+      tmActionStatusLine(tmAction({ status: 'dismissed', close_reason: 'plan_limit_reached' }), t)
+    ).toBe('No se ha enviado: la gira no tiene cupo de WhatsApp disponible')
+  })
+
+  it('«faltan por confirmar» reutiliza los textos del enlace', () => {
+    expect(
+      tmActionStatusLine(
+        tmAction({ type: 'resend_unconfirmed', status: 'dismissed', close_reason: 'all_confirmed' }),
+        t
+      )
+    ).toBe('Ya no hace falta: han confirmado todos')
+  })
+})
+
+describe('closeReasonKey', () => {
+  it('motivo desconocido o vacío: null', () => {
+    expect(closeReasonKey('approve_change_batch', 'otro')).toBeNull()
+    expect(closeReasonKey('approve_change_batch', null)).toBeNull()
+  })
+})
+
+describe('tmActionResultLine', () => {
+  it('solo cantidades mayores que 0, con plurales', () => {
+    expect(
+      tmActionResultLine(
+        tmAction({ result: { notices_sent: 6, notices_failed: 1, email_fallback: 0, reminders_sent: 1 } }),
+        t
+      )
+    ).toBe('6 avisos enviados · 1 sin entregar · 1 recordatorio enviado')
+  })
+
+  it('«faltan por confirmar»: reenvíos y motivo', () => {
+    expect(
+      tmActionResultLine(
+        tmAction({
+          type: 'resend_unconfirmed',
+          result: { reminders_sent: 0, reminders_reason: 'plan_limit_reached' },
+        }),
+        t
+      )
+    ).toBe('No se ha reenviado: la gira no tiene cupo de WhatsApp disponible')
+    expect(
+      tmActionResultLine(tmAction({ type: 'resend_unconfirmed', result: { reminders_sent: 3 } }), t)
+    ).toBe('Reenviado a 3 personas')
+  })
+
+  it('sin resultado: vacío', () => {
+    expect(tmActionResultLine(tmAction(), t)).toBe('')
+  })
+})
+
+describe('etiquetas', () => {
+  it('badge y vía', () => {
+    expect(tmActionBadgeLabel('auto_executed', t)).toBe('Enviado solo')
+    expect(tmActionBadgeLabel('estado_nuevo', t)).toBe('Cerrado')
+    expect(tmActionViaLabel('whatsapp', t)).toBe('Por WhatsApp')
+    expect(tmActionViaLabel(null, t)).toBe('')
+  })
+})
+
+describe('tmActionErrorMessage', () => {
+  it('action_stale', () => {
+    const e = new ApiError(409, tmError(409, { code: ['action_stale'] }))
+    expect(tmActionErrorMessage(e, t, 'tmActions.errors.approve')).toBe(
+      'El lote ha cambiado. Revisa el resumen actualizado.'
+    )
+  })
+
+  it('action_not_pending con close_reason (lista) → motivo; sin él → no pendiente', () => {
+    const withReason = new ApiError(
+      409,
+      tmError(409, {
+        code: ['action_not_pending'],
+        status: ['dismissed'],
+        close_reason: ['plan_limit_reached'],
+      })
+    )
+    expect(tmActionErrorMessage(withReason, t, 'tmActions.errors.approve')).toBe(
+      'No se ha enviado: la gira no tiene cupo de WhatsApp disponible'
+    )
+    const bare = new ApiError(409, tmError(409, { code: ['action_not_pending'], status: ['executed'] }))
+    expect(tmActionErrorMessage(bare, t, 'tmActions.errors.approve')).toBe(
+      'Esta acción ya no está pendiente.'
+    )
+  })
+
+  it('tm_only, 404, 429 y 400 sin código: nunca el texto del backend', () => {
+    expect(
+      tmActionErrorMessage(new ApiError(403, tmError(403, { code: ['tm_only'] })), t, 'tmActions.errors.approve')
+    ).toBe(t('errors.tm_only'))
+    expect(tmActionErrorMessage(new ApiError(404, {}), t, 'tmActions.errors.approve')).toBe(
+      'Esta acción ya no existe.'
+    )
+    expect(tmActionErrorMessage(new ApiError(429, {}), t, 'tmActions.errors.approve')).toBe(
+      t('common.tooManyRequests')
+    )
+    expect(
+      tmActionErrorMessage(
+        new ApiError(400, { version: ['This field is required.'] }),
+        t,
+        'tmActions.errors.approve'
+      )
+    ).toBe('No se ha podido enviar. Inténtalo de nuevo.')
+  })
+})

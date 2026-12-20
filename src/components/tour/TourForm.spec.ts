@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { RouterLinkStub, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { useToursStore } from '@/stores/tours'
+import { useAuthStore } from '@/stores/auth'
 import type { TourFull } from '@/composables/useTours'
 import type { Tour } from '@/types'
 import { jsonResponse } from '@/test/http'
@@ -112,7 +113,7 @@ afterEach(() => {
 function mountEdit(tour: TourFull, layout: 'compact' | 'page' = 'compact') {
   return mount(TourForm, {
     props: { mode: 'edit', tour, layout },
-    global: { plugins: [i18n] },
+    global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } },
   })
 }
 
@@ -308,6 +309,115 @@ describe('TourForm: avisos de cambios (spec 2026-12-19)', () => {
     const err = w.get('[data-testid="tour-form-error"]').text()
     expect(err).not.toContain('tm_only')
     expect(err.length).toBeGreaterThan(0)
+  })
+})
+
+describe('TourForm: aprobación por WhatsApp (spec 2026-12-19-conector §7.2)', () => {
+  const channel = (status: string) => (url: string) =>
+    url.includes('/tm-actions/channel/')
+      ? jsonResponse({
+          status,
+          phone_masked: status === 'none' ? null : '+34 6•• ••• •12',
+          consent_at: null,
+          verified_at: null,
+          activation_expires_at: null,
+          revoked_reason: null,
+        })
+      : undefined
+
+  function setUser(uuid: string) {
+    useAuthStore().user = { uuid, first_name: 'Yo', email: 'yo@x.es' } as never
+  }
+
+  it('sin canal activo: tercera opción deshabilitada con el enlace a Configuración', async () => {
+    const detail = full('B', { change_notice_mode: 'automatic' })
+    setupFetch(detail, channel('none'))
+    const w = mountEdit(detail)
+    await flushPromises()
+    const opt = w.get('[data-testid="change-notice-mode-whatsapp_approval"]')
+    expect(opt.text()).toContain('Aprobación por WhatsApp: Giras te pide el OK')
+    expect(opt.get<HTMLInputElement>('input').element.disabled).toBe(true)
+    const hint = w.get('[data-testid="change-notice-needs-channel"]')
+    expect(hint.text()).toContain('Activa antes tu WhatsApp en Configuración')
+    expect(hint.getComponent(RouterLinkStub).props('to')).toEqual({
+      path: '/settings',
+      query: { tab: 'general' },
+    })
+  })
+
+  it('con canal activo: se elige y el PATCH manda el modo', async () => {
+    const detail = full('B', { change_notice_mode: 'automatic' })
+    const fn = setupFetch(detail, channel('active'))
+    const w = mountEdit(detail)
+    await flushPromises()
+    const input = w.get<HTMLInputElement>('[data-testid="change-notice-mode-whatsapp_approval"] input')
+    expect(input.element.disabled).toBe(false)
+    expect(w.find('[data-testid="change-notice-needs-channel"]').exists()).toBe(false)
+    await input.setValue(true)
+    await save(w)
+    expect(patchBody(fn).change_notice_mode).toBe('whatsapp_approval')
+  })
+
+  it('otro aprobador: «Los mensajes los recibe…» y «Recibirlos yo» manda el mismo modo', async () => {
+    setUser('U-me')
+    const detail = full('B', {
+      change_notice_mode: 'whatsapp_approval',
+      change_approval_user: { uuid: 'U-ana', name: 'Ana' },
+    })
+    const fn = setupFetch(detail, channel('active'))
+    const w = mountEdit(detail)
+    await flushPromises()
+    const box = w.get('[data-testid="change-notice-approver"]')
+    expect(box.text()).toContain('Los mensajes los recibe Ana')
+    await w.get('[data-testid="change-notice-become-approver"]').trigger('click')
+    await flushPromises()
+    expect(patchBody(fn)).toEqual({ change_notice_mode: 'whatsapp_approval' })
+    expect(w.get('[data-testid="change-notice-approver"]').text()).toContain(
+      'Los mensajes te llegan a ti'
+    )
+  })
+
+  it('sin canal no ofrece «Recibirlos yo»; el modo actual sigue elegible', async () => {
+    setUser('U-me')
+    const detail = full('B', {
+      change_notice_mode: 'whatsapp_approval',
+      change_approval_user: { uuid: 'U-ana', name: 'Ana' },
+    })
+    const fn = setupFetch(detail, channel('revoked'))
+    const w = mountEdit(detail)
+    await flushPromises()
+    expect(w.find('[data-testid="change-notice-become-approver"]').exists()).toBe(false)
+    expect(
+      w.get<HTMLInputElement>('[data-testid="change-notice-mode-whatsapp_approval"] input').element
+        .disabled
+    ).toBe(false)
+    await save(w)
+    expect('change_notice_mode' in patchBody(fn)).toBe(false)
+  })
+
+  it.each([
+    ['whatsapp_channel_required', 'Necesitas tener activado tu WhatsApp para elegir este modo'],
+    ['approval_user_not_tm', 'Solo un tour manager de la gira puede recibir las aprobaciones'],
+  ])('400 %s: texto i18n, nunca el código', async (code, text) => {
+    const detail = full('B', { change_notice_mode: 'automatic' })
+    setupFetch(detail, (url, init) =>
+      init?.method === 'PATCH'
+        ? jsonResponse(
+            {
+              success: false,
+              error: { message: 'x', status_code: 400, details: { change_notice_mode: [code] } },
+            },
+            400
+          )
+        : channel('active')(url)
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="change-notice-mode-whatsapp_approval"] input').setValue(true)
+    await save(w)
+    const err = w.get('[data-testid="tour-form-error"]').text()
+    expect(err).toBe(text)
+    expect(err).not.toContain(code)
   })
 })
 

@@ -2,6 +2,12 @@ import { ref } from 'vue'
 import type { Paginated } from '@/types'
 import { ApiError, apiClient, buildQuery } from '@/utils/apiClient'
 import { tmChannelErrorCodes } from '@/composables/useTmChannel'
+import type {
+  ChangeBatchChange,
+  ChangeBatchReminder,
+  ChangeNoticeChannels,
+} from '@/composables/useChangeNotices'
+import type { ReminderChannel } from '@/utils/reminders'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Spec 2026-12-19-conector-acciones-tm-whatsapp §5.8 (fase C2). Sin importes ni costes: el cupo
@@ -35,8 +41,10 @@ export interface TmActionResult {
   notices_failed?: number
   reminders_sent?: number
   reminders_rescheduled?: number
+  reminders_skipped_at_cap?: number
   email_fallback?: number
-  [key: string]: number | undefined
+  /** Código (no cantidad) si un reenvío no salió: sin cupo o avisos en pausa (`RESULT_KEYS`). */
+  reminders_reason?: 'plan_limit_reached' | 'plan_limit_unavailable' | 'tour_notifications_blocked'
 }
 
 /** `TmAction` de GET /api/tm-actions/?tour=<uuid> (paginado, `created_at` desc). */
@@ -86,11 +94,19 @@ export interface TmActionReminderNow {
 
 /**
  * `summary`: `batch_summary` en vivo si está `pending`, o la instantánea si ya está resuelta. Su
- * forma depende del tipo de acción; la spec solo fija `reminders_now` (§5.8). El resto lo tipa la
- * fase que registre el tipo (C3 para `approve_change_batch`).
+ * forma depende del tipo de acción; la spec solo fija `reminders_now` (§5.8).
+ *
+ * `approve_change_batch` (C3) manda el `batch_summary` de la spec previa (§5.7.1, el mismo
+ * `ChangeBatchSummary` de `/change-notices/{uuid}/`) más `reminders_now`. Todo opcional: un tipo
+ * sin registrar llega como `{}` y la hoja solo pinta lo que haya.
  */
 export interface TmActionSummary {
   reminders_now?: TmActionReminderNow[]
+  changes?: ChangeBatchChange[]
+  reminders_rescheduled?: ChangeBatchReminder[]
+  notices?: { count: number; by_channel: ChangeNoticeChannels }
+  people?: { name: string; channel: ReminderChannel | null; kind: string; manual_added: boolean }[]
+  excluded?: { name: string }[]
   [key: string]: unknown
 }
 
@@ -198,6 +214,9 @@ export const ACTION_NOT_PENDING = 'action_not_pending'
 export const ACTION_STALE = 'action_stale'
 export const TOUR_REQUIRED = 'tour_required'
 
+/** Tipo de la acción 1 (C3): aprobar los cambios y avisos retenidos de un lote. */
+export const APPROVE_CHANGE_BATCH = 'approve_change_batch'
+
 /**
  * Códigos de un error de las rutas de acciones. El backend (`apps/tm_actions/exceptions.py`) los
  * manda en el envoltorio habitual: `error.details.code` como lista (y `details.message`, que no se
@@ -211,6 +230,17 @@ export function notPendingStatus(e: unknown): TmActionStatus | null {
   const raw = e.fieldErrors?.status
   const value = Array.isArray(raw) ? raw[0] : raw
   return typeof value === 'string' ? (value as TmActionStatus) : null
+}
+
+/**
+ * Motivo público del cierre de un 409 `action_not_pending` (`details.close_reason`, lista o texto;
+ * C3 lo añade para que la hoja diga «sin cupo» en vez de «ya no está pendiente»), o `null`.
+ */
+export function notPendingCloseReason(e: unknown): TmLinkCloseReason | null {
+  if (!(e instanceof ApiError)) return null
+  const raw = e.fieldErrors?.close_reason
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' && value ? (value as TmLinkCloseReason) : null
 }
 
 // ─── Composable ───────────────────────────────────────────────────────────────

@@ -78,7 +78,7 @@ export function linkCopy(view: Pick<TmLinkView, 'type'>): LinkCopy {
 const RESEND_KEYS = 'tmActions.link.resendUnconfirmed'
 
 /** Texto de cada motivo de cierre de «faltan por confirmar» (§5.11, C5). */
-const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
+export const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   all_confirmed: `${RESEND_KEYS}.allConfirmed`,
   deadline_passed: `${RESEND_KEYS}.started`,
   activity_gone: `${RESEND_KEYS}.activityGone`,
@@ -108,7 +108,7 @@ function closedMessage(view: TmLinkView): LinkMessage {
 }
 
 /** Texto de `result.reminders_reason` (sin cupo o avisos en pausa); `null` si no hay. */
-const REMINDERS_REASON_KEYS: Record<string, string> = {
+export const REMINDERS_REASON_KEYS: Record<string, string> = {
   plan_limit_reached: `${RESEND_KEYS}.noQuota`,
   plan_limit_unavailable: `${RESEND_KEYS}.noQuota`,
   tour_notifications_blocked: `${RESEND_KEYS}.notificationsPaused`,
