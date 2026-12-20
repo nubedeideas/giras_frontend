@@ -233,11 +233,8 @@ async function becomeApprover() {
     const updated = await toursStore.updateTour(tour.uuid, {
       change_notice_mode: 'whatsapp_approval',
     })
-    const user = authStore.user
-    const fromServer = (updated as { change_approval_user?: ChangeApprovalUser | null })
-      .change_approval_user
-    changeNotices.approver =
-      fromServer ?? (user ? { uuid: user.uuid, name: user.first_name || user.full_name || user.email } : null)
+    // El PATCH devuelve el aprobador (`change_approval_user`): el backend lo fija con el usuario.
+    changeNotices.approver = updated.change_approval_user ?? null
   } catch (e) {
     const key = changeModeErrorKey(e)
     approverError.value = key ? t(key) : errorMessage(e, 'tourForm.saveError')
@@ -625,15 +622,8 @@ async function submitEdit() {
     }
     if (payload.change_notice_mode) {
       changeNotices.initial = payload.change_notice_mode
-      // Quien elige el modo pasa a ser el aprobador (el backend lo fija con `request.user`).
-      const fromServer = (updated as { change_approval_user?: ChangeApprovalUser | null })
-        .change_approval_user
-      const user = authStore.user
-      changeNotices.approver =
-        payload.change_notice_mode !== 'whatsapp_approval'
-          ? null
-          : (fromServer ??
-            (user ? { uuid: user.uuid, name: user.first_name || user.full_name || user.email } : null))
+      // Quien elige el modo pasa a ser el aprobador: lo trae la respuesta del PATCH.
+      changeNotices.approver = updated.change_approval_user ?? null
     }
     emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {

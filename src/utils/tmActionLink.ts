@@ -85,6 +85,16 @@ export const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   plan_limit_reached: `${RESEND_KEYS}.noQuota`,
   tour_notifications_blocked: `${RESEND_KEYS}.notificationsPaused`,
   stale: `${RESEND_KEYS}.activityChanged`,
+  nothing_held: `${RESEND_KEYS}.notPending`,
+  mode_changed: `${RESEND_KEYS}.notPending`,
+  connector_disabled: `${RESEND_KEYS}.connectorDisabled`,
+}
+
+/** Motivos de cierre de C3 (lote de cambios), con texto propio en cualquier tipo de acción. */
+export const BATCH_CLOSE_REASON_KEYS: Partial<Record<TmLinkCloseReason, string>> = {
+  nothing_held: 'tmActions.closeReason.nothingHeld',
+  mode_changed: 'tmActions.closeReason.modeChanged',
+  connector_disabled: 'tmActions.closeReason.connectorDisabled',
 }
 
 /** Texto del `close_reason` de una «faltan por confirmar» ya cerrada; `null` si no hay. */
@@ -104,7 +114,8 @@ function closedMessage(view: TmLinkView): LinkMessage {
   if (view.type === RESEND_UNCONFIRMED) {
     return resendCloseReasonMessage(view) ?? { key: `${RESEND_KEYS}.notPending` }
   }
-  return { key: 'tmActions.link.stale' }
+  const key = view.close_reason ? BATCH_CLOSE_REASON_KEYS[view.close_reason] : undefined
+  return { key: key ?? 'tmActions.link.stale' }
 }
 
 /** Texto de `result.reminders_reason` (sin cupo o avisos en pausa); `null` si no hay. */

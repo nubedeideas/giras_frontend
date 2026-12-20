@@ -364,7 +364,11 @@ describe('TourForm: aprobación por WhatsApp (spec 2026-12-19-conector §7.2)', 
       change_notice_mode: 'whatsapp_approval',
       change_approval_user: { uuid: 'U-ana', name: 'Ana' },
     })
-    const fn = setupFetch(detail, channel('active'))
+    const fn = setupFetch(detail, (url, init) =>
+      init?.method === 'PATCH'
+        ? jsonResponse({ ...detail, change_approval_user: { uuid: 'U-me', name: 'Yo' } })
+        : channel('active')(url)
+    )
     const w = mountEdit(detail)
     await flushPromises()
     const box = w.get('[data-testid="change-notice-approver"]')
@@ -375,6 +379,38 @@ describe('TourForm: aprobación por WhatsApp (spec 2026-12-19-conector §7.2)', 
     expect(w.get('[data-testid="change-notice-approver"]').text()).toContain(
       'Los mensajes te llegan a ti'
     )
+  })
+
+  it('el aprobador sale de la respuesta del PATCH, no del usuario actual', async () => {
+    setUser('U-me')
+    const detail = full('B', { change_notice_mode: 'automatic', change_approval_user: null })
+    setupFetch(detail, (url, init) =>
+      init?.method === 'PATCH'
+        ? jsonResponse({
+            ...detail,
+            change_notice_mode: 'whatsapp_approval',
+            change_approval_user: { uuid: 'U-srv', name: 'Servidor' },
+          })
+        : channel('active')(url)
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="change-notice-mode-whatsapp_approval"] input').setValue(true)
+    await save(w)
+    expect(w.get('[data-testid="change-notice-approver"]').text()).toContain(
+      'Los mensajes los recibe Servidor'
+    )
+  })
+
+  it('alta: no ofrece el modo de avisos (whatsapp_approval solo al editar)', async () => {
+    setupFetch(full('B'), channel('active'))
+    const w = mount(TourForm, {
+      props: { mode: 'create' },
+      global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } },
+    })
+    await flushPromises()
+    expect(w.find('[data-testid="change-notice-mode"]').exists()).toBe(false)
+    expect(w.find('[data-testid="change-notice-mode-whatsapp_approval"]').exists()).toBe(false)
   })
 
   it('sin canal no ofrece «Recibirlos yo»; el modo actual sigue elegible', async () => {

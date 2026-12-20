@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { ApiError } from '@/utils/apiClient'
 import { tmAction, tmError } from '@/test/tmActions'
+import { linkResultMessage } from './tmActionLink'
 import {
   closeReasonKey,
   tmActionBadgeLabel,
@@ -199,5 +200,51 @@ describe('tmActionErrorMessage', () => {
         'tmActions.errors.approve'
       )
     ).toBe('No se ha podido enviar. Inténtalo de nuevo.')
+  })
+})
+
+describe('motivos de cierre de C3', () => {
+  it.each([
+    ['nothing_held', 'No quedaba nada por enviar'],
+    ['mode_changed', 'Se cambió el modo de avisos de la gira'],
+    [
+      'connector_disabled',
+      'El conector de WhatsApp está apagado: los avisos se enviaron como en el modo automático',
+    ],
+  ] as const)('%s en la hoja y en el enlace', (reason, text) => {
+    expect(tmActionStatusLine(tmAction({ status: 'dismissed', close_reason: reason }), t)).toBe(text)
+    const msg = linkResultMessage({
+      purpose: 'review',
+      type: 'approve_change_batch',
+      action_uuid: 'TA1',
+      tour_uuid: 'T1',
+      tour_name: 'Gira',
+      status: 'dismissed',
+      deadline_at: null,
+      tour_timezone: 'Europe/Madrid',
+      headline: '',
+      close_reason: reason,
+      resolved_at: null,
+    })
+    expect(msg && t(msg.key, msg.params)).toBe(text)
+  })
+
+  it('«faltan por confirmar» con el conector apagado', () => {
+    expect(
+      tmActionStatusLine(
+        tmAction({ type: 'resend_unconfirmed', status: 'expired', close_reason: 'connector_disabled' }),
+        t
+      )
+    ).toBe('El conector de WhatsApp está apagado: no se ha reenviado el aviso')
+  })
+
+  it('409 action_not_pending con close_reason vacío ([]): «ya no está pendiente»', () => {
+    const e = new ApiError(
+      409,
+      tmError(409, { code: ['action_not_pending'], status: ['dismissed'], close_reason: [] })
+    )
+    expect(tmActionErrorMessage(e, t, 'tmActions.errors.approve')).toBe(
+      'Esta acción ya no está pendiente.'
+    )
   })
 })

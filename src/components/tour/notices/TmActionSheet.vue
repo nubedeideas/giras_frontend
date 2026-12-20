@@ -230,16 +230,16 @@ const changeNoticeRows = computed(() =>
   })
 )
 
-/** La acción que sustituyó a esta (la pendiente del mismo tipo), si el historial la tiene. */
+/** La acción que sustituyó a esta (`superseded_by`), si la hay. */
 const newer = computed(() => {
   const d = detail.value
-  if (!d || d.status !== 'superseded') return null
-  return store.pending.find((a) => a.uuid !== d.uuid && a.type === d.type) ?? null
+  if (!d || d.status !== 'superseded' || !d.superseded_by) return null
+  return d.superseded_by
 })
 
 function openNewer() {
   if (!newer.value) return
-  currentUuid.value = newer.value.uuid
+  currentUuid.value = newer.value
   detail.value = null
   void load()
 }

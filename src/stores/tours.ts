@@ -102,6 +102,10 @@ function mapTour(
     owner_name: full.owner?.full_name || previous?.owner_name || undefined,
     members_count: data.members_count ?? previous?.members_count,
     events_count: data.events_count ?? previous?.events_count,
+    change_approval_user:
+      full.change_approval_user !== undefined
+        ? full.change_approval_user
+        : previous?.change_approval_user,
   }
 }
 

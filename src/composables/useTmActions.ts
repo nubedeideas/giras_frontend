@@ -73,8 +73,10 @@ export interface TmAction {
   tour_timezone: string
   /** Zona en la que se expresan las horas de esta acción; si falta, `tour_timezone`. */
   timezone?: string
-  /** Motivo del cierre sin efecto (`null` o ausente si no aplica). */
-  close_reason?: string | null
+  /** Motivo público del cierre sin efecto (`null` o ausente si no aplica). */
+  close_reason?: TmLinkCloseReason | null
+  /** Acción que sustituyó a esta (`status="superseded"`); `null` si no la hay. */
+  superseded_by?: string | null
 }
 
 /** Evento de auditoría de GET /api/tm-actions/{uuid}/ (últimos 20, sin `detail`). */
@@ -134,6 +136,11 @@ export type TmLinkCloseReason =
   | 'plan_limit_reached'
   | 'tour_notifications_blocked'
   | 'stale'
+  // C3: lote sin nada retenido, salida del modo aprobación y conector apagado (lo retenido se
+  // liberó como en automático).
+  | 'nothing_held'
+  | 'mode_changed'
+  | 'connector_disabled'
 
 /** `result` de `TmLinkView`: solo cantidades (nunca importes). */
 export interface TmLinkResult {
@@ -233,8 +240,8 @@ export function notPendingStatus(e: unknown): TmActionStatus | null {
 }
 
 /**
- * Motivo público del cierre de un 409 `action_not_pending` (`details.close_reason`, lista o texto;
- * C3 lo añade para que la hoja diga «sin cupo» en vez de «ya no está pendiente»), o `null`.
+ * Motivo público del cierre de un 409 `action_not_pending` (`details.close_reason`, lista; `[]` sin
+ * motivo), para que la hoja diga «sin cupo» en vez de «ya no está pendiente». `null` si no hay.
  */
 export function notPendingCloseReason(e: unknown): TmLinkCloseReason | null {
   if (!(e instanceof ApiError)) return null

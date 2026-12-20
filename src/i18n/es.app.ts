@@ -600,6 +600,11 @@ export default {
     },
     reviewAndSend: 'Revisar y enviar',
     kinds: {
+      tm_approval_degraded: {
+        title: 'Aprobación por WhatsApp sin aprobador',
+        body:
+          'Quien recibía las aprobaciones ya no es tour manager de la gira: los avisos de cambios salen solos, como en automático. Elige otro aprobador en la configuración de la gira.',
+      },
       whatsapp_inbound_abuse: {
         title: 'Muchos mensajes entrantes de WhatsApp',
         titlePhone: 'Muchos mensajes entrantes de WhatsApp desde {phone}',
@@ -1127,7 +1132,6 @@ export default {
       executedWhatsapp: 'Aprobado por WhatsApp a las {time}',
       executedEmail: 'Aprobado desde el email a las {time}',
       executedApp: 'Aprobado en la app a las {time}',
-      executed: 'Aprobado a las {time}',
       executedPlain: 'Aprobado',
       autoExecuted: 'Enviado solo a la hora límite ({time})',
       info: 'Enviado al momento: no había margen para esperar',
@@ -1137,6 +1141,10 @@ export default {
       dismissed: 'Resuelto en la app',
     },
     closeReason: {
+      nothingHeld: 'No quedaba nada por enviar',
+      modeChanged: 'Se cambió el modo de avisos de la gira',
+      connectorDisabled:
+        'El conector de WhatsApp está apagado: los avisos se enviaron como en el modo automático',
       noQuota: 'No se ha enviado: la gira no tiene cupo de WhatsApp disponible',
       notificationsPaused: 'No se ha enviado: los avisos de la gira están en pausa',
     },
@@ -1185,6 +1193,7 @@ export default {
       goHome: 'Ir a Giras',
       // C5: «faltan por confirmar» (`resend_unconfirmed`), sin ejecución automática.
       resendUnconfirmed: {
+        connectorDisabled: 'El conector de WhatsApp está apagado: no se ha reenviado el aviso',
         approveTitle: '¿Reenviar el aviso a quien falta por confirmar en la gira {tour}?',
         deadline: 'Puedes hacerlo hasta las {time}',
         approving: 'Reenviando…',

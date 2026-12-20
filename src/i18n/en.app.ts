@@ -594,6 +594,11 @@ export default {
     },
     reviewAndSend: 'Review and send',
     kinds: {
+      tm_approval_degraded: {
+        title: 'WhatsApp approval without an approver',
+        body:
+          'The person who received the approvals is no longer a tour manager of this tour: change notices go out on their own, as in automatic mode. Choose another approver in the tour settings.',
+      },
       whatsapp_inbound_abuse: {
         title: 'Many incoming WhatsApp messages',
         titlePhone: 'Many incoming WhatsApp messages from {phone}',
@@ -1116,7 +1121,6 @@ export default {
       executedWhatsapp: 'Approved on WhatsApp at {time}',
       executedEmail: 'Approved from the email at {time}',
       executedApp: 'Approved in the app at {time}',
-      executed: 'Approved at {time}',
       executedPlain: 'Approved',
       autoExecuted: 'Sent automatically at the deadline ({time})',
       info: 'Sent right away: there was no time to wait',
@@ -1126,6 +1130,10 @@ export default {
       dismissed: 'Handled in the app',
     },
     closeReason: {
+      nothingHeld: 'There was nothing left to send',
+      modeChanged: "The tour's change notice mode was changed",
+      connectorDisabled:
+        'The WhatsApp connector is off: the notices were sent as in automatic mode',
       noQuota: 'Not sent: the tour has no WhatsApp quota left',
       notificationsPaused: "Not sent: the tour's notifications are paused",
     },
@@ -1174,6 +1182,7 @@ export default {
       goHome: 'Go to Giras',
       // C5: "missing confirmations" (`resend_unconfirmed`), never executed automatically.
       resendUnconfirmed: {
+        connectorDisabled: 'The WhatsApp connector is off: the notice was not resent',
         approveTitle: "Resend the notice to those who haven't confirmed yet on {tour}?",
         deadline: 'You can do it until {time}',
         approving: 'Resending…',

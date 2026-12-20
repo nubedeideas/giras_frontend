@@ -42,6 +42,10 @@ export type InboxKind =
   // (IANA), missing, total, names (hasta 5, ", "), more, scope: 'attendees' | 'all' }`. Destino:
   // `target.type="activity"` (o `none` si la actividad está borrada).
   | 'unconfirmed_before_start'
+  // Conector C3 (solo TM, severidad warning): la gira está en «Aprobación por WhatsApp» y su
+  // aprobador ya no es TM; los avisos salen como en automático. Una vez al día; params
+  // `{ tour_uuid }`. Enlaza a la configuración de la gira (Mi Gira › Datos en edición).
+  | 'tm_approval_degraded'
 
 export type InboxSeverity = 'info' | 'warning' | 'critical'
 

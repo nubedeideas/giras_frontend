@@ -43,6 +43,9 @@ const GENERIC_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   stale: 'tmActions.status.stale',
   all_confirmed: RESEND_CLOSE_REASON_KEYS.all_confirmed,
   activity_gone: RESEND_CLOSE_REASON_KEYS.activity_gone,
+  nothing_held: 'tmActions.closeReason.nothingHeld',
+  mode_changed: 'tmActions.closeReason.modeChanged',
+  connector_disabled: 'tmActions.closeReason.connectorDisabled',
 }
 
 /**
@@ -110,8 +113,8 @@ export function tmActionStatusLine(
     // Sin margen para esperar: se ejecutó al momento y el mensaje al TM fue informativo.
     if (action.delivery === 'whatsapp_info') return t('tmActions.status.info')
     if (action.status === 'auto_executed') return timed('tmActions.status.autoExecuted')
-    const key = action.resolved_via ? EXECUTED_VIA_KEYS[action.resolved_via] : undefined
-    return timed(key ?? 'tmActions.status.executed')
+    // `resolved_via` nunca es null con `executed` (la automática es `auto_executed`).
+    return timed(EXECUTED_VIA_KEYS[action.resolved_via ?? 'app'] ?? EXECUTED_VIA_KEYS.app)
   }
   const reason = closeReasonKey(action.type, action.close_reason)
   if (reason) return t(reason)

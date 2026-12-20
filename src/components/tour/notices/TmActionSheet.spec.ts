@@ -221,6 +221,30 @@ describe('TmActionSheet', () => {
     expect(w.find('[data-test="tm-sheet-approve"]').exists()).toBe(false)
   })
 
+  it('sustituida: «Ver el aviso más reciente» abre `superseded_by`', async () => {
+    const fn = stubFetch((url) => {
+      if (url.pathname === '/api/tm-actions/TA1/') {
+        return jsonResponse(tmActionDetail({ status: 'superseded', superseded_by: 'TA2' }))
+      }
+      if (url.pathname === '/api/tm-actions/TA2/') {
+        return jsonResponse(tmActionDetail({ uuid: 'TA2', headline: '3 cambios · 9 avisos' }))
+      }
+      return jsonResponse({ status: 'pending', deadline_at: null, hard_deadline_at: null, paused: false, heartbeat_seconds: 60 })
+    })
+    const w = await mountSheet()
+    expect(w.get('[data-test="tm-sheet-status"]').text()).toBe('Sustituido por un aviso más reciente')
+    await w.get('[data-test="tm-sheet-newer"]').trigger('click')
+    await flushPromises()
+    expect(fn.mock.calls.some(([u]) => String(u).includes('/tm-actions/TA2/'))).toBe(true)
+    expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('3 cambios · 9 avisos')
+  })
+
+  it('sustituida sin `superseded_by`: sin enlace', async () => {
+    setup({ details: [tmActionDetail({ status: 'superseded', superseded_by: null })] })
+    const w = await mountSheet()
+    expect(w.find('[data-test="tm-sheet-newer"]').exists()).toBe(false)
+  })
+
   it('«Ver y editar destinatarios» abre la hoja del cambio y al cerrarla recarga el detalle', async () => {
     const fn = setup()
     const w = await mountSheet()
