@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import { clockLabel } from '@/utils/clock'
-import type { TmLinkView } from '@/composables/useTmActions'
+import type { TmLinkCloseReason, TmLinkView } from '@/composables/useTmActions'
 
 /**
  * Helpers puros de la vista pública del enlace de acción del TM (`TmActionLinkView`, spec
@@ -8,8 +8,8 @@ import type { TmLinkView } from '@/composables/useTmActions'
  */
 
 /**
- * Hora «HH:mmH» de un instante en la zona de la gira (`tour_timezone`, UTC si falta o no es
- * válida). Los instantes se comparan en UTC; esto solo es texto (§6.3).
+ * Hora «HH:mmH» de un instante en la zona dada (`actionZone`, UTC si falta o no es válida).
+ * Los instantes se comparan en UTC; esto solo es texto (§6.3).
  */
 export function actionClock(iso: string | null | undefined, zone: string | null | undefined) {
   if (!iso) return ''
@@ -17,6 +17,14 @@ export function actionClock(iso: string | null | undefined, zone: string | null 
   if (!dt.isValid) return ''
   const inZone = dt.setZone(zone || 'UTC')
   return clockLabel((inZone.isValid ? inZone : dt.toUTC()).toISO())
+}
+
+/**
+ * Zona en la que se pintan las horas de la acción: `timezone` (en «faltan por confirmar», la de la
+ * actividad) o, si el backend no la manda, la de la gira.
+ */
+export function actionZone(view: Pick<TmLinkView, 'timezone' | 'tour_timezone'>): string {
+  return view.timezone || view.tour_timezone
 }
 
 export interface LinkMessage {
@@ -56,16 +64,41 @@ export function linkCopy(view: Pick<TmLinkView, 'type'>): LinkCopy {
   return view.type === RESEND_UNCONFIRMED ? RESEND_COPY : GENERIC_COPY
 }
 
+const RESEND_KEYS = 'tmActions.link.resendUnconfirmed'
+
+/** Texto de cada motivo de cierre de «faltan por confirmar» (§5.11, C5). */
+const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
+  all_confirmed: `${RESEND_KEYS}.allConfirmed`,
+  deadline_passed: `${RESEND_KEYS}.started`,
+  activity_gone: `${RESEND_KEYS}.activityGone`,
+  plan_limit_reached: `${RESEND_KEYS}.noQuota`,
+  tour_notifications_blocked: `${RESEND_KEYS}.notificationsPaused`,
+  stale: `${RESEND_KEYS}.activityChanged`,
+}
+
+/** Texto del `close_reason` de una «faltan por confirmar» ya cerrada; `null` si no hay. */
+function resendCloseReasonMessage(view: TmLinkView): LinkMessage | null {
+  if (view.type !== RESEND_UNCONFIRMED || view.status === 'pending' || !view.close_reason) {
+    return null
+  }
+  const key = RESEND_CLOSE_REASON_KEYS[view.close_reason]
+  return key ? { key } : null
+}
+
 /**
- * Texto de una acción cerrada sin ejecutar (`dismissed`, `expired`…). En «faltan por confirmar»,
- * `dismissed` es que ya han confirmado todos y `expired` que la actividad ya empezó (§5.11).
+ * Texto de una acción cerrada sin ejecutar (`dismissed`, `expired`…). En «faltan por confirmar»
+ * manda el `close_reason`; sin él, un texto neutro: el `status` solo no dice el motivo.
  */
 function closedMessage(view: TmLinkView): LinkMessage {
   if (view.type === RESEND_UNCONFIRMED) {
-    if (view.status === 'dismissed') return { key: 'tmActions.link.resendUnconfirmed.allConfirmed' }
-    if (view.status === 'expired') return { key: 'tmActions.link.resendUnconfirmed.started' }
+    return resendCloseReasonMessage(view) ?? { key: `${RESEND_KEYS}.notPending` }
   }
   return { key: 'tmActions.link.stale' }
+}
+
+/** «Faltan por confirmar» ejecutada sin reenviar a nadie (`result.reminders_sent === 0`). */
+function resentToNobody(view: TmLinkView): boolean {
+  return view.type === RESEND_UNCONFIRMED && view.result?.reminders_sent === 0
 }
 
 /**
@@ -74,15 +107,20 @@ function closedMessage(view: TmLinkView): LinkMessage {
  */
 export function linkResultMessage(view: TmLinkView): LinkMessage | null {
   const copy = linkCopy(view)
-  const time = actionClock(view.resolved_at, view.tour_timezone)
+  const time = actionClock(view.resolved_at, actionZone(view))
   const withTime = (key: string): LinkMessage =>
     time ? { key, params: { time } } : { key: copy.done }
+  const nobody: LinkMessage = { key: `${RESEND_KEYS}.nobodyResent` }
+
+  // Un OK sin cupo o con los avisos en pausa se cierra con su motivo, sea cual sea el `status`.
+  const reason = resendCloseReasonMessage(view)
+  if (reason) return reason
 
   switch (view.outcome) {
     case 'executed':
-      return { key: copy.done }
+      return resentToNobody(view) ? nobody : { key: copy.done }
     case 'already_executed':
-      return withTime(copy.alreadyDone)
+      return resentToNobody(view) ? nobody : withTime(copy.alreadyDone)
     case 'auto_executed':
       return withTime('tmActions.link.alreadyAuto')
     case 'superseded':
@@ -97,7 +135,7 @@ export function linkResultMessage(view: TmLinkView): LinkMessage | null {
     case 'pending':
       return null
     case 'executed':
-      return withTime(copy.alreadyDone)
+      return resentToNobody(view) ? nobody : withTime(copy.alreadyDone)
     case 'auto_executed':
       return withTime('tmActions.link.alreadyAuto')
     default:

@@ -240,7 +240,7 @@ describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () =
   const resend = (overrides: Partial<TmLinkView> = {}) =>
     linkView({
       type: 'resend_unconfirmed',
-      headline: 'Prueba de sonido a las 18:40H: faltan 3 por confirmar',
+      headline: 'Prueba de sonido a las 18:40: faltan 3 por confirmar',
       ...overrides,
     })
 
@@ -253,7 +253,7 @@ describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () =
       '¿Reenviar el aviso a quien falta por confirmar en la gira Gira 2026?'
     )
     expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
-      'Prueba de sonido a las 18:40H: faltan 3 por confirmar'
+      'Prueba de sonido a las 18:40: faltan 3 por confirmar'
     )
     expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toBe(
       'Puedes hacerlo hasta las 18:40H'
@@ -279,31 +279,143 @@ describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () =
     expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
   })
 
+  it('hora límite en la zona de la acción (`timezone`), no en la de la gira', async () => {
+    // 17:40 UTC = 11:40 en Ciudad de México (actividad) y 18:40 en Madrid (gira).
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(resend({ timezone: 'America/Mexico_City' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toBe(
+      'Puedes hacerlo hasta las 11:40H'
+    )
+  })
+
+  it('ya reenviada: la hora de resolución también va en la zona de la acción', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'executed',
+          timezone: 'America/Mexico_City',
+          resolved_at: '2026-12-20T17:21:00Z',
+          result: { reminders_sent: 3 },
+        })
+      )
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Ya se reenvió a las 11:21H'
+    )
+  })
+
   it.each([
-    ['dismissed', 'Ya no hace falta: han confirmado todos'],
-    ['expired', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
-  ] as const)('al aprobar, outcome stale con status %s → «%s»', async (status, text) => {
+    ['all_confirmed', 'dismissed', 'Ya no hace falta: han confirmado todos'],
+    ['deadline_passed', 'expired', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
+    [
+      'activity_gone',
+      'dismissed',
+      'La actividad se ha cancelado: ya no hace falta reenviar el aviso',
+    ],
+    [
+      'plan_limit_reached',
+      'dismissed',
+      'No se ha reenviado: la gira no tiene cupo de WhatsApp disponible',
+    ],
+    [
+      'tour_notifications_blocked',
+      'dismissed',
+      'No se ha reenviado: los avisos de la gira están en pausa',
+    ],
+    ['stale', 'rejected_stale', 'La actividad ha cambiado de hora: revísala en Giras'],
+  ] as const)('al aprobar, close_reason %s (status %s) → «%s»', async (reason, status, text) => {
     routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
     routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
-      jsonResponse(resend({ status, outcome: 'stale', resolved_at: '2026-12-20T17:21:00Z' }))
+      jsonResponse(
+        resend({
+          status,
+          close_reason: reason,
+          outcome: 'stale',
+          resolved_at: '2026-12-20T17:21:00Z',
+        })
+      )
     const { w } = await mountAt()
     await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
     await flushPromises()
     expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
   })
 
+  it.each(['plan_limit_reached', 'tour_notifications_blocked'] as const)(
+    'OK cerrado por %s con outcome executed: manda el motivo, no «Hecho»',
+    async (reason) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+      routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+        jsonResponse(
+          resend({
+            status: 'executed',
+            close_reason: reason,
+            outcome: 'executed',
+            resolved_at: '2026-12-20T17:21:00Z',
+            result: { reminders_sent: 0, reminders_reason: reason },
+          })
+        )
+      const { w } = await mountAt()
+      await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+      await flushPromises()
+      const text = w.get('[data-testid="tm-action-link-result"]').text()
+      expect(text).toMatch(/^No se ha reenviado: /)
+    }
+  )
+
+  it.each(['executed', 'already_executed'] as const)(
+    'outcome %s con reminders_sent 0 → «No se ha reenviado a nadie»',
+    async (outcome) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+      routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+        jsonResponse(
+          resend({
+            status: 'executed',
+            outcome,
+            resolved_at: '2026-12-20T17:21:00Z',
+            result: { reminders_sent: 0, reminders_skipped_at_cap: 2 },
+          })
+        )
+      const { w } = await mountAt()
+      await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+        'No se ha reenviado a nadie'
+      )
+    }
+  )
+
+  it.each(['dismissed', 'expired'] as const)(
+    'sin close_reason (status %s): texto neutro, sin suponer el motivo',
+    async (status) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+      routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+        jsonResponse(resend({ status, outcome: 'stale', resolved_at: '2026-12-20T17:21:00Z' }))
+      const { w } = await mountAt()
+      await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+        'Esta acción ya no está pendiente'
+      )
+    }
+  )
+
   it.each([
-    ['executed', 'Ya se reenvió a las 18:21H'],
-    ['dismissed', 'Ya no hace falta: han confirmado todos'],
-    ['expired', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
-  ] as const)('ya resuelta al abrir (%s): «%s» y sin botón de aprobar', async (status, text) => {
-    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
-      jsonResponse(resend({ status, resolved_at: '2026-12-20T17:21:00Z' }))
-    const { w } = await mountAt()
-    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
-    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
-    expect(w.find('[data-testid="tm-action-link-review-btn"]').exists()).toBe(true)
-  })
+    ['executed', null, 'Ya se reenvió a las 18:21H'],
+    ['dismissed', 'all_confirmed', 'Ya no hace falta: han confirmado todos'],
+    ['expired', 'deadline_passed', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
+    ['expired', null, 'Esta acción ya no está pendiente'],
+  ] as const)(
+    'ya resuelta al abrir (%s, %s): «%s» y sin botón de aprobar',
+    async (status, close_reason, text) => {
+      routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+        jsonResponse(resend({ status, close_reason, resolved_at: '2026-12-20T17:21:00Z' }))
+      const { w } = await mountAt()
+      expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+      expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+      expect(w.find('[data-testid="tm-action-link-review-btn"]').exists()).toBe(true)
+    }
+  )
 
   it('sin `type` en la respuesta: textos genéricos del lote', async () => {
     routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
@@ -317,10 +429,32 @@ describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () =
   it('EN: textos traducidos', async () => {
     i18n.global.locale.value = 'en'
     routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
-      jsonResponse(resend({ status: 'expired', resolved_at: '2026-12-20T17:40:00Z' }))
+      jsonResponse(
+        resend({
+          status: 'expired',
+          close_reason: 'deadline_passed',
+          resolved_at: '2026-12-20T17:40:00Z',
+        })
+      )
     const { w } = await mountAt()
     expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
       'The activity has already started: the notice can no longer be resent'
+    )
+  })
+
+  it('EN: sin cupo, sin importes', async () => {
+    i18n.global.locale.value = 'en'
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        resend({
+          status: 'dismissed',
+          close_reason: 'plan_limit_reached',
+          resolved_at: '2026-12-20T17:40:00Z',
+        })
+      )
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Not resent: the tour has no WhatsApp quota available'
     )
   })
 })

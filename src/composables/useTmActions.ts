@@ -103,6 +103,25 @@ export interface TmActionDetail extends TmAction {
 
 export type TmLinkPurpose = 'review' | 'approve'
 
+/**
+ * Motivo de cierre sin efecto que expone `TmLinkView` (C5). `plan_limit_reached` y
+ * `tour_notifications_blocked` cierran un OK que no pudo reenviar (sin cupo / avisos en pausa).
+ */
+export type TmLinkCloseReason =
+  | 'all_confirmed'
+  | 'activity_gone'
+  | 'deadline_passed'
+  | 'plan_limit_reached'
+  | 'tour_notifications_blocked'
+  | 'stale'
+
+/** `result` de `TmLinkView`: solo cantidades (nunca importes). */
+export interface TmLinkResult {
+  reminders_sent?: number
+  reminders_reason?: string
+  reminders_skipped_at_cap?: number
+}
+
 export type TmLinkOutcome =
   | 'executed'
   | 'already_executed'
@@ -127,7 +146,16 @@ export interface TmLinkView {
   status: TmActionStatus
   deadline_at: string | null
   tour_timezone: string
+  /**
+   * Zona IANA en la que se expresan las horas de esta acción (en `resend_unconfirmed`, la de la
+   * actividad; si no, la de la gira). Si falta, `tour_timezone`.
+   */
+  timezone?: string
   headline: string
+  /** Por qué se cerró sin efecto; `null` (o ausente) si no aplica o el backend no lo manda. */
+  close_reason?: TmLinkCloseReason | null
+  /** Cantidades tras ejecutar; vacío o ausente mientras no ha terminado. */
+  result?: TmLinkResult
   /** Solo en la respuesta de `approve/`; `null` (o ausente) en `open/`. */
   outcome?: TmLinkOutcome | null
   resolved_at: string | null

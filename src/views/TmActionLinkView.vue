@@ -20,6 +20,7 @@ import { savePostLoginRedirect } from '@/utils/postLoginRedirect'
 import { tmActionBadge } from '@/utils/statusBadge'
 import {
   actionClock,
+  actionZone,
   linkCopy,
   linkResultMessage,
   type LinkMessage,
@@ -74,7 +75,7 @@ const deadlineTime = computed(() => {
   const v = view.value
   if (!v) return ''
   const deadline = presence.state.value?.deadline_at ?? v.deadline_at
-  return actionClock(deadline, v.tour_timezone)
+  return actionClock(deadline, actionZone(v))
 })
 
 /** El latido dice que la acción ya no está pendiente (se ejecutó sola mientras miraba). */
