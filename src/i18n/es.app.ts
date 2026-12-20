@@ -1083,6 +1083,33 @@ export default {
     logout: 'Cerrar sesión',
   },
 
+  // Conector de acciones del TM por WhatsApp, fase C2 (spec 2026-12-19 §7.4-§7.5): vista pública
+  // del enlace `/tours/acciones/:token`. Las claves de la hoja y el historial llegan con C3.
+  tmActions: {
+    pending: 'Pendiente',
+    link: {
+      pageTitle: 'Acción pendiente · Giras',
+      loading: 'Abriendo el enlace…',
+      redirecting: 'Te llevamos a Giras…',
+      approveTitle: '¿Enviar ahora a tu equipo los avisos de la gira {tour}?',
+      deadline: 'Hora límite: {time}',
+      approve: 'OK, adelante',
+      approving: 'Enviando…',
+      review: 'Revisar en Giras',
+      done: 'Hecho: los avisos están en camino',
+      alreadyDone: 'Ya estaba aprobado a las {time}',
+      alreadyAuto: 'Ya se envió automáticamente a las {time}',
+      stale: 'Este cambio ya no está vigente, revísalo en la app',
+      used: 'Este enlace ya se ha usado',
+      invalid: 'Este enlace ya no es válido',
+      otherAccount: 'Este enlace es de otra cuenta. Entra con la cuenta que recibió el mensaje.',
+      error: 'No hemos podido abrir el enlace. Comprueba tu conexión e inténtalo de nuevo.',
+      approveError: 'No se ha podido enviar. Inténtalo de nuevo.',
+      retry: 'Reintentar',
+      goHome: 'Ir a Giras',
+    },
+  },
+
   notifPause: {
     active: 'Avisos activos',
     paused: 'Avisos en pausa',

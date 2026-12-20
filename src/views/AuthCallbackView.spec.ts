@@ -7,6 +7,7 @@ import { jsonResponse } from '@/test/http'
 import { useAuthStore } from '@/stores/auth'
 import { useGoogleStore } from '@/stores/google'
 import { PENDING_KEY, RESUME_KEY } from '@/utils/googleOAuth'
+import { POST_LOGIN_REDIRECT_KEY, savePostLoginRedirect } from '@/utils/postLoginRedirect'
 import AuthCallbackView from './AuthCallbackView.vue'
 
 const REDIRECT_URI = `${window.location.origin}/auth/callback`
@@ -71,6 +72,17 @@ describe('AuthCallbackView: login', () => {
     expect(login).toHaveBeenCalledWith('C1', REDIRECT_URI)
     expect(replace).toHaveBeenCalledWith('/home')
     expect(sessionStorage.getItem(PENDING_KEY)).toBeNull()
+  })
+
+  it('con vuelta guardada (enlace de acción del TM) va allí y la consume', async () => {
+    const back = `/tours/acciones/${'t'.repeat(32)}`
+    savePostLoginRedirect(back)
+    setPending({ kind: 'login', state: 'login.abc' })
+    vi.spyOn(useAuthStore(), 'loginWithGoogle').mockResolvedValue()
+    const { replace } = await mountAt({ code: 'C1', state: 'login.abc' })
+    expect(replace).toHaveBeenCalledWith(back)
+    expect(replace).not.toHaveBeenCalledWith('/home')
+    expect(localStorage.getItem(POST_LOGIN_REDIRECT_KEY)).toBeNull()
   })
 
   it('quita code y state de la URL antes de llamar a la API', async () => {

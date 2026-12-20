@@ -1,0 +1,274 @@
+import { ref } from 'vue'
+import type { Paginated } from '@/types'
+import { ApiError, apiClient, buildQuery } from '@/utils/apiClient'
+import { tmChannelErrorCodes } from '@/composables/useTmChannel'
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+// Spec 2026-12-19-conector-acciones-tm-whatsapp §5.8 (fase C2). Sin importes ni costes: el cupo
+// solo aparece como cantidad.
+
+export type TmActionStatus =
+  | 'pending'
+  | 'executed'
+  | 'auto_executed'
+  | 'expired'
+  | 'superseded'
+  | 'rejected_stale'
+  | 'dismissed'
+
+export type TmActionDelivery = 'whatsapp_action' | 'whatsapp_info' | 'email' | 'none'
+
+export type TmActionResolvedVia = 'whatsapp' | 'email_link' | 'app' | 'auto'
+
+/** Cantidades del lote al proponer. Cada tipo trae las suyas: todas opcionales. */
+export interface TmActionCounts {
+  changes?: number
+  notices?: number
+  reminders_now?: number
+  reminders_rescheduled?: number
+  [key: string]: number | undefined
+}
+
+/** Resultado tras ejecutar (lo rellena la tarea `finish`). Vacío mientras no ha terminado. */
+export interface TmActionResult {
+  notices_sent?: number
+  notices_failed?: number
+  reminders_sent?: number
+  reminders_rescheduled?: number
+  email_fallback?: number
+  [key: string]: number | undefined
+}
+
+/** `TmAction` de GET /api/tm-actions/?tour=<uuid> (paginado, `created_at` desc). */
+export interface TmAction {
+  uuid: string
+  created_at: string
+  /** Clave del catálogo (`approve_change_batch`…). La vista no depende de ella. */
+  type: string
+  status: TmActionStatus
+  delivery: TmActionDelivery
+  auto_execute: boolean
+  sent_at: string | null
+  deadline_at: string | null
+  hard_deadline_at: string | null
+  paused: boolean
+  resolved_at: string | null
+  resolved_via: TmActionResolvedVia | null
+  resolved_by_name: string | null
+  /** Nombre del aprobador; `null` (o vacío) si el usuario no tiene nombre. */
+  recipient_name: string | null
+  /** Titular ya compuesto por el backend («3 cambios · 7 avisos»). */
+  headline: string
+  counts: TmActionCounts
+  result: TmActionResult
+  /** Zona para pintar las horas (hora límite y resolución). */
+  tour_timezone: string
+}
+
+/** Evento de auditoría de GET /api/tm-actions/{uuid}/ (últimos 20, sin `detail`). */
+export interface TmActionEventItem {
+  kind: string
+  at: string
+  source: string
+  actor_name: string | null
+}
+
+/** Recordatorio retenido que tocaba enviar ya (`summary.reminders_now`). */
+export interface TmActionReminderNow {
+  activity_uuid: string
+  title: string
+  step_minutes: number
+}
+
+/**
+ * `summary`: `batch_summary` en vivo si está `pending`, o la instantánea si ya está resuelta. Su
+ * forma depende del tipo de acción; la spec solo fija `reminders_now` (§5.8). El resto lo tipa la
+ * fase que registre el tipo (C3 para `approve_change_batch`).
+ */
+export interface TmActionSummary {
+  reminders_now?: TmActionReminderNow[]
+  [key: string]: unknown
+}
+
+/** `TmActionDetail` de GET /api/tm-actions/{uuid}/ y POST `approve/`. */
+export interface TmActionDetail extends TmAction {
+  /** Lo que se manda en `approve/`. */
+  version: string
+  /** Siempre un objeto (`{}` si el tipo no está registrado). */
+  summary: TmActionSummary
+  change_notice_uuids: string[]
+  events: TmActionEventItem[]
+  heartbeat_seconds: number
+}
+
+export type TmLinkPurpose = 'review' | 'approve'
+
+export type TmLinkOutcome =
+  | 'executed'
+  | 'already_executed'
+  | 'auto_executed'
+  | 'stale'
+  | 'superseded'
+
+/**
+ * `TmLinkView` de POST /api/tm-actions/links/{token}/open/ y `approve/` (públicos). Mínima: sin
+ * nombres de personas, teléfonos ni detalle (eso exige sesión).
+ */
+export interface TmLinkView {
+  purpose: TmLinkPurpose
+  action_uuid: string
+  tour_uuid: string
+  tour_name: string
+  status: TmActionStatus
+  deadline_at: string | null
+  tour_timezone: string
+  headline: string
+  /** Solo en la respuesta de `approve/`; `null` (o ausente) en `open/`. */
+  outcome?: TmLinkOutcome | null
+  resolved_at: string | null
+}
+
+export type TmPresenceState = 'open' | 'heartbeat' | 'closed'
+
+/** Respuesta de POST /api/tm-actions/{uuid}/presence/. */
+export interface TmPresence {
+  status: TmActionStatus
+  deadline_at: string | null
+  hard_deadline_at: string | null
+  paused: boolean
+  heartbeat_seconds: number
+}
+
+export interface TmActionListFilters {
+  status?: TmActionStatus[]
+  type?: string
+  page?: number
+}
+
+// ─── Errores (§5.8) ───────────────────────────────────────────────────────────
+
+export const LINK_INVALID = 'link_invalid'
+export const LINK_EXPIRED = 'link_expired'
+export const LINK_USED = 'link_used'
+export const LINK_PURPOSE = 'link_purpose'
+export const ACTION_NOT_PENDING = 'action_not_pending'
+export const ACTION_STALE = 'action_stale'
+export const TOUR_REQUIRED = 'tour_required'
+
+/**
+ * Códigos de un error de las rutas de acciones. El backend (`apps/tm_actions/exceptions.py`) los
+ * manda en el envoltorio habitual: `error.details.code` como lista (y `details.message`, que no se
+ * pinta). `action_not_pending` añade `details.status` (lista con el estado actual).
+ */
+export const tmActionErrorCodes = tmChannelErrorCodes
+
+/** Estado actual de un 409 `action_not_pending` (`details.status`, lista), o `null`. */
+export function notPendingStatus(e: unknown): TmActionStatus | null {
+  if (!(e instanceof ApiError)) return null
+  const raw = e.fieldErrors?.status
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' ? (value as TmActionStatus) : null
+}
+
+// ─── Composable ───────────────────────────────────────────────────────────────
+
+const enc = encodeURIComponent
+
+/** Acciones del TM (fase C2): enlaces públicos y rutas con sesión. */
+export function useTmActions() {
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  async function tracked<T>(fn: () => Promise<T>): Promise<T> {
+    loading.value = true
+    error.value = null
+    try {
+      return await fn()
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : null
+      throw e
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /**
+   * POST /api/tm-actions/links/{token}/open/ (público) → 200 `TmLinkView`. Abre la pausa si la
+   * acción está pendiente con ejecución automática. 404 `link_invalid`, 410 `link_expired`.
+   */
+  function openLink(token: string): Promise<TmLinkView> {
+    return tracked(() =>
+      apiClient.post<TmLinkView>(`/tm-actions/links/${enc(token)}/open/`, undefined, {
+        auth: false,
+      })
+    )
+  }
+
+  /**
+   * POST /api/tm-actions/links/{token}/approve/ (público, un solo uso) → 200 `TmLinkView` con
+   * `outcome`. 404 `link_invalid`, 410 `link_expired`, 409 `link_used`, 400 `link_purpose`.
+   */
+  function approveLink(token: string): Promise<TmLinkView> {
+    return tracked(() =>
+      apiClient.post<TmLinkView>(`/tm-actions/links/${enc(token)}/approve/`, undefined, {
+        auth: false,
+      })
+    )
+  }
+
+  /** GET /api/tm-actions/?tour=<uuid>[&status=a,b][&type=k][&page=n] → página DRF. */
+  function listActions(
+    tourUuid: string,
+    filters: TmActionListFilters = {}
+  ): Promise<Paginated<TmAction>> {
+    const query = buildQuery({
+      tour: tourUuid,
+      status: filters.status?.length ? filters.status.join(',') : undefined,
+      type: filters.type,
+      page: filters.page,
+    })
+    return tracked(() => apiClient.get<Paginated<TmAction>>(`/tm-actions/?${query}`))
+  }
+
+  /** GET /api/tm-actions/{uuid}/ → `TmActionDetail`. */
+  function getAction(uuid: string): Promise<TmActionDetail> {
+    return tracked(() => apiClient.get<TmActionDetail>(`/tm-actions/${enc(uuid)}/`))
+  }
+
+  /**
+   * POST /api/tm-actions/{uuid}/approve/ `{version}` → `TmActionDetail` (`executed`, vía `app`).
+   * 409 `action_not_pending` / `action_stale`.
+   */
+  function approveAction(uuid: string, version: string): Promise<TmActionDetail> {
+    return tracked(() =>
+      apiClient.post<TmActionDetail>(`/tm-actions/${enc(uuid)}/approve/`, { version })
+    )
+  }
+
+  /**
+   * POST /api/tm-actions/{uuid}/presence/ `{state}` → `TmPresence`. Sin `loading` ni `error`: es un
+   * latido en segundo plano. `keepalive` para el `closed` de `pagehide` y del desmontaje.
+   */
+  function presence(
+    uuid: string,
+    state: TmPresenceState,
+    { keepalive = false }: { keepalive?: boolean } = {}
+  ): Promise<TmPresence> {
+    return apiClient.post<TmPresence>(
+      `/tm-actions/${enc(uuid)}/presence/`,
+      { state },
+      keepalive ? { keepalive: true } : undefined
+    )
+  }
+
+  return {
+    loading,
+    error,
+    openLink,
+    approveLink,
+    listActions,
+    getAction,
+    approveAction,
+    presence,
+  }
+}

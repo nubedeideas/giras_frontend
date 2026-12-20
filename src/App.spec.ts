@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, type SetupContext } from 'vue'
 import App from './App.vue'
 
 afterEach(() => {
@@ -23,5 +23,24 @@ describe('App', () => {
     })
     expect(document.documentElement.classList.contains('spa-boot')).toBe(false)
     expect(document.documentElement.classList.contains('spa-boot-dark')).toBe(false)
+  })
+
+  it.each([
+    ['/login', {}, true],
+    ['/crew/x', { crew: true }, false],
+    ['/tours/acciones/x', { tokenLink: true }, false],
+  ])('ConsentBanner en %s: %s', async (path, meta, shown) => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path, component: { render: () => h('p', 'vista') }, meta }],
+    })
+    router.push(path)
+    await router.isReady()
+    const ClientOnly = {
+      setup: (_: unknown, { slots }: SetupContext) => () => slots.default?.(),
+    }
+    const ConsentBanner = { name: 'ConsentBanner', render: () => h('aside') }
+    const w = mount(App, { global: { plugins: [router], stubs: { ClientOnly, ConsentBanner } } })
+    expect(w.findComponent({ name: 'ConsentBanner' }).exists()).toBe(shown)
   })
 })

@@ -131,6 +131,17 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    // Enlace firmado de una acción del TM (conector de WhatsApp, spec 2026-12-19 §7.4). Fuera de
+    // AppLayout y sin exigir sesión (la guarda carga la store solo si hay sesión guardada), sin
+    // page_view (el token va en la URL), sin ConsentBanner y sin prerender. Antes del catch-all de
+    // `/tours/`, que cubre el regex SPA del vhost. Textos: bloque `app` (sin `meta.messages`, que
+    // es lo mismo que `['app']`; la tabla de i18n/scopes.spec solo lista las rutas sin `app`).
+    path: '/tours/acciones/:token',
+    name: 'tm-action-link',
+    component: () => import('@/views/TmActionLinkView.vue'),
+    meta: { public: true, tokenLink: true },
+  },
+  {
     // Enlaces antiguos de WhatsApp/email (`tours/{uuid}/...`) que no tienen ruta propia: en vez
     // de una página en blanco, al dashboard (o a /login sin sesión, por el guard de /home).
     path: '/tours/:pathMatch(.*)*',
@@ -291,8 +302,9 @@ export function setupRouterGuards(router: Router) {
     if (import.meta.env.SSR) return
     // Navegación fallida o duplicada (pulsar el enlace de la ruta actual): no hay página nueva.
     if (failure) return
-    // El token del portal del crew y del enlace de Wallet va en la ruta: no puede llegar a GTM.
-    if (to.meta.crew) return
+    // El token del portal del crew, del enlace de Wallet y de las acciones del TM va en la ruta:
+    // no puede llegar a GTM.
+    if (to.meta.crew || to.meta.tokenLink) return
     // Solo cambia el #ancla (botones de la landing que bajan al formulario): misma página.
     const withoutHash = (fullPath: string) => fullPath.split('#')[0]
     if (from.matched.length && withoutHash(to.fullPath) === withoutHash(from.fullPath)) return

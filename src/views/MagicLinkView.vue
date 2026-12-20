@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import { consumePostLoginRedirect } from '@/utils/postLoginRedirect'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,7 +24,9 @@ onMounted(async () => {
   try {
     await auth.verifyMagicLink(token)
     status.value = 'success'
-    setTimeout(() => router.replace('/home'), 1500)
+    // Vuelta a un enlace de acción del TM (`/tours/acciones/…`) si se guardó antes del login.
+    const target = consumePostLoginRedirect() ?? '/home'
+    setTimeout(() => router.replace(target), 1500)
   } catch {
     status.value = 'error'
     errorMsg.value = auth.error ?? t('auth.magicLink.invalidOrExpired')
