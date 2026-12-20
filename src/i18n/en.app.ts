@@ -3873,6 +3873,12 @@ export default {
     review: 'Review',
     close: 'Close',
     retry: 'Try again',
+    // Sync F3 (spec 2026-12-19, §6.3): changes applied automatically.
+    autoApplied: {
+      title: 'Applied automatically ({n})',
+      help: 'Time or place changes of already linked activities. The team is notified according to your rules.',
+      status: 'Applied automatically',
+    },
     modal: {
       team: {
         title: 'Import team',

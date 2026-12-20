@@ -38,6 +38,7 @@ import ImportProgress from '@/components/import/ImportProgress.vue'
 import ImportReextractCost from '@/components/import/ImportReextractCost.vue'
 import ImportReextractModal from '@/components/import/ImportReextractModal.vue'
 import ImportResultSummary from '@/components/import/ImportResultSummary.vue'
+import ImportAutoAppliedBlock from '@/components/import/ImportAutoAppliedBlock.vue'
 import ImportTeamRowEditor from '@/components/import/ImportTeamRowEditor.vue'
 import ImportTeamTable from '@/components/import/ImportTeamTable.vue'
 import { useActivityTypes, type ActivityType } from '@/composables/useActivityTypes'
@@ -85,6 +86,8 @@ import {
   importErrorKey,
   isCalendarChangeRow,
   isHotelRow,
+  isAutoAppliedRow,
+  autoAppliedResultCount,
   needsResolver,
   pendingCounts,
   reextractErrorText,
@@ -308,8 +311,18 @@ const sheetJob = computed(() => isSheetJob(job.value))
 
 const teamRows = computed(() => job.value?.draft?.team ?? [])
 const activityRows = computed(() => job.value?.draft?.activities ?? [])
+/**
+ * Sincronización F3 (spec 2026-12-19, §6.3): las filas que el backend aplicó solas van al bloque
+ * de solo lectura «Aplicado automáticamente», fuera de «Por resolver» y «Listas».
+ */
+const reviewActivityRows = computed(() => activityRows.value.filter((r) => !isAutoAppliedRow(r)))
+const autoAppliedRows = computed(() => activityRows.value.filter(isAutoAppliedRow))
+const autoAppliedCount = computed(() => autoAppliedResultCount(job.value?.result))
+const showAutoApplied = computed(
+  () => autoAppliedRows.value.length > 0 || autoAppliedCount.value > 0
+)
 const hasTeam = computed(() => teamRows.value.length > 0)
-const hasActivities = computed(() => activityRows.value.length > 0)
+const hasActivities = computed(() => reviewActivityRows.value.length > 0)
 
 /**
  * Orden de los bloques (F2 §4.3): `itinerary` → Actividades primero; `team` → Equipo primero;
@@ -330,7 +343,7 @@ const confirmMode = computed<'confirm' | 'notices'>(() => {
   const a = summary.value?.activities
   const activitiesIn = a
     ? a.to_create + a.to_replace + (a.to_cancel ?? 0)
-    : activityRows.value.filter((r) => r.action !== 'skip').length
+    : reviewActivityRows.value.filter((r) => r.action !== 'skip').length
   return activitiesIn > 0 || (summary.value?.in_group ?? 0) > 0 ? 'notices' : 'confirm'
 })
 
@@ -1204,12 +1217,22 @@ watch(state, (s) => {
         </div>
 
         <!-- Confirmado -->
-        <ImportResultSummary
+        <div
           v-else-if="state === 'done'"
-          :job="job"
-          @import-more="dropOpen = true"
-          @updated="onResultUpdated"
-        />
+          class="flex flex-col gap-4"
+        >
+          <ImportResultSummary
+            :job="job"
+            @import-more="dropOpen = true"
+            @updated="onResultUpdated"
+          />
+          <!-- Sincronización F3: lo que se aplicó solo (solo lectura) -->
+          <ImportAutoAppliedBlock
+            v-if="showAutoApplied"
+            :rows="autoAppliedRows"
+            :count="autoAppliedCount"
+          />
+        </div>
 
         <!-- Qué se va a enviar y a quién (?step=notices, F2 §4.4) -->
         <ImportNotificationsPreview
@@ -1446,7 +1469,7 @@ watch(state, (s) => {
               <ImportActivityList
                 v-else
                 section="pending"
-                :rows="activityRows"
+                :rows="reviewActivityRows"
                 :tour-timezone="tourTimezone"
                 :types="typeOptions"
                 :cities="assumptions?.cities ?? {}"
@@ -1605,7 +1628,7 @@ watch(state, (s) => {
                 {{ t('importer.activities.typesError') }}
               </p>
               <ImportActivityList
-                :rows="activityRows"
+                :rows="reviewActivityRows"
                 :tour-timezone="tourTimezone"
                 :types="typeOptions"
                 :cities="assumptions?.cities ?? {}"
@@ -1641,8 +1664,14 @@ watch(state, (s) => {
             </section>
           </template>
 
+          <!-- Sincronización F3: lo que se aplicó solo (solo lectura, sin acciones) -->
+          <ImportAutoAppliedBlock
+            v-if="autoAppliedRows.length"
+            :rows="autoAppliedRows"
+          />
+
           <p
-            v-if="!blocks.length"
+            v-if="!blocks.length && !autoAppliedRows.length"
             class="text-[14px] text-ink-2 py-4"
             data-test="import-empty"
           >
