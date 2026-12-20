@@ -1109,7 +1109,7 @@ export default {
         activityGone: 'The activity has been cancelled: the notice no longer needs resending',
         noQuota: "Not resent: the tour has no WhatsApp quota available",
         notificationsPaused: "Not resent: the tour's notifications are paused",
-        activityChanged: 'The activity has changed time: check it in Giras',
+        activityChanged: 'The activity time has changed: check it in Giras',
         notPending: 'This action is no longer pending',
         nobodyResent: 'It was not resent to anyone',
       },

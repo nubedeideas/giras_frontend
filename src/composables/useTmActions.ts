@@ -67,8 +67,6 @@ export interface TmAction {
   timezone?: string
   /** Motivo del cierre sin efecto (`null` o ausente si no aplica). */
   close_reason?: string | null
-  /** Ruta interna de «Revisar en Giras» (`null` si el tipo es desconocido). */
-  review_path?: string | null
 }
 
 /** Evento de auditoría de GET /api/tm-actions/{uuid}/ (últimos 20, sin `detail`). */
@@ -125,11 +123,7 @@ export type TmLinkCloseReason =
 export interface TmLinkResult {
   reminders_sent?: number
   /** Solo si no se reenvió por cupo o pausa (`plan_limit_unavailable` = sin cupo). */
-  reminders_reason?:
-    | 'plan_limit_reached'
-    | 'plan_limit_unavailable'
-    | 'tour_notifications_blocked'
-    | string
+  reminders_reason?: 'plan_limit_reached' | 'plan_limit_unavailable' | 'tour_notifications_blocked'
   reminders_skipped_at_cap?: number
 }
 
