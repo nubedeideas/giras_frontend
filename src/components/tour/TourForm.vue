@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToursStore } from '@/stores/tours'
-import type { TourFull, UpdateTourPayload } from '@/composables/useTours'
+import type { ChangeNoticeMode, TourFull, UpdateTourPayload } from '@/composables/useTours'
 import {
   useNotificationGroups,
   type NotificationGroupListItem,
@@ -143,6 +143,17 @@ const showDayAlert = reactive({
   available: true,
 })
 
+/**
+ * Avisos de cambios (spec 2026-12-19, §5.14): solo en edición y si el detalle trae el campo. El
+ * PATCH solo lo manda si cambia (lo cambia únicamente el TM: 403 `tm_only`).
+ */
+const changeNotices = reactive({
+  loaded: false,
+  mode: 'automatic' as ChangeNoticeMode,
+  initial: 'automatic' as ChangeNoticeMode,
+})
+const CHANGE_NOTICE_MODES: ChangeNoticeMode[] = ['automatic', 'manual']
+
 const posterUrl = ref<string | null>(null)
 /** Alta: cartel elegido, en local hasta que exista la gira (la subida necesita el uuid). */
 const posterFile = ref<File | null>(null)
@@ -196,6 +207,15 @@ function fillFromTour(tour: TourFull) {
     defaultTime: tour.show_day_alert_default_time ?? '',
     available: tour.show_day_alert_available ?? true,
   })
+  if (tour.change_notice_mode === 'automatic' || tour.change_notice_mode === 'manual') {
+    Object.assign(changeNotices, {
+      loaded: true,
+      mode: tour.change_notice_mode,
+      initial: tour.change_notice_mode,
+    })
+  } else {
+    Object.assign(changeNotices, { loaded: false, mode: 'automatic', initial: 'automatic' })
+  }
   if (tour.date_order && DATE_ORDERS.includes(tour.date_order)) {
     Object.assign(dateOrder, { loaded: true, value: tour.date_order })
   } else {
@@ -482,6 +502,9 @@ async function submitEdit() {
       ? { show_day_alert_enabled: showDayAlert.enabled, ...showDayTimePatch }
       : {}),
     ...(showDateOrder.value ? { date_order: dateOrder.value } : {}),
+    ...(changeNotices.loaded && changeNotices.mode !== changeNotices.initial
+      ? { change_notice_mode: changeNotices.mode }
+      : {}),
   }
   try {
     const updated = await toursStore.updateTour(tour.uuid, payload, form.color)
@@ -500,6 +523,7 @@ async function submitEdit() {
       form.base_city = serverCity
       savedBaseCity.value = serverCity
     }
+    if (payload.change_notice_mode) changeNotices.initial = payload.change_notice_mode
     emit('saved', inStore ?? updated, { posterFailed: false })
   } catch (e) {
     // F5a: un `date_order` rechazado llega como error del campo (`details.date_order`).
@@ -512,6 +536,13 @@ async function submitEdit() {
       'date_order' in e.fieldErrors
     ) {
       formError.value = t('dateOrderSetting.invalid')
+    } else if (
+      e instanceof ApiError &&
+      e.status === 400 &&
+      e.fieldErrors &&
+      'change_notice_mode' in e.fieldErrors
+    ) {
+      formError.value = t('tourForm.saveError')
     } else {
       formError.value = errorMessage(e, 'tourForm.saveError')
     }
@@ -1091,6 +1122,42 @@ const TEXTAREA =
               {{ t('tourForm.defaultGroupHelp') }}
             </p>
           </div>
+
+          <!-- Avisos de cambios (spec 2026-12-19, §5.14) -->
+          <fieldset
+            v-if="changeNotices.loaded"
+            class="space-y-2 border-none p-0 m-0"
+            data-testid="change-notice-mode"
+          >
+            <legend class="text-[11px] font-bold text-ink-2 tracking-[0.5px] uppercase mb-2">
+              {{ t('tourForm.changeNotices.title') }}
+            </legend>
+            <label
+              v-for="option in CHANGE_NOTICE_MODES"
+              :key="option"
+              class="flex items-start gap-2.5 min-h-[44px] rounded-sm border px-3 py-2.5 cursor-pointer transition-colors"
+              :class="changeNotices.mode === option ? 'border-olive bg-acid-dim' : 'border-line bg-glass'"
+              :data-testid="`change-notice-mode-${option}`"
+            >
+              <input
+                v-model="changeNotices.mode"
+                type="radio"
+                name="change-notice-mode"
+                :value="option"
+                class="mt-1 accent-[var(--olive)] focus-visible:ring-2 focus-visible:ring-olive"
+              >
+              <span class="text-[14px] text-ink leading-snug">
+                {{ t(`tourForm.changeNotices.${option}`) }}
+                <span
+                  v-if="option === 'automatic'"
+                  class="ml-1 inline-block text-[12px] font-semibold text-olive"
+                >{{ t('tourForm.changeNotices.recommended') }}</span>
+              </span>
+            </label>
+            <p class="text-[12px] text-ink-2 leading-relaxed">
+              {{ t('tourForm.changeNotices.help') }}
+            </p>
+          </fieldset>
 
           <!-- Alerta del día de show -->
           <div

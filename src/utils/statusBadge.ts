@@ -228,6 +228,48 @@ export function phoneStatusBadge(status: string): BadgeStatus {
   return 'failed'
 }
 
+const CHANGE_NOTICE: Record<string, BadgeStatus> = {
+  held: 'pending',
+  pending: 'scheduled',
+  sent: 'sent',
+  partial: 'failed',
+  day_sheet: 'scheduled',
+  cancelled: 'off',
+}
+
+/**
+ * Estado agregado de un aviso de cambio (spec 2026-12-19, §5.14): preparado (`held`) →
+ * `pending`; en espera (`pending`) y en el Day Sheet → `scheduled`; enviado → `sent`; con fallos
+ * (`partial`) → `failed`; cancelado, sin destinatarios (`none`) o desconocido → `off`.
+ */
+export function changeNoticeBadge(status: string): BadgeStatus {
+  return Object.prototype.hasOwnProperty.call(CHANGE_NOTICE, status)
+    ? CHANGE_NOTICE[status]
+    : 'off'
+}
+
+const CHANGE_PERSON: Record<string, BadgeStatus> = {
+  held: 'pending',
+  waiting: 'pending',
+  open: 'scheduled',
+  sending: 'scheduled',
+  day_sheet: 'scheduled',
+  merged_reminder: 'scheduled',
+  sent: 'sent',
+  failed: 'failed',
+}
+
+/**
+ * Estado de una persona en un aviso de cambio: preparado → `pending`; en espera, enviándose, en el
+ * Day Sheet o en el recordatorio → `scheduled`; enviado → `sent`; fallido → `failed`; quitado,
+ * cancelado, descartado o sustituido → `off`.
+ */
+export function changePersonBadge(status: string): BadgeStatus {
+  return Object.prototype.hasOwnProperty.call(CHANGE_PERSON, status)
+    ? CHANGE_PERSON[status]
+    : 'off'
+}
+
 /**
  * Spec 2026-12-19 (conector, C1 §7.1): canal de WhatsApp del TM. Activo → `sent`; esperando la
  * pulsación de «Activar» → `pending`; sin canal o revocado → `off`.

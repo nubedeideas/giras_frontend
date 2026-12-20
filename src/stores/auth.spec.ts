@@ -5,6 +5,7 @@ import { peekPlanIntent, savePlanIntent } from '@/utils/planIntent'
 import { useAuthStore } from './auth'
 import { useGoogleStore } from './google'
 import { useToursStore } from './tours'
+import { useChangeNoticesStore } from './changeNotices'
 import type { Tour } from '@/types'
 
 const STATUS = {
@@ -54,6 +55,22 @@ describe('estado de Google al cambiar de sesión', () => {
     expect(tours.tours).toEqual([])
     expect(tours.activeTourId).toBeNull()
     expect(tours.accessNotice).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('logout reinicia los avisos de cambios (listados y detalles)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    const notices = useChangeNoticesStore()
+    notices.reset('T1')
+    notices.items = [{ uuid: 'C1' } as (typeof notices.items)[number]]
+    notices.loaded = true
+    const auth = useAuthStore()
+    auth.accessToken = 'a'
+    await auth.logout()
+    expect(notices.tourUuid).toBeNull()
+    expect(notices.items).toEqual([])
+    expect(notices.loaded).toBe(false)
+    expect(notices.details.size).toBe(0)
     vi.unstubAllGlobals()
   })
 

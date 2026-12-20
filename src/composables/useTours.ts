@@ -2,6 +2,9 @@ import { apiClient } from '@/utils/apiClient'
 import type { TourStatus } from '@/types'
 import type { DateOrderSetting } from '@/composables/useImportJobs'
 
+/** Modo de los avisos de cambios de la gira. */
+export type ChangeNoticeMode = 'manual' | 'automatic'
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /** Shape from GET /api/tours/ (TourListSerializer) */
@@ -240,6 +243,12 @@ export interface TourFull extends TourListItem {
    * despliegue el backend: `undefined` se trata como `null`.
    */
   artist_snapshot?: ArtistSnapshot | null
+  /**
+   * Avisos de cambios (spec 2026-12-19, §5.1): `automatic` (salen solos) o `manual` (borradores
+   * que envía el TM). En GET/POST/PATCH del detalle, no en el listado; `NULL` llega como
+   * `manual`. Solo el TM lo cambia (403 `tm_only`). Opcional hasta que lo despliegue el backend.
+   */
+  change_notice_mode?: ChangeNoticeMode
 }
 
 /**
@@ -327,6 +336,8 @@ export interface UpdateTourPayload {
   timezone?: string
   /** F5a: `auto|dmy|mdy`; otro valor da 400 en el campo. */
   date_order?: DateOrderSetting
+  /** Solo si cambia; un valor no válido da 400 en `details.change_notice_mode`. */
+  change_notice_mode?: ChangeNoticeMode
 }
 
 /**

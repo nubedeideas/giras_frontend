@@ -247,6 +247,70 @@ describe('TourForm: orden de las fechas (F5a)', () => {
   })
 })
 
+describe('TourForm: avisos de cambios (spec 2026-12-19)', () => {
+  it('carga el modo de la gira y no lo manda si no cambia', async () => {
+    const detail = full('B', { change_notice_mode: 'manual' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    const block = w.get('[data-testid="change-notice-mode"]')
+    expect(block.text()).toContain('Avisos de cambios')
+    expect(block.text()).toContain('Automático: Giras avisa sola de los cambios en el momento justo')
+    expect(block.text()).toContain('Manual: Giras prepara los avisos y tú decides cuándo enviarlos')
+    expect(block.text()).toContain('Recomendado')
+    expect(block.text()).toContain('Los recordatorios se reprograman siempre a la hora nueva.')
+    expect(
+      w.get<HTMLInputElement>('[data-testid="change-notice-mode-manual"] input').element.checked
+    ).toBe(true)
+    await save(w)
+    expect('change_notice_mode' in patchBody(fn)).toBe(false)
+  })
+
+  it('PATCH con el modo solo si cambia; tras guardar, volver a guardar no lo repite', async () => {
+    const detail = full('B', { change_notice_mode: 'manual' })
+    const fn = setupFetch(detail)
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="change-notice-mode-automatic"] input').setValue(true)
+    await save(w)
+    expect(patchBody(fn).change_notice_mode).toBe('automatic')
+    fn.mockClear()
+    await save(w)
+    expect('change_notice_mode' in patchBody(fn)).toBe(false)
+  })
+
+  it('sin el campo en el detalle (backend anterior) no se muestra ni se manda', async () => {
+    const fn = setupFetch(full('B'))
+    const w = mountEdit(full('B'))
+    await flushPromises()
+    expect(w.find('[data-testid="change-notice-mode"]').exists()).toBe(false)
+    await save(w)
+    expect('change_notice_mode' in patchBody(fn)).toBe(false)
+  })
+
+  it('403 tm_only: texto i18n, nunca el código', async () => {
+    const detail = full('B', { change_notice_mode: 'automatic' })
+    setupFetch(detail, (_url, init) =>
+      init?.method === 'PATCH'
+        ? jsonResponse(
+            {
+              success: false,
+              error: { message: 'x', status_code: 403, details: { code: ['tm_only'] } },
+            },
+            403
+          )
+        : undefined
+    )
+    const w = mountEdit(detail)
+    await flushPromises()
+    await w.get('[data-testid="change-notice-mode-manual"] input').setValue(true)
+    await save(w)
+    const err = w.get('[data-testid="tour-form-error"]').text()
+    expect(err).not.toContain('tm_only')
+    expect(err.length).toBeGreaterThan(0)
+  })
+})
+
 describe('TourForm: datos nuevos y settings', () => {
   it('manda ciudades y contactos, settings con las claves previas + color y sin spotify_synced_at', async () => {
     const detail = full('B')
