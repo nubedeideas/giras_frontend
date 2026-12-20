@@ -456,6 +456,13 @@ export function formatInboxItem(
       return { title, body }
     }
 
+    case 'tm_approval_degraded':
+      // Conector C3: texto propio, sin parámetros que interpolar.
+      return {
+        title: t('inbox.kinds.tm_approval_degraded.title'),
+        body: t('inbox.kinds.tm_approval_degraded.body'),
+      }
+
     default:
       return raw
   }
@@ -474,6 +481,8 @@ export function inboxTargetLocation(item: InboxItem): RouteLocationRaw | null {
   if (item.kind === 'ical_sync_failed' || item.kind === 'sheet_sync_failed') {
     return { path: '/settings', query: { tab: 'calendars' } }
   }
+  // C3: aprobación sin aprobador → configuración de la gira (Mi Gira › Datos en edición).
+  if (item.kind === 'tm_approval_degraded') return { path: '/tour', query: { edit: '1' } }
   const target = item.target
   switch (target?.type) {
     case 'activity':
@@ -523,7 +532,13 @@ export async function goToInboxTarget(
   if (!location) return false
   // `import_done`/`import_pending` llegan con `target.type="none"`: su gira es la del ítem.
   const isImport = item.kind === 'import_done' || item.kind === 'import_pending'
-  const tourUuid = item.target?.tour_uuid || (isImport ? item.tour?.uuid : undefined)
+  // C3: `tm_approval_degraded` trae su gira en `params.tour_uuid` (y en `item.tour`).
+  const degradedTour =
+    item.kind === 'tm_approval_degraded'
+      ? str(item.params?.tour_uuid) || item.tour?.uuid
+      : undefined
+  const tourUuid =
+    item.target?.tour_uuid || (isImport ? item.tour?.uuid : undefined) || degradedTour
   if (tourUuid) toursStore.setActiveTourByUuid(tourUuid)
   await router.push(location)
   return true

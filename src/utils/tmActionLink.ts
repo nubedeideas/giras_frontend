@@ -78,13 +78,27 @@ export function linkCopy(view: Pick<TmLinkView, 'type'>): LinkCopy {
 const RESEND_KEYS = 'tmActions.link.resendUnconfirmed'
 
 /** Texto de cada motivo de cierre de «faltan por confirmar» (§5.11, C5). */
-const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
+export const RESEND_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   all_confirmed: `${RESEND_KEYS}.allConfirmed`,
   deadline_passed: `${RESEND_KEYS}.started`,
   activity_gone: `${RESEND_KEYS}.activityGone`,
   plan_limit_reached: `${RESEND_KEYS}.noQuota`,
   tour_notifications_blocked: `${RESEND_KEYS}.notificationsPaused`,
   stale: `${RESEND_KEYS}.activityChanged`,
+  nothing_held: `${RESEND_KEYS}.notPending`,
+  mode_changed: `${RESEND_KEYS}.notPending`,
+  connector_disabled: `${RESEND_KEYS}.connectorDisabled`,
+  no_recipient: `${RESEND_KEYS}.noRecipient`,
+  approver_lost: `${RESEND_KEYS}.approverLost`,
+}
+
+/** Motivos de cierre de C3 (lote de cambios), con texto propio en cualquier tipo de acción. */
+export const BATCH_CLOSE_REASON_KEYS: Partial<Record<TmLinkCloseReason, string>> = {
+  nothing_held: 'tmActions.closeReason.nothingHeld',
+  mode_changed: 'tmActions.closeReason.modeChanged',
+  connector_disabled: 'tmActions.closeReason.connectorDisabled',
+  no_recipient: 'tmActions.closeReason.noRecipient',
+  approver_lost: 'tmActions.closeReason.approverLost',
 }
 
 /** Texto del `close_reason` de una «faltan por confirmar» ya cerrada; `null` si no hay. */
@@ -104,11 +118,12 @@ function closedMessage(view: TmLinkView): LinkMessage {
   if (view.type === RESEND_UNCONFIRMED) {
     return resendCloseReasonMessage(view) ?? { key: `${RESEND_KEYS}.notPending` }
   }
-  return { key: 'tmActions.link.stale' }
+  const key = view.close_reason ? BATCH_CLOSE_REASON_KEYS[view.close_reason] : undefined
+  return { key: key ?? 'tmActions.link.stale' }
 }
 
 /** Texto de `result.reminders_reason` (sin cupo o avisos en pausa); `null` si no hay. */
-const REMINDERS_REASON_KEYS: Record<string, string> = {
+export const REMINDERS_REASON_KEYS: Record<string, string> = {
   plan_limit_reached: `${RESEND_KEYS}.noQuota`,
   plan_limit_unavailable: `${RESEND_KEYS}.noQuota`,
   tour_notifications_blocked: `${RESEND_KEYS}.notificationsPaused`,

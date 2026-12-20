@@ -176,6 +176,11 @@ export interface Tour {
   members_count?: number
   events_count?: number
   /**
+   * Aprobador del modo `whatsapp_approval` (C3): viene en el detalle y en la respuesta del PATCH,
+   * no en el listado (ahí se conserva lo último leído). `null` fuera de ese modo.
+   */
+  change_approval_user?: { uuid: string; name: string } | null
+  /**
    * F5-f del panel admin: gira ajena que el staff abrió desde Giras activas («Abrir en la app»).
    * Solo en memoria: `GET /tours/` no la devuelve y desaparece al recargar.
    */

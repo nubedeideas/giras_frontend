@@ -958,3 +958,33 @@ describe('formatInboxItem › unconfirmed_before_start (plantillas v2 F7)', () =
     })
   })
 })
+
+describe('tm_approval_degraded (conector C3)', () => {
+  const item = (extra: Parameters<typeof inboxItem>[0] = {}) =>
+    inboxItem({
+      kind: 'tm_approval_degraded',
+      severity: 'warning',
+      title: 'Respaldo',
+      body: 'Cuerpo del backend',
+      params: { tour_uuid: 'T7' },
+      tour: { uuid: 'T7', name: 'Gira Sur' },
+      target: { type: 'none', tour_uuid: '', activity_uuid: null, conflict_uuid: null },
+      ...extra,
+    })
+
+  it('texto propio en es y en', () => {
+    expect(formatInboxItem(item(), t).title).toBe('Aprobación por WhatsApp sin aprobador')
+    expect(formatInboxItem(item(), t).body).toContain('Elige otro aprobador en la configuración')
+    i18n.global.locale.value = 'en'
+    expect(formatInboxItem(item(), t).title).toBe('WhatsApp approval without an approver')
+  })
+
+  it('lleva a la configuración de la gira y activa su gira', async () => {
+    expect(inboxTargetLocation(item())).toEqual({ path: '/tour', query: { edit: '1' } })
+    const router = { push: vi.fn().mockResolvedValue(undefined) }
+    const tours = { setActiveTourByUuid: vi.fn(() => true) }
+    expect(await goToInboxTarget(item(), router, tours)).toBe(true)
+    expect(tours.setActiveTourByUuid).toHaveBeenCalledWith('T7')
+    expect(router.push).toHaveBeenCalledWith({ path: '/tour', query: { edit: '1' } })
+  })
+})

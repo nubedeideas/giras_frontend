@@ -329,6 +329,9 @@ function closeImport() {
 const requestedTab = ref<string | null>(null)
 const pendingNotice = ref<string | null>(null)
 const requestedNotice = ref<string | null>(null)
+// `?tab=notices&approval=<uuid>` (enlace «Revisar en Giras» del TM, C3): abre la hoja del lote.
+const pendingApproval = ref<string | null>(null)
+const requestedApproval = ref<string | null>(null)
 const pendingImport = ref(false)
 const pendingEdit = ref(false)
 
@@ -348,14 +351,17 @@ function applyRequestedTab() {
     activeTab.value = 'details'
     editingDetails.value = isAdmin.value
     requestedNotice.value = null
+    requestedApproval.value = null
   } else {
     const match = TABS.value.find((x) => x.key === tab)
     if (match) activeTab.value = match.key
     requestedNotice.value = match?.key === 'notices' ? pendingNotice.value : null
+    requestedApproval.value = match?.key === 'notices' ? pendingApproval.value : null
   }
   if (pendingImport.value && canImport.value) openImport('team')
   requestedTab.value = null
   pendingNotice.value = null
+  pendingApproval.value = null
   pendingImport.value = false
   pendingEdit.value = false
   void router.replace({
@@ -363,6 +369,7 @@ function applyRequestedTab() {
       ...route.query,
       tab: undefined,
       notice: undefined,
+      approval: undefined,
       import: undefined,
       edit: undefined,
     },
@@ -373,9 +380,22 @@ function onInitialNoticeConsumed() {
   requestedNotice.value = null
 }
 
+function onInitialApprovalConsumed() {
+  requestedApproval.value = null
+}
+
 watch(
-  () => [route.query.tab, route.query.notice, route.query.import, route.query.edit] as const,
-  ([tab, notice, importParam, edit]) => {
+  () =>
+    [
+      route.query.tab,
+      route.query.notice,
+      route.query.import,
+      route.query.edit,
+      route.query.approval,
+    ] as const,
+  ([tab, rawNotice, importParam, edit, approval]) => {
+    // Un `approval` se trata como un `notice` (pestaña Avisos y limpieza en el mismo `replace`).
+    const notice = rawNotice ?? approval
     if (
       tab === undefined &&
       notice === undefined &&
@@ -384,7 +404,8 @@ watch(
     ) {
       return
     }
-    pendingNotice.value = typeof notice === 'string' && notice ? notice : null
+    pendingNotice.value = typeof rawNotice === 'string' && rawNotice ? rawNotice : null
+    pendingApproval.value = typeof approval === 'string' && approval ? approval : null
     pendingImport.value = importParam === 'team'
     pendingEdit.value = edit === '1'
     if (edit !== undefined) {
@@ -623,7 +644,10 @@ useImportReturn({
         v-else-if="activeTab === 'notices' && isAdmin"
         :tour-uuid="toursStore.activeTour!.uuid"
         :initial-notice="requestedNotice"
+        :initial-approval="requestedApproval"
+        :approval-mode="tourDetail?.change_notice_mode === 'whatsapp_approval'"
         @initial-consumed="onInitialNoticeConsumed"
+        @initial-approval-consumed="onInitialApprovalConsumed"
       />
     </div>
 

@@ -19,7 +19,7 @@ export type ChangeNoticeStatus =
 
 export type ChangeNoticeSource = 'app' | 'import' | 'sync' | 'cirium' | 'audience'
 export type ChangeNoticeKind = 'changed' | 'cancelled' | 'reactivated' | 'audience'
-export type ChangeNoticeMode = 'manual' | 'automatic'
+export type ChangeNoticeMode = 'manual' | 'automatic' | 'whatsapp_approval'
 
 export interface ChangeNoticeCounts {
   held: number
