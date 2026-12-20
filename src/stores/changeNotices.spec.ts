@@ -90,3 +90,79 @@ describe('useChangeNoticesStore', () => {
     expect(fn).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('historial con «Ver más»', () => {
+  const NEXT = 'http://localhost:8000/api/notifications/change-notices/?tour=T1&page=2'
+
+  function stubHistory(opts: { first: () => unknown[]; second: () => Promise<Response> }) {
+    const fn = vi.fn<typeof fetch>((input) => {
+      const url = new URL(String(input))
+      if (url.searchParams.get('status') === 'held') return Promise.resolve(jsonResponse(page([])))
+      if (url.searchParams.get('page') === '2') return opts.second()
+      return Promise.resolve(
+        jsonResponse({ count: 99, next: NEXT, previous: null, results: opts.first() })
+      )
+    })
+    vi.stubGlobal('fetch', fn)
+    return fn
+  }
+
+  const a = changeNotice({ uuid: 'A', status: 'sent' })
+  const b = changeNotice({ uuid: 'B', status: 'sent' })
+  const c = changeNotice({ uuid: 'C', status: 'sent' })
+
+  it('una recarga silenciosa no borra lo cargado con «Ver más»: fusiona y conserva el next', async () => {
+    let first = [a]
+    stubHistory({
+      first: () => first,
+      second: async () =>
+        jsonResponse({ count: 99, next: `${NEXT}&page=3`, previous: null, results: [b] }),
+    })
+    const store = useChangeNoticesStore()
+    await store.load('T1')
+    await store.loadMoreHistory()
+    expect(store.items.map((n) => n.uuid)).toEqual(['A', 'B'])
+    first = [c, { ...a, status: 'partial' }]
+    await store.load('T1', { quiet: true })
+    expect(store.items.map((n) => n.uuid)).toEqual(['C', 'A', 'B'])
+    expect(store.items.find((n) => n.uuid === 'A')?.status).toBe('partial')
+    expect(store.historyNext).toBe(`${NEXT}&page=3`)
+    // Una carga normal sí vuelve a la página 1.
+    await store.load('T1')
+    expect(store.items.map((n) => n.uuid)).toEqual(['C', 'A'])
+    expect(store.historyNext).toBe(NEXT)
+  })
+
+  it('«Ver más» no se queda bloqueado si entretanto empieza una recarga', async () => {
+    let resolveSecond: (r: Response) => void = () => undefined
+    stubHistory({
+      first: () => [a],
+      second: () => new Promise<Response>((r) => (resolveSecond = r)),
+    })
+    const store = useChangeNoticesStore()
+    await store.load('T1')
+    const more = store.loadMoreHistory()
+    expect(store.loadingMore).toBe(true)
+    await store.load('T1', { quiet: true })
+    resolveSecond(jsonResponse({ count: 2, next: null, previous: null, results: [b] }))
+    await more
+    expect(store.loadingMore).toBe(false)
+    expect(store.items.map((n) => n.uuid)).toEqual(['A', 'B'])
+  })
+
+  it('al cambiar de gira, la página en vuelo se descarta y no bloquea', async () => {
+    let resolveSecond: (r: Response) => void = () => undefined
+    stubHistory({
+      first: () => [a],
+      second: () => new Promise<Response>((r) => (resolveSecond = r)),
+    })
+    const store = useChangeNoticesStore()
+    await store.load('T1')
+    const more = store.loadMoreHistory()
+    store.reset('T2')
+    resolveSecond(jsonResponse({ count: 2, next: null, previous: null, results: [b] }))
+    await more
+    expect(store.items).toEqual([])
+    expect(store.loadingMore).toBe(false)
+  })
+})

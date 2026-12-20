@@ -10,6 +10,25 @@ import {
 /** Sondeo mientras haya avisos en espera (`pending`) visibles (spec 2026-12-19, §5.14). */
 export const CHANGE_NOTICES_POLL_MS = 60_000
 
+/**
+ * Fusiona la página 1 recién pedida con el historial ya cargado: actualiza por uuid, antepone lo
+ * nuevo (en el orden del backend) y quita lo que ha pasado a «Por enviar».
+ */
+export function mergeFirstPage(
+  current: ChangeNotice[],
+  firstPage: ChangeNotice[],
+  held: ChangeNotice[] = []
+): ChangeNotice[] {
+  const fresh = new Map(firstPage.map((n) => [n.uuid, n]))
+  const heldUuids = new Set(held.map((n) => n.uuid))
+  const known = new Set(current.map((n) => n.uuid))
+  const added = firstPage.filter((n) => !known.has(n.uuid))
+  const updated = current
+    .filter((n) => !heldUuids.has(n.uuid))
+    .map((n) => fresh.get(n.uuid) ?? n)
+  return [...added, ...updated]
+}
+
 /** Estados del historial de la pestaña Avisos (sin `held`, que va aparte, ni `none`). */
 const HISTORY_STATUSES: ChangeNoticeStatus[] = ['pending', 'sent', 'partial', 'day_sheet', 'cancelled']
 
@@ -48,6 +67,10 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
   const details = ref(new Map<string, ChangeNoticeDetail>())
 
   let request = 0
+  /** Invalida una página de «Ver más» en vuelo (cambio de gira o carga no silenciosa). */
+  let historyEpoch = 0
+  /** Páginas del historial cargadas (1 tras `load`, +1 por «Ver más»). */
+  let historyPages = 0
   // Sondeo (declarado antes de `reset`, que lo para).
   let subscribers = 0
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -70,6 +93,8 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
     clearPoll()
     activityRequests.clear()
     tourUuid.value = uuid
+    historyEpoch++
+    historyPages = 0
     items.value = []
     heldItems.value = []
     historyNext.value = null
@@ -99,6 +124,7 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
   async function load(uuid: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     ensureTour(uuid)
     const req = ++request
+    if (!quiet) historyEpoch++
     loading.value = true
     try {
       const [heldList, page] = await Promise.all([
@@ -107,8 +133,15 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
       ])
       if (req !== request) return
       heldItems.value = heldList
-      items.value = page.results
-      historyNext.value = page.next
+      if (quiet && loaded.value && historyPages > 1) {
+        // Sondeo o recarga tras una acción con páginas de «Ver más» ya cargadas: se fusiona la
+        // página 1 (actualiza por uuid, antepone lo nuevo) y se conserva el `next` alcanzado.
+        items.value = mergeFirstPage(items.value, page.results, heldList)
+      } else {
+        items.value = page.results
+        historyNext.value = page.next
+        historyPages = 1
+      }
       loaded.value = true
       error.value = null
     } catch (e) {
@@ -130,16 +163,20 @@ export const useChangeNoticesStore = defineStore('changeNotices', () => {
   async function loadMoreHistory(): Promise<void> {
     const next = historyNext.value
     if (!next || loadingMore.value) return
-    const req = request
+    // Solo un cambio de gira (o una carga no silenciosa) invalida la página pedida; las recargas
+    // silenciosas fusionan y no la pisan.
+    const epoch = historyEpoch
     loadingMore.value = true
     try {
       const page = await api.listNext(next)
-      if (req !== request) return
+      if (epoch !== historyEpoch) return
       const seen = new Set(items.value.map((n) => n.uuid))
       items.value = [...items.value, ...page.results.filter((n) => !seen.has(n.uuid))]
       historyNext.value = page.next
+      historyPages++
     } finally {
-      if (req === request) loadingMore.value = false
+      // Siempre: una carga que empiece entretanto no puede dejar «Ver más» bloqueado.
+      loadingMore.value = false
     }
   }
 
