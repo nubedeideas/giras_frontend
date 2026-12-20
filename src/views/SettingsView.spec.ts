@@ -5,6 +5,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { useAuthStore, type AuthUser } from '@/stores/auth'
+import { useToursStore } from '@/stores/tours'
+import { adminTour } from '@/test/icalSubscriptions'
 import SettingsView from './SettingsView.vue'
 
 // El cambio de idioma pasa por setLocale (carga los textos antes de cambiar; spec
@@ -130,6 +132,44 @@ describe('SettingsView › General', () => {
     const en = await mountTab('general')
     expect(en.text()).toContain('Wallet passes')
     for (const provider of ['Twilio', 'Mailgun', 'Apple']) expect(en.text()).not.toContain(provider)
+  })
+})
+
+describe('SettingsView › WhatsApp del TM (conector C1)', () => {
+  const card = (w: Awaited<ReturnType<typeof mountTab>>) =>
+    w.findComponent({ name: 'TmWhatsappChannelCard' })
+
+  it('se monta en General si la cuenta gestiona alguna gira', async () => {
+    setUser({ app_access: 'full' })
+    useToursStore().tours = [adminTour()]
+    const w = await mountTab('general')
+    expect(card(w).exists()).toBe(true)
+  })
+
+  it('no se monta sin giras gestionadas, para crew_only ni en la demo', async () => {
+    setUser({ app_access: 'full' })
+    useToursStore().tours = [adminTour({ current_user_is_admin: false })]
+    expect(card(await mountTab('general')).exists()).toBe(false)
+
+    setUser({ app_access: 'crew_only' })
+    useToursStore().tours = [adminTour()]
+    expect(card(await mountTab('general')).exists()).toBe(false)
+
+    setUser({ app_access: 'full' })
+    useAuthStore().isDemoMode = true
+    expect(card(await mountTab('general')).exists()).toBe(false)
+  })
+
+  it('staff: solo con giras propias o como TM del listado, no con giras abiertas como soporte', async () => {
+    // El backend da `current_user_is_admin: true` al staff en cualquier gira; el listado solo trae
+    // las suyas de verdad y las de soporte llegan marcadas `viaStaff`.
+    setUser({ app_access: 'full', is_staff: true })
+    useToursStore().tours = [adminTour({ viaStaff: true })]
+    expect(card(await mountTab('general')).exists()).toBe(false)
+
+    setUser({ app_access: 'full', is_staff: true })
+    useToursStore().tours = [adminTour({ viaStaff: true }), adminTour({ id: 2, uuid: 'T2' })]
+    expect(card(await mountTab('general')).exists()).toBe(true)
   })
 })
 

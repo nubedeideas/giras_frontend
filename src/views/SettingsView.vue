@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { LOCALES, setLocale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
+import { useToursStore } from '@/stores/tours'
 import { ApiError } from '@/utils/apiClient'
 import { userInitials } from '@/utils/userInitials'
 import { DEFAULT_REMINDER_LIMITS } from '@/utils/reminders'
@@ -22,6 +23,7 @@ import NotificationRulesManager from '@/components/settings/rules/NotificationRu
 import NotificationTemplatesView from '@/views/NotificationTemplatesView.vue'
 import SubscriptionManager from '@/components/settings/SubscriptionManager.vue'
 import BillingManager from '@/components/settings/BillingManager.vue'
+import TmWhatsappChannelCard from '@/components/settings/TmWhatsappChannelCard.vue'
 
 type SettingsTab =
   | 'general'
@@ -39,6 +41,7 @@ const route = useRoute()
 const router = useRouter()
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+const toursStore = useToursStore()
 
 // computed: la etiqueta de "Reglas" va por i18n y sigue al cambio de idioma.
 const TABS = computed<{ key: SettingsTab; label: string; iconPath: string }[]>(() => [
@@ -201,6 +204,16 @@ async function savePhone() {
     phoneSaving.value = false
   }
 }
+
+// Conector C1 (§7.1): «Mensajes de acción por WhatsApp» solo para cuentas `full` que gestionan
+// alguna gira (TM real; el backend responde 403 `tm_only` al resto). Fuera de la demo: no hay
+// WhatsApp real que verificar.
+const showTmChannel = computed(
+  () =>
+    !auth.isDemoMode &&
+    auth.user?.app_access !== 'crew_only' &&
+    toursStore.tours.some((tour) => tour.current_user_is_admin === true && !tour.viaStaff)
+)
 
 async function signOut() {
   await auth.logout()
@@ -427,6 +440,9 @@ async function signOut() {
                 {{ t('settings.phoneHelp') }}
               </p>
             </section>
+
+            <!-- Conector C1: WhatsApp del TM, debajo del teléfono -->
+            <TmWhatsappChannelCard v-if="showTmChannel" />
 
             <!-- Integrations -->
             <section class="mb-8">
