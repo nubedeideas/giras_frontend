@@ -235,6 +235,96 @@ describe('TmActionLinkView: aprobar (email)', () => {
   })
 })
 
+describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () => {
+  // Sin ejecución automática; la hora límite es el inicio de la actividad (§5.11).
+  const resend = (overrides: Partial<TmLinkView> = {}) =>
+    linkView({
+      type: 'resend_unconfirmed',
+      headline: 'Prueba de sonido a las 18:40H: faltan 3 por confirmar',
+      ...overrides,
+    })
+
+  it('pendiente: titular del backend, hora límite y los dos botones', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    const { w } = await mountAt()
+
+    const card = w.get('[data-testid="tm-action-link-approve"]')
+    expect(card.text()).toContain(
+      '¿Reenviar el aviso a quien falta por confirmar en la gira Gira 2026?'
+    )
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Prueba de sonido a las 18:40H: faltan 3 por confirmar'
+    )
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toBe(
+      'Puedes hacerlo hasta las 18:40H'
+    )
+    expect(w.get('[data-testid="tm-action-link-approve-btn"]').text()).toBe('OK, adelante')
+    expect(w.get('[data-testid="tm-action-link-review-btn"]').text()).toBe('Revisar en Giras')
+  })
+
+  it('«OK, adelante» → POST approve/ y «reenviado»', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        resend({ status: 'executed', outcome: 'executed', resolved_at: '2026-12-20T17:21:00Z' })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(calls(`/tm-actions/links/${TOKEN}/approve/`)).toHaveLength(1)
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Hecho: el aviso se ha reenviado a quien faltaba por confirmar'
+    )
+    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['dismissed', 'Ya no hace falta: han confirmado todos'],
+    ['expired', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
+  ] as const)('al aprobar, outcome stale con status %s → «%s»', async (status, text) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(resend())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(resend({ status, outcome: 'stale', resolved_at: '2026-12-20T17:21:00Z' }))
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+  })
+
+  it.each([
+    ['executed', 'Ya se reenvió a las 18:21H'],
+    ['dismissed', 'Ya no hace falta: han confirmado todos'],
+    ['expired', 'La actividad ya ha empezado: ya no se puede reenviar el aviso'],
+  ] as const)('ya resuelta al abrir (%s): «%s» y sin botón de aprobar', async (status, text) => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(resend({ status, resolved_at: '2026-12-20T17:21:00Z' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(text)
+    expect(w.find('[data-testid="tm-action-link-approve-btn"]').exists()).toBe(false)
+    expect(w.find('[data-testid="tm-action-link-review-btn"]').exists()).toBe(true)
+  })
+
+  it('sin `type` en la respuesta: textos genéricos del lote', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(linkView({ status: 'dismissed', resolved_at: '2026-12-20T17:21:00Z' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Este cambio ya no está vigente, revísalo en la app'
+    )
+  })
+
+  it('EN: textos traducidos', async () => {
+    i18n.global.locale.value = 'en'
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(resend({ status: 'expired', resolved_at: '2026-12-20T17:40:00Z' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'The activity has already started: the notice can no longer be resent'
+    )
+  })
+})
+
 describe('TmActionLinkView: revisar', () => {
   it('con sesión → setActiveTourByUuid y replace a Mi Gira → Avisos con la acción', async () => {
     login()

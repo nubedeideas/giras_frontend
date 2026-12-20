@@ -18,7 +18,12 @@ import { useToursStore } from '@/stores/tours'
 import { ApiError } from '@/utils/apiClient'
 import { savePostLoginRedirect } from '@/utils/postLoginRedirect'
 import { tmActionBadge } from '@/utils/statusBadge'
-import { actionClock, linkResultMessage, type LinkMessage } from '@/utils/tmActionLink'
+import {
+  actionClock,
+  linkCopy,
+  linkResultMessage,
+  type LinkMessage,
+} from '@/utils/tmActionLink'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -85,6 +90,9 @@ const result = computed<LinkMessage | null>(() =>
 )
 
 const isPending = computed(() => !used.value && result.value === null)
+
+/** Claves de la tarjeta según el tipo (lote de cambios o «faltan por confirmar»). */
+const copy = computed(() => linkCopy(view.value ?? {}))
 
 function isInvalidLink(e: unknown): boolean {
   if (!(e instanceof ApiError)) return false
@@ -308,7 +316,7 @@ onMounted(load)
             size="sm"
           />
           <h1 class="mt-3 text-[18px] font-semibold text-ink leading-snug">
-            {{ t('tmActions.link.approveTitle', { tour: view.tour_name }) }}
+            {{ t(copy.approveTitle, { tour: view.tour_name }) }}
           </h1>
           <p
             v-if="view.headline"
@@ -323,7 +331,7 @@ onMounted(load)
             data-testid="tm-action-link-deadline"
           >
             <I18nT
-              keypath="tmActions.link.deadline"
+              :keypath="copy.deadline"
               tag="span"
             >
               <template #time>
@@ -347,7 +355,7 @@ onMounted(load)
               data-testid="tm-action-link-approve-btn"
               @click="approve"
             >
-              {{ t(approving ? 'tmActions.link.approving' : 'tmActions.link.approve') }}
+              {{ t(approving ? copy.approving : 'tmActions.link.approve') }}
             </BtnPrimary>
             <BtnSecondary
               type="button"

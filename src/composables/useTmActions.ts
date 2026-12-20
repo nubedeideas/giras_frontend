@@ -116,6 +116,11 @@ export type TmLinkOutcome =
  */
 export interface TmLinkView {
   purpose: TmLinkPurpose
+  /**
+   * Clave del catálogo (`approve_change_batch`, `resend_unconfirmed`…), igual que `TmAction.type`.
+   * Opcional: la vista usa textos genéricos si falta o es un tipo que no conoce (C5).
+   */
+  type?: string
   action_uuid: string
   tour_uuid: string
   tour_name: string
