@@ -1132,6 +1132,12 @@ export default {
     // C4: cambio de vuelo detectado por Cirium (`cirium_flight_notice`). Sin importes.
     cirium: {
       title: 'Cambio en el vuelo {flight}',
+      headline: {
+        delay: 'Vuelo {flight} retrasado {n} min',
+        early: 'Vuelo {flight} adelantado {n} min',
+        cancelled: 'Vuelo {flight} cancelado',
+        diverted: 'Vuelo {flight} desviado',
+      },
       noFlightNumber: 'sin número',
       kind: {
         delay: 'Retrasado',
@@ -1143,11 +1149,11 @@ export default {
       newDeparture: 'Nueva salida: {time}',
       people: 'Avisará a {n} persona | Avisará a {n} personas',
       peopleDone: '{n} persona del vuelo | {n} personas del vuelo',
-      peopleChannels: '{people}: {list}',
-      channels: {
-        whatsapp: '{n} por WhatsApp | {n} por WhatsApp',
-        email: '{n} por email | {n} por email',
-        in_app: '{n} en la app | {n} en la app',
+      peopleChannel: '{people} {via}',
+      via: {
+        whatsapp: 'por WhatsApp',
+        email: 'por email',
+        in_app: 'en la app',
       },
       noQuota: 'Sin cupo de WhatsApp: el aviso saldrá por email',
       edit: 'Editar el aviso',

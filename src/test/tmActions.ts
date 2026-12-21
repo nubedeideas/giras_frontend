@@ -110,7 +110,7 @@ export function ciriumActionDetail(overrides: Partial<TmActionDetail> = {}): TmA
       expected_departure: '2099-12-12T10:15:00Z',
       timezone: 'Europe/Madrid',
       people: 6,
-      by_channel: { whatsapp: 5, email: 1 },
+      by_channel: { whatsapp: 6 },
       email_fallback_expected: false,
     },
     change_notice_uuids: [],

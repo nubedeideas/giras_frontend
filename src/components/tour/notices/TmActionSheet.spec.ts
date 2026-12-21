@@ -334,7 +334,7 @@ describe('TmActionSheet', () => {
       // 10:15Z → 11:15H en Europe/Madrid, aunque el runner vaya en UTC.
       expect(block.get('[data-test="tm-sheet-cirium-departure"]').text()).toContain('11:15H')
       expect(block.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
-        'Avisará a 6 personas: 5 por WhatsApp y 1 por email'
+        'Avisará a 6 personas por WhatsApp'
       )
       expect(block.find('[data-test="tm-sheet-cirium-no-quota"]').exists()).toBe(false)
       expect(w.get('[data-test="tm-sheet-countdown"]').text()).toBe(
@@ -364,8 +364,29 @@ describe('TmActionSheet', () => {
         'Sin cupo de WhatsApp: el aviso saldrá por email'
       )
       expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
-        'Avisará a 6 personas: 6 por email'
+        'Avisará a 6 personas por email'
       )
+    })
+
+    it('titular compuesto en el idioma de la app desde summary; headline solo como fallback', async () => {
+      setup({ details: [ciriumActionDetail({ headline: 'Titular del backend' })] })
+      const w = await mountSheet()
+      expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('Vuelo IB3100 retrasado 45 min')
+      i18n.global.locale.value = 'en'
+      await flushPromises()
+      expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('Flight IB3100 delayed 45 min')
+      expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
+        'Will notify 6 people by WhatsApp'
+      )
+      i18n.global.locale.value = 'es'
+    })
+
+    it('kind desconocido: el headline del backend', async () => {
+      const d = ciriumActionDetail({ headline: 'Vuelo IB3100 con cambios' })
+      d.summary = { ...d.summary, kind: 'gate_change' }
+      setup({ details: [d] })
+      const w = await mountSheet()
+      expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('Vuelo IB3100 con cambios')
     })
 
     it('«OK, adelante» manda la versión', async () => {
@@ -385,7 +406,7 @@ describe('TmActionSheet', () => {
         'Avisadas 6 personas del vuelo · 1 por email'
       )
       expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
-        '6 personas del vuelo: 5 por WhatsApp y 1 por email'
+        '6 personas del vuelo por WhatsApp'
       )
       expect(w.find('[data-test="tm-sheet-cirium-edit"]').exists()).toBe(false)
     })

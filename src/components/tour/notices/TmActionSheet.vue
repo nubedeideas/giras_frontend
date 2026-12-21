@@ -14,6 +14,8 @@ import { formatOffset } from '@/utils/reminders'
 import { ciriumKindBadge, tmActionBadge } from '@/utils/statusBadge'
 import { RESEND_UNCONFIRMED } from '@/utils/tmActionLink'
 import {
+  ciriumChannel,
+  ciriumHeadline,
   isTmActionConflict,
   tmActionBadgeLabel,
   tmActionClock,
@@ -217,7 +219,7 @@ const ciriumNewDeparture = computed(() => {
   if (!c || !d || (ciriumKind.value !== 'delay' && ciriumKind.value !== 'early')) return ''
   return zonedDateClock(c.expected_departure, c.timezone || actionZone(d), locale.value)
 })
-/** «Avisará a 6 personas: 5 por WhatsApp y 1 por email» (pendiente) o «6 personas del vuelo». */
+/** «Avisará a 6 personas por WhatsApp» (pendiente) o «6 personas del vuelo por email». */
 const ciriumPeopleLine = computed(() => {
   const c = cirium.value
   if (!c || typeof c.people !== 'number') return ''
@@ -226,16 +228,16 @@ const ciriumPeopleLine = computed(() => {
     detail.value?.status === 'pending'
       ? t('tmActions.cirium.people', { n }, n)
       : t('tmActions.cirium.peopleDone', { n }, n)
-  const byChannel = c.by_channel ?? {}
-  const items = (['whatsapp', 'email', 'in_app'] as const)
-    .filter((ch) => (byChannel[ch] ?? 0) > 0)
-    .map((ch) => t(`tmActions.cirium.channels.${ch}`, { n: byChannel[ch] }, byChannel[ch] ?? 0))
-  if (!items.length) return people
-  const list =
-    items.length === 1
-      ? items[0]
-      : `${items.slice(0, -1).join(', ')}${t('tmActions.messages.and')}${items[items.length - 1]}`
-  return t('tmActions.cirium.peopleChannels', { people, list })
+  const channel = ciriumChannel(c.by_channel)
+  return channel
+    ? t('tmActions.cirium.peopleChannel', { people, via: t(`tmActions.cirium.via.${channel}`) })
+    : people
+})
+/** Titular en el idioma de la app (Cirium); el del backend solo está en español. */
+const headline = computed(() => {
+  const d = detail.value
+  if (!d) return ''
+  return ciriumHeadline(cirium.value, d.headline, t) || t('tmActions.untitled')
 })
 const ciriumCanEdit = computed(
   () => detail.value?.status === 'pending' && !!cirium.value?.notice_uuid
@@ -429,7 +431,7 @@ function onNoticeChanged() {
             class="text-[15px] font-semibold text-ink min-w-0 break-words"
             data-test="tm-sheet-headline"
           >
-            {{ detail.headline || t('tmActions.untitled') }}
+            {{ headline }}
           </p>
         </div>
 

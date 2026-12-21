@@ -1121,6 +1121,12 @@ export default {
     // C4: flight change detected by Cirium (`cirium_flight_notice`). No amounts.
     cirium: {
       title: 'Change to flight {flight}',
+      headline: {
+        delay: 'Flight {flight} delayed {n} min',
+        early: 'Flight {flight} early by {n} min',
+        cancelled: 'Flight {flight} cancelled',
+        diverted: 'Flight {flight} diverted',
+      },
       noFlightNumber: 'no number',
       kind: {
         delay: 'Delayed',
@@ -1132,11 +1138,11 @@ export default {
       newDeparture: 'New departure: {time}',
       people: 'Will notify {n} person | Will notify {n} people',
       peopleDone: '{n} person on the flight | {n} people on the flight',
-      peopleChannels: '{people}: {list}',
-      channels: {
-        whatsapp: '{n} by WhatsApp | {n} by WhatsApp',
-        email: '{n} by email | {n} by email',
-        in_app: '{n} in the app | {n} in the app',
+      peopleChannel: '{people} {via}',
+      via: {
+        whatsapp: 'by WhatsApp',
+        email: 'by email',
+        in_app: 'in the app',
       },
       noQuota: 'No WhatsApp quota: the notice will go by email',
       edit: 'Edit the notice',

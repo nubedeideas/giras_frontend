@@ -4,6 +4,8 @@ import { ApiError } from '@/utils/apiClient'
 import { tmAction, tmActionDetail, tmError } from '@/test/tmActions'
 import { linkResultMessage } from './tmActionLink'
 import {
+  ciriumChannel,
+  ciriumHeadline,
   closeReasonKey,
   tmActionBadgeLabel,
   tmActionCountdown,
@@ -355,5 +357,37 @@ describe('Cirium (C4)', () => {
         t
       )
     ).toBe('El retraso ya no aplica: no se ha avisado a nadie')
+  })
+})
+
+describe('ciriumHeadline y ciriumChannel (C4)', () => {
+  const tr = i18n.global.t as unknown as (key: string, named?: Record<string, unknown>) => string
+
+  it('compone el titular por tipo en ES y EN; headline como fallback', () => {
+    i18n.global.locale.value = 'es'
+    const base = { flight_number: 'IB3456', delay_minutes: 45, shift_minutes: 0 }
+    expect(ciriumHeadline({ ...base, kind: 'delay' }, 'x', tr)).toBe('Vuelo IB3456 retrasado 45 min')
+    expect(ciriumHeadline({ ...base, kind: 'early', shift_minutes: -20 }, 'x', tr)).toBe(
+      'Vuelo IB3456 adelantado 20 min'
+    )
+    expect(ciriumHeadline({ ...base, kind: 'cancelled' }, 'x', tr)).toBe('Vuelo IB3456 cancelado')
+    expect(ciriumHeadline({ kind: 'diverted', flight_number: '' }, 'x', tr)).toBe(
+      'Vuelo sin número desviado'
+    )
+    expect(ciriumHeadline({ ...base, kind: 'gate' }, 'Del backend', tr)).toBe('Del backend')
+    expect(ciriumHeadline(null, 'Del backend', tr)).toBe('Del backend')
+    i18n.global.locale.value = 'en'
+    expect(ciriumHeadline({ ...base, kind: 'delay' }, 'x', tr)).toBe('Flight IB3456 delayed 45 min')
+    expect(ciriumHeadline({ ...base, kind: 'early', shift_minutes: -20 }, 'x', tr)).toBe(
+      'Flight IB3456 early by 20 min'
+    )
+    i18n.global.locale.value = 'es'
+  })
+
+  it('ciriumChannel: la única clave con personas', () => {
+    expect(ciriumChannel({ whatsapp: 6 })).toBe('whatsapp')
+    expect(ciriumChannel({ whatsapp: 0, email: 6 })).toBe('email')
+    expect(ciriumChannel({})).toBeNull()
+    expect(ciriumChannel(undefined)).toBeNull()
   })
 })

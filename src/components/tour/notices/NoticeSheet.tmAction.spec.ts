@@ -32,7 +32,11 @@ const TM_ACTION: NoticeTmAction = {
   hard_deadline_at: '2099-12-12T10:00:00Z',
   paused: false,
   user_is_me: true,
+  timezone: 'Europe/Madrid',
 }
+
+/** `tm_action` de un backend anterior, sin `timezone`: la zona sale del detalle de la acción. */
+const LEGACY_TM_ACTION = { ...TM_ACTION, timezone: undefined } as unknown as NoticeTmAction
 
 interface Setup {
   notice?: NoticeDetail
@@ -122,8 +126,34 @@ describe('NoticeSheet · OK del TM por WhatsApp (C4)', () => {
     expect(presenceStates(fn2)).toEqual([])
   })
 
+  it('admin no TM (403 en el detalle): hora en tm_action.timezone, la del aeropuerto', async () => {
+    const fn = setup({
+      notice: noticeDetail({ tm_action: { ...TM_ACTION, timezone: 'Atlantic/Canary' } }),
+      presence: () => jsonResponse({ detail: 'Forbidden' }, 403),
+      action: () => jsonResponse({ detail: 'Forbidden' }, 403),
+    })
+    useToursStore().tours = [{ uuid: 'T1', timezone: 'Europe/Madrid' } as Tour]
+    const w = await mountSheet()
+    // 09:55Z → 09:55H en Canarias (UTC+0 en diciembre), no 10:55H de Madrid.
+    expect(w.get('[data-test="notice-tm-action-banner"]').text()).toContain('09:55H')
+    expect(w.text()).not.toContain('10:55H')
+    const detailCalls = fn.mock.calls.filter(
+      ([u]) => new URL(String(u)).pathname === '/api/tm-actions/TA1/'
+    )
+    expect(detailCalls).toHaveLength(0)
+  })
+
+  it('sin tm_action.timezone (backend anterior): zona del detalle de la acción', async () => {
+    setup({ notice: noticeDetail({ tm_action: LEGACY_TM_ACTION }) })
+    useToursStore().tours = [{ uuid: 'T1', timezone: 'Atlantic/Canary' } as Tour]
+    const w = await mountSheet()
+    // El detalle (`ciriumActionDetail`) va en Europe/Madrid: 09:55Z → 10:55H.
+    expect(w.get('[data-test="notice-tm-action-banner"]').text()).toContain('10:55H')
+  })
+
   it('un 403 de la presencia y del detalle no enseña error: hora en la zona de la gira', async () => {
     setup({
+      notice: noticeDetail({ tm_action: LEGACY_TM_ACTION }),
       presence: () => jsonResponse({ detail: 'Forbidden' }, 403),
       action: () => jsonResponse({ detail: 'Forbidden' }, 403),
     })

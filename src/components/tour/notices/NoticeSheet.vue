@@ -240,31 +240,34 @@ watch(
   }
 )
 
-// La hora se pinta en la zona de la acción (la de salida del vuelo), que trae su detalle. Sin él
-// (un admin que no es TM no puede pedirlo), la de la gira.
-const tmActionZone = ref<string | null>(null)
+// La hora se pinta en la zona de la acción (la de salida del vuelo): la trae `tm_action.timezone`.
+// Si falta (backend anterior), la del detalle de la acción, y si tampoco (un admin que no es TM no
+// puede pedirlo), la de la gira.
+const tmActionDetailZone = ref<string | null>(null)
 let zoneRequest = 0
 
 watch(
-  () => tmAction.value?.uuid,
+  () => (tmAction.value && !tmAction.value.timezone ? tmAction.value.uuid : null),
   (uuid) => {
     const req = ++zoneRequest
-    tmActionZone.value = null
+    tmActionDetailZone.value = null
     if (!uuid) return
     const cached = tmActionsStore.details.get(uuid)
     if (cached) {
-      tmActionZone.value = actionZone(cached)
+      tmActionDetailZone.value = actionZone(cached)
       return
     }
     tmActionsStore
       .fetchDetail(uuid)
       .then((d) => {
-        if (req === zoneRequest) tmActionZone.value = actionZone(d)
+        if (req === zoneRequest) tmActionDetailZone.value = actionZone(d)
       })
       .catch(() => undefined)
   },
   { immediate: true }
 )
+
+const tmActionZone = computed(() => tmAction.value?.timezone || tmActionDetailZone.value)
 
 const tourZone = computed(
   () =>

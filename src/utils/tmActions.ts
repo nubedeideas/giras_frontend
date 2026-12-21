@@ -9,6 +9,7 @@ import {
   tmActionErrorCodes,
   type TmAction,
   type TmActionDetail,
+  type CiriumFlightSummary,
   type TmActionResult,
   type TmLinkCloseReason,
 } from '@/composables/useTmActions'
@@ -288,4 +289,40 @@ export function tmActionErrorMessage(
     }
   }
   return t(fallbackKey)
+}
+
+const CIRIUM_HEADLINE_KINDS = ['delay', 'early', 'cancelled', 'diverted'] as const
+
+/**
+ * Titular de `cirium_flight_notice` en el idioma de la app desde `summary` («Vuelo IB3456 retrasado
+ * 45 min» / «Flight IB3456 delayed 45 min»). El `headline` del backend solo va en español: se usa
+ * como fallback si `summary` no trae un `kind` conocido.
+ */
+export function ciriumHeadline(
+  summary: CiriumFlightSummary | null | undefined,
+  fallback: string,
+  t: Translate
+): string {
+  const kind = summary?.kind
+  if (!summary || !CIRIUM_HEADLINE_KINDS.some((k) => k === kind)) return fallback
+  const flight = String(summary.flight_number ?? '').trim() || t('tmActions.cirium.noFlightNumber')
+  const minutes =
+    kind === 'early'
+      ? Math.abs(Math.trunc(Number(summary.shift_minutes) || 0))
+      : Math.trunc(Number(summary.delay_minutes) || 0)
+  return t(`tmActions.cirium.headline.${kind}`, { flight, n: minutes })
+}
+
+/**
+ * Canal del aviso de Cirium: el borrador es de un solo canal, así que `by_channel` trae una clave
+ * (si llegaran varias, la de más personas). `null` si no hay ninguna con personas.
+ */
+export function ciriumChannel(
+  byChannel: CiriumFlightSummary['by_channel'] | null | undefined
+): (typeof MESSAGE_CHANNELS)[number] | null {
+  let best: (typeof MESSAGE_CHANNELS)[number] | null = null
+  for (const ch of MESSAGE_CHANNELS) {
+    if ((byChannel?.[ch] ?? 0) > (best ? byChannel?.[best] ?? 0 : 0)) best = ch
+  }
+  return best
 }

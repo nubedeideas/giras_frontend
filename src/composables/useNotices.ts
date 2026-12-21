@@ -119,6 +119,11 @@ export interface NoticeTmAction {
   paused: boolean
   /** El usuario de la sesión es el aprobador que recibió el WhatsApp. */
   user_is_me: boolean
+  /**
+   * Zona de las horas de la acción (la de salida del vuelo al proponer; si no, la de la gira): la
+   * misma que `TmAction.timezone`, para que un admin que no es TM no necesite el detalle.
+   */
+  timezone: string
 }
 
 export interface NoticeEditableKey {
