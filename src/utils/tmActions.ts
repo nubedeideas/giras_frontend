@@ -296,10 +296,14 @@ const CIRIUM_HEADLINE_KINDS = ['delay', 'early', 'cancelled', 'diverted'] as con
 /**
  * Titular de `cirium_flight_notice` en el idioma de la app desde `summary` («Vuelo IB3456 retrasado
  * 45 min» / «Flight IB3456 delayed 45 min»). El `headline` del backend solo va en español: se usa
- * como fallback si `summary` no trae un `kind` conocido.
+ * como fallback si `summary` no trae un `kind` conocido. Acepta también `headline_parts` (lista y
+ * enlace público, que no llevan `summary`).
  */
 export function ciriumHeadline(
-  summary: CiriumFlightSummary | null | undefined,
+  summary:
+    | Pick<CiriumFlightSummary, 'kind' | 'flight_number' | 'delay_minutes' | 'shift_minutes'>
+    | null
+    | undefined,
   fallback: string,
   t: Translate
 ): string {
@@ -311,6 +315,17 @@ export function ciriumHeadline(
       ? Math.abs(Math.trunc(Number(summary.shift_minutes) || 0))
       : Math.trunc(Number(summary.delay_minutes) || 0)
   return t(`tmActions.cirium.headline.${kind}`, { flight, n: minutes })
+}
+
+/**
+ * Titular de una acción en el idioma de la app para la lista y el enlace público: compone
+ * `headline_parts` (C4) y, si es `null` o de un tipo que no conoce, usa `headline` del backend.
+ */
+export function actionHeadline(
+  item: Pick<TmAction, 'headline' | 'headline_parts'>,
+  t: Translate
+): string {
+  return ciriumHeadline(item.headline_parts, item.headline ?? '', t)
 }
 
 /**

@@ -67,8 +67,10 @@ export interface TmAction {
   resolved_by_name: string | null
   /** Nombre del aprobador; `null` (o vacío) si el usuario no tiene nombre. */
   recipient_name: string | null
-  /** Titular ya compuesto por el backend («3 cambios · 7 avisos»). */
+  /** Titular ya compuesto por el backend («3 cambios · 7 avisos»); solo en español. */
   headline: string
+  /** Piezas del titular para componerlo en el idioma de la app (C4); `null` en otros tipos. */
+  headline_parts?: TmHeadlineParts | null
   counts: TmActionCounts
   result: TmActionResult
   /** Zona de la gira. */
@@ -112,6 +114,19 @@ export type CiriumChangeKind = 'delay' | 'early' | 'cancelled' | 'diverted'
  * personas se avisará. Sin nombres ni teléfonos. Horas ISO en UTC; `timezone` es la zona de salida
  * del vuelo (la del aviso al equipo).
  */
+/**
+ * `headline_parts` de GET /api/tm-actions/ (lista y detalle, `TmActionSerializer`) y de
+ * GET/POST /api/tm-links/{token}/… (`TmLinkViewSerializer`). Solo `cirium_flight_notice` (C4):
+ * `kind` en `delay|early|cancelled|diverted` (puede llegar vacío), `shift_minutes` negativo si el
+ * vuelo se adelanta.
+ */
+export interface TmHeadlineParts {
+  kind: CiriumChangeKind | string
+  flight_number: string
+  delay_minutes: number
+  shift_minutes: number
+}
+
 export interface CiriumFlightSummary {
   notice_uuid?: string
   activity_uuid?: string
@@ -235,7 +250,10 @@ export interface TmLinkView {
    * actividad; si no, la de la gira). Si falta, `tour_timezone`.
    */
   timezone?: string
+  /** Titular compuesto por el backend, solo en español: respaldo de `headline_parts`. */
   headline: string
+  /** Piezas del titular (C4, `cirium_flight_notice`); `null` (o ausente) en otros tipos. */
+  headline_parts?: TmHeadlineParts | null
   /**
    * Ruta interna de «Revisar en Giras» (`/events?activity=…` en `resend_unconfirmed`,
    * `/tour?tab=notices&approval=…` en los demás); `null` si el tipo es desconocido.

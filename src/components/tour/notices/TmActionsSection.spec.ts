@@ -87,6 +87,45 @@ describe('TmActionsSection', () => {
     expect(rows[1].text()).toContain('Quien debía aprobarlo ya no es TM; se pedirá al aprobador actual')
   })
 
+  it('titular de Cirium desde headline_parts en ES y EN; headline si es null (C4)', async () => {
+    const parts = { kind: 'delay', flight_number: 'IB3100', delay_minutes: 45, shift_minutes: 45 }
+    const list = [
+      tmAction({
+        uuid: 'TC1',
+        type: 'cirium_flight_notice',
+        headline: 'Vuelo IB3100 retrasado 45 min',
+        headline_parts: parts,
+      }),
+      tmAction({
+        uuid: 'TC2',
+        type: 'cirium_flight_notice',
+        status: 'executed',
+        resolved_at: '2099-12-10T17:22:00Z',
+        headline: 'Respaldo',
+        headline_parts: { ...parts, kind: 'diverted', flight_number: '' },
+      }),
+      { ...executed, headline_parts: null },
+    ]
+    setup(list)
+    let w = await mountSection()
+    expect(w.get('[data-test="tm-action-pending"]').text()).toContain(
+      'Vuelo IB3100 retrasado 45 min'
+    )
+    let rows = w.findAll('[data-test="tm-action-row"]')
+    expect(rows[0].text()).toContain('Vuelo sin número desviado')
+    expect(rows[1].text()).toContain('2 cambios · 5 avisos')
+    w.unmount()
+
+    i18n.global.locale.value = 'en'
+    w = await mountSection()
+    expect(w.get('[data-test="tm-action-pending"]').text()).toContain(
+      'Flight IB3100 delayed 45 min'
+    )
+    rows = w.findAll('[data-test="tm-action-row"]')
+    expect(rows[0].text()).toContain('Flight no number diverted')
+    expect(rows[1].text()).toContain('2 cambios · 5 avisos')
+  })
+
   it('al pulsar una fila abre la hoja con esa acción', async () => {
     setup([tmAction(), executed])
     const w = await mountSection()

@@ -520,6 +520,46 @@ describe('TmActionLinkView: cambio de vuelo (cirium_flight_notice, C4)', () => {
     )
   })
 
+  it('compone el titular desde headline_parts en ES y EN (pendiente y resuelta)', async () => {
+    const parts = { kind: 'early', flight_number: 'IB3100', delay_minutes: 0, shift_minutes: -20 }
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(cirium({ headline: 'Respaldo', headline_parts: parts }))
+    let { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Vuelo IB3100 adelantado 20 min'
+    )
+    w.unmount()
+
+    i18n.global.locale.value = 'en'
+    ;({ w } = await mountAt())
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Flight IB3100 early by 20 min'
+    )
+    w.unmount()
+
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        cirium({
+          status: 'executed',
+          resolved_at: '2026-12-20T17:21:00Z',
+          headline_parts: { ...parts, kind: 'cancelled' },
+        })
+      )
+    ;({ w } = await mountAt())
+    expect(w.get('[data-testid="tm-action-link-result-headline"]').text()).toBe(
+      'Gira 2026 · Flight IB3100 cancelled'
+    )
+  })
+
+  it('headline_parts null: usa headline del backend', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(cirium({ headline_parts: null }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Vuelo IB3100 retrasado 45 min'
+    )
+  })
+
   it('el vuelo ya ha despegado', async () => {
     routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
       jsonResponse(cirium({ status: 'dismissed', close_reason: 'flight_departed' }))
