@@ -4,14 +4,17 @@ import type { Translate } from '@/utils/reminders'
 import {
   ACTION_NOT_PENDING,
   ACTION_STALE,
+  CIRIUM_FLIGHT_NOTICE,
   notPendingCloseReason,
   tmActionErrorCodes,
   type TmAction,
   type TmActionDetail,
+  type CiriumFlightSummary,
   type TmActionResult,
   type TmLinkCloseReason,
 } from '@/composables/useTmActions'
 import {
+  CIRIUM_CLOSE_REASON_KEYS,
   REMINDERS_REASON_KEYS,
   RESEND_CLOSE_REASON_KEYS,
   RESEND_UNCONFIRMED,
@@ -49,6 +52,14 @@ const GENERIC_CLOSE_REASON_KEYS: Record<TmLinkCloseReason, string> = {
   connector_disabled: 'tmActions.closeReason.connectorDisabled',
   no_recipient: 'tmActions.closeReason.noRecipient',
   approver_lost: 'tmActions.closeReason.approverLost',
+  // Motivos de C4: solo los da `cirium_flight_notice` (mapa propio); aquí, el texto neutro.
+  notice_sent: 'tmActions.status.stale',
+  notice_discarded: 'tmActions.status.stale',
+  notice_expired: 'tmActions.status.stale',
+  notice_gone: 'tmActions.status.stale',
+  flight_departed: 'tmActions.status.stale',
+  no_longer_applies: 'tmActions.status.stale',
+  no_recipients: 'tmActions.status.stale',
 }
 
 /**
@@ -62,7 +73,11 @@ export function closeReasonKey(
 ): string | null {
   if (!reason) return null
   const map: Record<string, string> =
-    type === RESEND_UNCONFIRMED ? RESEND_CLOSE_REASON_KEYS : GENERIC_CLOSE_REASON_KEYS
+    type === RESEND_UNCONFIRMED
+      ? RESEND_CLOSE_REASON_KEYS
+      : type === CIRIUM_FLIGHT_NOTICE
+        ? CIRIUM_CLOSE_REASON_KEYS
+        : GENERIC_CLOSE_REASON_KEYS
   return map[reason] ?? null
 }
 
@@ -160,7 +175,9 @@ export function tmActionResultLine(
     const k =
       field === 'reminders_sent' && action.type === RESEND_UNCONFIRMED
         ? 'tmActions.resultParts.resent'
-        : key
+        : field === 'notices_sent' && action.type === CIRIUM_FLIGHT_NOTICE
+          ? 'tmActions.resultParts.ciriumSent'
+          : key
     parts.push(t(k, { n }, n))
   }
   const reason = result.reminders_reason
@@ -272,4 +289,55 @@ export function tmActionErrorMessage(
     }
   }
   return t(fallbackKey)
+}
+
+const CIRIUM_HEADLINE_KINDS = ['delay', 'early', 'cancelled', 'diverted'] as const
+
+/**
+ * Titular de `cirium_flight_notice` en el idioma de la app desde `summary` («Vuelo IB3456 retrasado
+ * 45 min» / «Flight IB3456 delayed 45 min»). El `headline` del backend solo va en español: se usa
+ * como fallback si `summary` no trae un `kind` conocido. Acepta también `headline_parts` (lista y
+ * enlace público, que no llevan `summary`).
+ */
+export function ciriumHeadline(
+  summary:
+    | Pick<CiriumFlightSummary, 'kind' | 'flight_number' | 'delay_minutes' | 'shift_minutes'>
+    | null
+    | undefined,
+  fallback: string,
+  t: Translate
+): string {
+  const kind = summary?.kind
+  if (!summary || !CIRIUM_HEADLINE_KINDS.some((k) => k === kind)) return fallback
+  const flight = String(summary.flight_number ?? '').trim() || t('tmActions.cirium.noFlightNumber')
+  const minutes =
+    kind === 'early'
+      ? Math.abs(Math.trunc(Number(summary.shift_minutes) || 0))
+      : Math.trunc(Number(summary.delay_minutes) || 0)
+  return t(`tmActions.cirium.headline.${kind}`, { flight, n: minutes })
+}
+
+/**
+ * Titular de una acción en el idioma de la app para la lista y el enlace público: compone
+ * `headline_parts` (C4) y, si es `null` o de un tipo que no conoce, usa `headline` del backend.
+ */
+export function actionHeadline(
+  item: Pick<TmAction, 'headline' | 'headline_parts'>,
+  t: Translate
+): string {
+  return ciriumHeadline(item.headline_parts, item.headline ?? '', t)
+}
+
+/**
+ * Canal del aviso de Cirium: el borrador es de un solo canal, así que `by_channel` trae una clave
+ * (si llegaran varias, la de más personas). `null` si no hay ninguna con personas.
+ */
+export function ciriumChannel(
+  byChannel: CiriumFlightSummary['by_channel'] | null | undefined
+): (typeof MESSAGE_CHANNELS)[number] | null {
+  let best: (typeof MESSAGE_CHANNELS)[number] | null = null
+  for (const ch of MESSAGE_CHANNELS) {
+    if ((byChannel?.[ch] ?? 0) > (best ? byChannel?.[best] ?? 0 : 0)) best = ch
+  }
+  return best
 }

@@ -7,6 +7,7 @@ import { zonedDateClock } from '@/utils/changeNotices'
 import { tmActionBadge } from '@/utils/statusBadge'
 import { actionZone } from '@/utils/tmActionLink'
 import {
+  actionHeadline,
   closeReasonKey,
   tmActionBadgeLabel,
   tmActionCountdown,
@@ -185,7 +186,7 @@ onBeforeUnmount(() => releasePolling?.())
                       size="sm"
                     />
                     <span class="text-[15px] font-semibold text-ink break-words min-w-0">
-                      {{ a.headline || t('tmActions.untitled') }}
+                      {{ actionHeadline(a, t) || t('tmActions.untitled') }}
                     </span>
                   </div>
                   <p
@@ -230,7 +231,7 @@ onBeforeUnmount(() => releasePolling?.())
             >
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[14px] text-ink font-semibold truncate min-w-0 flex-1">{{
-                  a.headline || t('tmActions.untitled')
+                  actionHeadline(a, t) || t('tmActions.untitled')
                 }}</span>
                 <StatusBadge
                   :status="tmActionBadge(a.status)"

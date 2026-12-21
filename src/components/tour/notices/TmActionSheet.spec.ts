@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import { jsonResponse } from '@/test/http'
 import { stubFetch, stubMatchMedia } from '@/test/reminders'
-import { tmActionDetail, tmError } from '@/test/tmActions'
+import { ciriumActionDetail, tmActionDetail, tmError } from '@/test/tmActions'
 import type { TmActionDetail } from '@/composables/useTmActions'
 import { useTmActionsStore } from '@/stores/tmActions'
 import TmActionSheet from './TmActionSheet.vue'
@@ -71,7 +71,7 @@ async function mountSheet(props: Record<string, unknown> = {}) {
     props: { show: true, actionUuid: 'TA1', tourUuid: 'T1', ...props },
     global: {
       plugins: [i18n],
-      stubs: { ChangeNoticeSheet: true, RouterLink: RouterLinkStub },
+      stubs: { ChangeNoticeSheet: true, NoticeSheet: true, RouterLink: RouterLinkStub },
     },
     attachTo: document.body,
   })
@@ -307,5 +307,142 @@ describe('TmActionSheet', () => {
     const w = await mountSheet()
     expect(w.get('[data-test="tm-sheet-error"]').text()).toBe('Esta acción ya no existe.')
     expect(w.find('[data-test="tm-sheet-retry"]').exists()).toBe(true)
+  })
+
+  // ─── C4: cambio de vuelo de Cirium ─────────────────────────────────────────
+
+  describe('cirium_flight_notice', () => {
+    it('pinta el vuelo, el tipo de cambio, la nueva salida en Madrid y las personas por canal', async () => {
+      setup({
+        details: [ciriumActionDetail()],
+        presence: {
+          status: 'pending',
+          deadline_at: '2099-12-12T09:55:00Z',
+          hard_deadline_at: '2099-12-12T10:00:00Z',
+          paused: false,
+          heartbeat_seconds: 60,
+        },
+      })
+      const w = await mountSheet()
+      const block = w.get('[data-test="tm-sheet-cirium"]')
+      expect(block.get('[data-test="tm-sheet-cirium-flight"]').text()).toBe(
+        'Cambio en el vuelo IB3100 · MAD→BCN'
+      )
+      const kind = block.get('[data-test="tm-sheet-cirium-kind"]')
+      expect(kind.text()).toBe('Retrasado')
+      expect(kind.attributes('data-status')).toBe('pending')
+      // 10:15Z → 11:15H en Europe/Madrid, aunque el runner vaya en UTC.
+      expect(block.get('[data-test="tm-sheet-cirium-departure"]').text()).toContain('11:15H')
+      expect(block.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
+        'Avisará a 6 personas por WhatsApp'
+      )
+      expect(block.find('[data-test="tm-sheet-cirium-no-quota"]').exists()).toBe(false)
+      expect(w.get('[data-test="tm-sheet-countdown"]').text()).toBe(
+        'Si no haces nada, se enviará solo a las 10:55H'
+      )
+      expect(block.get('[data-test="tm-sheet-cirium-skip"]').text()).toContain('10:55H')
+      // Sin el «deshaz el cambio en la actividad» del lote, ni importes.
+      expect(w.find('[data-test="tm-sheet-how-to-skip"]').exists()).toBe(false)
+      expect(w.text()).not.toMatch(/USD|\$/)
+      expect(w.get('[data-test="tm-sheet-approve"]').text()).toBe('OK, adelante')
+    })
+
+    it('cancelado: badge de peligro, sin nueva salida; sin cupo enseña la nota de email', async () => {
+      const d = ciriumActionDetail()
+      d.summary = {
+        ...d.summary,
+        kind: 'cancelled',
+        expected_departure: null,
+        email_fallback_expected: true,
+        by_channel: { email: 6 },
+      }
+      setup({ details: [d] })
+      const w = await mountSheet()
+      expect(w.get('[data-test="tm-sheet-cirium-kind"]').attributes('data-status')).toBe('failed')
+      expect(w.find('[data-test="tm-sheet-cirium-departure"]').exists()).toBe(false)
+      expect(w.get('[data-test="tm-sheet-cirium-no-quota"]').text()).toBe(
+        'Sin cupo de WhatsApp: el aviso saldrá por email'
+      )
+      expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
+        'Avisará a 6 personas por email'
+      )
+    })
+
+    it('titular compuesto en el idioma de la app desde summary; headline solo como fallback', async () => {
+      setup({ details: [ciriumActionDetail({ headline: 'Titular del backend' })] })
+      const w = await mountSheet()
+      expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('Vuelo IB3100 retrasado 45 min')
+      i18n.global.locale.value = 'en'
+      await flushPromises()
+      expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('Flight IB3100 delayed 45 min')
+      expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
+        'Will notify 6 people by WhatsApp'
+      )
+      i18n.global.locale.value = 'es'
+    })
+
+    it('kind desconocido: el headline del backend', async () => {
+      const d = ciriumActionDetail({ headline: 'Vuelo IB3100 con cambios' })
+      d.summary = { ...d.summary, kind: 'gate_change' }
+      setup({ details: [d] })
+      const w = await mountSheet()
+      expect(w.get('[data-test="tm-sheet-headline"]').text()).toBe('Vuelo IB3100 con cambios')
+    })
+
+    it('«OK, adelante» manda la versión', async () => {
+      const done = ciriumActionDetail({
+        status: 'executed',
+        resolved_via: 'app',
+        resolved_at: '2099-12-12T09:40:00Z',
+        result: { notices_sent: 6, email_fallback: 6 },
+      })
+      const fn = setup({ details: [ciriumActionDetail()], approve: () => jsonResponse(done) })
+      const w = await mountSheet()
+      await w.get('[data-test="tm-sheet-approve"]').trigger('click')
+      await flushPromises()
+      expect(JSON.parse(String(calls(fn, '/approve/')[0][1]?.body))).toEqual({ version: 'cv1' })
+      expect(w.get('[data-test="tm-sheet-status"]').text()).toBe('Aprobado en la app a las 10:40H')
+      expect(w.get('[data-test="tm-sheet-result"]').text()).toBe(
+        'Avisadas 6 personas del vuelo · 6 por email'
+      )
+      expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
+        '6 personas del vuelo por email'
+      )
+      expect(w.find('[data-test="tm-sheet-cirium-edit"]').exists()).toBe(false)
+    })
+
+    it('«Editar el aviso» abre NoticeSheet con el borrador y la presencia sigue activa', async () => {
+      const fn = setup({ details: [ciriumActionDetail()] })
+      const w = await mountSheet()
+      expect(presenceStates(fn)).toEqual(['open'])
+      await w.get('[data-test="tm-sheet-cirium-edit"]').trigger('click')
+      await flushPromises()
+      const inner = w.findComponent({ name: 'NoticeSheet' })
+      expect(inner.props('show')).toBe(true)
+      expect(inner.props('noticeUuid')).toBe('N1')
+      expect(inner.props('externalPresence')).toBe(true)
+      // Con el aviso encima, la hoja de la acción sigue montada y no manda `closed`.
+      expect(presenceStates(fn)).toEqual(['open'])
+      const before = calls(fn, '/api/tm-actions/TA1/').length
+      inner.vm.$emit('close')
+      await flushPromises()
+      expect(w.findComponent({ name: 'NoticeSheet' }).props('show')).toBe(false)
+      expect(calls(fn, '/api/tm-actions/TA1/').length).toBe(before + 1)
+      expect(presenceStates(fn)).toEqual(['open'])
+    })
+
+    it('cerrada por descartar el aviso en la app: el motivo propio', async () => {
+      setup({
+        details: [
+          ciriumActionDetail({
+            status: 'dismissed',
+            resolved_at: '2099-12-12T09:40:00Z',
+            close_reason: 'notice_discarded',
+          }),
+        ],
+      })
+      const w = await mountSheet()
+      expect(w.get('[data-test="tm-sheet-status"]').text()).toBe('Descartaste este aviso en la app')
+    })
   })
 })

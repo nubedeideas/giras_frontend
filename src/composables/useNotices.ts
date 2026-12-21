@@ -2,6 +2,7 @@ import { apiClient, ApiError, buildQuery, type FieldErrors } from '@/utils/apiCl
 import type { ReminderChannel } from '@/utils/reminders'
 import type { AudiencePerson } from '@/composables/useRecipientOverrides'
 import type { Paginated } from '@/types'
+import type { TmActionStatus } from '@/composables/useTmActions'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Contrato de /api/notifications/notices/ (spec 2026-11-21-recordatorios-por-tipo-y-bajo-
@@ -102,6 +103,27 @@ export interface Notice {
   /** `discarded`, `expired`, `departed`, `no_longer_applies`, `superseded`, `activity_unavailable` o `""`. */
   close_reason: string
   notification_uuid: string | null
+  /**
+   * C4: acción del TM `cirium_flight_notice` pendiente sobre este aviso (OK por WhatsApp), o
+   * `null`. Ausente en una imagen del backend anterior a C4 (sin banner).
+   */
+  tm_action?: NoticeTmAction | null
+}
+
+/** `tm_action` de un aviso de Cirium retenido hasta el OK del TM (plan C4 §3.5). */
+export interface NoticeTmAction {
+  uuid: string
+  status: TmActionStatus
+  deadline_at: string | null
+  hard_deadline_at: string | null
+  paused: boolean
+  /** El usuario de la sesión es el aprobador que recibió el WhatsApp. */
+  user_is_me: boolean
+  /**
+   * Zona de las horas de la acción (la de salida del vuelo al proponer; si no, la de la gira): la
+   * misma que `TmAction.timezone`, para que un admin que no es TM no necesite el detalle.
+   */
+  timezone: string
 }
 
 export interface NoticeEditableKey {

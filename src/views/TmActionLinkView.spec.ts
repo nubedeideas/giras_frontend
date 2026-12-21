@@ -479,6 +479,97 @@ describe('TmActionLinkView: faltan por confirmar (resend_unconfirmed, C5)', () =
   })
 })
 
+describe('TmActionLinkView: cambio de vuelo (cirium_flight_notice, C4)', () => {
+  const cirium = (overrides: Partial<TmLinkView> = {}) =>
+    linkView({
+      type: 'cirium_flight_notice',
+      headline: 'Vuelo IB3100 retrasado 45 min',
+      ...overrides,
+    })
+
+  it('pendiente: pregunta de aviso del vuelo y hora límite en la zona de la acción', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(cirium())
+    const { w } = await mountAt()
+    const card = w.get('[data-testid="tm-action-link-approve"]')
+    expect(card.text()).toContain('¿Avisar ahora del cambio de vuelo en la gira Gira 2026?')
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Vuelo IB3100 retrasado 45 min'
+    )
+    expect(w.get('[data-testid="tm-action-link-deadline"]').text()).toBe(
+      'Si no contestas, se enviará solo a las 18:40H'
+    )
+    expect(card.text()).not.toMatch(/USD|\$/)
+  })
+
+  it('«OK, adelante» → «hecho»', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () => jsonResponse(cirium())
+    routes[`/tm-actions/links/${TOKEN}/approve/`] = () =>
+      jsonResponse(
+        cirium({
+          status: 'executed',
+          outcome: 'executed',
+          resolved_at: '2026-12-20T17:21:00Z',
+          result: { notices_sent: 6, email_fallback: 0 },
+        })
+      )
+    const { w } = await mountAt()
+    await w.get('[data-testid="tm-action-link-approve-btn"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'Hecho: el aviso del vuelo está en camino'
+    )
+  })
+
+  it('compone el titular desde headline_parts en ES y EN (pendiente y resuelta)', async () => {
+    const parts = { kind: 'early', flight_number: 'IB3100', delay_minutes: 0, shift_minutes: -20 }
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(cirium({ headline: 'Respaldo', headline_parts: parts }))
+    let { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Vuelo IB3100 adelantado 20 min'
+    )
+    w.unmount()
+
+    i18n.global.locale.value = 'en'
+    ;({ w } = await mountAt())
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Flight IB3100 early by 20 min'
+    )
+    w.unmount()
+
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(
+        cirium({
+          status: 'executed',
+          resolved_at: '2026-12-20T17:21:00Z',
+          headline_parts: { ...parts, kind: 'cancelled' },
+        })
+      )
+    ;({ w } = await mountAt())
+    expect(w.get('[data-testid="tm-action-link-result-headline"]').text()).toBe(
+      'Gira 2026 · Flight IB3100 cancelled'
+    )
+  })
+
+  it('headline_parts null: usa headline del backend', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(cirium({ headline_parts: null }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-headline"]').text()).toBe(
+      'Vuelo IB3100 retrasado 45 min'
+    )
+  })
+
+  it('el vuelo ya ha despegado', async () => {
+    routes[`/tm-actions/links/${TOKEN}/open/`] = () =>
+      jsonResponse(cirium({ status: 'dismissed', close_reason: 'flight_departed' }))
+    const { w } = await mountAt()
+    expect(w.get('[data-testid="tm-action-link-result"]').text()).toBe(
+      'El vuelo ya ha despegado: ya no hace falta avisar'
+    )
+  })
+})
+
 describe('TmActionLinkView: revisar', () => {
   it('con sesión → setActiveTourByUuid y replace a Mi Gira → Avisos con la acción', async () => {
     login()

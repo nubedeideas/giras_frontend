@@ -1129,6 +1129,37 @@ export default {
     stepBefore: '{offset} antes',
     changeN: 'Cambio {n}',
     seeNewer: 'Ver el aviso más reciente',
+    // C4: cambio de vuelo detectado por Cirium (`cirium_flight_notice`). Sin importes.
+    cirium: {
+      title: 'Cambio en el vuelo {flight}',
+      headline: {
+        delay: 'Vuelo {flight} retrasado {n} min',
+        early: 'Vuelo {flight} adelantado {n} min',
+        cancelled: 'Vuelo {flight} cancelado',
+        diverted: 'Vuelo {flight} desviado',
+      },
+      noFlightNumber: 'sin número',
+      kind: {
+        delay: 'Retrasado',
+        early: 'Adelantado',
+        cancelled: 'Cancelado',
+        diverted: 'Desviado',
+        other: 'Cambio',
+      },
+      newDeparture: 'Nueva salida: {time}',
+      people: 'Avisará a {n} persona | Avisará a {n} personas',
+      peopleDone: '{n} persona del vuelo | {n} personas del vuelo',
+      peopleChannel: '{people} {via}',
+      via: {
+        whatsapp: 'por WhatsApp',
+        email: 'por email',
+        in_app: 'en la app',
+      },
+      noQuota: 'Sin cupo de WhatsApp: el aviso saldrá por email',
+      edit: 'Editar el aviso',
+      approve: 'OK, adelante',
+      howToSkip: 'Para no avisar, abre el aviso y descártalo antes de las {time}',
+    },
     badge: {
       pending: 'Pendiente',
       executed: 'Aprobado',
@@ -1175,6 +1206,7 @@ export default {
       skippedAtCap: '{n} sin reenviar por el tope | {n} sin reenviar por el tope',
       resent: 'Reenviado a {n} persona | Reenviado a {n} personas',
       noticesMerged: '{n} incluido en el recordatorio | {n} incluidos en el recordatorio',
+      ciriumSent: 'Avisada {n} persona del vuelo | Avisadas {n} personas del vuelo',
     },
     errors: {
       load: 'No se han podido cargar las acciones por WhatsApp.',
@@ -1222,6 +1254,22 @@ export default {
         activityChanged: 'La actividad ha cambiado de hora: revísala en Giras',
         notPending: 'Esta acción ya no está pendiente',
         nobodyResent: 'No se ha reenviado a nadie',
+      },
+      // C4: aviso de cambio de vuelo (`cirium_flight_notice`).
+      cirium: {
+        approveTitle: '¿Avisar ahora del cambio de vuelo en la gira {tour}?',
+        deadline: 'Si no contestas, se enviará solo a las {time}',
+        approving: 'Avisando…',
+        done: 'Hecho: el aviso del vuelo está en camino',
+        alreadyDone: 'Ya se avisó a las {time}',
+        noticeSent: 'Ya enviaste este aviso desde la app',
+        noticeDiscarded: 'Descartaste este aviso en la app',
+        noticeExpired: 'Este aviso ya no está vigente',
+        flightDeparted: 'El vuelo ya ha despegado: ya no hace falta avisar',
+        noLongerApplies: 'El retraso ya no aplica: no se ha avisado a nadie',
+        noRecipients: 'Nadie del vuelo se puede avisar por este canal: revísalo en Giras',
+        notificationsPaused: 'No se ha avisado: los avisos de la gira están en pausa',
+        activityGone: 'El vuelo ya no está en la gira: no se ha avisado a nadie',
       },
     },
   },
@@ -1589,7 +1637,7 @@ export default {
       automatic: 'Automático: Giras avisa sola de los cambios en el momento justo',
       manual: 'Manual: Giras prepara los avisos y tú decides cuándo enviarlos',
       whatsappApproval:
-        'Aprobación por WhatsApp: Giras te pide el OK antes de avisar al equipo. Si no contestas, avisa sola a la hora límite.',
+        'Aprobación por WhatsApp: Giras te pide el OK antes de avisar al equipo, también si cambia un vuelo. Si no contestas, avisa sola a la hora límite.',
       needsChannel: 'Activa antes tu WhatsApp en Configuración',
       approver: 'Los mensajes los recibe {name}',
       approverYou: 'Los mensajes te llegan a ti',
@@ -3443,6 +3491,13 @@ export default {
   },
   notices: {
     tab: 'Avisos',
+    // C4: aviso de Cirium retenido hasta el OK del TM por WhatsApp.
+    tmAction: {
+      pending: 'Pendiente de OK por WhatsApp. Si no haces nada, Giras lo enviará sola a las {time}',
+      paused: 'Cuenta atrás en pausa mientras lo revisas',
+      pausedUntil: 'Cuenta atrás en pausa mientras lo revisas · como tarde a las {time}',
+      editNote: 'Si lo editas, el OK de WhatsApp enviará la versión editada',
+    },
     changes: {
       title: 'Avisos de cambios',
       toSend: 'Por enviar',

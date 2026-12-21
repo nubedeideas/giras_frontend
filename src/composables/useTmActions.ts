@@ -67,8 +67,10 @@ export interface TmAction {
   resolved_by_name: string | null
   /** Nombre del aprobador; `null` (o vacío) si el usuario no tiene nombre. */
   recipient_name: string | null
-  /** Titular ya compuesto por el backend («3 cambios · 7 avisos»). */
+  /** Titular ya compuesto por el backend («3 cambios · 7 avisos»); solo en español. */
   headline: string
+  /** Piezas del titular para componerlo en el idioma de la app (C4); `null` en otros tipos. */
+  headline_parts?: TmHeadlineParts | null
   counts: TmActionCounts
   result: TmActionResult
   /** Zona de la gira. */
@@ -96,6 +98,55 @@ export interface TmActionReminderNow {
   step_minutes: number
 }
 
+/** Persona del lote de `approve_change_batch` (`summary.people[]`). */
+export interface TmActionPerson {
+  name: string
+  channel: ReminderChannel | null
+  kind: string
+  manual_added: boolean
+}
+
+/** Tipo de cambio de vuelo que detecta Cirium (`summary.kind` de `cirium_flight_notice`). */
+export type CiriumChangeKind = 'delay' | 'early' | 'cancelled' | 'diverted'
+
+/**
+ * `summary` de `cirium_flight_notice` (C4, plan 2026-12-20 §3.3): el cambio del vuelo y a cuántas
+ * personas se avisará. Sin nombres ni teléfonos. Horas ISO en UTC; `timezone` es la zona de salida
+ * del vuelo (la del aviso al equipo).
+ */
+/**
+ * `headline_parts` de GET /api/tm-actions/ (lista y detalle, `TmActionSerializer`) y de
+ * GET/POST /api/tm-links/{token}/… (`TmLinkViewSerializer`). Solo `cirium_flight_notice` (C4):
+ * `kind` en `delay|early|cancelled|diverted` (puede llegar vacío), `shift_minutes` negativo si el
+ * vuelo se adelanta.
+ */
+export interface TmHeadlineParts {
+  kind: CiriumChangeKind | string
+  flight_number: string
+  delay_minutes: number
+  shift_minutes: number
+}
+
+export interface CiriumFlightSummary {
+  notice_uuid?: string
+  activity_uuid?: string
+  kind?: CiriumChangeKind | string
+  flight_number?: string | null
+  route?: string | null
+  /** Ya compuesto en español por el backend; la hoja usa sus propias claves i18n. */
+  flight_status_label?: string
+  delay_minutes?: number | null
+  shift_minutes?: number | null
+  scheduled_departure?: string | null
+  expected_departure?: string | null
+  timezone?: string | null
+  /** Personas alcanzables (cantidad). */
+  people?: number
+  by_channel?: Partial<Record<ReminderChannel, number>>
+  /** Sin cupo de WhatsApp: el aviso saldrá por email. */
+  email_fallback_expected?: boolean
+}
+
 /**
  * `summary`: `batch_summary` en vivo si está `pending`, o la instantánea si ya está resuelta. Su
  * forma depende del tipo de acción; la spec solo fija `reminders_now` (§5.8).
@@ -109,7 +160,8 @@ export interface TmActionSummary {
   changes?: ChangeBatchChange[]
   reminders_rescheduled?: ChangeBatchReminder[]
   notices?: { count: number; by_channel: ChangeNoticeChannels }
-  people?: { name: string; channel: ReminderChannel | null; kind: string; manual_added: boolean }[]
+  /** Lista en `approve_change_batch`; cantidad en `cirium_flight_notice` (ver `ciriumSummary`). */
+  people?: TmActionPerson[] | number
   excluded?: { name: string }[]
   [key: string]: unknown
 }
@@ -149,6 +201,14 @@ export type TmLinkCloseReason =
   // recordatorios).
   | 'no_recipient'
   | 'approver_lost'
+  // C4 (`cirium_flight_notice`): el borrador se resolvió fuera del WhatsApp o ya no aplica.
+  | 'notice_sent'
+  | 'notice_discarded'
+  | 'notice_expired'
+  | 'notice_gone'
+  | 'flight_departed'
+  | 'no_longer_applies'
+  | 'no_recipients'
 
 /** `result` de `TmLinkView`: solo cantidades (nunca importes). */
 export interface TmLinkResult {
@@ -156,6 +216,9 @@ export interface TmLinkResult {
   /** Solo si no se reenvió por cupo o pausa (`plan_limit_unavailable` = sin cupo). */
   reminders_reason?: 'plan_limit_reached' | 'plan_limit_unavailable' | 'tour_notifications_blocked'
   reminders_skipped_at_cap?: number
+  /** C4: personas avisadas del vuelo y, de ellas, por email por falta de cupo. */
+  notices_sent?: number
+  email_fallback?: number
 }
 
 export type TmLinkOutcome =
@@ -187,7 +250,10 @@ export interface TmLinkView {
    * actividad; si no, la de la gira). Si falta, `tour_timezone`.
    */
   timezone?: string
+  /** Titular compuesto por el backend, solo en español: respaldo de `headline_parts`. */
   headline: string
+  /** Piezas del titular (C4, `cirium_flight_notice`); `null` (o ausente) en otros tipos. */
+  headline_parts?: TmHeadlineParts | null
   /**
    * Ruta interna de «Revisar en Giras» (`/events?activity=…` en `resend_unconfirmed`,
    * `/tour?tab=notices&approval=…` en los demás); `null` si el tipo es desconocido.
@@ -231,6 +297,18 @@ export const TOUR_REQUIRED = 'tour_required'
 
 /** Tipo de la acción 1 (C3): aprobar los cambios y avisos retenidos de un lote. */
 export const APPROVE_CHANGE_BATCH = 'approve_change_batch'
+
+/** Tipo de C4: avisar al equipo de un cambio de vuelo detectado por Cirium. */
+export const CIRIUM_FLIGHT_NOTICE = 'cirium_flight_notice'
+
+/** `summary` tipado de una acción de Cirium; `null` si es de otro tipo. */
+export function ciriumSummary(
+  action: Pick<TmActionDetail, 'type' | 'summary'> | null | undefined
+): CiriumFlightSummary | null {
+  if (!action || action.type !== CIRIUM_FLIGHT_NOTICE) return null
+  const s = action.summary ?? {}
+  return { ...s, people: typeof s.people === 'number' ? s.people : undefined } as CiriumFlightSummary
+}
 
 /**
  * Códigos de un error de las rutas de acciones. El backend (`apps/tm_actions/exceptions.py`) los

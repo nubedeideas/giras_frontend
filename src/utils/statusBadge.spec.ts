@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ciriumKindBadge,
   tmActionBadge,
   activityChangeBadge,
   crewAccessBadge,
@@ -232,5 +233,16 @@ describe('importJobAutoAppliedBadge (sincronización F3)', () => {
 describe('activityChangeBadge', () => {
   it('«Cambiado» del Day Sheet en ámbar', () => {
     expect(activityChangeBadge()).toBe('pending')
+  })
+})
+
+describe('ciriumKindBadge (C4)', () => {
+  it('retraso/adelanto → pending; cancelado/desviado → failed; otro → off', () => {
+    expect(ciriumKindBadge('delay')).toBe('pending')
+    expect(ciriumKindBadge('early')).toBe('pending')
+    expect(ciriumKindBadge('cancelled')).toBe('failed')
+    expect(ciriumKindBadge('diverted')).toBe('failed')
+    expect(ciriumKindBadge('gate')).toBe('off')
+    expect(ciriumKindBadge(null)).toBe('off')
   })
 })

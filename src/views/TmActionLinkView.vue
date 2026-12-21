@@ -26,6 +26,7 @@ import {
   reviewPath,
   type LinkMessage,
 } from '@/utils/tmActionLink'
+import { actionHeadline } from '@/utils/tmActions'
 import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -96,6 +97,8 @@ const isPending = computed(() => !used.value && result.value === null)
 
 /** Claves de la tarjeta según el tipo (lote de cambios o «faltan por confirmar»). */
 const copy = computed(() => linkCopy(view.value ?? {}))
+/** Titular en el idioma de la app (C4); el `headline` del backend solo va en español. */
+const headline = computed(() => (view.value ? actionHeadline(view.value, t) : ''))
 
 function isInvalidLink(e: unknown): boolean {
   if (!(e instanceof ApiError)) return false
@@ -322,11 +325,11 @@ onMounted(load)
             {{ t(copy.approveTitle, { tour: view.tour_name }) }}
           </h1>
           <p
-            v-if="view.headline"
+            v-if="headline"
             class="mt-2 text-[15px] text-ink-2"
             data-testid="tm-action-link-headline"
           >
-            {{ view.headline }}
+            {{ headline }}
           </p>
           <p
             v-if="deadlineTime"
@@ -391,10 +394,11 @@ onMounted(load)
             </I18nT>
           </p>
           <p
-            v-if="view.headline"
+            v-if="headline"
             class="mt-2 text-[15px] text-ink-2"
+            data-testid="tm-action-link-result-headline"
           >
-            {{ view.tour_name }} · {{ view.headline }}
+            {{ view.tour_name }} · {{ headline }}
           </p>
           <div class="mt-5">
             <BtnSecondary
