@@ -5105,7 +5105,9 @@ export default {
       testSent: "We've sent you a test alert.",
       needsInstall: 'On iPhone, alerts work when Giras is installed on your Home Screen.',
       denied: "You've blocked notifications. Turn them on in your browser or phone settings.",
+      retry: 'Try again',
       errors: {
+        status: "Couldn't check your alerts status. Try again.",
         generic: "Couldn't turn on alerts. Try again.",
         noSubscriptions: "Alerts aren't turned on for this device.",
         test: "Couldn't send the test alert. Try again.",

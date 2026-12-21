@@ -20,8 +20,13 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 import { ExpirationPlugin } from 'workbox-expiration'
-import { SW_NAV_ALLOW, SW_NAV_DENY } from './pwa/spaRoutes'
-import { notificationOptions, parsePushData, pickClient, safeClickUrl } from './pwa/swHandlers'
+import { PRECACHE_ROUTE_OPTIONS, SW_NAV_ALLOW, SW_NAV_DENY } from './pwa/spaRoutes'
+import {
+  notificationOptions,
+  openFromNotification,
+  parsePushData,
+  safeClickUrl,
+} from './pwa/swHandlers'
 
 declare let self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<PrecacheEntry | string>
@@ -29,8 +34,10 @@ declare let self: ServiceWorkerGlobalScope & {
 
 const DAY = 24 * 60 * 60
 
-// 1. Precache y limpieza de precaches de versiones anteriores.
-precacheAndRoute(self.__WB_MANIFEST)
+// 1. Precache y limpieza de precaches de versiones anteriores. Sin directoryIndex, cleanURLs ni
+// parámetros ignorados: `/` (la landing prerenderizada) nunca se resuelve a `/index.html` del
+// precache (ver PRECACHE_ROUTE_OPTIONS).
+precacheAndRoute(self.__WB_MANIFEST, PRECACHE_ROUTE_OPTIONS)
 cleanupOutdatedCaches()
 
 // 2. Navegaciones de la SPA del TM → index.html del precache.
@@ -83,7 +90,8 @@ self.addEventListener('message', (event) => {
 // - push: siempre se muestra una notificación (iOS revoca el permiso si no) y se pone el número
 //   de avisos sin leer en el icono.
 // - notificationclick: enfoca una ventana de la app y le pide navegar (pwa/register.ts escucha
-//   NAVIGATE), o abre una nueva. Solo rutas internas.
+//   NAVIGATE); si solo hay otras páginas del mismo origen (landing, blog, /crew, /login), navega
+//   una con client.navigate(); si no, abre una nueva. Solo rutas internas.
 self.addEventListener('push', (event) => {
   const payload = parsePushData(() => event.data?.json())
   const nav = self.navigator as WorkerNavigator & { setAppBadge?: (n?: number) => Promise<void> }
@@ -98,16 +106,5 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = safeClickUrl((event.notification.data as { url?: unknown } | null)?.url)
-  event.waitUntil(
-    (async () => {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      const client = pickClient(windows, self.location.origin)
-      if (client) {
-        await client.focus().catch(() => client)
-        client.postMessage({ type: 'NAVIGATE', url })
-        return
-      }
-      await self.clients.openWindow(url)
-    })()
-  )
+  event.waitUntil(openFromNotification(url, self.clients, self.location.origin))
 })

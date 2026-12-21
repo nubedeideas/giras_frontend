@@ -6,7 +6,6 @@ import {
   reloadForUpdate,
   setNavigatingForUpdate,
   setPwaRegistration,
-  skipWaiting,
   waitForControllerChange,
 } from '@/composables/usePwaUpdate'
 
@@ -65,18 +64,55 @@ export function watchForUpdates(
   }
 }
 
+/** Tope total del navegador de `chunkReload`: buscar versión + instalar + activar. */
+export const CHUNK_RELOAD_SW_TIMEOUT_MS = 3000
+
+/** Resuelve con `fallback` si `promise` no termina antes de `ms` (nunca rechaza por tiempo). */
+function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  if (ms <= 0) return Promise.resolve(fallback)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** Espera a que el worker en `installing` acabe de instalarse (o se descarte). */
+function settledInstall(worker: ServiceWorker): Promise<void> {
+  const done = () => worker.state !== 'installing' && worker.state !== 'parsed'
+  if (done()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const onChange = () => {
+      if (!done()) return
+      worker.removeEventListener('statechange', onChange)
+      resolve()
+    }
+    worker.addEventListener('statechange', onChange)
+  })
+}
+
 /**
- * Navegador de `chunkReload` con SW: busca la versión nueva, activa el SW en espera (como mucho
- * 3 s) y después carga el destino. Sin esto se volvería a servir el index.html viejo del precache.
+ * Navegador de `chunkReload` con SW: busca la versión nueva, espera a que se instale si está en
+ * `installing` (tras `update()` el worker nuevo aún no está en `waiting`), lo activa con
+ * SKIP_WAITING y espera a `controllerchange`; todo con un tope de 3 s. Después carga el destino.
+ * Sin esto se volvería a servir el index.html viejo del precache.
  */
-export function createChunkReloadNavigator(registration: ServiceWorkerRegistration) {
+export function createChunkReloadNavigator(
+  registration: ServiceWorkerRegistration,
+  now: () => number = Date.now
+) {
   return async (target: string) => {
     setNavigatingForUpdate(true)
+    const deadline = now() + CHUNK_RELOAD_SW_TIMEOUT_MS
+    const left = () => deadline - now()
     try {
-      await registration.update()
-      if (registration.waiting) {
-        const changed = waitForControllerChange()
-        skipWaiting()
+      await within(registration.update().then(() => undefined), left(), undefined)
+      const installing = registration.installing
+      if (installing) await within(settledInstall(installing), left(), undefined)
+      const waiting = registration.waiting
+      if (waiting && left() > 0) {
+        const changed = waitForControllerChange(left())
+        waiting.postMessage({ type: 'SKIP_WAITING' })
         await changed
       }
     } catch {

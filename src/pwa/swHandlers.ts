@@ -1,10 +1,12 @@
 // Lógica pura de los handlers `push` y `notificationclick` del service worker (spec
-// 2026-12-21-pwa-spec §4.5). Sin imports ni acceso a `self`: `sw.ts` la usa y los tests la
-// prueban sin un entorno de service worker.
+// 2026-12-21-pwa-spec §4.5). Sin acceso a `self` (solo importa la regla de rutas, también pura):
+// `sw.ts` la usa y los tests la prueban sin un entorno de service worker.
 //
 // Payload del backend (`services/web_push.build_inbox_payload` y `build_test_payload`):
 // `{title, body, url: "/home?inbox=<uuid>" | "/settings?tab=general", tag, badge, kind, severity}`.
 // Es genérico por tipo de aviso: no lleva nombres, vuelos ni importes.
+
+import { appListensForNavigate } from './spaRoutes'
 
 export interface PushPayload {
   title: string
@@ -77,17 +79,86 @@ export function notificationOptions(payload: PushPayload): NotificationOptions {
   return options
 }
 
-/** Ventana a la que llevar el clic: una del mismo origen, preferiblemente la que tiene el foco. */
+export interface ClickTarget<T> {
+  client: T
+  /**
+   * `message`: la ventana está en una ruta de `AppLayout` y atiende `NAVIGATE` (router.push, sin
+   * recargar). `navigate`: otra página del mismo origen (landing, blog, `/crew/…`, `/login`…), que
+   * no escucha el mensaje; hay que llevarla a la URL con `client.navigate()`.
+   */
+  mode: 'message' | 'navigate'
+}
+
+function pathOf(url: string, origin: string): string | null {
+  try {
+    const u = new URL(url)
+    return u.origin === origin ? u.pathname : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Ventana a la que llevar el clic. Primero una de la app (ruta de `AppLayout`), preferiblemente
+ * con el foco; si no hay, cualquiera del mismo origen para navegarla; nunca otra de otro origen.
+ */
 export function pickClient<T extends { url: string; focused?: boolean }>(
   clients: readonly T[],
   origin: string
-): T | null {
-  const same = clients.filter((c) => {
+): ClickTarget<T> | null {
+  const same = clients.filter((c) => pathOf(c.url, origin) !== null)
+  const app = same.filter((c) => appListensForNavigate(pathOf(c.url, origin) as string))
+  const prefer = (list: T[]) => list.find((c) => c.focused) ?? list[0]
+  if (app.length) return { client: prefer(app), mode: 'message' }
+  if (same.length) return { client: prefer(same), mode: 'navigate' }
+  return null
+}
+
+/** Lo que usa el clic de `self.clients` y de cada `WindowClient` (para tests con fakes). */
+export interface ClickWindow {
+  url: string
+  focused?: boolean
+  focus: () => Promise<unknown>
+  postMessage: (message: unknown) => void
+  navigate?: (url: string) => Promise<unknown>
+}
+
+export interface ClickClients<W extends ClickWindow> {
+  matchAll: (options: { type: 'window'; includeUncontrolled: boolean }) => Promise<readonly W[]>
+  openWindow: (url: string) => Promise<unknown>
+}
+
+/**
+ * Flujo de `notificationclick` con la URL ya saneada (`safeClickUrl`):
+ * - ventana de la app → foco + `NAVIGATE` (la app hace `router.push`);
+ * - otra ventana del mismo origen → foco + `client.navigate(url)`; si no existe, falla o devuelve
+ *   `null` (ventana no controlada por el SW), `openWindow(url)`;
+ * - ninguna → `openWindow(url)`.
+ */
+export async function openFromNotification<W extends ClickWindow>(
+  url: string,
+  clients: ClickClients<W>,
+  origin: string
+): Promise<void> {
+  const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const target = pickClient(windows, origin)
+  if (!target) {
+    await clients.openWindow(url)
+    return
+  }
+  const { client, mode } = target
+  await client.focus().catch(() => client)
+  if (mode === 'message') {
+    client.postMessage({ type: 'NAVIGATE', url })
+    return
+  }
+  if (typeof client.navigate === 'function') {
     try {
-      return new URL(c.url).origin === origin
+      const navigated = await client.navigate(new URL(url, origin).href)
+      if (navigated) return
     } catch {
-      return false
+      // TypeError si la ventana no la controla este SW: se abre una nueva.
     }
-  })
-  return same.find((c) => c.focused) ?? same[0] ?? null
+  }
+  await clients.openWindow(url)
 }

@@ -19,9 +19,9 @@ import { pushBadge } from '@/utils/statusBadge'
  * - iPhone/iPad en Safari: «Cómo instalarla en tu iPhone» (hoja con los pasos).
  *
  * «Avisos en este dispositivo» (G4): iPhone sin instalar → instalar primero; bloqueados → cómo
- * desbloquearlos; apagados → «Activar avisos»; activados → prueba y desactivar. Con el push
- * apagado en el servidor (`enabled: false`), sin soporte, mientras carga o si falla la comprobación
- * el bloque no se pinta.
+ * desbloquearlos; apagados → «Activar avisos»; activados → prueba y desactivar; si falla la
+ * comprobación (p. ej. `vapid-public-key`), un error con «Reintentar». Con el push apagado en el
+ * servidor (`enabled: false`), sin soporte o mientras carga el bloque no se pinta.
  *
  * Si no aplica ninguno de los dos, la tarjeta no se pinta.
  */
@@ -50,7 +50,7 @@ const mode = computed<Mode>(() => {
   return null
 })
 
-const VISIBLE_PUSH = new Set(['needs-install', 'denied', 'off', 'on'])
+const VISIBLE_PUSH = new Set(['needs-install', 'denied', 'off', 'on', 'error'])
 const showPush = computed(() => VISIBLE_PUSH.has(pushStatus.value))
 
 async function install() {
@@ -139,6 +139,24 @@ onMounted(() => {
             @click="showIosSheet = true"
           >
             {{ t('pwa.install.iosHow') }}
+          </BtnSecondary>
+        </template>
+
+        <template v-else-if="pushStatus === 'error'">
+          <p
+            class="text-[14px] text-failed-fg leading-relaxed"
+            role="alert"
+            data-test="device-push-status-error"
+          >
+            {{ t('pwa.push.errors.status') }}
+          </p>
+          <BtnSecondary
+            type="button"
+            class="min-h-[44px] lg:min-h-0"
+            data-test="device-push-retry"
+            @click="refreshPush()"
+          >
+            {{ t('pwa.push.retry') }}
           </BtnSecondary>
         </template>
 

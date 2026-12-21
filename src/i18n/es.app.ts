@@ -5139,7 +5139,9 @@ export default {
         'En iPhone, los avisos funcionan con Giras instalada en la pantalla de inicio.',
       denied:
         'Has bloqueado las notificaciones. Actívalas en los ajustes del navegador o del móvil.',
+      retry: 'Reintentar',
       errors: {
+        status: 'No se ha podido comprobar el estado de los avisos. Inténtalo de nuevo.',
         generic: 'No se han podido activar los avisos. Inténtalo de nuevo.',
         noSubscriptions: 'Este dispositivo no tiene los avisos activados.',
         test: 'No se ha podido enviar el aviso de prueba. Inténtalo de nuevo.',

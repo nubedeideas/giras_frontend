@@ -236,7 +236,9 @@ describe('chunk de entrada (PWA)', () => {
   it('el SW alcanza swHandlers y no arrastra la app (stores, apiClient, vue)', () => {
     const graph = reachable('/src/sw.ts')
     expect(graph.has('/src/pwa/swHandlers.ts')).toBe(true)
-    expect(staticSpecifiers(sources['/src/pwa/swHandlers.ts'])).toEqual([])
+    // Solo la regla de rutas (pura, sin imports) para elegir la ventana del clic en un push.
+    expect(staticSpecifiers(sources['/src/pwa/swHandlers.ts'])).toEqual(['./spaRoutes'])
+    expect(staticSpecifiers(sources['/src/pwa/spaRoutes.ts'])).toEqual([])
     expect(forbiddenIn(graph, (f) => isStore(f) || isApiClient(f) || f === 'pkg:vue')).toEqual([])
   })
 

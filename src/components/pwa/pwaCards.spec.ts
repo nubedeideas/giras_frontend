@@ -222,6 +222,40 @@ describe('DeviceAppCard › Avisos en este dispositivo (G4)', () => {
     w.unmount()
   })
 
+  it('falla vapid-public-key: error visible y «Reintentar» vuelve a mirar', async () => {
+    stubPushEnv()
+    let vapidReply = () => jsonResponse({ detail: 'Internal' }, 500)
+    const fetchMock = stubPushApi({ 'vapid-public-key/': () => vapidReply() })
+    const w = await mountCard()
+    expect(block(w).attributes('data-status')).toBe('error')
+    expect(w.find('[data-test="device-push-status-error"]').text()).toBe(
+      'No se ha podido comprobar el estado de los avisos. Inténtalo de nuevo.'
+    )
+    const retry = w.find('[data-test="device-push-retry"]')
+    expect(retry.text()).toBe('Reintentar')
+
+    vapidReply = vapidEnabled
+    const calls = fetchMock.mock.calls.length
+    await retry.trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(calls)
+    expect(block(w).attributes('data-status')).toBe('off')
+    expect(w.find('[data-test="device-push-status-error"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('error en inglés', async () => {
+    i18n.global.locale.value = 'en'
+    stubPushEnv()
+    stubPushApi({ 'vapid-public-key/': () => jsonResponse({ detail: 'Internal' }, 500) })
+    const w = await mountCard()
+    expect(w.find('[data-test="device-push-status-error"]').text()).toBe(
+      "Couldn't check your alerts status. Try again."
+    )
+    expect(w.find('[data-test="device-push-retry"]').text()).toBe('Try again')
+    w.unmount()
+  })
+
   it('en inglés', async () => {
     i18n.global.locale.value = 'en'
     stubPushEnv()

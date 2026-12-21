@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CHUNK_RELOAD_SW_TIMEOUT_MS,
   UPDATE_INTERVAL_MS,
   UPDATE_ON_VISIBLE_MIN_MS,
   createChunkReloadNavigator,
@@ -92,6 +93,128 @@ describe('navegador de chunkReload con SW', () => {
       waiting: null,
     } as unknown as ServiceWorkerRegistration
     await createChunkReloadNavigator(registration)('/home')
+    expect(assign).toHaveBeenCalledWith('/home')
+  })
+
+  // Fakes del ciclo real: tras `update()` el worker nuevo está en `installing`, no en `waiting`.
+  function fakeWorker(state: ServiceWorkerState = 'installing') {
+    const worker = Object.assign(new EventTarget(), {
+      state,
+      postMessage: vi.fn(),
+    })
+    return worker
+  }
+
+  function setup() {
+    const container = new EventTarget()
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: container })
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } })
+    const registration = {
+      update: vi.fn().mockResolvedValue(undefined),
+      installing: null as ReturnType<typeof fakeWorker> | null,
+      waiting: null as ReturnType<typeof fakeWorker> | null,
+    }
+    return { container, assign, registration }
+  }
+
+  function finishInstall(
+    registration: ReturnType<typeof setup>['registration'],
+    state: ServiceWorkerState
+  ) {
+    const worker = registration.installing!
+    worker.state = state
+    registration.installing = null
+    if (state === 'installed') registration.waiting = worker
+    worker.dispatchEvent(new Event('statechange'))
+  }
+
+  it('installing → installed: SKIP_WAITING y navega tras controllerchange', async () => {
+    const { container, assign, registration } = setup()
+    const worker = fakeWorker()
+    worker.postMessage.mockImplementation(() =>
+      setTimeout(() => container.dispatchEvent(new Event('controllerchange')), 200)
+    )
+    registration.update.mockImplementation(async () => {
+      registration.installing = worker
+    })
+    const done = createChunkReloadNavigator(
+      registration as unknown as ServiceWorkerRegistration
+    )('/events')
+
+    await vi.advanceTimersByTimeAsync(500)
+    expect(worker.postMessage).not.toHaveBeenCalled()
+    expect(assign).not.toHaveBeenCalled()
+
+    finishInstall(registration, 'installed')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    expect(assign).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(200)
+    await done
+    expect(assign).toHaveBeenCalledWith('/events')
+  })
+
+  it('el worker se descarta (redundant): navega sin SKIP_WAITING', async () => {
+    const { assign, registration } = setup()
+    const worker = fakeWorker()
+    registration.update.mockImplementation(async () => {
+      registration.installing = worker
+    })
+    const done = createChunkReloadNavigator(
+      registration as unknown as ServiceWorkerRegistration
+    )('/home')
+    await vi.advanceTimersByTimeAsync(100)
+    finishInstall(registration, 'redundant')
+    await done
+    expect(worker.postMessage).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('/home')
+  })
+
+  it('la instalación no acaba: navega a los 3 s como mucho', async () => {
+    const { assign, registration } = setup()
+    const worker = fakeWorker()
+    registration.update.mockImplementation(async () => {
+      registration.installing = worker
+    })
+    void createChunkReloadNavigator(registration as unknown as ServiceWorkerRegistration)('/home')
+    await vi.advanceTimersByTimeAsync(CHUNK_RELOAD_SW_TIMEOUT_MS - 1)
+    expect(assign).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(assign).toHaveBeenCalledWith('/home')
+    expect(worker.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('el tope de 3 s es total: instalar + controllerchange no lo alargan', async () => {
+    const { assign, registration } = setup()
+    const worker = fakeWorker()
+    registration.update.mockImplementation(async () => {
+      registration.installing = worker
+    })
+    void createChunkReloadNavigator(registration as unknown as ServiceWorkerRegistration)('/tour')
+    await vi.advanceTimersByTimeAsync(2000)
+    finishInstall(registration, 'installed')
+    await vi.advanceTimersByTimeAsync(0)
+    // Nunca llega controllerchange: se navega al cumplirse los 3 s desde el inicio.
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    await vi.advanceTimersByTimeAsync(CHUNK_RELOAD_SW_TIMEOUT_MS - 2000 - 1)
+    expect(assign).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(assign).toHaveBeenCalledWith('/tour')
+  })
+
+  it('update() colgado (red lenta): navega a los 3 s', async () => {
+    const { assign, registration } = setup()
+    registration.update.mockReturnValue(new Promise(() => {}))
+    void createChunkReloadNavigator(registration as unknown as ServiceWorkerRegistration)('/home')
+    await vi.advanceTimersByTimeAsync(CHUNK_RELOAD_SW_TIMEOUT_MS)
+    expect(assign).toHaveBeenCalledWith('/home')
+  })
+
+  it('sin versión nueva (ni installing ni waiting): navega ya', async () => {
+    const { assign, registration } = setup()
+    await createChunkReloadNavigator(registration as unknown as ServiceWorkerRegistration)('/home')
     expect(assign).toHaveBeenCalledWith('/home')
   })
 })
