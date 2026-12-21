@@ -6,7 +6,7 @@
  */
 
 export type DemoPlacement = 'hero' | 'steps'
-export type LoginMethod = 'google' | 'magic_link' | 'demo'
+export type LoginMethod = 'google' | 'magic_link' | 'magic_code' | 'demo'
 
 // Parámetros de query que sí llegan a GA4: campañas y click ids de Google Ads (no son datos
 // personales). Todo lo demás (token, code, state, email, session_id, gtm_debug...) se quita.

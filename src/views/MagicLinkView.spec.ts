@@ -39,7 +39,7 @@ describe('MagicLinkView', () => {
     const w = await mountAt({})
     expect(w.text()).toContain('Invalid link')
     expect(w.text()).toContain('the access token is missing')
-    expect(w.text()).toContain('Back to sign in')
+    expect(w.text()).toContain('Go to sign in')
   })
 
   it('token caducado: texto i18n, no el mensaje en español del backend (EN)', async () => {
@@ -47,6 +47,21 @@ describe('MagicLinkView', () => {
     const w = await mountAt({ token: 'abc' })
     expect(w.text()).toContain('This sign-in link is invalid or has expired.')
     expect(w.text()).not.toContain('Token expirado')
+  })
+
+  it('enlace caducado o usado: sugiere el código y enlaza a /login (ES)', async () => {
+    i18n.global.locale.value = 'es'
+    mockFetch(jsonResponse({ error: 'Token expirado o ya usado' }, 400))
+    const w = await mountAt({ token: 'abc' })
+    expect(w.get('[data-test="use-code-hint"]').text()).toBe(
+      'Si tienes el código del email, puedes escribirlo en la pantalla de acceso.'
+    )
+    const link = w.get('[data-test="back-to-login"]')
+    expect(link.text()).toBe('Ir a la pantalla de acceso')
+    expect(link.attributes('href')).toBe('/login')
+    await link.trigger('click')
+    await flushPromises()
+    expect(w.vm.$router.currentRoute.value.path).toBe('/login')
   })
 
   it('token válido con vuelta guardada: va al enlace de acción del TM, no a /home', async () => {

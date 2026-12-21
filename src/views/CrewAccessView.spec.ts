@@ -133,7 +133,9 @@ describe('CrewAccessView', () => {
     await w.get('[data-testid="crew-access-logout"]').trigger('click')
     await flushPromises()
     expect(logout).toHaveBeenCalled()
-    expect(push).toHaveBeenCalledWith('/login')
+    // El logout carga con import() la limpieza del dispositivo (pwa/session): en frío tarda más
+    // que un flushPromises.
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/login'))
   })
 
   it('en inglés', async () => {

@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { LOCALES, setLocale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useCtaSource } from '@/composables/useCtaSource'
 import { PLAN_INTENT_NAMES, peekPlanIntent, type PlanIntentCode } from '@/utils/planIntent'
+import { consumePostLoginRedirect } from '@/utils/postLoginRedirect'
+import {
+  clearLoginPending,
+  normalizeLoginCode,
+  readLoginPending,
+  saveLoginPending,
+} from '@/utils/loginPending'
+import { isStandalone } from '@/pwa/platform'
 import logoIcon from '@/assets/logo-icon.svg'
 import '@/assets/landing.css'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+const router = useRouter()
 const { setCtaSource } = useCtaSource()
 
 // ─── Intención de plan (F7) ───────────────────────────────────────────────────
@@ -29,26 +39,89 @@ function goToLeadForm() {
   if (intent.value) setCtaSource(`pricing_${intent.value}`)
 }
 
-// ─── Magic Link ───────────────────────────────────────────────────────────────
+// ─── Magic Link y código ──────────────────────────────────────────────────────
 
 const magicEmail = ref('')
 const magicSent = ref(false)
 const magicError = ref('')
+/** App instalada (spec PWA §4.3): el email trae solo el código y el campo va primero. */
+const standalone = ref(false)
+const codeValue = ref('')
+const codeError = ref('')
+const resent = ref(false)
+const codeInput = ref<HTMLInputElement | null>(null)
+
+onMounted(() => {
+  standalone.value = isStandalone()
+  // En iOS la app puede reiniciarse al volver de Mail: se retoma el paso del código.
+  const pending = readLoginPending()
+  if (pending) {
+    magicEmail.value = pending.email
+    magicSent.value = true
+  }
+})
+
+async function requestAccess(): Promise<void> {
+  const email = magicEmail.value.trim()
+  await auth.requestMagicLink(email, {
+    language: locale.value,
+    delivery: standalone.value ? 'code' : 'link',
+  })
+  saveLoginPending(email)
+}
 
 async function sendMagicLink() {
   magicError.value = ''
   if (!magicEmail.value.trim()) { magicError.value = t('auth.login.emailRequired'); return }
   try {
-    await auth.requestMagicLink(magicEmail.value.trim())
+    await requestAccess()
     magicSent.value = true
+    codeValue.value = ''
+    codeError.value = ''
+    resent.value = false
+    if (standalone.value) {
+      await nextTick()
+      codeInput.value?.focus()
+    }
   } catch {
     magicError.value = auth.error ?? t('auth.errors.magicLinkSend')
+  }
+}
+
+async function resendCode() {
+  codeError.value = ''
+  resent.value = false
+  try {
+    await requestAccess()
+    codeValue.value = ''
+    resent.value = true
+  } catch {
+    codeError.value = auth.error ?? t('auth.errors.magicLinkSend')
+  }
+}
+
+async function submitCode() {
+  codeError.value = ''
+  resent.value = false
+  const code = normalizeLoginCode(codeValue.value)
+  if (!code) { codeError.value = t('auth.code.format'); return }
+  try {
+    await auth.verifyMagicCode(magicEmail.value.trim(), code)
+    clearLoginPending()
+    // Vuelta a un enlace de acción del TM si se guardó antes del login, como en MagicLinkView.
+    await router.replace(consumePostLoginRedirect() ?? '/home')
+  } catch {
+    codeError.value = auth.error ?? t('auth.code.invalid')
   }
 }
 
 function resetMagicLink() {
   magicSent.value = false
   magicError.value = ''
+  codeValue.value = ''
+  codeError.value = ''
+  resent.value = false
+  clearLoginPending()
 }
 
 // ─── Google ───────────────────────────────────────────────────────────────────
@@ -153,7 +226,7 @@ function doGoogleLogin() {
       </button>
 
       <p
-        v-if="auth.error && !auth.loading"
+        v-if="auth.error && !auth.loading && !magicError && !codeError"
         class="text-[10px] text-red-400 mt-2 uppercase tracking-wider"
       >
         {{ auth.error }}
@@ -166,10 +239,11 @@ function doGoogleLogin() {
         <div class="flex-1 h-px bg-white/[0.08]" />
       </div>
 
-      <!-- Magic link — sent confirmation -->
+      <!-- Magic link — sent confirmation (+ código de 6 dígitos) -->
       <div
         v-if="magicSent"
-        class="border border-acid-green/30 bg-acid-green/5 px-4 py-4 mb-4 text-left"
+        class="border border-acid-green/30 bg-acid-green/5 px-4 py-4 mb-4 text-left flex flex-col gap-4"
+        data-test="magic-sent"
       >
         <div class="flex items-start gap-3">
           <div class="w-7 h-7 border border-acid-green/40 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -178,7 +252,8 @@ function doGoogleLogin() {
               height="12"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#c0ff00"
+              stroke="currentColor"
+              class="text-acid-green"
               stroke-width="2.5"
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -188,20 +263,109 @@ function doGoogleLogin() {
             </svg>
           </div>
           <div class="flex-1 min-w-0">
-            <p class="text-[11px] font-bold uppercase tracking-widest text-acid-green mb-1">
-              {{ t('auth.login.sentTitle') }}
+            <p
+              class="text-[11px] font-bold uppercase tracking-widest text-acid-green mb-1"
+              data-test="sent-title"
+            >
+              {{ standalone ? t('auth.code.sentTitleApp') : t('auth.login.sentTitle') }}
             </p>
-            <p class="text-[10px] text-white/50 leading-relaxed">
+            <p
+              v-if="!standalone"
+              class="text-[12px] text-white/60 leading-relaxed break-words"
+            >
               {{ t('auth.login.sentTo') }} <span class="text-white font-bold">{{ magicEmail }}</span>
             </p>
           </div>
         </div>
-        <button
-          class="mt-3 text-[9px] uppercase tracking-[0.3em] text-white/30 hover:text-acid-green transition-colors cursor-pointer border-none bg-transparent font-bold"
-          @click="resetMagicLink"
+
+        <!-- Código (primero en la app instalada) -->
+        <form
+          class="flex flex-col gap-2"
+          novalidate
+          data-test="code-form"
+          @submit.prevent="submitCode"
         >
-          {{ t('auth.login.useAnotherEmail') }}
-        </button>
+          <p
+            v-if="!standalone"
+            class="text-[12px] text-white/60 leading-relaxed"
+          >
+            {{ t('auth.code.hint') }}
+          </p>
+          <label
+            for="login-code"
+            class="text-[11px] font-bold uppercase tracking-[0.3em] text-white/60"
+          >
+            {{ t('auth.code.label') }}
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="login-code"
+              ref="codeInput"
+              v-model="codeValue"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="7"
+              pattern="\d{3} ?\d{3}"
+              class="flex-1 min-w-0 min-h-[44px] bg-white/5 border border-white/10 px-3 py-3 text-white text-[18px] tracking-[0.3em] font-mono outline-none focus:border-acid-green transition-colors placeholder:text-white/20 disabled:opacity-40"
+              placeholder="000 000"
+              :disabled="auth.loading"
+              :aria-invalid="codeError ? 'true' : 'false'"
+              :aria-describedby="codeError ? 'login-code-error' : undefined"
+              data-test="code-input"
+            >
+            <button
+              type="submit"
+              class="flex-shrink-0 min-h-[44px] px-4 py-3 bg-acid-green text-black text-[11px] font-bold uppercase tracking-widest shadow-hard hover:translate-x-px hover:translate-y-px hover:!shadow-none transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-x-0 disabled:translate-y-0 disabled:shadow-hard"
+              :disabled="auth.loading || !codeValue.trim()"
+              data-test="code-submit"
+            >
+              {{ t('auth.code.submit') }}
+            </button>
+          </div>
+          <p
+            v-if="codeError"
+            id="login-code-error"
+            class="text-[12px] text-red-400"
+            role="alert"
+            data-test="code-error"
+          >
+            {{ codeError }}
+          </p>
+        </form>
+
+        <p
+          v-if="standalone"
+          class="text-[12px] text-white/60 leading-relaxed break-words"
+        >
+          {{ t('auth.code.sentToApp') }} <span class="text-white font-bold">{{ magicEmail }}</span>
+        </p>
+
+        <p
+          v-if="resent"
+          class="text-[12px] text-acid-green"
+          role="status"
+          data-test="code-resent"
+        >
+          {{ t('auth.code.resent') }}
+        </p>
+
+        <div class="flex flex-wrap items-center gap-x-5">
+          <button
+            class="min-h-[44px] text-[11px] uppercase tracking-[0.3em] text-white/60 hover:text-acid-green transition-colors cursor-pointer border-none bg-transparent font-bold disabled:opacity-40"
+            :disabled="auth.loading"
+            data-test="code-resend"
+            @click="resendCode"
+          >
+            {{ t('auth.code.resend') }}
+          </button>
+          <button
+            class="min-h-[44px] text-[11px] uppercase tracking-[0.3em] text-white/60 hover:text-acid-green transition-colors cursor-pointer border-none bg-transparent font-bold"
+            @click="resetMagicLink"
+          >
+            {{ t('auth.login.useAnotherEmail') }}
+          </button>
+        </div>
       </div>
 
       <!-- Magic link — email input -->

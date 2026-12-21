@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouterLinkStub, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { routerKey, type Router } from 'vue-router'
 import i18n from '@/i18n'
-import { jsonResponse, mockFetch } from '@/test/http'
+import { callAt, jsonResponse, mockFetch } from '@/test/http'
+import { LOGIN_PENDING_KEY } from '@/utils/loginPending'
+import { savePostLoginRedirect } from '@/utils/postLoginRedirect'
 import { useCtaSource } from '@/composables/useCtaSource'
 import { savePlanIntent } from '@/utils/planIntent'
 import LoginView from './LoginView.vue'
@@ -32,8 +35,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const routerReplace = vi.fn(async () => undefined)
+
 function mountLogin() {
-  return mount(LoginView, { global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } } })
+  return mount(LoginView, {
+    global: {
+      plugins: [i18n],
+      stubs: { RouterLink: RouterLinkStub },
+      provide: { [routerKey as symbol]: { replace: routerReplace } as unknown as Router },
+    },
+  })
 }
 
 describe('LoginView', () => {
@@ -203,5 +214,218 @@ describe('LoginView: intención de plan (F7)', () => {
     await flushPromises()
     await requestLink(w)
     expect(w.find('[data-test="request-access"]').exists()).toBe(false)
+  })
+})
+
+// ─── Código de 6 dígitos y app instalada (spec 2026-12-21-pwa-spec §4.3, G3) ──────────────────
+
+/** `display-mode: standalone` simulado (jsdom no tiene matchMedia). */
+function stubStandalone(standalone: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: standalone && query === '(display-mode: standalone)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  )
+}
+
+const LOGIN = {
+  access_token: 'access-1',
+  refresh_token: 'refresh-1',
+  expires_in: 3600,
+  user: { uuid: 'u-1', email: 'tm@giras.pro', full_name: 'TM', app_access: 'full' },
+}
+
+async function requestCode(w: ReturnType<typeof mountLogin>, email = 'tm@giras.pro') {
+  await w.get('input[type="email"]').setValue(email)
+  await w.get('input[type="email"]').trigger('keydown.enter')
+  await flushPromises()
+}
+
+async function typeCode(w: ReturnType<typeof mountLogin>, code: string) {
+  await w.get('[data-test="code-input"]').setValue(code)
+  await w.get('[data-test="code-form"]').trigger('submit')
+  await flushPromises()
+}
+
+describe('LoginView: código de 6 dígitos', () => {
+  beforeEach(() => {
+    routerReplace.mockClear()
+    i18n.global.locale.value = 'es'
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('en la app instalada pide delivery code, con el idioma, y el título es el del código', async () => {
+    stubStandalone(true)
+    i18n.global.locale.value = 'en'
+    const fetchMock = mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await flushPromises()
+    await requestCode(w)
+    const { url, init } = callAt(fetchMock, 0)
+    expect(url).toMatch(/\/auth\/magic-link\/request\/$/)
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: 'tm@giras.pro',
+      language: 'en',
+      delivery: 'code',
+    })
+    expect(w.get('[data-test="sent-title"]').text()).toBe("We've sent you a code")
+    expect(w.text()).toContain('We sent it to')
+    expect(w.text()).not.toContain('sign-in link to')
+    // El campo del código va antes que la línea del email.
+    const html = w.get('[data-test="magic-sent"]').html()
+    expect(html.indexOf('data-test="code-input"')).toBeLessThan(html.indexOf('tm@giras.pro'))
+  })
+
+  it('en el navegador pide delivery link y ofrece el código como alternativa', async () => {
+    stubStandalone(false)
+    const fetchMock = mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await flushPromises()
+    await requestCode(w)
+    expect(JSON.parse(callAt(fetchMock, 0).init.body as string)).toEqual({
+      email: 'tm@giras.pro',
+      language: 'es',
+      delivery: 'link',
+    })
+    expect(w.get('[data-test="sent-title"]').text()).toBe('Revisa tu email')
+    expect(w.text()).toContain('¿Usas la app instalada? Escribe aquí el código del email.')
+    const input = w.get('[data-test="code-input"]')
+    expect(input.attributes('inputmode')).toBe('numeric')
+    expect(input.attributes('autocomplete')).toBe('one-time-code')
+    expect(input.attributes('maxlength')).toBe('7')
+  })
+
+  it('valida 6 dígitos sin llamar a la API', async () => {
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    const fetchMock = mockFetch()
+    await typeCode(w, '12345')
+    expect(w.get('[data-test="code-error"]').text()).toBe('Escribe los 6 dígitos.')
+    await typeCode(w, '12a456')
+    expect(w.get('[data-test="code-error"]').text()).toBe('Escribe los 6 dígitos.')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('acepta «123 456», entra, limpia el pendiente y va a la vuelta guardada', async () => {
+    window.dataLayer = []
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    expect(localStorage.getItem(LOGIN_PENDING_KEY)).not.toBeNull()
+    savePostLoginRedirect(`/tours/acciones/${'m'.repeat(32)}`)
+    const fetchMock = mockFetch(jsonResponse(LOGIN))
+    await typeCode(w, '123 456')
+    const { url, init } = callAt(fetchMock, 0)
+    expect(url).toMatch(/\/auth\/magic-link\/verify-code\/$/)
+    expect(JSON.parse(init.body as string)).toEqual({ email: 'tm@giras.pro', code: '123456' })
+    expect(localStorage.getItem('gs_access_token')).toBe('access-1')
+    expect(localStorage.getItem(LOGIN_PENDING_KEY)).toBeNull()
+    expect(routerReplace).toHaveBeenCalledWith(`/tours/acciones/${'m'.repeat(32)}`)
+    expect(window.dataLayer).toContainEqual({ event: 'login', method: 'magic_code', user_id: 'u-1' })
+  })
+
+  it('sin vuelta guardada entra en /home', async () => {
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    mockFetch(jsonResponse(LOGIN))
+    await typeCode(w, '123456')
+    expect(routerReplace).toHaveBeenCalledWith('/home')
+  })
+
+  it('invalid_code se traduce, nunca el código crudo ni el texto del backend (EN)', async () => {
+    i18n.global.locale.value = 'en'
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    mockFetch(
+      jsonResponse({ error: 'invalid_code', message: 'El código no es válido o ha caducado' }, 400)
+    )
+    await typeCode(w, '000000')
+    expect(w.get('[data-test="code-error"]').text()).toBe(
+      "The code isn't valid or has expired. Ask for a new one."
+    )
+    expect(w.text()).not.toContain('invalid_code')
+    expect(w.text()).not.toContain('El código no es válido')
+    expect(routerReplace).not.toHaveBeenCalled()
+  })
+
+  it('429 del throttle del código: demasiados intentos', async () => {
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    mockFetch(jsonResponse({ detail: 'Request was throttled.' }, 429))
+    await typeCode(w, '123456')
+    expect(w.get('[data-test="code-error"]').text()).toContain('Demasiados intentos')
+  })
+
+  it('access_pending del código: texto del gate, como el enlace', async () => {
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    mockFetch(jsonResponse({ error: 'access_pending', message: 'x', email: 'tm@giras.pro' }, 403))
+    await typeCode(w, '123456')
+    expect(w.get('[data-test="code-error"]').text()).toContain('pendiente de aprobación')
+  })
+
+  it('Reenviar vuelve a pedir con el mismo email y lo confirma', async () => {
+    stubStandalone(true)
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await flushPromises()
+    await requestCode(w)
+    const fetchMock = mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    await w.get('[data-test="code-resend"]').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(callAt(fetchMock, 0).init.body as string)).toMatchObject({
+      email: 'tm@giras.pro',
+      delivery: 'code',
+    })
+    expect(w.get('[data-test="code-resent"]').text()).toBe('Te hemos enviado otro email.')
+  })
+
+  it('con gs_login_pending vigente se abre directo en el paso del código', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T10:00:00Z'))
+    localStorage.setItem(
+      LOGIN_PENDING_KEY,
+      JSON.stringify({ email: 'tm@giras.pro', at: Date.parse('2026-12-21T09:52:00Z') })
+    )
+    const w = mountLogin()
+    await flushPromises()
+    expect(w.find('[data-test="code-input"]').exists()).toBe(true)
+    expect(w.text()).toContain('tm@giras.pro')
+  })
+
+  it('con gs_login_pending caducado (más de 10 min) no, y se borra', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T10:00:00Z'))
+    localStorage.setItem(
+      LOGIN_PENDING_KEY,
+      JSON.stringify({ email: 'tm@giras.pro', at: Date.parse('2026-12-21T09:49:00Z') })
+    )
+    const w = mountLogin()
+    await flushPromises()
+    expect(w.find('[data-test="code-input"]').exists()).toBe(false)
+    expect(w.find('input[type="email"]').exists()).toBe(true)
+    expect(localStorage.getItem(LOGIN_PENDING_KEY)).toBeNull()
+  })
+
+  it('«Usar otro email» borra el pendiente', async () => {
+    mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await requestCode(w)
+    const other = w.findAll('button').find((b) => b.text().includes('Usar otro email'))!
+    await other.trigger('click')
+    expect(localStorage.getItem(LOGIN_PENDING_KEY)).toBeNull()
+    expect(w.find('input[type="email"]').exists()).toBe(true)
   })
 })

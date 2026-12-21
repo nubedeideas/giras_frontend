@@ -87,6 +87,65 @@ function authErrorMessage(e: unknown, fallbackKey: string): string {
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api'
 const REFRESH_KEY = 'gs_refresh_token'
+/** Nombre del Web Lock que serializa la rotación del refresh entre pestañas (spec PWA §4.3). */
+const REFRESH_LOCK = 'gs_refresh'
+/** Tope de la limpieza PWA del logout (push, cachés, badge): el logout nunca se bloquea. */
+const LOGOUT_CLEANUP_TIMEOUT_MS = 3000
+
+/** Cómo acabó un intento de refresco. */
+type RefreshOutcome = 'ok' | 'rejected' | 'transient' | 'none'
+
+/** Lo que pide la app instalada: el email trae solo el código (spec PWA §3.3). */
+export type MagicLinkDelivery = 'link' | 'code'
+
+export interface MagicLinkRequestOptions {
+  language?: string
+  delivery?: MagicLinkDelivery
+}
+
+/** Lee localStorage; `undefined` si no se puede (modo privado estricto). */
+function readStored(key: string): string | null | undefined {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return undefined
+  }
+}
+
+/** Ejecuta `fn` dentro del Web Lock de refresco si el navegador lo tiene; si no, sin lock. */
+async function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (!locks?.request) return fn()
+  let ran = false
+  try {
+    return await locks.request(REFRESH_LOCK, () => {
+      ran = true
+      return fn()
+    })
+  } catch (e) {
+    // El lock en sí falló (contexto sin permiso): se refresca sin él, nunca dos veces.
+    if (ran) throw e
+    return fn()
+  }
+}
+
+/** Hooks de la PWA (`pwa/session.ts`, chunk diferido) con tope de tiempo y sin propagar errores. */
+async function runSessionHook(hook: 'beforeLogout' | 'onSessionCleared'): Promise<void> {
+  if (typeof window === 'undefined') return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      import('@/pwa/session').then((m) => m[hook]()),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LOGOUT_CLEANUP_TIMEOUT_MS)
+      }),
+    ])
+  } catch {
+    // La limpieza es de cortesía: un fallo no puede dejar la sesión abierta.
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
@@ -141,6 +200,24 @@ export const useAuthStore = defineStore('auth', () => {
     clearPlanIntent()
   }
 
+  /**
+   * Cierre forzado (refresh caducado o revocado, o logout en otra pestaña): además de la sesión,
+   * suelta la suscripción push del navegador y el badge (spec PWA §4.3, punto 5).
+   */
+  function expireSession() {
+    const wasLoggedIn = isLoggedIn.value || accessToken.value !== null
+    clearSession()
+    if (wasLoggedIn) void runSessionHook('onSessionCleared')
+  }
+
+  /** Toma los tokens que otra pestaña acaba de guardar. */
+  function adoptStoredTokens(refresh: string) {
+    const access = readStored(TOKEN_KEY)
+    accessToken.value = access ?? null
+    refreshToken.value = refresh
+    isLoggedIn.value = Boolean(access)
+  }
+
   function applyLoginResponse(data: LoginResponse) {
     saveTokens(data.access_token, data.refresh_token)
     user.value = data.user
@@ -148,49 +225,116 @@ export const useAuthStore = defineStore('auth', () => {
 
   // ─── Token refresh ───────────────────────────────────────────────────────────
 
-  let refreshPromise: Promise<boolean> | null = null
+  let refreshPromise: Promise<RefreshOutcome> | null = null
+
+  /**
+   * Refresco con rotación (spec PWA §4.3, G3). El backend devuelve un refresh nuevo y manda el
+   * viejo a la blacklist, así que dos pestañas no pueden refrescar con el mismo: se serializa con
+   * un Web Lock y, dentro, se relee localStorage por si otra pestaña ya rotó. Solo un 401/400
+   * cierra la sesión; un 5xx, un 429 o un fallo de red la conservan (un deploy no echa al TM).
+   */
+  async function refreshWithOutcome(): Promise<RefreshOutcome> {
+    if (refreshPromise) return refreshPromise
+    const startedWith = refreshToken.value
+    refreshPromise = withRefreshLock(() => doRefresh(startedWith)).finally(() => {
+      refreshPromise = null
+    })
+    return refreshPromise
+  }
+
+  async function doRefresh(startedWith: string | null): Promise<RefreshOutcome> {
+    const stored = readStored(REFRESH_KEY)
+    if (stored !== undefined && stored !== startedWith) {
+      if (stored) {
+        // Otra pestaña rotó mientras esperábamos el lock: su par de tokens vale.
+        adoptStoredTokens(stored)
+        return 'ok'
+      }
+      // Otra pestaña cerró la sesión.
+      if (startedWith) expireSession()
+      return 'rejected'
+    }
+    if (!startedWith) return 'none'
+
+    let res: Response
+    try {
+      res = await fetch(`${API_BASE}/auth/refresh/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: startedWith }),
+      })
+    } catch {
+      return 'transient'
+    }
+    if (res.ok) {
+      const data = (await res.json().catch(() => null)) as {
+        access_token?: string
+        refresh_token?: string
+      } | null
+      if (!data?.access_token || !data.refresh_token) return 'transient'
+      saveTokens(data.access_token, data.refresh_token)
+      return 'ok'
+    }
+    if (res.status === 401 || res.status === 400) {
+      // Sin Web Locks, otra pestaña pudo rotar justo antes: su token nuevo sigue valiendo.
+      const again = readStored(REFRESH_KEY)
+      if (again && again !== startedWith) {
+        adoptStoredTokens(again)
+        return 'ok'
+      }
+      expireSession()
+      return 'rejected'
+    }
+    return 'transient'
+  }
 
   async function refreshAccessToken(): Promise<boolean> {
-    // Deduplicate concurrent refresh attempts
-    if (refreshPromise) return refreshPromise
-    refreshPromise = (async () => {
-      const rt = refreshToken.value
-      if (!rt) return false
-      try {
-        const res = await fetch(`${API_BASE}/auth/refresh/`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: rt }),
-        })
-        if (!res.ok) { clearSession(); return false }
-        const data = await res.json()
-        saveTokens(data.access_token, data.refresh_token)
-        return true
-      } catch {
-        return false
-      } finally {
-        refreshPromise = null
-      }
-    })()
-    return refreshPromise
+    return (await refreshWithOutcome()) === 'ok'
   }
 
   // Fetch wrapper that auto-retries once after refreshing on 401.
   // Skips the JSON Content-Type header for FormData bodies (multipart uploads) —
   // the browser must set its own boundary, so we can't fix the header ourselves.
-  async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
+  async function fetchWithAuthOutcome(
+    input: string,
+    init: RequestInit = {}
+  ): Promise<{ res: Response; refresh: RefreshOutcome | null }> {
     const isMultipart = init.body instanceof FormData
     const h = authHeaders({ json: !isMultipart })
     let res = await fetch(input, { ...init, headers: { ...h, ...(init.headers as Record<string, string> ?? {}) } })
+    let refresh: RefreshOutcome | null = null
     if (res.status === 401 && refreshToken.value && !isDemoMode.value) {
-      const ok = await refreshAccessToken()
-      if (ok) {
+      refresh = await refreshWithOutcome()
+      if (refresh === 'ok') {
         const h2 = authHeaders({ json: !isMultipart })
         res = await fetch(input, { ...init, headers: { ...h2, ...(init.headers as Record<string, string> ?? {}) } })
       }
     }
-    return res
+    return { res, refresh }
   }
+
+  async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
+    return (await fetchWithAuthOutcome(input, init)).res
+  }
+
+  // ─── Sincronización entre pestañas ───────────────────────────────────────────
+
+  /** Otra pestaña rotó o borró los tokens: los refs siguen a localStorage (spec PWA §4.3). */
+  function onStorage(e: StorageEvent) {
+    if (e.key !== null && e.key !== TOKEN_KEY && e.key !== REFRESH_KEY) return
+    if (isDemoMode.value) return
+    const access = readStored(TOKEN_KEY)
+    if (access === undefined) return
+    if (!access) {
+      if (isLoggedIn.value || accessToken.value) expireSession()
+      return
+    }
+    accessToken.value = access
+    refreshToken.value = readStored(REFRESH_KEY) ?? null
+    isLoggedIn.value = true
+  }
+
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage)
 
   // ─── Google OAuth ────────────────────────────────────────────────────────────
 
@@ -245,7 +389,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   // ─── Magic Link ──────────────────────────────────────────────────────────────
 
-  async function requestMagicLink(email: string): Promise<void> {
+  /**
+   * Pide el acceso por email. `language` elige el idioma del email; `delivery: 'code'` (app
+   * instalada) manda solo el código, sin enlace (spec PWA §3.3).
+   */
+  async function requestMagicLink(
+    email: string,
+    options: MagicLinkRequestOptions = {}
+  ): Promise<void> {
     loading.value = true
     error.value = null
     errorCode.value = null
@@ -253,7 +404,7 @@ export const useAuthStore = defineStore('auth', () => {
       const res = await fetch(`${API_BASE}/auth/magic-link/request/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ...options }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -300,13 +451,61 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Entra con el código de 6 dígitos del email (spec PWA §3.3). El backend responde lo mismo que
+   * `verify`. Su 400 `invalid_code` no distingue caducado, agotado o usado: un único texto.
+   */
+  async function verifyMagicCode(email: string, code: string): Promise<void> {
+    loading.value = true
+    error.value = null
+    errorCode.value = null
+    try {
+      const res = await fetch(`${API_BASE}/auth/magic-link/verify-code/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        // 400 del serializer (envuelto por el handler global): formato del código.
+        const badFormat = Boolean(data?.error?.details?.code)
+        const key =
+          res.status === 429
+            ? 'auth.errors.rateLimited'
+            : badFormat
+              ? 'auth.code.format'
+              : res.status === 400
+                ? 'auth.code.invalid'
+                : 'auth.errors.unknown'
+        throw authFailure(data, key)
+      }
+      applyLoginResponse(data as LoginResponse)
+      trackLogin('magic_code', (data as LoginResponse).user.uuid)
+    } catch (e) {
+      error.value = authErrorMessage(e, 'auth.errors.unknown')
+      errorCode.value = authErrorCode(e)
+      throw e
+    } finally {
+      loading.value = false
+    }
+  }
+
   // ─── Session ─────────────────────────────────────────────────────────────────
 
+  /**
+   * Valida la sesión guardada al arrancar. Con el access caducado refresca (fetchWithAuth) en vez
+   * de cerrar la sesión. Solo un 401 definitivo la cierra; un fallo de red, un 5xx o un refresco
+   * fallido por algo transitorio devuelven `false` y conservan los tokens (spec PWA §4.3).
+   */
   async function fetchMe(): Promise<boolean> {
     if (!accessToken.value || isDemoMode.value) return isDemoMode.value
     try {
-      const res = await fetch(`${API_BASE}/auth/me/`, { headers: authHeaders() })
-      if (!res.ok) { clearSession(); return false }
+      const { res, refresh } = await fetchWithAuthOutcome(`${API_BASE}/auth/me/`)
+      if (res.status === 401) {
+        if (refresh !== 'transient') expireSession()
+        return false
+      }
+      if (!res.ok) return false
       user.value = await res.json() as AuthUser
       return true
     } catch {
@@ -321,6 +520,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout(): Promise<void> {
     if (!isDemoMode.value && accessToken.value) {
+      // Push, cachés y badge del dispositivo, con la sesión aún válida (baja en la API). Con tope.
+      await runSessionHook('beforeLogout')
       try {
         // El backend pone el refresh token en la blacklist si se lo enviamos;
         // sin él el logout solo limpia la sesión local.
@@ -378,6 +579,7 @@ export const useAuthStore = defineStore('auth', () => {
     loginWithGoogle,
     requestMagicLink,
     verifyMagicLink,
+    verifyMagicCode,
     setUser,
     fetchMe,
     logout,

@@ -35,7 +35,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-bg flex items-center justify-center">
+  <div class="fixed inset-0 bg-bg flex items-center justify-center px-5">
     <div class="text-center">
       <!-- Icon -->
       <div
@@ -129,15 +129,23 @@ onMounted(async () => {
         <p class="text-[15px] font-semibold text-failed-fg mb-1">
           {{ t('auth.magicLink.invalidTitle') }}
         </p>
-        <p class="text-[14px] text-ink-3 max-w-[280px]">
+        <p class="text-[14px] text-ink-2 max-w-[280px] mx-auto">
           {{ errorMsg }}
         </p>
-        <button
-          class="mt-4 text-[14px] text-acid-muted hover:text-olive transition-colors cursor-pointer border-none bg-transparent"
-          @click="$router.replace('/login')"
+        <p
+          class="mt-3 text-[14px] text-ink-2 max-w-[280px] mx-auto"
+          data-test="use-code-hint"
+        >
+          {{ t('auth.magicLink.useCodeHint') }}
+        </p>
+        <RouterLink
+          to="/login"
+          replace
+          class="mt-3 inline-flex min-h-[44px] items-center text-[14px] font-semibold text-olive hover:text-olive-strong underline underline-offset-4 transition-colors"
+          data-test="back-to-login"
         >
           {{ t('auth.magicLink.backToLogin') }}
-        </button>
+        </RouterLink>
       </template>
     </div>
   </div>
