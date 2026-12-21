@@ -186,3 +186,41 @@ describe('NotificationCard: solo el TM gestiona', () => {
     expect(w.text()).not.toContain('Bad request')
   })
 })
+
+describe('NotificationCard: también en Wallet (W5, B-3)', () => {
+  function stubRecipients(list: NotificationRecipient[]) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((input) =>
+        Promise.resolve(
+          String(input).includes('/notifications/N1/contacts/')
+            ? jsonResponse(list)
+            : jsonResponse({}, 404)
+        )
+      )
+    )
+  }
+
+  it('in_wallet true: marca «También en Wallet» sin cambiar el chip de estado', async () => {
+    stubRecipients([{ ...recipient, status: 'sent', in_wallet: true }])
+    const w = await mountExpanded(notification(), true)
+    const row = w.get('[data-testid="notification-recipient"]')
+    expect(row.get('[data-testid="recipient-in-wallet"]').text()).toBe('También en Wallet')
+    stubRecipients([{ ...recipient, status: 'sent', in_wallet: false }])
+    const plain = await mountExpanded(notification(), true)
+    const plainRow = plain.get('[data-testid="notification-recipient"]')
+    // El chip y el punto son los mismos con y sin la marca
+    const squash = (x: string) => x.replace(/\s+/g, '')
+    expect(squash(row.text().replace('También en Wallet', ''))).toBe(squash(plainRow.text()))
+  })
+
+  it.each([
+    ['false', false],
+    ['ausente', undefined],
+  ])('in_wallet %s: sin marca', async (_n, inWallet) => {
+    stubRecipients([{ ...recipient, in_wallet: inWallet }])
+    const w = await mountExpanded(notification(), true)
+    expect(w.find('[data-testid="notification-recipient"]').exists()).toBe(true)
+    expect(w.find('[data-testid="recipient-in-wallet"]').exists()).toBe(false)
+  })
+})

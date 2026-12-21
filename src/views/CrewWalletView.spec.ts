@@ -1,3 +1,4 @@
+import { reactive } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createHead } from '@unhead/vue/client'
@@ -16,8 +17,12 @@ const route = vi.hoisted(() => ({
 const replace = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('vue-router', () => ({
   useRoute: () => route.current,
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ replace, resolve: () => ({ href: '/w/x' }) }),
 }))
+
+const IPHONE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+const APPLE_URL = 'https://app.giras.pro/api/wallet-passes/w/x/apple.pkpass'
 
 function stubApi(byPath: Record<string, () => Response>) {
   const fn = vi.fn<typeof fetch>(async (input) => {
@@ -65,22 +70,86 @@ describe('CrewWalletView', () => {
     })
   })
 
-  it.each(['placeholder', 'pass'] as const)(
-    '%s: página «Muy pronto» con botón a la agenda',
-    async (mode) => {
-      stubApi({ [WALLET_PATH]: () => jsonResponse({ mode }) })
-      const w = mountView()
-      await flushPromises()
-      expect(replace).not.toHaveBeenCalled()
-      const page = w.get('[data-testid="wallet-soon"]')
-      expect(page.attributes('data-mode')).toBe(mode)
-      expect(w.text()).toContain('Muy pronto podrás guardar la gira en tu Wallet')
-      expect(page.text()).toContain('Mientras tanto, tienes toda la agenda en tu enlace personal.')
-      const link = w.getComponent(RouterLinkStub)
-      expect(link.props('to')).toEqual({ name: 'crew-portal', params: { token: TOKEN } })
-      expect(link.text()).toBe('Ver mi agenda')
-    }
-  )
+  function expectSoon(w: ReturnType<typeof mountView>, mode: string) {
+    expect(replace).not.toHaveBeenCalled()
+    const page = w.get('[data-testid="wallet-soon"]')
+    expect(page.attributes('data-mode')).toBe(mode)
+    expect(w.find('[data-testid="wallet-pass"]').exists()).toBe(false)
+    expect(w.text()).toContain('Muy pronto podrás guardar la gira en tu Wallet')
+    expect(page.text()).toContain('Mientras tanto, tienes toda la agenda en tu enlace personal.')
+    const link = w.getComponent(RouterLinkStub)
+    expect(link.props('to')).toEqual({ name: 'crew-portal', params: { token: TOKEN } })
+    expect(link.text()).toBe('Ver mi agenda')
+  }
+
+  it('placeholder: página «Muy pronto» con botón a la agenda', async () => {
+    stubApi({ [WALLET_PATH]: () => jsonResponse({ mode: 'placeholder' }) })
+    const w = mountView()
+    await flushPromises()
+    expectSoon(w, 'placeholder')
+  })
+
+  it('pass sin `pass` (backend anterior a B-2): «Muy pronto»', async () => {
+    stubApi({ [WALLET_PATH]: () => jsonResponse({ mode: 'pass' }) })
+    const w = mountView()
+    await flushPromises()
+    expectSoon(w, 'pass')
+  })
+
+  it('pass con las dos URLs a null: «Muy pronto»', async () => {
+    stubApi({
+      [WALLET_PATH]: () =>
+        jsonResponse({ mode: 'pass', pass: { apple_url: null, google_url: null } }),
+    })
+    const w = mountView()
+    await flushPromises()
+    expectSoon(w, 'pass')
+  })
+
+  it('pass con apple_url en iPhone: el pase con el distintivo de Apple, sin sesión', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_UA)
+    const fn = stubApi({
+      [WALLET_PATH]: () =>
+        jsonResponse({ mode: 'pass', pass: { apple_url: APPLE_URL, google_url: null } }),
+    })
+    const w = mountView()
+    await flushPromises()
+    const pass = w.get('[data-testid="wallet-pass"]')
+    expect(pass.attributes('data-device')).toBe('ios')
+    expect(w.text()).toContain('Guarda la gira en tu Wallet')
+    expect(w.find('[data-testid="wallet-soon"]').exists()).toBe(false)
+    expect(w.get('[data-testid="wallet-add-apple"]').attributes('href')).toBe(APPLE_URL)
+    const init = fn.mock.calls[0][1] ?? {}
+    expect(JSON.stringify(init.headers ?? {})).not.toContain('Authorization')
+  })
+
+  it('respuesta obsoleta: al cambiar de token solo se pinta el nuevo', async () => {
+    const TOKEN_B = `${'c'.repeat(32)}-1.${'d'.repeat(43)}`
+    route.current = reactive({ name: 'crew-wallet', params: { token: TOKEN } as Record<string, string | undefined> })
+    let resolveA: (r: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        const path = new URL(String(input)).pathname
+        if (path === WALLET_PATH) return new Promise<Response>((r) => (resolveA = r))
+        if (path === `/api/crew/${TOKEN_B}/wallet/`) return jsonResponse({ mode: 'placeholder' })
+        return jsonResponse({ detail: 'x' }, 404)
+      })
+    )
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_UA)
+    const w = mountView()
+    await flushPromises()
+    route.current.params.token = TOKEN_B
+    await flushPromises()
+    resolveA(jsonResponse({ mode: 'pass', pass: { apple_url: APPLE_URL, google_url: null } }))
+    await flushPromises()
+    expect(w.find('[data-testid="wallet-pass"]').exists()).toBe(false)
+    expect(w.get('[data-testid="wallet-soon"]').attributes('data-mode')).toBe('placeholder')
+    expect(w.getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'crew-portal',
+      params: { token: TOKEN_B },
+    })
+  })
 
   it('404: el texto de enlace no válido del portal, sin reintentar', async () => {
     stubApi({ [WALLET_PATH]: () => jsonResponse({ code: 'invalid' }, 404) })

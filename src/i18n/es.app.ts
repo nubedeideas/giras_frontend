@@ -259,6 +259,41 @@ export default {
         not_crew: 'Fuera del crew',
         none: 'Sin enlace',
       },
+      wallet: {
+        title: 'Avisos en Wallet',
+        toggle: 'Avisos en Wallet',
+        help: 'Cada WhatsApp que reciba alguien del equipo aparecerá también en su pase de Wallet, si lo ha añadido. No sustituye al WhatsApp ni gasta cupo.',
+        androidNote:
+          'En Android solo suenan los avisos importantes (cambios, urgentes y día de show); el resto se actualiza en el pase sin sonido.',
+        states: {
+          none: 'Sin pase',
+          sent: 'Enviado',
+          installed: 'En Wallet',
+          inactive: 'Retirado',
+        },
+        platforms: {
+          ios: 'iPhone',
+          android: 'Android',
+          both: 'iPhone y Android',
+        },
+        lastNotice: 'Último aviso en el pase: {date}',
+        send: 'Enviar enlace del pase',
+        resend: 'Reenviar enlace del pase',
+        resendConfirm:
+          'Le enviaremos por WhatsApp la bienvenida de la gira con el botón «Añadir a Wallet». Gasta 1 WhatsApp del cupo de la gira.',
+        resent: 'Enlace del pase enviado',
+        errors: {
+          save: 'No se ha podido guardar el ajuste de Wallet',
+          unavailable: 'Los pases de Wallet no están disponibles ahora mismo.',
+          disabled: 'Activa «Avisos en Wallet» para enviar el enlace del pase.',
+          cooldown:
+            'Ya le has enviado el enlace hace un momento. Espera unos minutos para volver a enviarlo.',
+          noPhone: 'Esta persona no tiene teléfono.',
+          link: 'El enlace del crew de esta persona no funciona ahora mismo. Revisa el portal del crew.',
+          template: 'El mensaje de bienvenida no está disponible ahora mismo.',
+          send: 'No se ha podido enviar el enlace del pase',
+        },
+      },
       daySheetRecipients: {
         title: 'Quién recibe el day sheet',
         help: 'Cada noche, a las 23:55, enviamos el plan de mañana a las personas que marques, con el enlace a su día. No necesitan cuenta.',
@@ -444,6 +479,21 @@ export default {
     loading: 'Cargando…',
     soonTitle: 'Muy pronto podrás guardar la gira en tu Wallet',
     soonBody: 'Mientras tanto, tienes toda la agenda en tu enlace personal.',
+    passTitle: 'Guarda la gira en tu Wallet',
+    passBody:
+      'Tendrás la próxima actividad a mano y cada aviso de la gira llegará también a tu pase.',
+    androidNote:
+      'En Android solo suenan los avisos importantes: cambios, urgentes y día de show. El resto se actualiza en el pase sin sonido.',
+    desktopBody: 'Escanea el código con tu móvil para añadir el pase.',
+    qrAlt: 'Código QR para abrir este enlace en tu móvil',
+    platformSoon: {
+      ios: 'Muy pronto podrás añadir la gira a Apple Wallet.',
+      android: 'Muy pronto podrás añadir la gira a Google Wallet.',
+    },
+    badge: {
+      apple: 'Añadir a Apple Wallet',
+      google: 'Añadir a Google Wallet',
+    },
     viewAgenda: 'Ver mi agenda',
   },
   crewPortal: {
@@ -515,6 +565,7 @@ export default {
   notif: {
     planLimitReached: 'Se ha agotado el cupo de WhatsApp del plan de esta gira.',
     quotaUnavailable: 'No se ha podido comprobar el cupo. Inténtalo de nuevo en unos minutos.',
+    inWallet: 'También en Wallet',
     quotaRetryPending: 'Pendiente de reintento: no se pudo comprobar el cupo.',
     scheduledAfterActivity: 'La hora del recordatorio debe ser anterior al inicio de la actividad.',
     templateSystemReadOnly: 'Plantilla del sistema, no editable',

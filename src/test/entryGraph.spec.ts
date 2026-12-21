@@ -256,3 +256,36 @@ describe('chunk de entrada (PWA)', () => {
     expect(reachable(root, { dynamic: true }).has('/src/pwa/register.ts')).toBe(false)
   })
 })
+
+// Wallet (spec W5 §4.2): `/w/` es pública y perezosa. `src/wallet/` solo lo usan la vista y su
+// componente, y el QR (`uqr`) llega con import() solo en escritorio.
+describe('chunk de entrada (Wallet)', () => {
+  const graph = reachable('/src/main.ts')
+  const isWallet = (f: string) => f.startsWith('/src/wallet/') || f === 'pkg:uqr'
+
+  it('main.ts no alcanza src/wallet/ ni uqr', () => {
+    expect(forbiddenIn(graph, isWallet)).toEqual([])
+  })
+
+  it('CrewWalletView no alcanza uqr de forma estática; CrewWalletPass lo carga con import()', () => {
+    expect(reachable('/src/views/CrewWalletView.vue').has('pkg:uqr')).toBe(false)
+    expect(dynamicSpecifiers(sources['/src/components/crew/CrewWalletPass.vue'])).toContain('uqr')
+  })
+
+  it('src/wallet/ solo se importa desde CrewWalletView y CrewWalletPass', () => {
+    const importers = Object.keys(sources)
+      .filter(isProduction)
+      .filter((file) => !file.startsWith('/src/wallet/'))
+      .filter((file) =>
+        [...staticSpecifiers(sources[file]), ...dynamicSpecifiers(sources[file])].some((spec) => {
+          const dep = resolve(file, spec)
+          return dep !== null && dep.startsWith('/src/wallet/')
+        })
+      )
+      .sort()
+    expect(importers).toEqual([
+      '/src/components/crew/CrewWalletPass.vue',
+      '/src/views/CrewWalletView.vue',
+    ])
+  })
+})

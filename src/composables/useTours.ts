@@ -243,6 +243,13 @@ export interface TourFull extends TourListItem {
   /** Solo en GET /api/tours/{uuid}/: YYYY-MM-DD en que caducan los enlaces del crew, o null. */
   crew_portal_expires_on?: string | null
   /**
+   * W1 §3.3: interruptor «Avisos en Wallet» de la gira (NULL en la DB → false). Opcional hasta
+   * que lo despliegue el backend.
+   */
+  wallet_notices_enabled?: boolean
+  /** W1 §3.3: flag global `WALLET_PASSES_ENABLED` (solo lectura). Sin él no hay interruptor. */
+  wallet_passes_available?: boolean
+  /**
    * F5a: orden de las fechas ambiguas de los documentos importados (`auto` por defecto). En el
    * detalle y en el PATCH, no en el listado. Opcional hasta que lo despliegue el backend.
    */
@@ -347,6 +354,8 @@ export interface UpdateTourPayload {
   crew_portal_enabled?: boolean
   /** 1-31; fuera de rango da 400 en el campo. */
   crew_portal_days?: number
+  /** W1: `true` con el flag global apagado da 400 `wallet_notices_enabled=["wallet_passes_disabled"]`. */
+  wallet_notices_enabled?: boolean
   /** IANA; una zona no válida da 400 en el campo. */
   timezone?: string
   /** F5a: `auto|dmy|mdy`; otro valor da 400 en el campo. */

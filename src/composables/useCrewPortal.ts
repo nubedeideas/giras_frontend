@@ -186,15 +186,30 @@ export async function getPortal(token: string): Promise<CrewPortal> {
 
 /**
  * Modo del enlace de Wallet `/w/<token>` (GET /api/crew/{token}/wallet/, `CrewWalletView`):
- * `agenda` abre el portal, `placeholder` enseña «Muy pronto» y `pass` ofrecería el pase (aún no
- * existe: el backend solo lo devuelve con `WALLET_PASSES_ENABLED`).
+ * `agenda` abre el portal, `placeholder` enseña «Muy pronto» y `pass` ofrece el pase (el backend solo
+ * lo devuelve con `WALLET_PASSES_ENABLED` y la gira con «Avisos en Wallet»).
  */
 export type WalletMode = 'agenda' | 'placeholder' | 'pass'
 
+/**
+ * URLs absolutas de descarga del pase (W5, B-2: `wallet_download_urls` del backend); `null` = esa
+ * plataforma aún no está disponible (llegan con W2/W3).
+ */
+export interface WalletPassLinks {
+  apple_url: string | null
+  google_url: string | null
+}
+
+/** GET /api/crew/{token}/wallet/. `pass` solo con `mode === 'pass'`; ausente en backends anteriores a B-2. */
+export interface WalletLinkInfo {
+  mode: WalletMode
+  pass?: WalletPassLinks
+}
+
 /** GET /api/crew/{token}/wallet/ sin auth. Lanza `CrewPortalError` (mismos códigos que el portal). */
-export async function getWalletMode(token: string): Promise<{ mode: WalletMode }> {
+export async function getWalletMode(token: string): Promise<WalletLinkInfo> {
   try {
-    return await apiClient.get<{ mode: WalletMode }>(
+    return await apiClient.get<WalletLinkInfo>(
       `/crew/${encodeURIComponent(token)}/wallet/`,
       { auth: false }
     )

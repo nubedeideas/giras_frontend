@@ -341,6 +341,39 @@ function openRecipient(r: NotificationRecipient) {
               <p class="text-[12px] text-ink-4 truncate">
                 {{ r.contact_email || r.contact_phone || r.email || r.phone || '' }}
               </p>
+              <p
+                v-if="r.in_wallet === true"
+                data-testid="recipient-in-wallet"
+                class="flex items-center gap-1 text-[12px] text-ink-2"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="flex-shrink-0"
+                >
+                  <rect
+                    x="2"
+                    y="5"
+                    width="20"
+                    height="14"
+                    rx="2"
+                  />
+                  <line
+                    x1="2"
+                    y1="10"
+                    x2="22"
+                    y2="10"
+                  />
+                </svg>
+                {{ t('notif.inWallet') }}
+              </p>
             </div>
             <!-- Status label + edit hint -->
             <RecipientStatusChip

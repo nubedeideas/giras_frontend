@@ -340,3 +340,15 @@ export function pushBadge(status: string): BadgeStatus {
   if (status === 'denied') return 'failed'
   return 'off'
 }
+
+const WALLET_PASS: Record<string, BadgeStatus> = {
+  installed: 'sent',
+  sent: 'scheduled',
+  none: 'off',
+  inactive: 'off',
+}
+
+/** Estado resumido del pase de Wallet de una persona (`walletSummary`). Uno desconocido → `off`. */
+export function walletPassBadge(state: string): BadgeStatus {
+  return Object.prototype.hasOwnProperty.call(WALLET_PASS, state) ? WALLET_PASS[state] : 'off'
+}

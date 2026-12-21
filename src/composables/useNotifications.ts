@@ -60,6 +60,8 @@ export interface NotificationRecipient {
   skip_reason?: RecipientSkipReason
   /** Nombre del destinatario que sí recibió el mensaje en ese número (solo `skipped`). */
   duplicate_of_name?: string | null
+  /** W5 (B-3): el aviso llegó también a su pase de Wallet (`PassNotice` pushed o coalesced). */
+  in_wallet?: boolean
   created_at: string
 }
 

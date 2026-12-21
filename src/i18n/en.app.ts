@@ -257,6 +257,40 @@ export default {
         not_crew: 'Not in crew',
         none: 'No link',
       },
+      wallet: {
+        title: 'Wallet notices',
+        toggle: 'Wallet notices',
+        help: "Every WhatsApp a crew member receives will also show up on their Wallet pass, if they've added it. It doesn't replace WhatsApp or use quota.",
+        androidNote:
+          'On Android only important notices make a sound (changes, urgent notices and show day); the rest update the pass silently.',
+        states: {
+          none: 'No pass',
+          sent: 'Sent',
+          installed: 'In Wallet',
+          inactive: 'Removed',
+        },
+        platforms: {
+          ios: 'iPhone',
+          android: 'Android',
+          both: 'iPhone and Android',
+        },
+        lastNotice: 'Last notice on the pass: {date}',
+        send: 'Send pass link',
+        resend: 'Resend pass link',
+        resendConfirm:
+          'We\'ll send the tour welcome by WhatsApp with the "Add to Wallet" button. It uses 1 WhatsApp from the tour quota.',
+        resent: 'Pass link sent',
+        errors: {
+          save: "Couldn't save the Wallet setting",
+          unavailable: "Wallet passes aren't available right now.",
+          disabled: 'Turn on "Wallet notices" to send the pass link.',
+          cooldown: 'You sent the link a moment ago. Wait a few minutes before sending it again.',
+          noPhone: 'This person has no phone number.',
+          link: "This person's crew link doesn't work right now. Check the crew portal.",
+          template: "The welcome message isn't available right now.",
+          send: "Couldn't send the pass link",
+        },
+      },
       daySheetRecipients: {
         title: 'Who gets the day sheet',
         help: "Every night at 23:55 we send tomorrow's plan to the people you mark, with a link to their day. They don't need an account.",
@@ -438,6 +472,21 @@ export default {
     loading: 'Loading…',
     soonTitle: 'Soon you will be able to save the tour to your Wallet',
     soonBody: 'In the meantime, you have the whole schedule in your personal link.',
+    passTitle: 'Save the tour to your Wallet',
+    passBody:
+      "You'll have your next activity at hand and every tour notice will also reach your pass.",
+    androidNote:
+      'On Android only important notices make a sound: changes, urgent notices and show day. The rest update the pass silently.',
+    desktopBody: 'Scan the code with your phone to add the pass.',
+    qrAlt: 'QR code to open this link on your phone',
+    platformSoon: {
+      ios: "Soon you'll be able to add the tour to Apple Wallet.",
+      android: "Soon you'll be able to add the tour to Google Wallet.",
+    },
+    badge: {
+      apple: 'Add to Apple Wallet',
+      google: 'Add to Google Wallet',
+    },
     viewAgenda: 'View my schedule',
   },
   crewPortal: {
@@ -509,6 +558,7 @@ export default {
   notif: {
     planLimitReached: "This tour's plan has run out of WhatsApp quota.",
     quotaUnavailable: "We couldn't check the quota. Try again in a few minutes.",
+    inWallet: 'Also in Wallet',
     quotaRetryPending: "Pending retry: we couldn't check the quota.",
     scheduledAfterActivity: 'The reminder time must be before the activity starts.',
     templateSystemReadOnly: 'System template, not editable',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
@@ -9,15 +9,19 @@ import {
   getWalletMode,
   type CrewErrorCode,
   type WalletMode,
+  type WalletPassLinks,
 } from '@/composables/useCrewPortal'
 import CrewHeader from '@/components/crew/CrewHeader.vue'
+import CrewWalletPass from '@/components/crew/CrewWalletPass.vue'
+import { detectWalletDevice, type WalletDevice } from '@/wallet/device'
 import { BTN_PRIMARY_CLASS } from '@/components/ui/btnClasses'
 
 /**
  * Enlace de Wallet `/w/:token` (plantillas v2, §4.1), público y sin sesión como el portal del
  * crew. Pregunta el modo al backend: `agenda` abre el portal con el aviso de «pronto»;
- * `placeholder` (y `pass`, mientras no existan pases) enseña «Muy pronto» con un botón a la
- * agenda. Errores 404/410/429 con los mismos textos que el portal.
+ * `placeholder` enseña «Muy pronto» con un botón a la agenda; `pass` con alguna URL de descarga
+ * (W5, B-2) pinta `CrewWalletPass` según el dispositivo, y sin URLs (o con un backend anterior a
+ * B-2) se queda en «Muy pronto». Errores 404/410/429 con los mismos textos que el portal.
  */
 const route = useRoute()
 const router = useRouter()
@@ -25,15 +29,27 @@ const { t } = useI18n()
 
 const token = computed(() => String(route.params.token ?? ''))
 const mode = ref<WalletMode | null>(null)
+const passLinks = ref<WalletPassLinks | null>(null)
+/** Se calcula en `onMounted` (vite-ssg no admite `navigator` fuera de ahí). */
+const device = ref<WalletDevice>('desktop')
 const loading = ref(false)
 const error = ref<CrewErrorCode | null>(null)
 
 useNoIndex()
 useHead({
-  title: computed(() => (mode.value ? t('crewWallet.soonTitle') : t('crewWallet.loading'))),
+  title: computed(() => {
+    if (!mode.value) return t('crewWallet.loading')
+    return showPass.value ? t('crewWallet.passTitle') : t('crewWallet.soonTitle')
+  }),
   // El token va en la URL: ninguna petición a terceros debe llevarlo de Referer.
   meta: [{ name: 'referrer', content: 'no-referrer' }],
 })
+
+/** Modo `pass` con alguna URL de descarga: el pase. Si no, «Muy pronto». */
+const showPass = computed(
+  () =>
+    mode.value === 'pass' && !!(passLinks.value?.apple_url || passLinks.value?.google_url)
+)
 
 const agendaLink = computed(() => ({ name: 'crew-portal', params: { token: token.value } }))
 
@@ -54,6 +70,7 @@ async function load() {
       await router.replace({ ...agendaLink.value, query: { wallet: 'soon' } })
       return
     }
+    passLinks.value = data.mode === 'pass' ? (data.pass ?? null) : null
     mode.value = data.mode
   } catch (e) {
     if (req !== request) return
@@ -63,7 +80,16 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  device.value = detectWalletDevice(navigator.userAgent)
+  load()
+})
+// La misma vista se reutiliza si cambia el token: el guard descarta la respuesta anterior.
+watch(token, () => {
+  mode.value = null
+  passLinks.value = null
+  load()
+})
 </script>
 
 <template>
@@ -99,7 +125,25 @@ onMounted(load)
         </button>
       </div>
 
-      <!-- «Muy pronto» (placeholder, y pass mientras no haya pases) -->
+      <!-- Pase (modo pass con alguna URL de descarga) -->
+      <template v-else-if="mode && !loading && showPass && passLinks">
+        <CrewHeader
+          :brand="t('crewPortal.brand')"
+          :image-url="null"
+          greeting=""
+          :title="t('crewWallet.passTitle')"
+          date-line=""
+        />
+        <CrewWalletPass
+          data-testid="wallet-pass"
+          :data-device="device"
+          :token="token"
+          :links="passLinks"
+          :device="device"
+        />
+      </template>
+
+      <!-- «Muy pronto» (placeholder, y pass mientras no haya URLs de descarga) -->
       <template v-else-if="mode && !loading">
         <CrewHeader
           :brand="t('crewPortal.brand')"

@@ -8,6 +8,8 @@ import BtnPrimary from '@/components/ui/BtnPrimary.vue'
 import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 import DaySheetContactsSection from '@/components/tour/DaySheetContactsSection.vue'
 import DaySheetRecipientsSection from '@/components/tour/DaySheetRecipientsSection.vue'
+import WalletNoticesToggle from '@/components/tour/WalletNoticesToggle.vue'
+import CrewWalletStatus from '@/components/tour/CrewWalletStatus.vue'
 import { useTours } from '@/composables/useTours'
 import {
   useCrewLinks,
@@ -15,6 +17,7 @@ import {
   type CrewLinkState,
 } from '@/composables/useCrewLinks'
 import { copyText } from '@/utils/clipboard'
+import { walletLinkErrorCodes, walletLinkErrorKey, walletSummary } from '@/utils/walletPass'
 import type { PillVariant } from '@/types'
 
 const props = withDefaults(
@@ -48,6 +51,16 @@ const savingSettings = ref(false)
 const settingsError = ref('')
 const tourStatus = ref<string | null>(null)
 const expiresOn = ref<string | null>(null)
+/**
+ * «Avisos en Wallet» (W5 §4.3): interruptor de la gira y flag global, del mismo GET de la gira.
+ * `walletLost`: el backend ha dicho que el flag global está apagado tras pintar la tarjeta; se
+ * queda visible (interruptor desactivado) para que se lea el error.
+ */
+const walletEnabled = ref(false)
+const walletAvailable = ref(false)
+const walletLost = ref(false)
+/** Zona de la gira: el último aviso del pase se pinta en ella, no en la del navegador. */
+const tourTimezone = ref('UTC')
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, i) => i + 1)
 
 // Contadores de petición: al cambiar de gira se descartan las respuestas de la anterior.
@@ -60,6 +73,9 @@ async function loadSettings() {
   settingsError.value = ''
   tourStatus.value = null
   expiresOn.value = null
+  walletEnabled.value = false
+  walletAvailable.value = false
+  walletLost.value = false
   try {
     const tour = await toursApi.getTour(props.tourUuid)
     if (req !== settingsRequest) return
@@ -67,6 +83,9 @@ async function loadSettings() {
     days.value = tour.crew_portal_days ?? 7
     tourStatus.value = tour.status
     expiresOn.value = tour.crew_portal_expires_on ?? null
+    walletEnabled.value = tour.wallet_notices_enabled === true
+    walletAvailable.value = tour.wallet_passes_available === true
+    tourTimezone.value = tour.timezone || 'UTC'
     settingsLoaded.value = true
   } catch (e) {
     if (req !== settingsRequest) return
@@ -194,6 +213,39 @@ function canRevoke(row: CrewLinkRow): boolean {
   return !!row.link && row.state !== 'revoked'
 }
 
+function onWalletUnavailable() {
+  walletAvailable.value = false
+  walletEnabled.value = false
+  walletLost.value = true
+}
+
+/**
+ * Estado del pase en la fila: con el flag global y el bloque `wallet` (B-1). Con la gira
+ * apagada solo se ve quien ya tiene algo (no se llena la lista de «Sin pase»).
+ */
+function showWalletStatus(row: CrewLinkRow): boolean {
+  if (!walletAvailable.value || !row.wallet) return false
+  return walletEnabled.value || walletSummary(row.wallet).state !== 'none'
+}
+
+/** «Enviar/Reenviar enlace del pase»: gira encendida, con teléfono, enlace usable y sin pase instalado. */
+function canSendWalletLink(row: CrewLinkRow): boolean {
+  return (
+    walletAvailable.value &&
+    walletEnabled.value &&
+    !!row.wallet &&
+    row.contact.has_phone &&
+    canCopy(row) &&
+    walletSummary(row.wallet).state !== 'installed'
+  )
+}
+
+function walletSendLabel(row: CrewLinkRow): string {
+  return row.wallet && walletSummary(row.wallet).state === 'none'
+    ? t('tourHub.crew.wallet.send')
+    : t('tourHub.crew.wallet.resend')
+}
+
 function formatWhen(iso: string): string {
   const dt = DateTime.fromISO(iso)
   return dt.isValid ? dt.setLocale(locale.value).toFormat('d LLL, HH:mm') : iso
@@ -249,7 +301,9 @@ async function copy(row: CrewLinkRow, urlPromise?: Promise<string>) {
   }
 }
 
-const pending = ref<{ action: 'rotate' | 'revoke'; row: CrewLinkRow } | null>(null)
+const pending = ref<{ action: 'rotate' | 'revoke' | 'walletResend'; row: CrewLinkRow } | null>(
+  null
+)
 
 function askRotate(row: CrewLinkRow) {
   pending.value = { action: 'rotate', row }
@@ -259,17 +313,47 @@ function askRevoke(row: CrewLinkRow) {
   pending.value = { action: 'revoke', row }
 }
 
-const confirmText = computed(() =>
-  pending.value?.action === 'rotate'
-    ? t('tourHub.crew.rotateConfirm')
-    : t('tourHub.crew.revokeConfirm')
-)
+function askWalletResend(row: CrewLinkRow) {
+  pending.value = { action: 'walletResend', row }
+}
+
+const confirmText = computed(() => {
+  if (pending.value?.action === 'rotate') return t('tourHub.crew.rotateConfirm')
+  if (pending.value?.action === 'walletResend') return t('tourHub.crew.wallet.resendConfirm')
+  return t('tourHub.crew.revokeConfirm')
+})
+
+/**
+ * Manda la bienvenida v2 con el botón «Añadir a Wallet» (B-4). Gasta 1 WhatsApp del cupo: sin
+ * cupo el backend no envía. Los errores se traducen; nunca el código ni el texto del backend.
+ */
+async function sendWalletLink(row: CrewLinkRow) {
+  const uuid = row.contact.uuid
+  const tourUuid = props.tourUuid
+  busyUuid.value = uuid
+  try {
+    const res = await linksApi.sendWalletLink(tourUuid, uuid)
+    if (tourUuid !== props.tourUuid) return
+    replaceRow(res.row)
+    showFeedback(uuid, 'ok', t('tourHub.crew.wallet.resent'))
+  } catch (e) {
+    if (tourUuid !== props.tourUuid) return
+    if (walletLinkErrorCodes(e).includes('wallet_passes_disabled')) walletEnabled.value = false
+    showFeedback(uuid, 'error', t(walletLinkErrorKey(e)))
+  } finally {
+    if (busyUuid.value === uuid) busyUuid.value = null
+  }
+}
 
 async function confirmPending() {
   const p = pending.value
   if (!p) return
   pending.value = null
   const uuid = p.row.contact.uuid
+  if (p.action === 'walletResend') {
+    await sendWalletLink(p.row)
+    return
+  }
   if (p.action === 'rotate') {
     // Se copia el enlace nuevo con la promesa en el mismo gesto del botón "Confirmar".
     const tourUuid = props.tourUuid
@@ -367,6 +451,15 @@ async function confirmPending() {
       </p>
     </div>
 
+    <!-- Avisos en Wallet (solo con el flag global) -->
+    <WalletNoticesToggle
+      v-if="settingsLoaded && (walletAvailable || walletLost)"
+      v-model:enabled="walletEnabled"
+      :tour-uuid="tourUuid"
+      :available="walletAvailable"
+      @unavailable="onWalletUnavailable"
+    />
+
     <!-- Lista -->
     <div
       v-if="loadingLinks && !rows.length"
@@ -460,6 +553,11 @@ async function confirmPending() {
               <span v-if="row.link?.last_viewed_at">{{ t('tourHub.crew.lastView', { date: formatWhen(row.link.last_viewed_at) }) }}</span>
               <span v-else>{{ t('tourHub.crew.never') }}</span>
             </p>
+            <CrewWalletStatus
+              v-if="row.wallet && showWalletStatus(row)"
+              :wallet="row.wallet"
+              :timezone="tourTimezone"
+            />
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">
@@ -489,6 +587,15 @@ async function confirmPending() {
               @click="askRevoke(row)"
             >
               {{ t('tourHub.crew.revoke') }}
+            </BtnSecondary>
+            <BtnSecondary
+              v-if="canSendWalletLink(row)"
+              small
+              data-testid="crew-wallet-resend"
+              :disabled="busyUuid === row.contact.uuid"
+              @click="askWalletResend(row)"
+            >
+              {{ walletSendLabel(row) }}
             </BtnSecondary>
           </div>
         </div>

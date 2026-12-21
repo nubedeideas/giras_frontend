@@ -386,4 +386,290 @@ describe('CrewPortalPanel', () => {
     expect(w.findAll('[data-testid="crew-link-row"]')).toHaveLength(0)
     expect(w.find('[data-testid="crew-links-loading"]').exists()).toBe(true)
   })
+
+  // ─── Wallet (W5 §4.3) ──────────────────────────────────────────────────────
+
+  describe('pases de Wallet', () => {
+    const WALLET_ON = {
+      wallet_passes_available: true,
+      wallet_notices_enabled: true,
+      timezone: 'Europe/Madrid',
+    }
+
+    function wRow(
+      uuid: string,
+      wallet: Record<string, unknown> | null | undefined,
+      over: { has_phone?: boolean; state?: string } = {}
+    ) {
+      const r: Record<string, unknown> = row(uuid, over.state ?? 'active', link(URL_A))
+      r.contact = {
+        uuid,
+        display_name: `Persona ${uuid}`,
+        has_phone: over.has_phone ?? true,
+        has_email: false,
+      }
+      if (wallet !== undefined) r.wallet = wallet
+      return r
+    }
+
+    const empty = { passes: [], link_sent_at: null, last_notice_at: null }
+    const installedIos = {
+      passes: [{ platform: 'ios', status: 'installed', installed_at: '2026-12-15T10:00:00Z' }],
+      link_sent_at: '2026-12-14T10:00:00Z',
+      last_notice_at: '2026-12-21T22:30:00Z',
+    }
+    const sent = { passes: [], link_sent_at: '2026-12-20T10:00:00Z', last_notice_at: null }
+
+    function rowByName(w: ReturnType<typeof mountPanel>, uuid: string) {
+      const found = w
+        .findAll('[data-testid="crew-link-row"]')
+        .find((r) => r.text().includes(`Persona ${uuid}`))
+      if (!found) throw new Error(`sin fila ${uuid}`)
+      return found
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date('2026-12-21T10:00:00Z'), shouldAdvanceTime: true })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each([
+      ['false', { wallet_passes_available: false, wallet_notices_enabled: true }],
+      ['ausente', {}],
+    ])('wallet_passes_available %s: nada de Wallet aunque las filas traigan wallet', async (_n, over) => {
+      setupFetch([wRow('c1', installedIos), wRow('c2', empty)], undefined, over)
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.findAll('[data-testid="crew-link-row"]')).toHaveLength(2)
+      expect(w.find('[data-testid="wallet-notices-toggle"]').exists()).toBe(false)
+      expect(w.find('[data-testid="crew-wallet-status"]').exists()).toBe(false)
+      expect(w.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+    })
+
+    it('encendida: estado por persona, último aviso en la zona de la gira y botones', async () => {
+      setupFetch([wRow('c1', installedIos), wRow('c2', empty), wRow('c3', sent)], undefined, WALLET_ON)
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.get('[data-testid="wallet-notices-toggle"]').attributes('aria-checked')).toBe('true')
+
+      const r1 = rowByName(w, 'c1')
+      const st1 = r1.get('[data-testid="crew-wallet-status"]')
+      expect(st1.get('[data-status]').attributes('data-status')).toBe('sent')
+      expect(st1.text()).toContain('En Wallet')
+      expect(st1.text()).toContain('iPhone')
+      // 22:30Z = 23:30 del 21 en Madrid
+      expect(st1.get('[data-testid="crew-wallet-last-notice"]').text()).toBe(
+        'Último aviso en el pase: 21 dic, 23:30'
+      )
+      expect(st1.find('.font-time.tnum').exists()).toBe(true)
+      expect(r1.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+
+      const r2 = rowByName(w, 'c2')
+      expect(r2.get('[data-testid="crew-wallet-status"]').text()).toContain('Sin pase')
+      expect(r2.get('[data-testid="crew-wallet-resend"]').text()).toBe('Enviar enlace del pase')
+
+      const r3 = rowByName(w, 'c3')
+      expect(r3.get('[data-testid="crew-wallet-status"]').text()).toContain('Enviado')
+      expect(r3.get('[data-testid="crew-wallet-status"] [data-status]').attributes('data-status')).toBe(
+        'scheduled'
+      )
+      expect(r3.get('[data-testid="crew-wallet-resend"]').text()).toBe('Reenviar enlace del pase')
+    })
+
+    it('gira apagada: sin «Sin pase» ni reenviar; quien tiene pase sí muestra su estado', async () => {
+      setupFetch([wRow('c1', installedIos), wRow('c2', empty)], undefined, {
+        ...WALLET_ON,
+        wallet_notices_enabled: false,
+      })
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.get('[data-testid="wallet-notices-toggle"]').attributes('aria-checked')).toBe('false')
+      expect(rowByName(w, 'c1').find('[data-testid="crew-wallet-status"]').exists()).toBe(true)
+      expect(rowByName(w, 'c2').find('[data-testid="crew-wallet-status"]').exists()).toBe(false)
+      expect(w.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+    })
+
+    it('encender el interruptor muestra los botones sin recargar la lista', async () => {
+      const fn = setupFetch([wRow('c2', empty)], undefined, {
+        ...WALLET_ON,
+        wallet_notices_enabled: false,
+      })
+      const w = mountPanel()
+      await flushPromises()
+      const listGets = () => calls(fn).filter((c) => c.includes('/crew-links/?')).length
+      expect(listGets()).toBe(1)
+      await w.get('[data-testid="wallet-notices-toggle"]').trigger('click')
+      await flushPromises()
+      expect(w.find('[data-testid="crew-wallet-resend"]').exists()).toBe(true)
+      expect(listGets()).toBe(1)
+    })
+
+    it('sin teléfono o con el portal apagado: sin botón', async () => {
+      setupFetch([wRow('c1', empty, { has_phone: false })], undefined, WALLET_ON)
+      const a = mountPanel()
+      await flushPromises()
+      expect(a.find('[data-testid="crew-wallet-status"]').exists()).toBe(true)
+      expect(a.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+
+      setupFetch([wRow('c2', empty, { state: 'disabled' })], undefined, {
+        ...WALLET_ON,
+        crew_portal_enabled: false,
+      })
+      const b = mountPanel()
+      await flushPromises()
+      expect(b.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+    })
+
+    it('fila sin la clave wallet (backend anterior): sin estado ni botón', async () => {
+      setupFetch([wRow('c1', undefined)], undefined, WALLET_ON)
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.findAll('[data-testid="crew-link-row"]')).toHaveLength(1)
+      expect(w.find('[data-testid="crew-wallet-status"]').exists()).toBe(false)
+      expect(w.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+    })
+
+    const SEND = '/crew-links/c2/send-wallet-link/'
+
+    async function openAndConfirm(w: ReturnType<typeof mountPanel>) {
+      await w.get('[data-testid="crew-wallet-resend"]').trigger('click')
+      await flushPromises()
+      await w.get('[data-testid="crew-confirm"]').trigger('click')
+      await flushPromises()
+    }
+
+    it('reenviar: confirma sin importes, POST y la fila pasa a «Enviado»', async () => {
+      const fn = setupFetch(
+        [wRow('c2', empty)],
+        (url, init) =>
+          init?.method === 'POST' && url.endsWith(SEND)
+            ? jsonResponse({ row: wRow('c2', sent) })
+            : undefined,
+        WALLET_ON
+      )
+      const w = mountPanel()
+      await flushPromises()
+      await w.get('[data-testid="crew-wallet-resend"]').trigger('click')
+      await flushPromises()
+      const confirm = w.get('[data-testid="crew-confirm-text"]').text()
+      expect(confirm).toContain('«Añadir a Wallet»')
+      expect(confirm).toContain('Gasta 1 WhatsApp del cupo de la gira.')
+      expect(confirm).not.toMatch(/USD|\$/)
+      expect(calls(fn).some((c) => c.includes('send-wallet-link'))).toBe(false)
+
+      await w.get('[data-testid="crew-confirm"]').trigger('click')
+      await flushPromises()
+      expect(calls(fn)).toContain(`POST http://api.test/api/tours/T1${SEND}`)
+      expect(calls(fn).some((c) => c.includes('tour-passes'))).toBe(false)
+      const r = rowByName(w, 'c2')
+      expect(r.get('[data-testid="crew-wallet-status"]').text()).toContain('Enviado')
+      expect(r.get('[data-testid="crew-feedback"]').text()).toBe('Enlace del pase enviado')
+    })
+
+    it('403 plan_limit_reached: texto de cupo agotado', async () => {
+      setupFetch(
+        [wRow('c2', empty)],
+        (url, init) =>
+          init?.method === 'POST' && url.endsWith(SEND)
+            ? jsonResponse(
+                {
+                  success: false,
+                  error: {
+                    message: 'Plan limit reached',
+                    status_code: 403,
+                    details: { plan: ['x'], code: ['plan_limit_reached'], usage: {} },
+                  },
+                },
+                403
+              )
+            : undefined,
+        WALLET_ON
+      )
+      const w = mountPanel()
+      await flushPromises()
+      await openAndConfirm(w)
+      const fb = w.get('[data-testid="crew-feedback"]').text()
+      expect(fb).toBe('Se ha agotado el cupo de WhatsApp del plan de esta gira.')
+      expect(fb).not.toContain('plan_limit_reached')
+    })
+
+    it('429 wallet_link_cooldown (plano): texto de espera', async () => {
+      setupFetch(
+        [wRow('c2', empty)],
+        (url, init) =>
+          init?.method === 'POST' && url.endsWith(SEND)
+            ? jsonResponse({ code: 'wallet_link_cooldown', detail: 'Ya enviaste…' }, 429)
+            : undefined,
+        WALLET_ON
+      )
+      const w = mountPanel()
+      await flushPromises()
+      await openAndConfirm(w)
+      expect(w.get('[data-testid="crew-feedback"]').text()).toBe(
+        'Ya le has enviado el enlace hace un momento. Espera unos minutos para volver a enviarlo.'
+      )
+    })
+
+    it('409 wallet_passes_disabled: texto y el botón desaparece', async () => {
+      setupFetch(
+        [wRow('c2', empty)],
+        (url, init) =>
+          init?.method === 'POST' && url.endsWith(SEND)
+            ? jsonResponse({ code: 'wallet_passes_disabled', detail: 'x' }, 409)
+            : undefined,
+        WALLET_ON
+      )
+      const w = mountPanel()
+      await flushPromises()
+      await openAndConfirm(w)
+      expect(w.get('[data-testid="crew-feedback"]').text()).toBe(
+        'Activa «Avisos en Wallet» para enviar el enlace del pase.'
+      )
+      expect(w.find('[data-testid="crew-wallet-resend"]').exists()).toBe(false)
+      expect(w.get('[data-testid="wallet-notices-toggle"]').attributes('aria-checked')).toBe('false')
+    })
+
+    it('cambio de gira con el reenvío en vuelo: la respuesta no toca la gira nueva', async () => {
+      let resolveSend: (r: Response) => void = () => {}
+      const fn = vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input)
+        if (url.includes('/day-sheet-contacts/')) return jsonResponse({ count: 0, results: [] })
+        if (url.includes('/day-sheet-recipients/')) return jsonResponse(recipientsPayload())
+        if (init?.method === 'POST' && url.endsWith(SEND)) {
+          return new Promise<Response>((r) => (resolveSend = r))
+        }
+        if (url.includes('/crew-links/?')) {
+          return jsonResponse({ count: 1, next: null, previous: null, results: [wRow('c2', empty)] })
+        }
+        return jsonResponse({ status: 'active', crew_portal_enabled: true, crew_portal_days: 7, ...WALLET_ON })
+      })
+      vi.stubGlobal('fetch', fn)
+      const w = mountPanel()
+      await flushPromises()
+      await openAndConfirm(w)
+      await w.setProps({ tourUuid: 'T2' })
+      await flushPromises()
+      resolveSend(jsonResponse({ row: wRow('c2', installedIos) }))
+      await flushPromises()
+      const r = rowByName(w, 'c2')
+      expect(r.get('[data-testid="crew-wallet-status"]').text()).toContain('Sin pase')
+      expect(w.find('[data-testid="crew-feedback"]').exists()).toBe(false)
+    })
+
+    it('Paleta B: sin text-*-400 ni hex sueltos en lo nuevo', async () => {
+      setupFetch([wRow('c1', installedIos), wRow('c2', empty)], undefined, WALLET_ON)
+      const w = mountPanel()
+      await flushPromises()
+      const html = [
+        w.get('[data-testid="wallet-notices"]').html(),
+        ...w.findAll('[data-testid="crew-wallet-status"]').map((x) => x.html()),
+        ...w.findAll('[data-testid="crew-wallet-resend"]').map((x) => x.html()),
+      ].join('\n')
+      expect(html).not.toMatch(/text-\w+-400|bg-\[#/)
+      expect(w.findAll('[data-testid="crew-wallet-status"] [data-status]')).toHaveLength(2)
+    })
+  })
 })
