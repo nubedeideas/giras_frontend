@@ -476,6 +476,7 @@ export default {
   },
 
   crewWallet: {
+    downloadFailed: 'No se ha podido añadir el pase ahora. Prueba más tarde.',
     loading: 'Cargando…',
     soonTitle: 'Muy pronto podrás guardar la gira en tu Wallet',
     soonBody: 'Mientras tanto, tienes toda la agenda en tu enlace personal.',

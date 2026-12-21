@@ -12,7 +12,11 @@ const TOKEN = `${'a'.repeat(32)}-1.${'b'.repeat(43)}`
 const WALLET_PATH = `/api/crew/${TOKEN}/wallet/`
 
 const route = vi.hoisted(() => ({
-  current: { name: 'crew-wallet', params: {} as Record<string, string | undefined> },
+  current: {
+    name: 'crew-wallet',
+    params: {} as Record<string, string | undefined>,
+    query: {} as Record<string, string | undefined>,
+  },
 }))
 const replace = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('vue-router', () => ({
@@ -45,7 +49,7 @@ beforeEach(() => {
   localStorage.setItem('gs_access_token', 'access')
   i18n.global.locale.value = 'es'
   replace.mockClear()
-  route.current = { name: 'crew-wallet', params: { token: TOKEN } }
+  route.current = { name: 'crew-wallet', params: { token: TOKEN }, query: {} }
 })
 
 describe('CrewWalletView', () => {
@@ -125,7 +129,11 @@ describe('CrewWalletView', () => {
 
   it('respuesta obsoleta: al cambiar de token solo se pinta el nuevo', async () => {
     const TOKEN_B = `${'c'.repeat(32)}-1.${'d'.repeat(43)}`
-    route.current = reactive({ name: 'crew-wallet', params: { token: TOKEN } as Record<string, string | undefined> })
+    route.current = reactive({
+      name: 'crew-wallet',
+      params: { token: TOKEN } as Record<string, string | undefined>,
+      query: {} as Record<string, string | undefined>,
+    })
     let resolveA: (r: Response) => void = () => {}
     vi.stubGlobal(
       'fetch',
@@ -189,11 +197,61 @@ describe('CrewWalletView', () => {
   })
 
   it('sin token (ruta de captura /w/…) no llama a la API', async () => {
-    route.current = { name: 'crew-wallet-invalid', params: {} }
+    route.current = { name: 'crew-wallet-invalid', params: {}, query: {} }
     const fn = stubApi({})
     const w = mountView()
     await flushPromises()
     expect(fn).not.toHaveBeenCalled()
     expect(w.get('[data-testid="wallet-error"]').attributes('data-code')).toBe('invalid')
+  })
+
+  describe('?wallet=unavailable (descarga del pase fallida, W2/W3)', () => {
+    const PASS_OK = () =>
+      jsonResponse({ mode: 'pass', pass: { apple_url: APPLE_URL, google_url: null } })
+
+    it('con el parámetro: aviso accesible y se quita de la URL', async () => {
+      route.current = {
+        name: 'crew-wallet',
+        params: { token: TOKEN },
+        query: { wallet: 'unavailable', utm: 'x' },
+      }
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_UA)
+      stubApi({ [WALLET_PATH]: PASS_OK })
+      const w = mountView()
+      await flushPromises()
+      const notice = w.get('[data-testid="wallet-download-failed"]')
+      expect(notice.attributes('role')).toBe('status')
+      expect(notice.text()).toBe('No se ha podido añadir el pase ahora. Prueba más tarde.')
+      expect(w.text()).not.toContain('unavailable')
+      expect(replace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'crew-wallet',
+          params: { token: TOKEN },
+          query: { utm: 'x' },
+        })
+      )
+      // La pantalla del pase sigue debajo para reintentar
+      expect(w.find('[data-testid="wallet-pass"]').exists()).toBe(true)
+    })
+
+    it('en inglés', async () => {
+      i18n.global.locale.value = 'en'
+      route.current = { name: 'crew-wallet', params: { token: TOKEN }, query: { wallet: 'unavailable' } }
+      stubApi({ [WALLET_PATH]: () => jsonResponse({ mode: 'placeholder' }) })
+      const w = mountView()
+      await flushPromises()
+      expect(w.get('[data-testid="wallet-download-failed"]').text()).toBe(
+        "We couldn't add the pass right now. Please try again later."
+      )
+    })
+
+    it('sin el parámetro (u otro valor): sin aviso y sin tocar la URL', async () => {
+      route.current = { name: 'crew-wallet', params: { token: TOKEN }, query: { wallet: 'soon' } }
+      stubApi({ [WALLET_PATH]: PASS_OK })
+      const w = mountView()
+      await flushPromises()
+      expect(w.find('[data-testid="wallet-download-failed"]').exists()).toBe(false)
+      expect(replace).not.toHaveBeenCalled()
+    })
   })
 })

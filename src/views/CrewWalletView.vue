@@ -32,6 +32,11 @@ const mode = ref<WalletMode | null>(null)
 const passLinks = ref<WalletPassLinks | null>(null)
 /** Se calcula en `onMounted` (vite-ssg no admite `navigator` fuera de ahí). */
 const device = ref<WalletDevice>('desktop')
+/**
+ * La descarga del pase falló (W2/W3: plataforma sin configurar o error de Apple/Google) y el
+ * backend redirigió a `/w/<token>?wallet=unavailable`. Se avisa una vez y se quita el parámetro.
+ */
+const downloadFailed = ref(false)
 const loading = ref(false)
 const error = ref<CrewErrorCode | null>(null)
 
@@ -80,8 +85,18 @@ async function load() {
   }
 }
 
+function consumeWalletQuery() {
+  if (route.query?.wallet !== 'unavailable') return
+  downloadFailed.value = true
+  const query = { ...route.query }
+  delete query.wallet
+  // Sin el parámetro, recargar la página no vuelve a mostrar el aviso.
+  router.replace({ name: route.name ?? 'crew-wallet', params: route.params, query, hash: route.hash })
+}
+
 onMounted(() => {
   device.value = detectWalletDevice(navigator.userAgent)
+  consumeWalletQuery()
   load()
 })
 // La misma vista se reutiliza si cambia el token: el guard descarta la respuesta anterior.
@@ -101,6 +116,15 @@ watch(token, () => {
     <main
       class="max-w-md mx-auto px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
     >
+      <p
+        v-if="downloadFailed"
+        data-testid="wallet-download-failed"
+        role="status"
+        class="mb-4 text-[14px] bg-pending-bg text-pending-fg rounded px-3 py-2.5"
+      >
+        {{ t('crewWallet.downloadFailed') }}
+      </p>
+
       <!-- Error -->
       <div
         v-if="error"

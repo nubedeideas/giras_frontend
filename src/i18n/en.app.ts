@@ -469,6 +469,7 @@ export default {
   },
 
   crewWallet: {
+    downloadFailed: "We couldn't add the pass right now. Please try again later.",
     loading: 'Loading…',
     soonTitle: 'Soon you will be able to save the tour to your Wallet',
     soonBody: 'In the meantime, you have the whole schedule in your personal link.',
