@@ -6,7 +6,7 @@
 // `{title, body, url: "/home?inbox=<uuid>" | "/settings?tab=general", tag, badge, kind, severity}`.
 // Es genérico por tipo de aviso: no lleva nombres, vuelos ni importes.
 
-import { appListensForNavigate } from './spaRoutes'
+import { SW_NAV_DENY, appListensForNavigate } from './spaRoutes'
 
 export interface PushPayload {
   title: string
@@ -100,7 +100,8 @@ function pathOf(url: string, origin: string): string | null {
 
 /**
  * Ventana a la que llevar el clic. Primero una de la app (ruta de `AppLayout`), preferiblemente
- * con el foco; si no hay, cualquiera del mismo origen para navegarla; nunca otra de otro origen.
+ * con el foco; si no hay, otra del mismo origen para navegarla, salvo las de enlaces firmados
+ * (`SW_NAV_DENY`: `/crew`, `/w`, `/tours/acciones`), que no se pisan; nunca otra de otro origen.
  */
 export function pickClient<T extends { url: string; focused?: boolean }>(
   clients: readonly T[],
@@ -108,9 +109,13 @@ export function pickClient<T extends { url: string; focused?: boolean }>(
 ): ClickTarget<T> | null {
   const same = clients.filter((c) => pathOf(c.url, origin) !== null)
   const app = same.filter((c) => appListensForNavigate(pathOf(c.url, origin) as string))
+  const navigable = same.filter((c) => {
+    const path = pathOf(c.url, origin) as string
+    return !SW_NAV_DENY.some((re) => re.test(path))
+  })
   const prefer = (list: T[]) => list.find((c) => c.focused) ?? list[0]
   if (app.length) return { client: prefer(app), mode: 'message' }
-  if (same.length) return { client: prefer(same), mode: 'navigate' }
+  if (navigable.length) return { client: prefer(navigable), mode: 'navigate' }
   return null
 }
 

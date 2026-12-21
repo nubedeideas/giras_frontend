@@ -66,6 +66,12 @@ export function watchForUpdates(
 
 /** Tope total del navegador de `chunkReload`: buscar versión + instalar + activar. */
 export const CHUNK_RELOAD_SW_TIMEOUT_MS = 3000
+/**
+ * Tope de la instalación del SW nuevo cuando ya se sabe que hay versión nueva: instalar descarga
+ * todo el precache y con red lenta no cabe en 3 s. Navegar antes serviría el index.html viejo y el
+ * chunk volvería a dar 404 sin segundo intento (el flag de `chunkReload` ya está puesto).
+ */
+export const CHUNK_RELOAD_INSTALL_MAX_MS = 15000
 
 /** Resuelve con `fallback` si `promise` no termina antes de `ms` (nunca rechaza por tiempo). */
 function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -92,10 +98,11 @@ function settledInstall(worker: ServiceWorker): Promise<void> {
 }
 
 /**
- * Navegador de `chunkReload` con SW: busca la versión nueva, espera a que se instale si está en
- * `installing` (tras `update()` el worker nuevo aún no está en `waiting`), lo activa con
- * SKIP_WAITING y espera a `controllerchange`; todo con un tope de 3 s. Después carga el destino.
- * Sin esto se volvería a servir el index.html viejo del precache.
+ * Navegador de `chunkReload` con SW: busca la versión nueva (tope 3 s), espera a que se instale si
+ * está en `installing` (tras `update()` el worker nuevo aún no está en `waiting`; tope
+ * `CHUNK_RELOAD_INSTALL_MAX_MS` desde el inicio), lo activa con SKIP_WAITING y espera a
+ * `controllerchange` (3 s). Después carga el destino. Sin esto se volvería a servir el index.html
+ * viejo del precache.
  */
 export function createChunkReloadNavigator(
   registration: ServiceWorkerRegistration,
@@ -103,15 +110,18 @@ export function createChunkReloadNavigator(
 ) {
   return async (target: string) => {
     setNavigatingForUpdate(true)
-    const deadline = now() + CHUNK_RELOAD_SW_TIMEOUT_MS
-    const left = () => deadline - now()
+    const start = now()
+    const left = () => start + CHUNK_RELOAD_SW_TIMEOUT_MS - now()
     try {
       await within(registration.update().then(() => undefined), left(), undefined)
       const installing = registration.installing
-      if (installing) await within(settledInstall(installing), left(), undefined)
+      if (installing) {
+        const installLeft = start + CHUNK_RELOAD_INSTALL_MAX_MS - now()
+        await within(settledInstall(installing), installLeft, undefined)
+      }
       const waiting = registration.waiting
-      if (waiting && left() > 0) {
-        const changed = waitForControllerChange(left())
+      if (waiting && now() - start < CHUNK_RELOAD_INSTALL_MAX_MS) {
+        const changed = waitForControllerChange(CHUNK_RELOAD_SW_TIMEOUT_MS)
         waiting.postMessage({ type: 'SKIP_WAITING' })
         await changed
       }

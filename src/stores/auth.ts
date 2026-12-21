@@ -69,9 +69,16 @@ class AuthMessageError extends Error {
  * propio; los `error` libres del backend vienen en español, así que se usa el texto i18n de la
  * acción para que la pantalla salga entera en el idioma elegido.
  */
+/** Códigos de error del login con Google con mensaje propio (no el genérico). */
+const GOOGLE_ERROR_KEYS: Record<string, string> = {
+  email_not_verified: 'googleAuth.callback.emailNotVerified',
+  account_conflict: 'googleAuth.callback.accountConflict',
+}
+
 function authFailure(data: { error?: unknown } | null, fallbackKey: string): AuthMessageError {
   const pending = data?.error === 'access_pending'
-  const key = pending ? 'auth.errors.accessPending' : fallbackKey
+  const code = typeof data?.error === 'string' ? data.error : ''
+  const key = pending ? 'auth.errors.accessPending' : (GOOGLE_ERROR_KEYS[code] ?? fallbackKey)
   return new AuthMessageError(i18n.global.t(key), pending ? 'access_pending' : null)
 }
 

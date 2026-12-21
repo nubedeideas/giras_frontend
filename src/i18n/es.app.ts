@@ -1628,6 +1628,9 @@ export default {
       denied: 'Acceso denegado. Puedes cerrar esta ventana e intentarlo de nuevo.',
       noCode: 'No se recibió un código de autorización de Google.',
       loginError: 'Error al autenticar con Google',
+      emailNotVerified:
+        'Google no ha verificado tu email. Verifícalo en tu cuenta de Google o entra con un enlace por email.',
+      accountConflict: 'No se ha podido crear tu cuenta con este email. Escríbenos a soporte.',
       redirecting: 'Redirigiendo…',
     },
   },

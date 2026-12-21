@@ -99,6 +99,8 @@ const skipAppStores = (f: string) => f.startsWith('/src/stores/') && f !== '/src
 const KNOWN_ELSEWHERE = new Set([
   // stores/auth.ts › loginWithGoogle: solo lo llama AuthCallbackView (/auth/callback, carga `app`).
   '/src/stores/auth.ts: googleAuth.callback.loginError',
+  '/src/stores/auth.ts: googleAuth.callback.emailNotVerified',
+  '/src/stores/auth.ts: googleAuth.callback.accountConflict',
 ])
 
 function existsIn(messages: unknown, path: string): boolean {

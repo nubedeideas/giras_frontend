@@ -198,6 +198,21 @@ describe('app_access (acceso solo TM)', () => {
     expect(auth.isCrewOnly).toBe(true)
   })
 
+  it.each([
+    ['email_not_verified', 'Google no ha verificado tu email'],
+    ['account_conflict', 'No se ha podido crear tu cuenta con este email'],
+    ['otro_error', 'Error al autenticar con Google'],
+  ])('loginWithGoogle con 400 %s muestra su mensaje', async (code, text) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: code, message: 'x' }), { status: 400 }))
+    )
+    const auth = useAuthStore()
+    await expect(auth.loginWithGoogle('c', 'https://giras.pro/auth/callback')).rejects.toThrow()
+    expect(auth.error).toContain(text)
+    expect(auth.errorCode).toBeNull()
+  })
+
   it('la demo es full', () => {
     const auth = useAuthStore()
     auth.loginDemo()

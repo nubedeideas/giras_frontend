@@ -1616,6 +1616,9 @@ export default {
       denied: 'Access denied. You can close this window and try again.',
       noCode: 'No authorization code was received from Google.',
       loginError: 'Error signing in with Google',
+      emailNotVerified:
+        "Google hasn't verified your email. Verify it in your Google account or sign in with an email link.",
+      accountConflict: "We couldn't create your account with this email. Please contact support.",
       redirecting: 'Redirecting…',
     },
   },

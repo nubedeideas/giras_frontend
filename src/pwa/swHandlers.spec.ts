@@ -128,15 +128,25 @@ describe('pickClient', () => {
     'https://giras.pro/?utm_source=x',
     'https://giras.pro/tour-managers',
     'https://giras.pro/blog/mi-articulo',
-    'https://giras.pro/crew/abc',
-    'https://giras.pro/w/abc',
     'https://giras.pro/login',
     'https://giras.pro/auth/magic-link',
     'https://giras.pro/admin',
-    'https://giras.pro/tours/acciones/tok',
   ])('%s no escucha NAVIGATE: se navega', (url) => {
     const clients = [{ url, focused: false, id: 'x' }]
     expect(pickClient(clients, origin)).toEqual({ client: clients[0], mode: 'navigate' })
+  })
+
+  it.each([
+    'https://giras.pro/crew/abc',
+    'https://giras.pro/w/abc',
+    'https://giras.pro/tours/acciones/tok',
+  ])('%s (enlace firmado) no se pisa: se abre otra ventana', (url) => {
+    expect(pickClient([{ url, focused: true, id: 'x' }], origin)).toBeNull()
+    const clients = [
+      { url, focused: true, id: 'firmado' },
+      { url: 'https://giras.pro/blog', focused: false, id: 'blog' },
+    ]
+    expect(pickClient(clients, origin)).toEqual({ client: clients[1], mode: 'navigate' })
   })
 
   it('sin ventana de la app, la del mismo origen con foco; nunca otra de otro origen', () => {
