@@ -228,7 +228,11 @@ const ciriumPeopleLine = computed(() => {
     detail.value?.status === 'pending'
       ? t('tmActions.cirium.people', { n }, n)
       : t('tmActions.cirium.peopleDone', { n }, n)
-  const channel = ciriumChannel(c.by_channel)
+  // Ya ejecutada con caída a email (sin cupo al dar el OK): el summary es la foto de la
+  // propuesta y diría WhatsApp; manda lo que pasó de verdad.
+  const fellBackToEmail =
+    detail.value?.status !== 'pending' && (detail.value?.result?.email_fallback ?? 0) > 0
+  const channel = fellBackToEmail ? 'email' : ciriumChannel(c.by_channel)
   return channel
     ? t('tmActions.cirium.peopleChannel', { people, via: t(`tmActions.cirium.via.${channel}`) })
     : people

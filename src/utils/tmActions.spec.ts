@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import { ApiError } from '@/utils/apiClient'
 import { tmAction, tmActionDetail, tmError } from '@/test/tmActions'
@@ -15,6 +15,11 @@ import {
   tmActionStatusLine,
   tmActionViaLabel,
 } from './tmActions'
+
+// Un it que cambia a inglés y falla a mitad no debe dejar el idioma para los siguientes
+afterEach(() => {
+  i18n.global.locale.value = 'es'
+})
 
 // Helpers puros de la hoja del lote y del historial (spec 2026-12-19-conector §7.3, C3). Las horas
 // salen en la zona de la acción (Europe/Madrid, UTC+1 en diciembre), no en la del runner.

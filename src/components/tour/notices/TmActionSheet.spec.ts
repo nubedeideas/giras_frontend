@@ -394,7 +394,7 @@ describe('TmActionSheet', () => {
         status: 'executed',
         resolved_via: 'app',
         resolved_at: '2099-12-12T09:40:00Z',
-        result: { notices_sent: 6, email_fallback: 1 },
+        result: { notices_sent: 6, email_fallback: 6 },
       })
       const fn = setup({ details: [ciriumActionDetail()], approve: () => jsonResponse(done) })
       const w = await mountSheet()
@@ -403,10 +403,10 @@ describe('TmActionSheet', () => {
       expect(JSON.parse(String(calls(fn, '/approve/')[0][1]?.body))).toEqual({ version: 'cv1' })
       expect(w.get('[data-test="tm-sheet-status"]').text()).toBe('Aprobado en la app a las 10:40H')
       expect(w.get('[data-test="tm-sheet-result"]').text()).toBe(
-        'Avisadas 6 personas del vuelo · 1 por email'
+        'Avisadas 6 personas del vuelo · 6 por email'
       )
       expect(w.get('[data-test="tm-sheet-cirium-people"]').text()).toBe(
-        '6 personas del vuelo por WhatsApp'
+        '6 personas del vuelo por email'
       )
       expect(w.find('[data-test="tm-sheet-cirium-edit"]').exists()).toBe(false)
     })
