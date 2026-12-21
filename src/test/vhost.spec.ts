@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import vhost from '../../deploy/cloudpanel-vhost.conf?raw'
 import { routes } from '@/router'
 import { PRERENDERED_PREFIXES, isPrerendered } from '@/prerenderRoutes'
+import { SW_SPA_SEGMENTS } from '@/pwa/spaRoutes'
 
 // nginx solo sirve index.html (la SPA) en las rutas de la lista del bloque `location ~` del
 // vhost; cualquier otra URL que no sea un archivo o una página prerenderizada responde 404.
@@ -76,5 +77,39 @@ describe('vhost y prefijos prerenderizados (blog)', () => {
     )
     expect(blogRoutes.length).toBeGreaterThan(0)
     expect(blogRoutes.filter((p) => /[:*]/.test(p))).toEqual([])
+  })
+})
+
+// PWA (spec 2026-12-21-pwa-spec §4.1 y §4.2).
+describe('vhost y PWA', () => {
+  function block(location: string): string {
+    const start = vhost.indexOf(`location ${location} {`)
+    if (start < 0) throw new Error(`vhost sin el bloque ${location}`)
+    // Cierra en la llave al nivel del `location` (`types { }` lleva otra dentro).
+    return vhost.slice(start, vhost.indexOf('\n  }', start) + 4)
+  }
+
+  it('/sw.js se sirve con no-cache (una versión vieja no se queda pegada)', () => {
+    const sw = block('= /sw.js')
+    expect(sw).toContain('add_header Cache-Control "no-cache" always;')
+    expect(sw).toContain('try_files $uri =404;')
+  })
+
+  it('el manifest sale con content-type application/manifest+json', () => {
+    const manifest = block('= /site.webmanifest')
+    expect(manifest).toContain('default_type application/manifest+json;')
+    expect(manifest).toContain('types { }')
+    expect(manifest).toContain('add_header Cache-Control "no-cache" always;')
+  })
+
+  it('los dos bloques van antes de `location /`', () => {
+    const catchAll = vhost.indexOf('location / {')
+    expect(vhost.indexOf('location = /sw.js {')).toBeLessThan(catchAll)
+    expect(vhost.indexOf('location = /site.webmanifest {')).toBeLessThan(catchAll)
+  })
+
+  it('las rutas de navegación del SW son las de la SPA del vhost menos crew y w', () => {
+    const expected = spaSegments().filter((s) => s !== 'crew' && s !== 'w')
+    expect([...SW_SPA_SEGMENTS].sort()).toEqual(expected.sort())
   })
 })
