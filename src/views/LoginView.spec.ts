@@ -82,10 +82,10 @@ describe('LoginView', () => {
   it('access_pending del backend se traduce, nunca el código crudo (EN)', async () => {
     i18n.global.locale.value = 'en'
     mockFetch(
-      jsonResponse({ error: 'access_pending', message: 'Tu acceso está pendiente', email: 'x@y.z' }, 403)
+      jsonResponse({ error: 'access_pending', message: 'Tu acceso está pendiente', email: 'x@y.es' }, 403)
     )
     const w = mountLogin()
-    await w.get('input[type="email"]').setValue('x@y.z')
+    await w.get('input[type="email"]').setValue('x@y.es')
     await w.get('input[type="email"]').trigger('keydown.enter')
     await flushPromises()
     expect(w.text()).toContain('Your access is pending approval')
@@ -108,10 +108,43 @@ describe('LoginView', () => {
       )
     )
     const w = mountLogin()
-    await w.get('input[type="email"]').setValue('no-es-email')
+    // Pasa la validación del cliente; el 400 del backend se sigue mapeando.
+    await w.get('input[type="email"]').setValue('tm@giras.pro')
     await w.get('input[type="email"]').trigger('keydown.enter')
     await flushPromises()
     expect(w.text()).toContain('Enter a valid email')
+  })
+
+  it.each([
+    ['es', 'josé@giras.pro', 'Revisa el email: no puede llevar tildes, eñes ni otros caracteres especiales.'],
+    ['en', 'tm@españa.es', "Check your email: it can't contain accents or special characters."],
+    ['es', 'no-es-email', 'Revisa el email: no puede llevar tildes, eñes ni otros caracteres especiales.'],
+  ] as const)('%s: «%s» no se envía y el error va asociado al campo', async (lang, email, msg) => {
+    i18n.global.locale.value = lang
+    const fetchMock = mockFetch(jsonResponse({ message: 'ok' }))
+    const w = mountLogin()
+    const input = w.get('[data-test="email-input"]')
+    await input.setValue(email)
+    await input.trigger('keydown.enter')
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+    const error = w.get('[data-test="email-error"]')
+    expect(error.text()).toBe(msg)
+    expect(error.attributes('role')).toBe('alert')
+    expect(input.attributes('aria-describedby')).toBe(error.attributes('id'))
+    expect(input.attributes('aria-invalid')).toBe('true')
+  })
+
+  it('los espacios de los extremos no cuentan: se envía el email recortado', async () => {
+    const fetchMock = mockFetch(jsonResponse({ message: 'ok', email: 'tm@giras.pro' }))
+    const w = mountLogin()
+    await w.get('[data-test="email-input"]').setValue('  tm@giras.pro ')
+    await w.get('[data-test="email-input"]').trigger('keydown.enter')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const { init } = callAt(fetchMock, 0)
+    expect(JSON.parse(init.body as string).email).toBe('tm@giras.pro')
+    expect(w.find('[data-test="email-error"]').exists()).toBe(false)
   })
 
   it('429 del throttle muestra el aviso de demasiados intentos (EN)', async () => {
@@ -168,12 +201,12 @@ describe('LoginView: logo', () => {
 
 describe('LoginView: intención de plan (F7)', () => {
   const PENDING = () => jsonResponse(
-    { error: 'access_pending', message: 'Tu acceso está pendiente', email: 'x@y.z' },
+    { error: 'access_pending', message: 'Tu acceso está pendiente', email: 'x@y.es' },
     403
   )
 
   async function requestLink(w: ReturnType<typeof mountLogin>) {
-    await w.get('input[type="email"]').setValue('x@y.z')
+    await w.get('input[type="email"]').setValue('x@y.es')
     await w.get('input[type="email"]').trigger('keydown.enter')
     await flushPromises()
   }
@@ -416,6 +449,19 @@ describe('LoginView: código de 6 dígitos', () => {
     await flushPromises()
     expect(w.find('[data-test="code-input"]').exists()).toBe(false)
     expect(w.find('input[type="email"]').exists()).toBe(true)
+    expect(localStorage.getItem(LOGIN_PENDING_KEY)).toBeNull()
+  })
+
+  it('con gs_login_pending de un email no ASCII no se retoma, y se borra', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T10:00:00Z'))
+    localStorage.setItem(
+      LOGIN_PENDING_KEY,
+      JSON.stringify({ email: 'josé@giras.pro', at: Date.parse('2026-12-21T09:58:00Z') })
+    )
+    const w = mountLogin()
+    await flushPromises()
+    expect(w.find('[data-test="code-input"]').exists()).toBe(false)
     expect(localStorage.getItem(LOGIN_PENDING_KEY)).toBeNull()
   })
 

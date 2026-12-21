@@ -15,6 +15,7 @@ export default {
       planIntent: "Sign in or create your account to get {plan}. You'll choose the tour next.",
       requestAccess: "No access yet? Leave us your details and we'll set you up",
       emailRequired: 'Enter your email',
+      emailNotAscii: "Check your email: it can't contain accents or special characters.",
       sentTitle: 'Check your email',
       sentTo: 'We sent a sign-in link to',
       useAnotherEmail: 'Use a different email →',

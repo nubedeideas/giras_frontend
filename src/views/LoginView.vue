@@ -14,6 +14,7 @@ import {
   saveLoginPending,
 } from '@/utils/loginPending'
 import { isStandalone } from '@/pwa/platform'
+import { isAsciiEmail } from '@/utils/asciiEmail'
 import logoIcon from '@/assets/logo-icon.svg'
 import '@/assets/landing.css'
 
@@ -55,7 +56,9 @@ onMounted(() => {
   standalone.value = isStandalone()
   // En iOS la app puede reiniciarse al volver de Mail: se retoma el paso del código.
   const pending = readLoginPending()
-  if (pending) {
+  // Un email guardado antes de la validación ASCII no se retoma: el backend lo rechazaría.
+  if (pending && !isAsciiEmail(pending.email)) clearLoginPending()
+  else if (pending) {
     magicEmail.value = pending.email
     magicSent.value = true
   }
@@ -73,6 +76,7 @@ async function requestAccess(): Promise<void> {
 async function sendMagicLink() {
   magicError.value = ''
   if (!magicEmail.value.trim()) { magicError.value = t('auth.login.emailRequired'); return }
+  if (!isAsciiEmail(magicEmail.value)) { magicError.value = t('auth.login.emailNotAscii'); return }
   try {
     await requestAccess()
     magicSent.value = true
@@ -105,6 +109,7 @@ async function submitCode() {
   resent.value = false
   const code = normalizeLoginCode(codeValue.value)
   if (!code) { codeError.value = t('auth.code.format'); return }
+  if (!isAsciiEmail(magicEmail.value)) { codeError.value = t('auth.login.emailNotAscii'); return }
   try {
     await auth.verifyMagicCode(magicEmail.value.trim(), code)
     clearLoginPending()
@@ -373,13 +378,21 @@ function doGoogleLogin() {
         v-else
         class="text-left"
       >
-        <label class="text-[9px] font-bold uppercase tracking-[0.35em] text-white/40 block mb-2">
+        <label
+          for="login-email"
+          class="text-[9px] font-bold uppercase tracking-[0.35em] text-white/40 block mb-2"
+        >
           {{ t('auth.login.emailLabel') }}
         </label>
         <div class="flex gap-2">
           <input
+            id="login-email"
             v-model="magicEmail"
             type="email"
+            autocomplete="email"
+            :aria-invalid="magicError ? 'true' : 'false'"
+            :aria-describedby="magicError ? 'login-email-error' : undefined"
+            data-test="email-input"
             :placeholder="t('auth.login.emailPlaceholder')"
             class="flex-1 bg-white/5 border border-white/10 px-3 py-3 text-white text-[12px] outline-none focus:border-acid-green transition-colors placeholder:text-white/20 uppercase font-mono disabled:opacity-40"
             :disabled="auth.loading"
@@ -413,7 +426,10 @@ function doGoogleLogin() {
         </div>
         <p
           v-if="magicError"
-          class="text-[10px] text-red-400 mt-2 uppercase tracking-wider"
+          id="login-email-error"
+          class="text-[12px] text-red-400 mt-2"
+          role="alert"
+          data-test="email-error"
         >
           {{ magicError }}
         </p>

@@ -15,6 +15,7 @@ export default {
       planIntent: 'Inicia sesión o crea tu cuenta para contratar {plan}. Después eliges la gira.',
       requestAccess: '¿Aún no tienes acceso? Déjanos tus datos y te lo damos',
       emailRequired: 'Introduce tu email',
+      emailNotAscii: 'Revisa el email: no puede llevar tildes, eñes ni otros caracteres especiales.',
       sentTitle: 'Revisa tu email',
       sentTo: 'Te hemos enviado un enlace a',
       useAnotherEmail: 'Usar otro email →',
