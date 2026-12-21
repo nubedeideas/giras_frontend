@@ -330,3 +330,13 @@ export function ciriumKindBadge(kind: string | null | undefined): BadgeStatus {
   if (kind === 'cancelled' || kind === 'diverted') return 'failed'
   return 'off'
 }
+
+/**
+ * PWA (spec 2026-12-21-pwa-spec §4.5): avisos push en este dispositivo. Activados → `sent`;
+ * bloqueados por el navegador → `failed`; el resto (apagados, sin soporte) → `off`.
+ */
+export function pushBadge(status: string): BadgeStatus {
+  if (status === 'on') return 'sent'
+  if (status === 'denied') return 'failed'
+  return 'off'
+}

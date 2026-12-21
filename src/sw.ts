@@ -21,6 +21,7 @@ import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { SW_NAV_ALLOW, SW_NAV_DENY } from './pwa/spaRoutes'
+import { notificationOptions, parsePushData, pickClient, safeClickUrl } from './pwa/swHandlers'
 
 declare let self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<PrecacheEntry | string>
@@ -78,5 +79,35 @@ self.addEventListener('message', (event) => {
   if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
 })
 
-// 7. Web Push (`push` y `notificationclick`): pieza G4 (spec §4.5). Sus handlers se añaden aquí,
-// con la lógica pura en src/pwa/swHandlers.ts.
+// 7. Web Push (pieza G4, spec §4.5). La lógica pura vive en src/pwa/swHandlers.ts.
+// - push: siempre se muestra una notificación (iOS revoca el permiso si no) y se pone el número
+//   de avisos sin leer en el icono.
+// - notificationclick: enfoca una ventana de la app y le pide navegar (pwa/register.ts escucha
+//   NAVIGATE), o abre una nueva. Solo rutas internas.
+self.addEventListener('push', (event) => {
+  const payload = parsePushData(() => event.data?.json())
+  const nav = self.navigator as WorkerNavigator & { setAppBadge?: (n?: number) => Promise<void> }
+  const tasks: Promise<unknown>[] = [
+    self.registration.showNotification(payload.title, notificationOptions(payload)),
+  ]
+  if (payload.badge !== undefined && typeof nav.setAppBadge === 'function')
+    tasks.push(nav.setAppBadge(payload.badge).catch(() => {}))
+  event.waitUntil(Promise.all(tasks))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = safeClickUrl((event.notification.data as { url?: unknown } | null)?.url)
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const client = pickClient(windows, self.location.origin)
+      if (client) {
+        await client.focus().catch(() => client)
+        client.postMessage({ type: 'NAVIGATE', url })
+        return
+      }
+      await self.clients.openWindow(url)
+    })()
+  )
+})

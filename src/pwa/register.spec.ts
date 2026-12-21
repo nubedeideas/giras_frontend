@@ -32,6 +32,7 @@ describe('isSafeAppPath', () => {
   it('solo rutas internas', () => {
     expect(isSafeAppPath('/home?inbox=x')).toBe(true)
     expect(isSafeAppPath('//evil.com')).toBe(false)
+    expect(isSafeAppPath('/\\evil.com')).toBe(false)
     expect(isSafeAppPath('https://evil.com')).toBe(false)
     expect(isSafeAppPath(undefined)).toBe(false)
   })

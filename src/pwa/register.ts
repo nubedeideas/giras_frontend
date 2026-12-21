@@ -29,9 +29,14 @@ export const UPDATE_INTERVAL_MS = 60 * 60 * 1000
 
 let started = false
 
-/** Solo rutas internas: `/algo`, nunca `//host` ni URLs absolutas. */
+/** Solo rutas internas: `/algo`, nunca `//host`, `/\\host` ni URLs absolutas. */
 export function isSafeAppPath(url: unknown): url is string {
-  return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//')
+  return (
+    typeof url === 'string' &&
+    url.startsWith('/') &&
+    !url.startsWith('//') &&
+    !url.startsWith('/\\')
+  )
 }
 
 /** Comprobaciones de versión: al volver a primer plano (con tope) y cada hora con la app visible. */

@@ -21,6 +21,7 @@ import { takeOnboardingResume } from '@/utils/googleOAuth'
 import { clearPlanIntent, peekPlanIntent } from '@/utils/planIntent'
 import { useAppBadge } from '@/composables/useAppBadge'
 import { useInstallPrompt } from '@/composables/useInstallPrompt'
+import { useInboxDeepLink } from '@/composables/useInboxDeepLink'
 import { isStandalone } from '@/pwa/platform'
 import { trackDisplayMode } from '@/utils/analytics'
 
@@ -47,6 +48,10 @@ const authStore = useAuthStore()
 useUIStore()
 
 const toursLoaded = ref(false)
+
+// Push del inbox (spec 2026-12-21-pwa-spec §4.5): `?inbox=<uuid>` abre el aviso, con las giras ya
+// cargadas para poder activar la suya.
+useInboxDeepLink(toursLoaded)
 
 // Auto-show only when: tours loaded successfully, user is real (not demo), and has no tours yet
 const autoShowWizard = computed(
@@ -107,6 +112,12 @@ onMounted(() => {
   // El service worker solo se registra aquí, con sesión: la landing y el crew no lo cargan.
   if (import.meta.env.PROD)
     void import('@/pwa/register').then((m) => m.registerPwa(router)).catch(() => {})
+  // Push: si este navegador ya está suscrito, se renueva para el mismo usuario o se quita si es de
+  // otro. Diferido: el push no entra en el entry ni en AppLayout. Nunca pide permiso.
+  if (!authStore.isDemoMode)
+    void import('@/composables/usePushSubscription')
+      .then((m) => m.syncPushSubscription(authStore.user?.uuid))
+      .catch(() => {})
 })
 
 onMounted(async () => {

@@ -225,6 +225,21 @@ describe('chunk de entrada (PWA)', () => {
     expect(staticSpecifiers(sources['/src/pwa/installCapture.ts'])).toEqual([])
   })
 
+  it('AppLayout carga el push (usePushSubscription) solo con import()', () => {
+    const graph = reachable('/src/layouts/AppLayout.vue')
+    expect(graph.has('/src/composables/usePushSubscription.ts')).toBe(false)
+    expect(dynamicSpecifiers(sources['/src/layouts/AppLayout.vue'])).toContain(
+      '@/composables/usePushSubscription'
+    )
+  })
+
+  it('el SW alcanza swHandlers y no arrastra la app (stores, apiClient, vue)', () => {
+    const graph = reachable('/src/sw.ts')
+    expect(graph.has('/src/pwa/swHandlers.ts')).toBe(true)
+    expect(staticSpecifiers(sources['/src/pwa/swHandlers.ts'])).toEqual([])
+    expect(forbiddenIn(graph, (f) => isStore(f) || isApiClient(f) || f === 'pkg:vue')).toEqual([])
+  })
+
   it('AppLayout carga pwa/register.ts solo con import()', () => {
     expect(reachable('/src/layouts/AppLayout.vue').has('/src/pwa/register.ts')).toBe(false)
     expect(dynamicSpecifiers(sources['/src/layouts/AppLayout.vue'])).toContain('@/pwa/register')

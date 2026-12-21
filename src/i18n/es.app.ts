@@ -5102,7 +5102,7 @@ export default {
     },
   },
 
-  // PWA del TM (spec 2026-12-21-pwa-spec §4.6). Las claves de `push` llegan con la pieza G4.
+  // PWA del TM (spec 2026-12-21-pwa-spec §4.6).
   pwa: {
     update: {
       message: 'Hay una versión nueva de Giras.',
@@ -5125,6 +5125,25 @@ export default {
       step2: 'Elige «Añadir a pantalla de inicio».',
       step3: 'Abre Giras desde el icono y entra con el código que te llega por email.',
       dismiss: 'Entendido',
+    },
+    push: {
+      title: 'Avisos en este dispositivo',
+      description:
+        'Recibe al momento los avisos de tu bandeja: vuelos, conflictos, borradores por revisar… Seguirás recibiendo también el email.',
+      enable: 'Activar avisos',
+      disable: 'Desactivar en este dispositivo',
+      enabled: 'Activados',
+      test: 'Enviar aviso de prueba',
+      testSent: 'Te hemos enviado un aviso de prueba.',
+      needsInstall:
+        'En iPhone, los avisos funcionan con Giras instalada en la pantalla de inicio.',
+      denied:
+        'Has bloqueado las notificaciones. Actívalas en los ajustes del navegador o del móvil.',
+      errors: {
+        generic: 'No se han podido activar los avisos. Inténtalo de nuevo.',
+        noSubscriptions: 'Este dispositivo no tiene los avisos activados.',
+        test: 'No se ha podido enviar el aviso de prueba. Inténtalo de nuevo.',
+      },
     },
   },
 }

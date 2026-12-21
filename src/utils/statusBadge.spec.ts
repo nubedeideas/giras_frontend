@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ciriumKindBadge,
+  pushBadge,
   tmActionBadge,
   activityChangeBadge,
   crewAccessBadge,
@@ -244,5 +245,14 @@ describe('ciriumKindBadge (C4)', () => {
     expect(ciriumKindBadge('diverted')).toBe('failed')
     expect(ciriumKindBadge('gate')).toBe('off')
     expect(ciriumKindBadge(null)).toBe('off')
+  })
+})
+
+describe('pushBadge (PWA G4)', () => {
+  it('activados → sent; bloqueados → failed; el resto → off', () => {
+    expect(pushBadge('on')).toBe('sent')
+    expect(pushBadge('denied')).toBe('failed')
+    expect(pushBadge('off')).toBe('off')
+    expect(pushBadge('unsupported')).toBe('off')
   })
 })

@@ -5070,7 +5070,7 @@ export default {
     },
   },
 
-  // Installable TM app (spec 2026-12-21-pwa-spec §4.6). The `push` keys come with piece G4.
+  // Installable TM app (spec 2026-12-21-pwa-spec §4.6).
   pwa: {
     update: {
       message: 'A new version of Giras is available.',
@@ -5093,6 +5093,23 @@ export default {
       step2: 'Choose "Add to Home Screen".',
       step3: 'Open Giras from the icon and sign in with the code we email you.',
       dismiss: 'Got it',
+    },
+    push: {
+      title: 'Alerts on this device',
+      description:
+        "Get your inbox alerts instantly: flights, conflicts, drafts to review… You'll still get the email too.",
+      enable: 'Turn on alerts',
+      disable: 'Turn off on this device',
+      enabled: 'On',
+      test: 'Send a test alert',
+      testSent: "We've sent you a test alert.",
+      needsInstall: 'On iPhone, alerts work when Giras is installed on your Home Screen.',
+      denied: "You've blocked notifications. Turn them on in your browser or phone settings.",
+      errors: {
+        generic: "Couldn't turn on alerts. Try again.",
+        noSubscriptions: "Alerts aren't turned on for this device.",
+        test: "Couldn't send the test alert. Try again.",
+      },
     },
   },
 }

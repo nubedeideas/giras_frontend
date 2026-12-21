@@ -10,6 +10,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useUIState } from '@/composables/useUIState'
 import { RESUME_KEY } from '@/utils/googleOAuth'
 import { peekPlanIntent, savePlanIntent } from '@/utils/planIntent'
+import { inboxItem } from '@/test/inbox'
+import { useInboxStore } from '@/stores/inbox'
 import AppLayout from './AppLayout.vue'
 
 enableAutoUnmount(afterEach)
@@ -293,5 +295,80 @@ describe('AppLayout: 0 giras → asistente → gira creada → modal de planes (
     await flushPromises()
     expect(peekPlanIntent()).toBeNull()
     expect(w.findComponent(ModalStub).exists()).toBe(false)
+  })
+})
+
+describe('AppLayout: aviso abierto desde un push (?inbox=<uuid>, PWA G4)', () => {
+  function stubApi(items: unknown[]) {
+    const fn = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/notifications/inbox/unread-count/'))
+        return jsonResponse({ unread: 1, latest_occurred_at: '2026-12-21T10:00:00Z' })
+      if (url.includes('/notifications/inbox/') && url.endsWith('/read/') && init?.method === 'POST')
+        return jsonResponse({ unread: 0 })
+      if (url.includes('/notifications/inbox/'))
+        return jsonResponse({ count: items.length, next: null, previous: null, results: items })
+      if (url.includes('/tours/'))
+        return jsonResponse({ count: 1, next: null, previous: null, results: [tour('T1')] })
+      throw new Error(`fetch inesperado: ${url}`)
+    })
+    vi.stubGlobal('fetch', fn)
+    return fn
+  }
+
+  async function mountAt(path: string) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)*', name: 'home', component: { template: '<div />' } }],
+    })
+    await router.push(path)
+    await router.isReady()
+    const w = mount(AppLayout, {
+      global: {
+        plugins: [router, i18n],
+        stubs: {
+          AppSidebar: true,
+          MobileNav: true,
+          DashboardHeader: true,
+          SubscriptionUsageBanner: true,
+          OnboardingWizard: WizardStub,
+          PlanIntentHost: HostStub,
+        },
+      },
+    })
+    await flushPromises()
+    await flushPromises()
+    return { w, router }
+  }
+
+  it('abre el panel, marca leído, navega al destino del ítem con su gira activa y limpia la query', async () => {
+    const item = inboxItem({
+      uuid: 'PUSH-1',
+      kind: 'schedule_conflict',
+      target: { type: 'conflict', tour_uuid: 'T1', activity_uuid: null, conflict_uuid: 'C1' },
+    })
+    const fn = stubApi([item])
+    const { router } = await mountAt('/home?inbox=PUSH-1&x=1')
+
+    const list = fn.mock.calls.filter(([u]) => /\/notifications\/inbox\/\?/.test(String(u)))
+    expect(list.length).toBeGreaterThan(0)
+    const read = fn.mock.calls.filter(([u]) => String(u).endsWith('/inbox/PUSH-1/read/'))
+    expect(read).toHaveLength(1)
+    expect(router.currentRoute.value.path).toBe('/tour')
+    expect(router.currentRoute.value.query).toEqual({ tab: 'conflicts' })
+    expect(useToursStore().activeTour?.uuid).toBe('T1')
+    expect(useInboxStore().isOpen).toBe(false)
+    // Volver atrás no reabre el aviso: la entrada de /home ya no lleva `inbox`.
+    router.back()
+    await flushPromises()
+    expect(router.currentRoute.value.query.inbox).toBeUndefined()
+  })
+
+  it('si el ítem no está en la primera página, el panel queda abierto y la query se limpia', async () => {
+    stubApi([inboxItem({ uuid: 'OTRO' })])
+    const { router } = await mountAt('/home?inbox=NO-ESTA')
+    expect(useInboxStore().isOpen).toBe(true)
+    expect(router.currentRoute.value.path).toBe('/home')
+    expect(router.currentRoute.value.query).toEqual({})
   })
 })
