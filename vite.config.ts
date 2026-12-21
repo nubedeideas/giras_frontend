@@ -4,10 +4,50 @@ import { fileURLToPath, URL } from 'node:url'
 import { transformHtmlTemplate } from '@unhead/vue/server'
 import { includedRoutesFor } from './src/prerenderRoutes'
 import { blogPlugin } from './vite-plugins/blog'
+import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ mode }) => ({
   // Blog (spec 2026-12-14-blog-markdown): los borradores solo existen en `pnpm dev`.
-  plugins: [vue(), blogPlugin({ includeDrafts: mode === 'development' })],
+  plugins: [
+    vue(),
+    blogPlugin({ includeDrafts: mode === 'development' }),
+    // PWA del TM (spec 2026-12-21-pwa-spec §4.2): SW propio (src/sw.ts) con la lista de precache
+    // inyectada. Sin <script> de registro ni manifest generado: el HTML prerenderizado no cambia
+    // (golden) y el manifest es public/site.webmanifest. El registro lo hace src/pwa/register.ts
+    // desde AppLayout. vite-ssg vuelve a generar el SW tras prerenderizar, así que la revisión
+    // de index.html del precache es la del HTML final (lo comprueba scripts/check-dist.mjs).
+    VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: false,
+      devOptions: { enabled: false },
+      injectManifest: {
+        globPatterns: [
+          'index.html',
+          'assets/app-*.{js,css}',
+          'assets/AppLayout-*.{js,css}',
+          'assets/DashboardView-*.js',
+          'assets/LoginView-*.js',
+          'assets/MagicLinkView-*.js',
+          'assets/auth-*.js',
+          'assets/apiClient-*.js',
+          'assets/luxon-*.js',
+          'assets/es.app-*.js',
+          'assets/en.app-*.js',
+          // `es.public` va dentro del entry (app-*.js); solo `en.public` tiene chunk propio.
+          'assets/en.public-*.js',
+          'web-app-manifest-*.png',
+          'pwa/*.png',
+          'favicon.svg',
+        ],
+        globIgnores: ['**/blog/**', '**/crew/**', '**/404/**', '**/video/**', '**/bimi/**'],
+        maximumFileSizeToCacheInBytes: 600 * 1024,
+      },
+    }),
+  ],
   // vue-i18n solo con la Composition API (createI18n usa legacy: false): fuera el código de la
   // API legacy y de devtools del bundle (≈ 2,9 KB br en el entry, spec 2026-12-14-landing-ligera
   // §4.2). FULL_INSTALL sigue en true por el componente <i18n-t>.

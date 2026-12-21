@@ -15,18 +15,29 @@ export function isChunkLoadError(err: unknown): boolean {
   return CHUNK_ERROR.test(message)
 }
 
+export type ChunkReloadNavigator = (url: string) => void | Promise<void>
+
+// Con la PWA (spec 2026-12-21-pwa-spec §4.3), `pwa/register.ts` registra un navegador que antes
+// activa el service worker nuevo: recargar sin activarlo volvería a servir el index.html viejo del
+// precache y se gastaría el único reintento. Sin SW, `location.assign` de siempre. El registro
+// vive aquí (sin imports) para que este módulo siga en el entry sin arrastrar el SW.
+let registeredNavigator: ChunkReloadNavigator | null = null
+
+/** Navegador para la recarga tras un chunk viejo (`null` vuelve a `location.assign`). */
+export function setChunkReloadNavigator(fn: ChunkReloadNavigator | null) {
+  registeredNavigator = fn
+}
+
 /** Recarga `target` si no se ha intentado ya para ese destino. Devuelve si recarga. */
-export function reloadOnceForChunkError(
-  target: string,
-  navigate: (url: string) => void = (url) => window.location.assign(url)
-): boolean {
+export function reloadOnceForChunkError(target: string, navigate?: ChunkReloadNavigator): boolean {
   try {
     if (sessionStorage.getItem(FLAG) === target) return false
     sessionStorage.setItem(FLAG, target)
   } catch {
     return false
   }
-  navigate(target)
+  const go = navigate ?? registeredNavigator ?? ((url: string) => window.location.assign(url))
+  void go(target)
   return true
 }
 

@@ -5069,4 +5069,30 @@ export default {
       day_sheet_teaser: 'Day summary',
     },
   },
+
+  // Installable TM app (spec 2026-12-21-pwa-spec §4.6). The `push` keys come with piece G4.
+  pwa: {
+    update: {
+      message: 'A new version of Giras is available.',
+      action: 'Update',
+    },
+    offline: {
+      message: "You're offline. What you see may be out of date.",
+      sendDisabled: 'You need a connection to send.',
+    },
+    reload: 'Reload',
+    install: {
+      title: 'App on this device',
+      action: 'Install Giras',
+      installed: "You're already using Giras as an app.",
+      iosHow: 'How to install it on your iPhone',
+    },
+    ios: {
+      title: 'Install Giras on your iPhone',
+      step1: "Tap Safari's Share button.",
+      step2: 'Choose "Add to Home Screen".',
+      step3: 'Open Giras from the icon and sign in with the code we email you.',
+      dismiss: 'Got it',
+    },
+  },
 }

@@ -5101,4 +5101,30 @@ export default {
       day_sheet_teaser: 'Resumen del día',
     },
   },
+
+  // PWA del TM (spec 2026-12-21-pwa-spec §4.6). Las claves de `push` llegan con la pieza G4.
+  pwa: {
+    update: {
+      message: 'Hay una versión nueva de Giras.',
+      action: 'Actualizar',
+    },
+    offline: {
+      message: 'Sin conexión. Lo que ves puede no estar actualizado.',
+      sendDisabled: 'Necesitas conexión para enviar.',
+    },
+    reload: 'Recargar',
+    install: {
+      title: 'App en este dispositivo',
+      action: 'Instalar Giras',
+      installed: 'Ya usas Giras como app.',
+      iosHow: 'Cómo instalarla en tu iPhone',
+    },
+    ios: {
+      title: 'Instala Giras en tu iPhone',
+      step1: 'Pulsa el botón Compartir de Safari.',
+      step2: 'Elige «Añadir a pantalla de inicio».',
+      step3: 'Abre Giras desde el icono y entra con el código que te llega por email.',
+      dismiss: 'Entendido',
+    },
+  },
 }

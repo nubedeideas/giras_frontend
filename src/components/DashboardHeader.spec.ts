@@ -184,3 +184,49 @@ describe('DashboardHeader: móvil', () => {
     expect(link.classes()).toEqual(expect.arrayContaining(['lg:hidden', 'w-11', 'h-11']))
   })
 })
+
+describe('DashboardHeader › Recargar (PWA)', () => {
+  function stubDisplayMode(standalone: boolean) {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: standalone && query === '(display-mode: standalone)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }))
+    )
+  }
+
+  it('solo aparece con la app instalada (standalone)', async () => {
+    stubDisplayMode(false)
+    expect((await mountHeader()).w.find('[data-test="header-reload"]').exists()).toBe(false)
+
+    setActivePinia(createPinia())
+    stubDisplayMode(true)
+    const { w } = await mountHeader()
+    const btn = w.find('[data-test="header-reload"]')
+    expect(btn.exists()).toBe(true)
+    expect(btn.attributes('aria-label')).toBe('Recargar')
+    expect(btn.classes()).toContain('lg:hidden')
+    expect(btn.classes()).toContain('w-11')
+  })
+
+  it('recarga la página al pulsarlo', async () => {
+    stubDisplayMode(true)
+    const original = window.location
+    const reload = vi.fn()
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } })
+    try {
+      const { w } = await mountHeader()
+      await w.find('[data-test="header-reload"]').trigger('click')
+      expect(reload).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+    }
+  })
+})

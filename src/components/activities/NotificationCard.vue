@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import {
   useNotifications,
   CHANNEL_LABELS,
@@ -38,6 +39,8 @@ const props = defineProps<{
 const emit = defineEmits<{ refresh: [] }>()
 
 const { t } = useI18n()
+// Sin red no se envía (spec PWA §4.3): el botón se desactiva y dice por qué.
+const { online } = useOnlineStatus()
 const api = useNotifications()
 const showAddContacts = ref(false)
 const showEdit = ref(false)
@@ -446,8 +449,10 @@ function openRecipient(r: NotificationRecipient) {
           <button
             v-if="canSend"
             class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[13px] font-medium border-none cursor-pointer transition-all"
-            :class="actionLoading ? 'opacity-50 bg-acid text-ink' : 'bg-acid text-ink'"
-            :disabled="actionLoading"
+            :class="actionLoading || !online ? 'opacity-50 bg-acid text-ink' : 'bg-acid text-ink'"
+            :disabled="actionLoading || !online"
+            :title="online ? undefined : t('pwa.offline.sendDisabled')"
+            data-test="notification-send-now"
             @click="send"
           >
             <svg

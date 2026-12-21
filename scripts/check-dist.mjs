@@ -11,6 +11,11 @@
 //    El índice `/blog` tampoco está en la golden por lo mismo. En `forbiddenMarkers.routes`,
 //    `/blog/*` cubre todas esas páginas.
 //
+// 5. Service worker de la PWA (spec 2026-12-21-pwa-spec §4.7): `dist/sw.js` existe, su precache
+//    incluye `index.html` con la revisión (md5) del HTML final (vite-ssg regenera el SW tras
+//    prerenderizar), no precachea blog, crew, 404, tour-managers ni vídeos, pesa como mucho
+//    `swPrecacheMaxBytes` y no lleva el marcador de la sesión (`gs_refresh_token`).
+//
 // Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
 // regenera la golden: solo cuando un cambio de texto es intencionado y revisado en el diff.
 // Node puro, sin dependencias.
@@ -256,9 +261,46 @@ const OUT_OF_GOLDEN = new Set(['/blog'])
 for (const route of routes) checkPage(route, { inGolden: !OUT_OF_GOLDEN.has(route) })
 for (const route of blogArticleRoutes()) checkPage(route, { inGolden: false })
 
+// --- Service worker (PWA) --------------------------------------------------------------------
+const SW_FILE = join(DIST, 'sw.js')
+const SW_FORBIDDEN_PREFIXES = ['blog/', 'crew/', '404/', 'tour-managers/', 'video/']
+let precacheBytes = null
+if (!existsSync(SW_FILE)) {
+  fail('falta dist/sw.js (service worker de la PWA)')
+} else {
+  const sw = readFileSync(SW_FILE, 'utf8')
+  const entries = [...sw.matchAll(/\{"revision":(null|"[0-9a-f]+"),"url":"([^"]+)"\}/g)].map((m) => ({
+    revision: m[1] === 'null' ? null : m[1].slice(1, -1),
+    url: m[2],
+  }))
+  if (!entries.length) fail('sw.js: no encuentro la lista de precache (¿cambió el formato de workbox?)')
+  const index = entries.find((e) => e.url === 'index.html')
+  if (!index) fail('sw.js: el precache no incluye index.html')
+  else {
+    const md5 = createHash('md5').update(readFileSync(join(DIST, 'index.html'))).digest('hex')
+    if (index.revision !== md5)
+      fail(`sw.js: la revisión de index.html (${index.revision}) no es la del HTML final (${md5})`)
+  }
+  for (const e of entries) {
+    if (SW_FORBIDDEN_PREFIXES.some((p) => e.url.startsWith(p)))
+      fail(`sw.js: el precache no puede incluir ${e.url}`)
+    if (!existsSync(join(DIST, e.url))) fail(`sw.js: el precache apunta a un archivo que no existe: ${e.url}`)
+  }
+  precacheBytes = entries
+    .filter((e) => existsSync(join(DIST, e.url)))
+    .reduce((sum, e) => sum + readFileSync(join(DIST, e.url)).length, 0)
+  if (budget.swPrecacheMaxBytes === undefined) fail('bundle-budget.json sin swPrecacheMaxBytes')
+  else if (precacheBytes > budget.swPrecacheMaxBytes)
+    fail(`sw.js: precache de ${precacheBytes} B > ${budget.swPrecacheMaxBytes}`)
+  if (sw.includes('gs_refresh_token')) fail('sw.js contiene «gs_refresh_token»')
+}
+
 const pad = (s, n) => String(s).padStart(n)
 console.log(`${'ruta'.padEnd(48)}${pad('sin comprimir', 14)}${pad('br6', 10)}${pad('máximo', 10)}`)
 for (const [r, raw, br, max] of rows) console.log(`${r.padEnd(48)}${pad(raw, 14)}${pad(br, 10)}${pad(max, 10)}`)
+
+if (precacheBytes !== null)
+  console.log(`${'precache sw.js (sin comprimir)'.padEnd(48)}${pad(precacheBytes, 14)}${pad('', 10)}${pad(budget.swPrecacheMaxBytes, 10)}`)
 
 if (UPDATE_GOLDEN) {
   writeFileSync(GOLDEN_FILE, JSON.stringify(newGolden, null, 2) + '\n')

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { isPlanLimitError, notificationManageErrorKey } from '@/utils/notificationErrors'
 import { ApiError } from '@/utils/apiClient'
 import AppModal from '@/components/ui/AppModal.vue'
@@ -21,6 +22,8 @@ const props = defineProps<{ notificationUuid: string }>()
 const emit = defineEmits<{ queued: [n: number] }>()
 
 const { t } = useI18n()
+// Sin red no se envía (spec PWA §4.3): el botón se desactiva y dice por qué.
+const { online } = useOnlineStatus()
 const api = useNotifications()
 
 const checking = ref(false)
@@ -135,11 +138,11 @@ async function confirmSend() {
       <button
         class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[13px] font-medium border transition-colors"
         :class="
-          blockedReason || checking
+          blockedReason || checking || !online
             ? 'bg-glass border-line text-ink-4 cursor-not-allowed'
             : 'bg-acid-dim border-line-acid text-olive hover:bg-glass-hover cursor-pointer'
         "
-        :disabled="!!blockedReason || checking"
+        :disabled="!!blockedReason || checking || !online"
         @click="startDryRun"
       >
         <svg
@@ -210,8 +213,9 @@ async function confirmSend() {
       </div>
       <div class="flex flex-wrap gap-2 mt-4">
         <BtnPrimary
-          :disabled="sending"
-          :class="sending ? 'opacity-60 cursor-not-allowed' : ''"
+          :disabled="sending || !online"
+          :class="sending || !online ? 'opacity-60 cursor-not-allowed' : ''"
+          :title="online ? undefined : t('pwa.offline.sendDisabled')"
           @click="confirmSend"
         >
           {{ sending ? t('confirmations.remindSending') : t('confirmations.remindSend') }}

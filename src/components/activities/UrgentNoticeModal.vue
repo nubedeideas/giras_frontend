@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import {
   useNotices,
   type NoticeDetail,
@@ -35,6 +36,8 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; sent: [NoticeDetail] }>()
 
 const { t } = useI18n()
+// Sin red no se envía (spec PWA §4.3): el botón se desactiva y dice por qué.
+const { online } = useOnlineStatus()
 const api = useNotices()
 
 const preview = ref<NoticePreview | null>(null)
@@ -132,7 +135,8 @@ const canSend = computed(
     reachable.value > 0 &&
     !busy.value &&
     !hasBlankTexts.value &&
-    !quotaBlocked.value
+    !quotaBlocked.value &&
+    online.value
 )
 const dirty = computed(
   () =>
@@ -363,6 +367,7 @@ function close() {
             type="button"
             class="flex-[2] min-h-[48px] lg:min-h-[38px] rounded-sm bg-brand-orange text-white text-[15px] font-bold border-none cursor-pointer disabled:opacity-50"
             :disabled="!canSend"
+            :title="online ? undefined : t('pwa.offline.sendDisabled')"
             data-test="urgent-confirm-yes"
             @click="send"
           >
@@ -375,6 +380,7 @@ function close() {
         type="button"
         class="w-full min-h-[52px] lg:min-h-[38px] rounded-sm bg-brand-orange text-white text-[15px] lg:text-[14px] font-bold border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         :disabled="!canSend"
+        :title="online ? undefined : t('pwa.offline.sendDisabled')"
         data-test="urgent-send"
         @click="confirming = true"
       >

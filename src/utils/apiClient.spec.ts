@@ -201,3 +201,34 @@ describe('carga perezosa de la store de sesión (landing ligera, F1)', () => {
     expect(callAt(fetchMock, 0).headers.Authorization).toBe('Bearer old-access')
   })
 })
+
+describe('sin conexión (PWA)', () => {
+  function goOffline() {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  }
+
+  it('un POST offline lanza ApiError con estado 0 sin llamar a fetch', async () => {
+    goOffline()
+    const fetchMock = mockFetch(jsonResponse({ ok: true }))
+    const err = await apiClient.post('/notices/n1/send/', {}).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).status).toBe(0)
+    expect((err as ApiError).message).toBe(apiErrorMessage(0, null))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('PATCH y DELETE offline tampoco salen', async () => {
+    goOffline()
+    const fetchMock = mockFetch(jsonResponse({ ok: true }))
+    await expect(apiClient.patch('/tours/t1/', { name: 'x' })).rejects.toBeInstanceOf(ApiError)
+    await expect(apiClient.delete('/tours/t1/')).rejects.toBeInstanceOf(ApiError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('un GET offline sí llama a fetch', async () => {
+    goOffline()
+    const fetchMock = mockFetch(jsonResponse({ ok: true }))
+    await apiClient.get('/tours/')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})

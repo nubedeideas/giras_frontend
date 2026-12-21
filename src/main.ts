@@ -5,8 +5,13 @@ import { createHead as createServerHead } from '@unhead/vue/server'
 import App from './App.vue'
 import { routes, setupRouterGuards } from './router'
 import i18n from './i18n'
+import { installCapture } from './pwa/installCapture'
 import './assets/main.css'
 import './assets/flags.css'
+
+// PWA (spec 2026-12-21-pwa-spec §4.3): `beforeinstallprompt` llega una vez y muy pronto. Es el
+// único código de la PWA en el entry; el registro del SW va diferido desde AppLayout.
+if (!import.meta.env.SSR) installCapture()
 
 export const createApp = ViteSSG(
   App,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Translation as I18nT, useI18n } from 'vue-i18n'
+import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import {
   useChangeNotices,
   type ChangeNotice,
@@ -42,6 +43,8 @@ import BtnSecondary from '@/components/ui/BtnSecondary.vue'
 const props = defineProps<{ activityUuid: string; tourUuid: string; scheduledAt?: string | null }>()
 
 const { t } = useI18n()
+// Sin red no se envía (spec PWA §4.3): el botón se desactiva y dice por qué.
+const { online } = useOnlineStatus()
 const api = useChangeNotices()
 const store = useChangeNoticesStore()
 const auth = useAuthStore()
@@ -317,7 +320,8 @@ onBeforeUnmount(() => {
               type="button"
               small
               class="min-h-[44px] lg:min-h-0 disabled:opacity-50 disabled:cursor-not-allowed"
-              :disabled="busy"
+              :disabled="busy || !online"
+              :title="online ? undefined : t('pwa.offline.sendDisabled')"
               data-test="activity-change-send"
               @click="sendHeld"
             >

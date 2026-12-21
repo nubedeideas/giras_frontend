@@ -52,3 +52,12 @@ export function trackLogin(method: LoginMethod, userId: string) {
 export function clearAnalyticsUser() {
   push({ user_id: undefined })
 }
+
+let displayModeTracked = false
+
+/** PWA (spec 2026-12-21-pwa-spec §4.3): una vez por carga, si la app va instalada o en pestaña. */
+export function trackDisplayMode(mode: 'standalone' | 'browser') {
+  if (displayModeTracked) return
+  displayModeTracked = true
+  push({ event: 'app_display_mode', display_mode: mode })
+}

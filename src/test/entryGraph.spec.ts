@@ -195,3 +195,47 @@ describe('chunk de entrada (blog)', () => {
     }
   })
 })
+
+// PWA (spec 2026-12-21-pwa-spec §4.7): en el entry solo entra `pwa/installCapture.ts`. El registro
+// del SW (workbox-window, módulo virtual de vite-plugin-pwa), la sesión y el push van diferidos.
+describe('chunk de entrada (PWA)', () => {
+  const graph = reachable('/src/main.ts')
+  const isDeferredPwa = (f: string) =>
+    f === 'pkg:virtual:pwa-register' ||
+    f === 'pkg:workbox-window' ||
+    f.startsWith('pkg:workbox-') ||
+    f === '/src/pwa/register.ts' ||
+    f === '/src/pwa/session.ts' ||
+    f === '/src/composables/usePushSubscription.ts' ||
+    f === '/src/sw.ts'
+
+  it('control positivo: main.ts alcanza installCapture', () => {
+    expect(graph.has('/src/pwa/installCapture.ts')).toBe(true)
+  })
+
+  it('control positivo: pwa/register.ts sí alcanza el módulo virtual de registro', () => {
+    expect(reachable('/src/pwa/register.ts').has('pkg:virtual:pwa-register')).toBe(true)
+  })
+
+  it('main.ts no alcanza el registro del SW, workbox, la sesión ni el push', () => {
+    expect(forbiddenIn(graph, isDeferredPwa)).toEqual([])
+  })
+
+  it('installCapture no importa nada', () => {
+    expect(staticSpecifiers(sources['/src/pwa/installCapture.ts'])).toEqual([])
+  })
+
+  it('AppLayout carga pwa/register.ts solo con import()', () => {
+    expect(reachable('/src/layouts/AppLayout.vue').has('/src/pwa/register.ts')).toBe(false)
+    expect(dynamicSpecifiers(sources['/src/layouts/AppLayout.vue'])).toContain('@/pwa/register')
+  })
+
+  it.each([
+    '/src/views/LandingView.vue',
+    '/src/views/TourManagersLandingView.vue',
+    '/src/layouts/PublicLayout.vue',
+    '/src/App.vue',
+  ])('%s no registra el SW (ni con import())', (root) => {
+    expect(reachable(root, { dynamic: true }).has('/src/pwa/register.ts')).toBe(false)
+  })
+})

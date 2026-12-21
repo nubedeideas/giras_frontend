@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/vanillajs" />
 
 interface ImportMetaEnv {
   readonly VITE_SPOTIFY_CLIENT_ID: string
@@ -18,4 +19,19 @@ interface ImportMeta {
 interface Window {
   dataLayer: unknown[]
   gtag: (...args: unknown[]) => void
+  /** Evento `beforeinstallprompt` capturado por `pwa/installCapture.ts` (spec PWA §4.3). */
+  __gsInstallPrompt?: BeforeInstallPromptEvent | null
+  /** `appinstalled` ya llegó en esta carga. */
+  __gsInstalled?: boolean
+}
+
+/** Chrome/Edge/Android: no está en lib.dom. */
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>
+  readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
+interface Navigator {
+  /** Safari de iOS: `true` con la web abierta desde la pantalla de inicio. */
+  readonly standalone?: boolean
 }

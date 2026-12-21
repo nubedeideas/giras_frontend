@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -12,6 +12,7 @@ import TourMenuPanel from '@/components/TourMenuPanel.vue'
 import CreateTourModal from '@/components/modals/CreateTourModal.vue'
 import logoIcon from '@/assets/logo-icon.svg'
 import { userInitials } from '@/utils/userInitials'
+import { isStandalone } from '@/pwa/platform'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -76,6 +77,17 @@ onBeforeUnmount(() => {
 })
 
 const initials = computed(() => userInitials(auth.user))
+
+// PWA (spec 2026-12-21-pwa-spec §4.3): la app instalada no tiene barra del navegador ni
+// pull-to-refresh fiable; botón Recargar en móvil, solo en standalone.
+const standalone = ref(false)
+onMounted(() => {
+  standalone.value = isStandalone()
+})
+
+function reloadApp() {
+  window.location.reload()
+}
 </script>
 
 <template>
@@ -107,6 +119,33 @@ const initials = computed(() => userInitials(auth.user))
         :open="showTours"
         @toggle="toggleTours"
       />
+
+      <button
+        v-if="standalone"
+        type="button"
+        class="lg:hidden w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full bg-transparent border-none text-ink-2 cursor-pointer hover:text-ink hover:bg-glass-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
+        :aria-label="t('pwa.reload')"
+        :title="t('pwa.reload')"
+        data-test="header-reload"
+        @click="reloadApp"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 0 1-15.36 6.36L3 16" />
+          <path d="M3 21v-5h5" />
+          <path d="M3 12a9 9 0 0 1 15.36-6.36L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      </button>
 
       <!-- Sin inbox en modo demo: no hay sesión contra la API -->
       <InboxBell v-if="!auth.isDemoMode" />

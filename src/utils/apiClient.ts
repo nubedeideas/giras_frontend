@@ -217,6 +217,12 @@ async function request<T>(
     init.headers = { 'Content-Type': 'application/json', ...headers }
   }
 
+  // PWA (spec 2026-12-21-pwa-spec §4.3): sin red, una escritura no sale. Mismo error que un fallo
+  // de red (estado 0, «sin conexión»), sin llamar a fetch. Las lecturas sí lo intentan.
+  if (method !== 'GET' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new ApiError(0, null, options)
+  }
+
   const url = resolveUrl(path)
   let res: Response
   try {

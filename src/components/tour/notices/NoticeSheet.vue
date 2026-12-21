@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import {
   NoticeApiError,
   useNotices,
@@ -68,6 +69,8 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+// Sin red no se envía (spec PWA §4.3): el botón se desactiva y dice por qué.
+const { online } = useOnlineStatus()
 const api = useNotices()
 const toursStore = useToursStore()
 const noticesStore = useNoticesStore()
@@ -171,7 +174,8 @@ const canSend = computed(
     reachable.value > 0 &&
     !busy.value &&
     !hasBlankTexts.value &&
-    !quotaBlocked.value
+    !quotaBlocked.value &&
+    online.value
 )
 
 const tone = computed(() =>
@@ -654,6 +658,7 @@ async function saveAndClose() {
             type="button"
             class="flex-[2] min-h-[48px] lg:min-h-[38px] rounded-sm bg-acid text-ink text-[15px] font-bold border-none cursor-pointer hover:bg-acid-light disabled:opacity-50"
             :disabled="!canSend"
+            :title="online ? undefined : t('pwa.offline.sendDisabled')"
             data-test="notice-confirm-send-yes"
             @click="send"
           >
@@ -699,6 +704,7 @@ async function saveAndClose() {
           type="button"
           class="w-full lg:flex-[2] min-h-[52px] lg:min-h-[38px] rounded-sm bg-acid text-ink text-[15px] lg:text-[14px] font-bold border-none cursor-pointer hover:bg-acid-light disabled:opacity-50 disabled:cursor-not-allowed"
           :disabled="!canSend"
+          :title="online ? undefined : t('pwa.offline.sendDisabled')"
           data-test="notice-send"
           @click="confirm = 'send'"
         >

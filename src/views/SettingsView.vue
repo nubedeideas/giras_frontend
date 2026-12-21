@@ -24,6 +24,7 @@ import NotificationTemplatesView from '@/views/NotificationTemplatesView.vue'
 import SubscriptionManager from '@/components/settings/SubscriptionManager.vue'
 import BillingManager from '@/components/settings/BillingManager.vue'
 import TmWhatsappChannelCard from '@/components/settings/TmWhatsappChannelCard.vue'
+import DeviceAppCard from '@/components/pwa/DeviceAppCard.vue'
 
 type SettingsTab =
   | 'general'
@@ -443,6 +444,9 @@ async function signOut() {
 
             <!-- Conector C1: WhatsApp del TM, debajo del teléfono -->
             <TmWhatsappChannelCard v-if="showTmChannel" />
+
+            <!-- PWA: instalar Giras en este dispositivo (spec 2026-12-21-pwa-spec §4.3) -->
+            <DeviceAppCard v-if="!auth.isDemoMode" />
 
             <!-- Integrations -->
             <section class="mb-8">

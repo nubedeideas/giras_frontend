@@ -20,6 +20,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Módulo virtual de vite-plugin-pwa: solo existe en el build (spec PWA §4.7).
+      'virtual:pwa-register': fileURLToPath(
+        new URL('./src/test/stubs/pwa-register.ts', import.meta.url)
+      ),
     },
   },
   test: {

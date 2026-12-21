@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, computed, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import MobileNav from '@/components/MobileNav.vue'
 import SubscriptionUsageBanner from '@/components/SubscriptionUsageBanner.vue'
@@ -8,6 +8,9 @@ import DashboardHeader from '@/components/DashboardHeader.vue'
 import StaffTourBanner from '@/components/StaffTourBanner.vue'
 import OnboardingWizard from '@/components/onboarding/OnboardingWizard.vue'
 import PlanIntentHost from '@/components/billing/PlanIntentHost.vue'
+import PwaUpdateBanner from '@/components/pwa/PwaUpdateBanner.vue'
+import OfflineBanner from '@/components/pwa/OfflineBanner.vue'
+import IosInstallSheet from '@/components/pwa/IosInstallSheet.vue'
 import { useToursStore } from '@/stores/tours'
 import { useAuthStore } from '@/stores/auth'
 import { useUIState } from '@/composables/useUIState'
@@ -16,11 +19,18 @@ import { useNoIndex } from '@/composables/usePageMeta'
 import { useInboxPolling } from '@/composables/useInboxPolling'
 import { takeOnboardingResume } from '@/utils/googleOAuth'
 import { clearPlanIntent, peekPlanIntent } from '@/utils/planIntent'
+import { useAppBadge } from '@/composables/useAppBadge'
+import { useInstallPrompt } from '@/composables/useInstallPrompt'
+import { isStandalone } from '@/pwa/platform'
+import { trackDisplayMode } from '@/utils/analytics'
 
 useNoIndex()
 const route = useRoute()
+const router = useRouter()
 // Contador del inbox: un único polling para toda la app autenticada.
 useInboxPolling()
+// PWA (spec 2026-12-21-pwa-spec §4.3 y §4.4): número del icono = avisos sin leer.
+useAppBadge()
 
 const {
   openSettings,
@@ -77,6 +87,28 @@ function onWizardClose() {
   if (toursStore.tours.length === 0) clearPlanIntent()
 }
 
+// Hoja de instalación en iPhone: una vez, en /home, solo para quien usa la app (no el crew).
+const { showIosHint } = useInstallPrompt()
+const showIosSheet = ref(false)
+watch(
+  () =>
+    route.name === 'home' &&
+    showIosHint.value &&
+    !authStore.isDemoMode &&
+    !!authStore.user &&
+    authStore.user.app_access !== 'crew_only',
+  (open) => {
+    if (open) showIosSheet.value = true
+  }
+)
+
+onMounted(() => {
+  trackDisplayMode(isStandalone() ? 'standalone' : 'browser')
+  // El service worker solo se registra aquí, con sesión: la landing y el crew no lo cargan.
+  if (import.meta.env.PROD)
+    void import('@/pwa/register').then((m) => m.registerPwa(router)).catch(() => {})
+})
+
 onMounted(async () => {
   await toursStore.loadTours()
   toursLoaded.value = true
@@ -102,6 +134,8 @@ onMounted(async () => {
 
       <div class="flex-1 overflow-hidden flex flex-col">
         <DashboardHeader />
+        <PwaUpdateBanner />
+        <OfflineBanner />
         <StaffTourBanner />
         <!-- En /home el dashboard ya enseña el aviso de cupo; en la vuelta del pago el cupo
              del plan anterior confundiría -->
@@ -131,6 +165,11 @@ onMounted(async () => {
         ref="planIntentHost"
         :tours-loaded="toursLoaded"
         :wizard-visible="showWizard"
+      />
+
+      <IosInstallSheet
+        :show="showIosSheet"
+        @close="showIosSheet = false"
       />
     </div>
   </div>

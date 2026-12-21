@@ -1,6 +1,7 @@
 {
   "entryMaxBrotli": 81920,
   "pageMaxBrotli": { "default": 102400 },
+  "swPrecacheMaxBytes": 1177800,
   "forbiddenMarkers": {
     "routes": ["/", "/tour-managers", "/404", "/blog", "/blog/*"],
     "enabled": [

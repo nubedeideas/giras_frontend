@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import rawManifest from '../../public/site.webmanifest?raw'
 import { routes } from '@/router'
@@ -27,7 +25,10 @@ interface Manifest {
 
 const manifest = JSON.parse(rawManifest) as Manifest
 const router = createRouter({ history: createMemoryHistory(), routes })
-const PUBLIC_DIR = join(process.cwd(), 'public')
+// Sin @types/node: los PNG de public/ se listan con un glob de Vite (sin cargarlos).
+const publicPngs = new Set(
+  Object.keys(import.meta.glob('/public/**/*.png')).map((k) => k.replace(/^\/public/, ''))
+)
 
 function resolvesToRealRoute(url: string): boolean {
   const resolved = router.resolve(url)
@@ -65,10 +66,10 @@ describe('public/site.webmanifest', () => {
       ...manifest.icons.map((i) => i.src),
       ...manifest.shortcuts.flatMap((s) => s.icons.map((i) => i.src)),
     ]
-    for (const src of srcs) expect(existsSync(join(PUBLIC_DIR, src)), src).toBe(true)
+    for (const src of srcs) expect(publicPngs.has(src), src).toBe(true)
   })
 
   it('existe el icono de la barra de Android (badge de showNotification)', () => {
-    expect(existsSync(join(PUBLIC_DIR, 'pwa/badge-96.png'))).toBe(true)
+    expect(publicPngs.has('/pwa/badge-96.png')).toBe(true)
   })
 })
