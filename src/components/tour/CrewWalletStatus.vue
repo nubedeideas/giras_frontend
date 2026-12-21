@@ -8,9 +8,12 @@ import { formatWalletWhen, walletSummary } from '@/utils/walletPass'
 
 /**
  * Estado del pase de Wallet de una persona del crew (spec W5 §4.3 b): estado resumido, móviles
- * en los que lo tiene y último aviso reflejado, en la zona de la gira.
+ * en los que lo tiene y último aviso reflejado, en la zona del pase (`wallet.timezone`, la misma
+ * que pinta el pase). `timezone` (zona de la gira) solo es el respaldo de respuestas antiguas.
  */
 const props = defineProps<{ wallet: CrewWallet; timezone: string }>()
+
+const zone = computed(() => props.wallet.timezone || props.timezone || 'UTC')
 const { t, locale } = useI18n()
 
 const summary = computed(() => walletSummary(props.wallet))
@@ -24,7 +27,7 @@ const platforms = computed(() => {
 
 const lastNotice = computed(() =>
   props.wallet.last_notice_at
-    ? formatWalletWhen(props.wallet.last_notice_at, props.timezone, locale.value)
+    ? formatWalletWhen(props.wallet.last_notice_at, zone.value, locale.value)
     : ''
 )
 </script>

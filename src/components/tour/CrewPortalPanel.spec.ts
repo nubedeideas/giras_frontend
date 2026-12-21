@@ -479,6 +479,64 @@ describe('CrewPortalPanel', () => {
       expect(r3.get('[data-testid="crew-wallet-resend"]').text()).toBe('Reenviar enlace del pase')
     })
 
+    it('último aviso en la zona del pase (wallet.timezone), no en la de la gira', async () => {
+      // Gira en Madrid, pase en Ciudad de México: 22:30Z = 16:30 del 21 en CDMX (23:30 en Madrid)
+      setupFetch([wRow('c1', { ...installedIos, timezone: 'America/Mexico_City' })], undefined, WALLET_ON)
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.get('[data-testid="crew-wallet-last-notice"]').text()).toBe(
+        'Último aviso en el pase: 21 dic, 16:30'
+      )
+    })
+
+    it('cambio de día según la zona del pase', async () => {
+      // 23:30Z: 22 dic 00:30 en Madrid (pase), 21 dic 17:30 en CDMX (gira)
+      const late = { ...installedIos, last_notice_at: '2026-12-21T23:30:00Z', timezone: 'Europe/Madrid' }
+      setupFetch([wRow('c1', late)], undefined, { ...WALLET_ON, timezone: 'America/Mexico_City' })
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.get('[data-testid="crew-wallet-last-notice"]').text()).toBe(
+        'Último aviso en el pase: 22 dic, 00:30'
+      )
+    })
+
+    it('sin wallet.timezone (respuesta antigua): respaldo en la zona de la gira', async () => {
+      const late = { ...installedIos, last_notice_at: '2026-12-21T23:30:00Z' }
+      setupFetch([wRow('c1', late)], undefined, { ...WALLET_ON, timezone: 'America/Mexico_City' })
+      const w = mountPanel()
+      await flushPromises()
+      expect(w.get('[data-testid="crew-wallet-last-notice"]').text()).toBe(
+        'Último aviso en el pase: 21 dic, 17:30'
+      )
+    })
+
+    it('la fila que devuelve send-wallet-link trae su zona y se respeta', async () => {
+      setupFetch(
+        [wRow('c2', { ...empty, timezone: 'America/Mexico_City' })],
+        (url, init) =>
+          init?.method === 'POST' && url.endsWith('/crew-links/c2/send-wallet-link/')
+            ? jsonResponse({
+                row: wRow('c2', {
+                  passes: [],
+                  link_sent_at: '2026-12-21T22:30:00Z',
+                  last_notice_at: '2026-12-21T22:30:00Z',
+                  timezone: 'America/Mexico_City',
+                }),
+              })
+            : undefined,
+        WALLET_ON
+      )
+      const w = mountPanel()
+      await flushPromises()
+      await w.get('[data-testid="crew-wallet-resend"]').trigger('click')
+      await flushPromises()
+      await w.get('[data-testid="crew-confirm"]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid="crew-wallet-last-notice"]').text()).toBe(
+        'Último aviso en el pase: 21 dic, 16:30'
+      )
+    })
+
     it('gira apagada: sin «Sin pase» ni reenviar; quien tiene pase sí muestra su estado', async () => {
       setupFetch([wRow('c1', installedIos), wRow('c2', empty)], undefined, {
         ...WALLET_ON,

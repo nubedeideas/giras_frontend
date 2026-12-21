@@ -59,7 +59,10 @@ const expiresOn = ref<string | null>(null)
 const walletEnabled = ref(false)
 const walletAvailable = ref(false)
 const walletLost = ref(false)
-/** Zona de la gira: el último aviso del pase se pinta en ella, no en la del navegador. */
+/**
+ * Zona de la gira: solo respaldo si la fila no trae `wallet.timezone` (backend anterior). El
+ * último aviso se pinta en la zona del pase, nunca en la del navegador.
+ */
 const tourTimezone = ref('UTC')
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, i) => i + 1)
 

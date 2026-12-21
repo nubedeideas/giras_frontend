@@ -55,6 +55,11 @@ export interface CrewWallet {
   link_sent_at: string | null
   /** Último aviso reflejado en sus pases (`PassNotice` `pushed`). */
   last_notice_at: string | null
+  /**
+   * Zona IANA del pase (`resolve_portal_timezone`, regla de zona única), igual en todas las filas;
+   * `"UTC"` si no hay. Las fechas del bloque se pintan en ella. Ausente en backends anteriores.
+   */
+  timezone?: string
 }
 
 export interface CrewLinkRow {
