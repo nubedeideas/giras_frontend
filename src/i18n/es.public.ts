@@ -86,8 +86,8 @@ export default {
       headlineLine2: 'automático.',
       subheadLine1: 'La IA de Giras lee tus documentos',
       sources: { pdf: 'PDF', excel: 'Excel', calendar: 'Calendario', photo: 'Foto' },
-      subheadLine2: 'monta el itinerario y avisa de cada cambio al equipo correcto.',
-      subheadLine3: 'WhatsApp, email y day sheet. Sin perseguir a nadie.',
+      subheadLine2: 'monta el itinerario y avisa por WhatsApp de cada movimiento.',
+      subheadLine3: 'Cada cambio avisado y el day sheet al día. Sin perseguir a nadie.',
       ctaPrimary: 'Empezar mi gira',
       ctaSecondary: 'Ver cómo funciona',
       marquee:

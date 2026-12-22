@@ -86,8 +86,8 @@ export default {
       headlineLine2: 'pilot.',
       subheadLine1: 'The Giras AI reads your documents',
       sources: { pdf: 'PDF', excel: 'Excel', calendar: 'Calendar', photo: 'Photo' },
-      subheadLine2: 'builds the itinerary and alerts the right people of every change.',
-      subheadLine3: 'WhatsApp, email and day sheet. No chasing anyone.',
+      subheadLine2: 'builds the itinerary and sends every move over WhatsApp.',
+      subheadLine3: 'Every change notified, the day sheet always current. No chasing anyone.',
       ctaPrimary: 'Start my tour',
       ctaSecondary: 'See how it works',
       marquee:
