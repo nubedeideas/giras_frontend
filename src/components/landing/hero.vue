@@ -8,6 +8,15 @@ import { useCtaSource } from '@/composables/useCtaSource'
 const { t } = useI18n()
 const { setCtaSource } = useCtaSource()
 
+// «Ver cómo funciona» abre el vídeo demo de 45 s (el modal vive en LandingView, al final de la
+// página, para que su H2 no sea el primero de la portada). Sin JS el enlace lleva a #funcionalidades.
+const emit = defineEmits<{ openDemo: [event: MouseEvent] }>()
+
+function openDemo(event: MouseEvent) {
+  event.preventDefault()
+  emit('openDemo', event)
+}
+
 const isMobile = ref(false)
 
 // Iconos de las fuentes de importación (trazos tipo Lucide), junto a la primera línea.
@@ -104,6 +113,9 @@ onUnmounted(() => {
           <a
             href="#funcionalidades"
             class="border border-white/20 hover:border-acid-green px-8 py-4 font-bold text-lg uppercase tracking-tighter transition-all glass text-center"
+            aria-haspopup="dialog"
+            data-testid="home-hero-demo"
+            @click="openDemo"
           >
             {{ t('landing.hero.ctaSecondary') }}
           </a>
