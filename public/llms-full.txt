@@ -58,10 +58,17 @@ La primera gira se puede probar sin tarjeta: https://giras.pro/tour-managers
 
 **¿Funciona para giras internacionales?** Sí. Los horarios y los avisos usan la zona horaria de la gira, también en vuelos entre países.
 
+## Páginas por funcionalidad
+
+- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las piezas de Giras.
+- [Importar el itinerario con IA](https://giras.pro/funcionalidades/importar-itinerario-con-ia): PDF, Excel, CSV, fotos, .ics o texto pegado; la IA propone actividades y equipo y el tour manager revisa antes de crear nada.
+- [Avisos personalizados por WhatsApp](https://giras.pro/funcionalidades/avisos-whatsapp-equipo): recordatorios por tipo de actividad y grupo, con el nombre de cada persona, botón de confirmar y avisos de cambio solo a los afectados.
+
 ## Enlaces
 
 - Inicio: https://giras.pro/
 - Para tour managers: https://giras.pro/tour-managers
+- Funcionalidades: https://giras.pro/funcionalidades
 - Soporte y FAQ: https://giras.pro/soporte
 - Términos: https://giras.pro/terms
 - Privacidad: https://giras.pro/privacy

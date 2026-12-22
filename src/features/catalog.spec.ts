@@ -4,6 +4,7 @@ import { routes } from '@/router'
 import { PRERENDERED_ROUTES } from '@/prerenderRoutes'
 import { SITEMAP_PAGES } from '@/seo/sitemapPages'
 import llmsBase from '@/seo/llms.base.txt?raw'
+import llmsFull from '../../public/llms-full.txt?raw'
 import es from '@/i18n/es'
 import en from '@/i18n/en'
 import { FEATURES, FEATURES_HUB_PATH, FEATURE_ORDER, type FeatureId } from './catalog'
@@ -70,13 +71,17 @@ describe('catálogo de funcionalidades', () => {
     }
   })
 
-  it('se prerenderizan, van al sitemap y a llms.txt', () => {
+  it('se prerenderizan, van al sitemap, a llms.txt y a llms-full.txt', () => {
     const sitemap = SITEMAP_PAGES.map((p) => p.path)
     for (const path of [FEATURES_HUB_PATH, ...ids.map((id) => FEATURES[id].path)]) {
       expect(PRERENDERED_ROUTES as readonly string[]).toContain(path)
       expect(sitemap).toContain(path)
       expect(llmsBase).toContain(`(https://giras.pro${path})`)
+      expect(llmsFull.split('## Páginas por funcionalidad')[1]).toContain(
+        `(https://giras.pro${path})`
+      )
     }
+    expect(llmsFull.split('## Enlaces')[1]).toContain('https://giras.pro/funcionalidades\n')
   })
 
   it.each([

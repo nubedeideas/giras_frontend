@@ -26,14 +26,14 @@ const messages = {
       },
       whatsapp: {
         title: 'Personalised WhatsApp notifications',
-        body: 'Each person gets their own times, transfers and changes, with their name and a button to confirm.',
+        body: 'Each person gets the times, transfers and changes that concern them, with their name and a button to confirm.',
       },
     },
     hub: {
       meta: {
-        title: 'Giras features: AI, WhatsApp and day sheet',
+        title: 'Giras features: AI import and WhatsApp',
         description:
-          'AI import, personalised WhatsApp notifications, a daily day sheet and a team portal: this is how Giras handles the logistics of your music tour.',
+          'AI itinerary import and personalised WhatsApp notifications for every person on the team: this is how Giras handles the logistics of your music tour.',
         ogImageAlt: 'Everything Giras does for your tour logistics — Giras',
       },
       eyebrow: 'Features',
@@ -124,7 +124,7 @@ const messages = {
         },
         changes: {
           heading: 'When the itinerary changes',
-          body: 'Link a calendar, a spreadsheet or an iCal subscription to the tour. Giras reads them again, brings you the changes to review and, once you confirm them, reschedules the notifications.',
+          body: 'Link a calendar, a spreadsheet or an iCal subscription to the tour and Giras reads them again: clear changes of time or place are applied on their own and notify the people affected (or wait for your review, if you prefer); the rest comes to you for review and, once you confirm it, Giras reschedules the notifications.',
           link: 'How Giras notifies changes',
         },
       },
@@ -136,7 +136,7 @@ const messages = {
         },
         {
           q: 'Does the AI create activities without me seeing them?',
-          a: 'No. Everything the AI reads goes through a review screen. Only what you confirm is created, and notifications are scheduled afterwards.',
+          a: 'No. What you import goes through a review screen and only what you confirm is created; notifications are scheduled afterwards. With a linked calendar or spreadsheet, clear changes of time or place to activities that already exist can be applied on their own if you use automatic notices.',
         },
         {
           q: 'Can I import the team too?',
@@ -144,7 +144,7 @@ const messages = {
         },
         {
           q: 'What if the itinerary changes later?',
-          a: 'You can upload the document again or, better, link the calendar or the spreadsheet: the changes come to you for review and Giras reschedules the notifications once you confirm them.',
+          a: 'You can upload the document again or, better, link the calendar or the spreadsheet: Giras applies the clear changes, leaves the rest for you to review, and reschedules the notifications.',
         },
       ],
     },
@@ -152,7 +152,7 @@ const messages = {
       meta: {
         title: "Personalised WhatsApp notifications for your team {'|'} Giras",
         description:
-          'Personalised WhatsApp notifications for every person on the team: only their times, transfers and changes, with a button to confirm. No forwarding.',
+          'Personalised WhatsApp notifications for each team member: the times, transfers and changes that concern them, with their name and a button to confirm.',
         ogImageAlt: 'Personalised WhatsApp notifications for every person on the team — Giras',
       },
       name: 'WhatsApp notifications',
@@ -163,15 +163,15 @@ const messages = {
       exampleLabel: 'Sample WhatsApp notification',
       sections: {
         audience: {
-          heading: 'Each person only gets what concerns them',
+          heading: 'Each notification, to whoever it concerns',
           items: {
             byType: {
               title: 'Reminders by activity type',
-              body: 'Flights, hotels, transfers, load-in, soundchecks, shows and press, each with its own timing.',
+              body: 'Flights, hotels, transfers, load-in, soundchecks, shows and press, each with its own timing. By default it notifies the whole tour team; with groups by type or by activity, each person only gets what concerns them.',
             },
             roleGroups: {
               title: 'Role groups',
-              body: 'Backline, production, musicians, catering… Giras suggests the groups from your team and you adjust them.',
+              body: 'Band, crew, drivers and production: Giras suggests the groups from your team’s roles and you adjust them or create your own.',
             },
             perActivity: {
               title: 'Recipients per activity',
@@ -179,13 +179,13 @@ const messages = {
             },
             showDay: {
               title: 'Show day alert',
-              body: 'On the morning of the show, the day’s schedule goes to the whole team.',
+              body: 'On the morning of each show, a WhatsApp message to the whole team with the venue and the soundcheck and show times. With "See schedule" they get the full plan for the day.',
             },
           },
         },
         confirmations: {
           heading: 'You know who has read it',
-          body: 'Every WhatsApp notification has a "Confirm" button. On the activity you see who has confirmed and, with one click, you remind only those who haven’t.',
+          body: 'WhatsApp reminders come with a "Confirm" button. On the activity you see who has confirmed and, with one click, you remind only those who haven’t (up to twice).',
         },
         changes: {
           heading: 'Last-minute changes, without a message chain',
@@ -195,12 +195,12 @@ const messages = {
               body: 'If you change a time or cancel an activity, Giras prepares the notice for the people it affects.',
             },
             youDecide: {
-              title: 'You decide',
-              body: 'Review the notice before it goes out or approve it with one tap from your WhatsApp.',
+              title: 'You choose how they go out',
+              body: 'Automatically a few minutes after the change, after you review them in the app, or with your OK from WhatsApp with one tap; if you don’t reply, they go out at the deadline.',
             },
             urgent: {
               title: 'Urgent notices',
-              body: 'Write a notice to the whole tour or a group and it goes out right away through the channel you choose: WhatsApp, email or in the app.',
+              body: 'From any activity, write an urgent notice for its team, a group or the whole tour and it goes out right away by WhatsApp or email (or in the app, for tour managers).',
             },
           },
         },
@@ -217,7 +217,7 @@ const messages = {
         },
         {
           q: 'What if someone doesn’t have WhatsApp?',
-          a: 'Reminders can also go out by email: you choose the channel for each activity type. And from their personal link they can check the schedule and the day sheet.',
+          a: 'You can set email reminders on any activity types you like, on their own or alongside the WhatsApp ones with a different timing. If their contact has no phone number, change notices and the day sheet reach them by email, and with their personal link they can check the tour schedule and the day sheet.',
         },
         {
           q: 'Can I choose how far ahead each reminder goes out?',
@@ -225,7 +225,7 @@ const messages = {
         },
         {
           q: 'What counts as a plan notification?',
-          a: 'Each WhatsApp message sent to a person. Emails and in-app notices don’t use up the quota.',
+          a: 'Each WhatsApp message Giras sends to a person (the schedule they request with "See schedule" doesn’t count). Emails and in-app notices don’t use up the quota.',
         },
       ],
     },

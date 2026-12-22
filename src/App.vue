@@ -20,13 +20,24 @@ useHead({
 
 // El script inline de index.html oculta #app en las rutas no prerenderizadas (la landing es
 // también el fallback SPA). vite-ssg monta tras router.isReady(): aquí ya está la vista real.
+// Las páginas de funcionalidad comparten vista (FeaturePageView, una ruta por página): sin key,
+// Vue reutiliza la instancia al navegar de una a otra y se quedan el contenido, las metas, el
+// JSON-LD y el `cta_source` de la anterior. Con key por ruta se recrea; el resto, sin key.
+const viewKey = (name: unknown) =>
+  typeof name === 'string' && name.startsWith('feature-') ? name : undefined
+
 onMounted(() => {
   document.documentElement.classList.remove('spa-boot', 'spa-boot-dark')
 })
 </script>
 
 <template>
-  <RouterView />
+  <RouterView v-slot="{ Component, route: current }">
+    <component
+      :is="Component"
+      :key="viewKey(current.name)"
+    />
+  </RouterView>
   <!-- El portal del crew y los enlaces con token no cargan GTM: no hay nada que consentir -->
   <ClientOnly v-if="!route.meta.crew && !route.meta.tokenLink">
     <ConsentBanner />

@@ -394,7 +394,7 @@ export default {
       label: 'Why getting started is easy',
       items: {
         noInstall: 'Your crew installs nothing',
-        youDecide: 'You decide when to announce a change',
+        youDecide: 'You choose how change notices go out',
         noCard: 'Start without a card',
       },
     },

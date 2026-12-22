@@ -161,25 +161,29 @@ describe('FAQ de la portada y de /tour-managers', () => {
   })
 })
 
-// Metas de las páginas de funcionalidad (§4.4.1 y §6): title ≤ 60 y description ≤ 155 (ES), tal
+// Metas de las páginas de funcionalidad (§4.4.1 y §6): title ≤ 60 y description ≤ 155 (ES y EN), tal
 // como salen en el HTML (t() compila `{'|'}` a «|»).
 describe('metas de las páginas de funcionalidad', () => {
   const pages = ['hub', 'import', 'whatsapp'] as const
 
-  it.each(pages)('%s: title ≤ 60 y description ≤ 155', (page) => {
-    i18n.global.locale.value = 'es'
-    const title = i18n.global.t(`featurePages.${page}.meta.title`)
-    const description = i18n.global.t(`featurePages.${page}.meta.description`)
-    expect(title.length).toBeLessThanOrEqual(60)
-    expect(description.length).toBeLessThanOrEqual(155)
-    expect(description.length).toBeGreaterThan(100)
-  })
+  it.each(pages.flatMap((p) => [['es', p] as const, ['en', p] as const]))(
+    '%s %s: title ≤ 60 y description ≤ 155',
+    (locale, page) => {
+      i18n.global.locale.value = locale
+      const title = i18n.global.t(`featurePages.${page}.meta.title`)
+      const description = i18n.global.t(`featurePages.${page}.meta.description`)
+      i18n.global.locale.value = 'es'
+      expect(title.length).toBeLessThanOrEqual(60)
+      expect(description.length).toBeLessThanOrEqual(155)
+      expect(description.length).toBeGreaterThan(100)
+    }
+  )
 
   it('los title son los aprobados y no comparten la frase principal', () => {
     i18n.global.locale.value = 'es'
     const titles = pages.map((p) => i18n.global.t(`featurePages.${p}.meta.title`))
     expect(titles).toEqual([
-      'Funcionalidades de Giras: IA, WhatsApp y day sheet',
+      'Funcionalidades de Giras: importación con IA y WhatsApp',
       'Itinerario de gira con IA desde PDF, Excel o foto | Giras',
       'Avisos por WhatsApp personalizados para tu equipo | Giras',
     ])
@@ -197,8 +201,9 @@ describe('metas de las páginas de funcionalidad', () => {
     expect(official).toContain('Giras deja de enviar WhatsApp')
     expect(official).toContain('no hay cargos sorpresa')
     expect(official).not.toMatch(/email|app/)
+    // Aviso urgente: un canal; la app solo para los tour managers (revisión de gnotif).
     expect(esContent.featurePages.whatsapp.sections.changes.items.urgent.body).toContain(
-      'WhatsApp, email o en la app'
+      'por WhatsApp o email (o en la app, para los tour managers)'
     )
   })
 })

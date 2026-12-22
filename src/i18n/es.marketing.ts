@@ -20,7 +20,7 @@ export default {
       },
       {
         q: '¿Cómo reciben los avisos las personas del equipo?',
-        a: 'Por WhatsApp, con la API oficial de WhatsApp Business, y por email. Cada persona recibe solo lo que le toca según su grupo o la actividad, con su nombre, los datos que necesita y un botón para confirmar. No tienen que instalar nada.',
+        a: 'Por WhatsApp, con la API oficial de WhatsApp Business, y por email. Por defecto avisa a todo el equipo de la gira; con grupos por tipo o por actividad, cada persona recibe solo lo suyo, con su nombre, los datos que necesita y un botón para confirmar. No tienen que instalar nada.',
       },
       {
         q: '¿Qué es el day sheet y cuándo llega?',
@@ -114,11 +114,11 @@ export default {
         },
         {
           q: '¿Puedo decidir quién recibe cada aviso?',
-          a: 'Sí. Giras te sugiere grupos por rol (backline, producción, músicos…) a partir de tu equipo, y en cada actividad puedes añadir o quitar personas. Cada tipo de actividad tiene su antelación y su canal.',
+          a: 'Sí. Giras te propone grupos (banda, técnicos, conductores y producción) a partir de los roles de tu equipo; tú los ajustas o creas los tuyos, y en cada actividad puedes añadir o quitar personas. Cada tipo de actividad tiene su antelación y su canal.',
         },
         {
           q: '¿Puedo revisar un aviso de cambio antes de que salga?',
-          a: 'Sí. Cuando cambias una hora, Giras prepara el aviso solo para las personas afectadas y tú decides si sale. Si lo prefieres, te llega un WhatsApp para aprobar los cambios con un botón.',
+          a: 'Sí. Eliges cómo salen los avisos de cambio: automáticos a los pocos minutos, después de revisarlos tú en la app o con tu OK desde WhatsApp (si no respondes, salen a la hora límite).',
         },
         {
           q: '¿Cómo sé quién ha leído el aviso?',
@@ -130,7 +130,7 @@ export default {
         },
         {
           q: '¿Puedo mandar un aviso urgente a todo el equipo?',
-          a: 'Sí. Escribes el aviso, eliges a toda la gira o a un grupo y Giras lo envía al momento por el canal que elijas: WhatsApp, email o en la app.',
+          a: 'Sí. Desde cualquier actividad escribes el aviso, eliges su equipo, un grupo o toda la gira y Giras lo envía al momento por WhatsApp o email (o en la app, para los tour managers).',
         },
       ],
     },

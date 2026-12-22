@@ -19,7 +19,7 @@ export default {
       },
       {
         q: 'How does the team get notified?',
-        a: 'By WhatsApp, through the official WhatsApp Business API, and by email. Each person only gets what concerns them, based on their group or the activity, with their name, the details they need and a button to confirm. Nobody has to install anything.',
+        a: 'By WhatsApp, through the official WhatsApp Business API, and by email. By default it notifies the whole tour team; with groups by type or by activity, each person only gets what concerns them, with their name, the details they need and a button to confirm. Nobody has to install anything.',
       },
       {
         q: 'What is the day sheet and when does it arrive?',
@@ -109,11 +109,11 @@ export default {
         },
         {
           q: 'Can I choose who gets each notification?',
-          a: 'Yes. Giras suggests role groups (backline, production, musicians…) from your team, and you can add or remove people on each activity. Each activity type has its own timing and channel.',
+          a: 'Yes. Giras suggests groups (band, crew, drivers and production) from your team’s roles; you adjust them or create your own, and you can add or remove people on each activity. Each activity type has its own timing and channel.',
         },
         {
           q: 'Can I review a change notice before it goes out?',
-          a: 'Yes. When you change a time, Giras prepares the notice only for the people affected and you decide whether it goes out. If you prefer, you get a WhatsApp message to approve the changes with one tap.',
+          a: 'Yes. You choose how change notices go out: automatically a few minutes later, after you review them in the app, or with your OK from WhatsApp (if you don’t reply, they go out at the deadline).',
         },
         {
           q: 'How do I know who has read it?',
@@ -125,7 +125,7 @@ export default {
         },
         {
           q: 'Can I send an urgent notice to the whole team?',
-          a: 'Yes. Write the notice, choose the whole tour or a group, and Giras sends it right away through the channel you choose: WhatsApp, email or in the app.',
+          a: 'Yes. From any activity, write the notice, choose its team, a group or the whole tour, and Giras sends it right away by WhatsApp or email (or in the app, for tour managers).',
         },
       ],
     },

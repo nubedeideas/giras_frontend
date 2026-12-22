@@ -30,14 +30,14 @@ const messages = {
       },
       whatsapp: {
         title: 'Avisos personalizados por WhatsApp',
-        body: 'Cada persona recibe sus horarios, traslados y cambios, con su nombre y un botón para confirmar.',
+        body: 'Cada persona recibe los horarios, traslados y cambios que le tocan, con su nombre y un botón para confirmar.',
       },
     },
     hub: {
       meta: {
-        title: 'Funcionalidades de Giras: IA, WhatsApp y day sheet',
+        title: 'Funcionalidades de Giras: importación con IA y WhatsApp',
         description:
-          'Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.',
+          'Importación del itinerario con IA y avisos personalizados por WhatsApp a cada persona del equipo: así resuelve Giras la logística de tu gira musical.',
         ogImageAlt: 'Todo lo que hace Giras por la logística de tu gira — Giras',
       },
       eyebrow: 'Funcionalidades',
@@ -128,7 +128,7 @@ const messages = {
         },
         changes: {
           heading: 'Cuando el itinerario cambia',
-          body: 'Vincula un calendario, una hoja de cálculo o una suscripción iCal a la gira. Giras los vuelve a leer, te trae los cambios para revisar y, al confirmarlos, reprograma los avisos.',
+          body: 'Vincula un calendario, una hoja de cálculo o una suscripción iCal a la gira y Giras los vuelve a leer: los cambios claros de hora o lugar se aplican solos y avisan a los afectados (o esperan tu revisión, si lo prefieres); el resto te llega para revisar y, al confirmarlo, Giras reprograma los avisos.',
           link: 'Así avisa Giras de los cambios',
         },
       },
@@ -140,7 +140,7 @@ const messages = {
         },
         {
           q: '¿La IA crea actividades sin que yo las vea?',
-          a: 'No. Todo lo que lee la IA pasa por una pantalla de revisión. Solo se crea lo que confirmas, y los avisos se programan después.',
+          a: 'No. Lo que importas pasa por una pantalla de revisión y solo se crea lo que confirmas; los avisos se programan después. En un calendario u hoja vinculados, los cambios claros de hora o lugar de actividades ya creadas pueden aplicarse solos si usas los avisos automáticos.',
         },
         {
           q: '¿Puedo importar también el equipo?',
@@ -148,7 +148,7 @@ const messages = {
         },
         {
           q: '¿Qué pasa si después cambia el itinerario?',
-          a: 'Puedes volver a subir el documento o, mejor, vincular el calendario o la hoja: los cambios te llegan a revisar y Giras reprograma los avisos al confirmarlos.',
+          a: 'Puedes volver a subir el documento o, mejor, vincular el calendario o la hoja: Giras aplica los cambios claros y te deja el resto para revisar, y reprograma los avisos.',
         },
       ],
     },
@@ -156,7 +156,7 @@ const messages = {
       meta: {
         title: "Avisos por WhatsApp personalizados para tu equipo {'|'} Giras",
         description:
-          'Avisos personalizados por WhatsApp a cada persona del equipo: solo sus horarios, traslados y cambios, con botón para confirmar. Sin reenviar mensajes.',
+          'Avisos personalizados por WhatsApp a cada persona del equipo: los horarios, traslados y cambios que le tocan, con su nombre y un botón para confirmar.',
         ogImageAlt: 'Avisos personalizados por WhatsApp para cada persona del equipo — Giras',
       },
       name: 'Avisos por WhatsApp',
@@ -167,15 +167,15 @@ const messages = {
       exampleLabel: 'Aviso de WhatsApp de ejemplo',
       sections: {
         audience: {
-          heading: 'Cada persona recibe solo lo suyo',
+          heading: 'Cada aviso, a quien le toca',
           items: {
             byType: {
               title: 'Recordatorios por tipo de actividad',
-              body: 'Vuelos, hoteles, traslados, montaje, pruebas de sonido, shows y prensa, cada uno con su antelación.',
+              body: 'Vuelos, hoteles, traslados, montaje, pruebas de sonido, shows y prensa, cada uno con su antelación. Por defecto avisa a todo el equipo de la gira; con grupos por tipo o por actividad, cada persona recibe solo lo suyo.',
             },
             roleGroups: {
               title: 'Grupos por rol',
-              body: 'Backline, producción, músicos, catering… Giras sugiere los grupos a partir de tu equipo y tú los ajustas.',
+              body: 'Banda, técnicos, conductores y producción: Giras te propone los grupos a partir de los roles de tu equipo y tú los ajustas o creas los tuyos.',
             },
             perActivity: {
               title: 'Destinatarios por actividad',
@@ -183,13 +183,13 @@ const messages = {
             },
             showDay: {
               title: 'Alerta del día de show',
-              body: 'La mañana del show, la agenda del día a todo el equipo.',
+              body: 'La mañana de cada show, un WhatsApp a todo el equipo con el recinto y las horas de la prueba de sonido y del show. Con «Ver agenda» recibe el plan completo del día.',
             },
           },
         },
         confirmations: {
           heading: 'Sabes quién lo ha leído',
-          body: 'Cada aviso por WhatsApp lleva un botón «Confirmar». En la actividad ves quién ha confirmado y, con un clic, recuerdas el aviso solo a quien falta.',
+          body: 'Los recordatorios por WhatsApp llevan un botón «Confirmar». En la actividad ves quién ha confirmado y, con un clic, recuerdas el aviso solo a quien falta (hasta dos veces).',
         },
         changes: {
           heading: 'Cambios de última hora, sin cadena de mensajes',
@@ -199,12 +199,12 @@ const messages = {
               body: 'Si cambias una hora o cancelas una actividad, Giras prepara el aviso para las personas a las que afecta.',
             },
             youDecide: {
-              title: 'Tú decides',
-              body: 'Revisas el aviso antes de que salga o lo apruebas con un botón desde tu WhatsApp.',
+              title: 'Tú eliges cómo salen',
+              body: 'Automáticos a los pocos minutos del cambio, después de revisarlos tú en la app o con tu OK desde WhatsApp con un botón; si no respondes, salen a la hora límite.',
             },
             urgent: {
               title: 'Avisos urgentes',
-              body: 'Escribe un aviso a toda la gira o a un grupo y sale al momento por el canal que elijas: WhatsApp, email o en la app.',
+              body: 'Desde cualquier actividad, escribe un aviso urgente para su equipo, un grupo o toda la gira y sale al momento por WhatsApp o email (o en la app, para los tour managers).',
             },
           },
         },
@@ -221,7 +221,7 @@ const messages = {
         },
         {
           q: '¿Qué pasa si alguien no tiene WhatsApp?',
-          a: 'Los recordatorios también pueden salir por email: eliges el canal en cada tipo de actividad. Además, desde su enlace personal consulta la agenda y el day sheet.',
+          a: 'Puedes poner recordatorios por email en los tipos de actividad que quieras, solos o junto a los de WhatsApp con otra antelación. Si en su ficha no hay teléfono, los avisos de cambios y el day sheet le llegan por email, y con su enlace personal consulta la agenda de la gira y el day sheet.',
         },
         {
           q: '¿Puedo elegir con cuánta antelación sale cada recordatorio?',
@@ -229,7 +229,7 @@ const messages = {
         },
         {
           q: '¿Qué cuenta como notificación del plan?',
-          a: 'Cada mensaje de WhatsApp enviado a una persona. Los emails y los avisos dentro de la app no consumen el cupo.',
+          a: 'Cada WhatsApp que Giras envía a una persona (la agenda que pide con «Ver agenda» no cuenta). Los emails y los avisos dentro de la app no consumen el cupo.',
         },
       ],
     },

@@ -21,7 +21,8 @@ const props = defineProps<{ feature: FeatureId }>()
 
 const { t, tm } = useI18n()
 
-// La ruta fija la prop: cada página es una ruta propia y la vista se vuelve a crear al cambiar.
+// La ruta fija la prop. Entre páginas de funcionalidad la vista se recrea por el `key` de App.vue
+// (nombre de ruta), así que `entry` y las metas se calculan una vez por página.
 const entry = FEATURES[props.feature]
 const k = (key: string) => `${entry.i18nKey}.${key}`
 
