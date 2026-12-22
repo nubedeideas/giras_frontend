@@ -18,10 +18,18 @@ function strings(v: unknown): string[] {
   return []
 }
 
-/** Términos prohibidos en los textos públicos nuevos (§4.0). */
+/**
+ * Términos prohibidos en los textos públicos nuevos (§4.0). Los productos de Google (§4.0.2) van
+ * con mayúscula y palabra completa: «calendario», «the calendar» o «contacts» en minúscula son
+ * vocabulario normal.
+ */
 const FORBIDDEN: RegExp[] = [
   /google/i,
   /gemini/i,
+  /\bCalendar\b/,
+  /\bSheets\b/,
+  /\bMaps\b/,
+  /\bContacts\b/,
   /\bpush\b/i,
   /wallet/i,
   /\bUSD\b/,
@@ -55,6 +63,10 @@ describe('lista negra de términos', () => {
     const samples = [
       'Google Calendar',
       'IA de Gemini',
+      'importa desde Calendar',
+      'una hoja de Sheets',
+      'abre Maps',
+      'tus Contacts',
       'notificaciones push',
       'pases de Wallet',
       '10 USD',
@@ -67,7 +79,16 @@ describe('lista negra de términos', () => {
       'documentos de Word',
     ]
     expect(samples.filter((s) => offenders([s]).length === 0)).toEqual([])
-    expect(offenders(['Sube el PDF desde tu teléfono', 'words', 'pushed'])).toEqual([])
+    expect(
+      offenders([
+        'Sube el PDF desde tu teléfono',
+        'words',
+        'pushed',
+        'vincula un calendario o una hoja de cálculo',
+        'link a calendar, a spreadsheet and your contacts',
+        'abre el mapa',
+      ])
+    ).toEqual([])
   })
 })
 

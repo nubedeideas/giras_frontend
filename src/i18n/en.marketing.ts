@@ -31,7 +31,7 @@ export default {
       },
       {
         q: 'What happens if the plan runs out of WhatsApp messages?',
-        a: "Notifications keep going out by email and inside the app until you upgrade. Giras never sends anything that isn't included, so there are no surprise charges.",
+        a: "Giras stops sending WhatsApp messages when the quota runs out and never sends anything that isn't included: there are no surprise charges. You can upgrade the plan whenever you want.",
       },
       {
         q: 'Does it work for international tours?',
@@ -73,7 +73,7 @@ export default {
         },
         {
           q: 'Can I send an urgent notice to the whole team?',
-          a: 'Yes. Write the notice, choose the whole tour or a group, and Giras sends it right away by WhatsApp and email.',
+          a: 'Yes. Write the notice, choose the whole tour or a group, and Giras sends it right away through the channel you choose: WhatsApp, email or in the app.',
         },
       ],
     },

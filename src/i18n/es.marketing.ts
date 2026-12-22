@@ -32,7 +32,7 @@ export default {
       },
       {
         q: '¿Qué pasa si se acaban los WhatsApp del plan?',
-        a: 'Los avisos siguen saliendo por email y dentro de la app hasta que amplíes el plan. Giras nunca envía nada que no esté incluido, así que no hay cargos sorpresa.',
+        a: 'Giras deja de enviar WhatsApp cuando se acaba el cupo y nunca envía nada que no esté incluido: no hay cargos sorpresa. Puedes ampliar el plan cuando quieras.',
       },
       {
         q: '¿Sirve para giras internacionales?',
@@ -75,7 +75,7 @@ export default {
         },
         {
           q: '¿Puedo mandar un aviso urgente a todo el equipo?',
-          a: 'Sí. Escribes el aviso, eliges a toda la gira o a un grupo y Giras lo envía al momento por WhatsApp y email.',
+          a: 'Sí. Escribes el aviso, eliges a toda la gira o a un grupo y Giras lo envía al momento por el canal que elijas: WhatsApp, email o en la app.',
         },
       ],
     },

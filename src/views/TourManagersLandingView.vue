@@ -23,8 +23,9 @@ usePageMeta({
   ogImageAlt: t('tmLanding.meta.ogImageAlt'),
 })
 
-// Solo su WebPage con los vídeos: la aplicación (#software) y la organización van por @id.
-useJsonLd(
+// Su WebPage con los vídeos y la FAQ: la aplicación (#software) y la organización van por @id.
+// Getter: el bloque sigue al idioma activo.
+useJsonLd(() =>
   landingPageSchema({
     path: '/tour-managers',
     name: t('tmLanding.meta.title'),

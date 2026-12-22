@@ -32,7 +32,7 @@ En una gira, el tour manager reenvía horarios uno a uno por WhatsApp, responde 
 - Email.
 - Bandeja de avisos dentro de la app.
 
-Si se agota el cupo de WhatsApp del plan, los avisos siguen saliendo por email y por la app; nunca se envía nada que no esté incluido en el plan.
+Si se agota el cupo de WhatsApp del plan, Giras deja de enviar WhatsApp y nunca envía nada que no esté incluido en el plan: no hay cargos sorpresa.
 
 ## Planes y precios (por gira)
 

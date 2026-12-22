@@ -4,6 +4,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import es from '@/i18n/es'
+import en from '@/i18n/en'
 import { jsonResponse, mockFetch } from '@/test/http'
 import { routes } from '@/router'
 import TourManagersLandingView from './TourManagersLandingView.vue'
@@ -71,10 +72,28 @@ describe('TourManagersLandingView', () => {
     const w = mountView()
     const faq = w.get('#preguntas')
     expect(faq.get('h2').text()).toBe(es.tmExtra.faq.heading)
-    expect(faq.findAll('details summary h3').map((h) => h.text())).toEqual(
+    expect(faq.findAll('h3 > button').map((h) => h.text())).toEqual(
       es.tmExtra.faq.items.map((item) => item.q)
     )
     expect(faq.get('[data-testid="faq-more-link"]').attributes('to')).toBe('/soporte#faq')
+  })
+
+  it('el JSON-LD (con su FAQPage) sigue al idioma activo', async () => {
+    const { useJsonLd } = await import('@/composables/usePageMeta')
+    const jsonLd = vi.mocked(useJsonLd)
+    jsonLd.mockClear()
+    mountView()
+    const source = jsonLd.mock.calls[0][0]
+    expect(typeof source).toBe('function')
+    const faqOf = () => {
+      const schema = (source as () => { '@graph': Record<string, unknown>[] })()
+      const faq = schema['@graph'].find((n) => n['@type'] === 'FAQPage')!
+      return (faq.mainEntity as { name: string }[]).map((e) => e.name)
+    }
+    expect(faqOf()).toEqual(es.tmExtra.faq.items.map((item) => item.q))
+    i18n.global.locale.value = 'en'
+    expect(faqOf()).toEqual(en.tmExtra.faq.items.map((item) => item.q))
+    i18n.global.locale.value = 'es'
   })
 
   it('el botón de sonido quita y pone el silencio', async () => {

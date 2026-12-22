@@ -1,3 +1,4 @@
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useHead } from '@unhead/vue'
 
 const SITE_URL = 'https://giras.pro'
@@ -74,11 +75,11 @@ export function useNoIndex() {
 }
 
 /** Injects one JSON-LD structured data block (schema.org). */
-export function useJsonLd(schema: Record<string, unknown>) {
+export function useJsonLd(schema: MaybeRefOrGetter<Record<string, unknown>>) {
+  // Acepta un getter o un computed: así el bloque sigue al idioma (p. ej. la FAQ de la portada).
+  // `<` escapado: un texto con `</script>` (título de un artículo) no cierra el bloque.
+  const innerHTML = computed(() => JSON.stringify(toValue(schema)).replace(/</g, '\\u003c'))
   useHead({
-    // `<` escapado: un texto con `</script>` (título de un artículo) no cierra el bloque.
-    script: [
-      { type: 'application/ld+json', innerHTML: JSON.stringify(schema).replace(/</g, '\\u003c') },
-    ],
+    script: [{ type: 'application/ld+json', innerHTML }],
   })
 }

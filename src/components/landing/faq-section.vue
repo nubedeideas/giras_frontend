@@ -13,12 +13,14 @@ export interface FaqSectionItem {
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-// FAQ de las páginas públicas (spec 2026-12-22-contenidos-web §4.1): <details>/<summary> nativos,
-// así funciona sin JS y las respuestas salen en el HTML prerenderizado. Sin v-html: los enlaces
-// van como RouterLink tras la respuesta.
+// FAQ de las páginas públicas (spec 2026-12-22-contenidos-web §4.1). Patrón acordeón de la APG:
+// cada pregunta es un <h3> con un <button> dentro (navegable por encabezados; un <h3> dentro de
+// <summary> queda absorbido por el rol de botón). Mejora progresiva: el HTML prerenderizado y la
+// página sin JS muestran todas las respuestas; al montar se pliegan y el botón las abre. Sin
+// v-html: los enlaces van como RouterLink tras la respuesta.
 const props = defineProps<{
   id: string
   heading: string
@@ -27,6 +29,23 @@ const props = defineProps<{
 }>()
 
 const headingId = computed(() => `${props.id}-title`)
+
+/** false en el prerender y hasta hidratar: todo abierto, igual en servidor y cliente. */
+const enhanced = ref(false)
+const openItems = ref<number[]>([])
+
+const isOpen = (index: number) => !enhanced.value || openItems.value.includes(index)
+
+function toggle(index: number) {
+  if (!enhanced.value) return
+  openItems.value = openItems.value.includes(index)
+    ? openItems.value.filter((i) => i !== index)
+    : [...openItems.value, index]
+}
+
+onMounted(() => {
+  enhanced.value = true
+})
 </script>
 
 <template>
@@ -43,31 +62,41 @@ const headingId = computed(() => `${props.id}-title`)
     </h2>
 
     <div class="mt-10 divide-y divide-white/10 border-y border-white/10">
-      <details
-        v-for="item in items"
+      <div
+        v-for="(item, index) in items"
         :key="item.q"
-        class="group"
         data-testid="faq-item"
       >
-        <summary
-          class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 py-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-acid-green [&::-webkit-details-marker]:hidden"
-        >
-          <h3 class="text-base font-bold leading-snug text-white md:text-lg">
-            {{ item.q }}
-          </h3>
-          <svg
-            class="h-5 w-5 shrink-0 text-acid-green transition-transform duration-200 group-open:rotate-45"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
+        <h3 class="text-base font-bold leading-snug text-white md:text-lg">
+          <button
+            :id="`${id}-q-${index}`"
+            type="button"
+            class="flex min-h-[44px] w-full items-center justify-between gap-4 py-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-acid-green"
+            :aria-expanded="enhanced ? isOpen(index) : undefined"
+            :aria-controls="`${id}-a-${index}`"
+            @click="toggle(index)"
           >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </summary>
-        <div class="space-y-3 pb-6 pr-9">
+            <span>{{ item.q }}</span>
+            <svg
+              class="h-5 w-5 shrink-0 text-acid-green transition-transform duration-200"
+              :class="isOpen(index) ? 'rotate-45' : 'rotate-0'"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        </h3>
+        <div
+          v-show="isOpen(index)"
+          :id="`${id}-a-${index}`"
+          class="space-y-3 pb-6 pr-9"
+          data-testid="faq-answer"
+        >
           <p class="text-sm leading-relaxed text-white/70 md:text-base">
             {{ item.a }}
           </p>
@@ -81,7 +110,7 @@ const headingId = computed(() => `${props.id}-title`)
             <span aria-hidden="true">&rarr;</span>
           </RouterLink>
         </div>
-      </details>
+      </div>
     </div>
 
     <RouterLink

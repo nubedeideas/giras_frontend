@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file */
 import { describe, expect, it } from 'vitest'
 import { createApp, defineComponent, h } from 'vue'
 import { createHead, renderSSRHead } from '@unhead/vue/server'
@@ -21,6 +22,35 @@ describe('useJsonLd', () => {
     const json = headTags.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]
     expect(json).toContain('\\u003c/script>')
     expect(JSON.parse(json).headline).toBe('Hola </script><script>alert(1)</script>')
+  })
+})
+
+describe('useJsonLd con getter', () => {
+  it('en el cliente, el bloque se recalcula cuando cambia lo que lee el getter', async () => {
+    const { ref, nextTick } = await import('vue')
+    const client = await import('@unhead/vue/client')
+    const name = ref('Hola')
+    const head = client.createHead()
+    const app = createApp(
+      defineComponent({
+        setup() {
+          useJsonLd(() => ({ name: name.value }))
+          return () => h('div')
+        },
+      })
+    )
+    app.use(head)
+    app.mount(document.createElement('div'))
+    const jsonOf = async () => {
+      await nextTick()
+      await client.renderDOMHead(head, { document })
+      const el = document.head.querySelector('script[type="application/ld+json"]')
+      return JSON.parse(el!.textContent!)
+    }
+    expect((await jsonOf()).name).toBe('Hola')
+    name.value = 'Hello'
+    expect((await jsonOf()).name).toBe('Hello')
+    app.unmount()
   })
 })
 

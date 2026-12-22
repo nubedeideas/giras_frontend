@@ -20,6 +20,8 @@ const { t, tm } = useI18n()
 
 // FAQ (spec 2026-12-22-contenidos-web §4.2). Enlace por item (índice → ruta); los items 3-5
 // apuntan a /soporte hasta que existan las páginas de funcionalidades (F3/F4).
+// TODO(F3/F4): cambiar los enlaces 2-4 (items 3-5) a /funcionalidades/importar-itinerario-con-ia,
+// /funcionalidades/avisos-whatsapp-equipo y /funcionalidades/day-sheet (spec §4.2).
 const FAQ_LINKS: Record<number, { to: string; label: string }> = {
   1: { to: '/tour-managers', label: 'tourManagers' },
   2: { to: '/soporte#agenda', label: 'schedule' },
@@ -47,8 +49,9 @@ usePageMeta({
   ogImageAlt: t('landing.meta.ogImageAlt'),
 })
 
-// Un solo bloque @graph: organización, sitio, aplicación (con precios por gira) y la página.
-useJsonLd(
+// Un solo bloque @graph: organización, sitio, aplicación (con precios por gira), la página y la
+// FAQ. Getter: el bloque sigue al idioma activo.
+useJsonLd(() =>
   homeSchema({
     name: t('landing.meta.title'),
     description: t('landing.meta.description'),

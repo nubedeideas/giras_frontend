@@ -171,12 +171,18 @@ describe('portada prerenderizada', () => {
   })
 })
 
-/** Preguntas y respuestas de los <details> del HTML. */
-const faqDetails = (html: string) =>
-  [...html.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)].map((m) => ({
-    q: text(m[1].match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/)![1]),
-    a: text(m[1].match(/<p\b[^>]*>([\s\S]*?)<\/p>/)![1]),
-  }))
+/** Preguntas (H3 con botón) y respuestas visibles de la FAQ del HTML. */
+const FAQ_ITEM =
+  /<h3\b[^>]*>(<button\b[\s\S]*?)<\/h3>\s*<div\b([^>]*data-testid="faq-answer"[^>]*)>\s*<p\b[^>]*>([\s\S]*?)<\/p>/g
+
+function faqDetails(html: string) {
+  return [...html.matchAll(FAQ_ITEM)].map((m) => {
+    // Sin JS las respuestas se ven: ni display:none ni aria-expanded en el prerender.
+    expect(m[2]).not.toContain('display:none')
+    expect(m[1]).not.toContain('aria-expanded')
+    return { q: text(m[1]), a: text(m[3]) }
+  })
+}
 
 function faqPage(html: string) {
   const graph = jsonLd(html)[0]['@graph'] as Record<string, unknown>[]
