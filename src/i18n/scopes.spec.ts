@@ -110,6 +110,8 @@ const ROUTE_VIEWS: Record<string, string> = {
   features: '/src/views/FeaturesHubView.vue',
   'feature-import': '/src/views/FeaturePageView.vue',
   'feature-whatsapp': '/src/views/FeaturePageView.vue',
+  'feature-daySheet': '/src/views/FeaturePageView.vue',
+  'feature-portal': '/src/views/FeaturePageView.vue',
 }
 
 /** Nombre de la tabla para una ruta: los artículos y los autores del blog comparten entrada. */
@@ -211,6 +213,8 @@ describe('textos por ruta', () => {
       features: ['content'],
       'feature-import': ['content'],
       'feature-whatsapp': ['content', 'marketing'],
+      'feature-daySheet': ['content'],
+      'feature-portal': ['content'],
     })
     expect(sorted(new Set(declared.map(([name]) => name)))).toEqual(
       sorted(Object.keys(ROUTE_VIEWS))

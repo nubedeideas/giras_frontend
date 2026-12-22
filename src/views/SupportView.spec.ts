@@ -45,7 +45,7 @@ describe('SupportView', () => {
   it.each(['es', 'en'] as const)('pinta las 8 secciones con su índice (%s)', async (locale) => {
     const wrapper = await mountSupport(locale)
     expect(wrapper.findAll('section').map((s) => s.attributes('id'))).toEqual(SECTION_IDS)
-    const tocHrefs = wrapper.findAll('nav a').map((a) => a.attributes('href'))
+    const tocHrefs = wrapper.findAll('main nav a').map((a) => a.attributes('href'))
     expect(tocHrefs).toEqual(SECTION_IDS.map((id) => `#${id}`))
     for (const section of wrapper.findAll('section')) {
       expect(section.classes()).toContain('scroll-mt-32')

@@ -46,7 +46,7 @@ La primera gira se puede probar sin tarjeta: https://giras.pro/tour-managers
 
 ## Preguntas frecuentes
 
-**¿El equipo tiene que instalar algo?** No. Reciben los avisos por WhatsApp y email, y el Day Sheet se abre en el navegador del móvil desde un enlace personal.
+**¿El equipo tiene que instalar algo?** No. Reciben los avisos por WhatsApp y email, y el Day Sheet se abre en el navegador del teléfono desde un enlace personal.
 
 **¿Hay que descargar una app?** No hace falta tienda de aplicaciones: Giras funciona en el navegador y el tour manager puede instalarla en el teléfono desde el propio navegador.
 
@@ -60,9 +60,11 @@ La primera gira se puede probar sin tarjeta: https://giras.pro/tour-managers
 
 ## Páginas por funcionalidad
 
-- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las piezas de Giras.
+- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las cuatro piezas.
 - [Importar el itinerario con IA](https://giras.pro/funcionalidades/importar-itinerario-con-ia): PDF, Excel, CSV, fotos, .ics o texto pegado; la IA propone actividades y equipo y el tour manager revisa antes de crear nada.
 - [Avisos personalizados por WhatsApp](https://giras.pro/funcionalidades/avisos-whatsapp-equipo): recordatorios por tipo de actividad y grupo, con el nombre de cada persona, botón de confirmar y avisos de cambio solo a los afectados.
+- [Day sheet diario](https://giras.pro/funcionalidades/day-sheet): la víspera de cada día, por WhatsApp y email, en todos los planes.
+- [Portal del equipo](https://giras.pro/funcionalidades/portal-del-equipo): agenda, day sheet, documentos y contactos en un enlace personal, sin app ni cuenta.
 
 ## Enlaces
 

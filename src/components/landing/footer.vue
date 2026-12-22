@@ -7,10 +7,45 @@ const { t } = useI18n()
 // «Blog» solo con algún artículo publicado (el mapa de loaders ya va en el entry por el router).
 const hasBlog = Object.keys(postLoaders).length > 0
 const currentYear = new Date().getFullYear()
+
+// Fila «Producto» (spec 2026-12-22-contenidos-web §4.7). Rutas a mano: el pie va en el chunk de
+// entrada y no puede importar src/features/catalog. TODO(F5): «Glosario» → /glosario.
+const productLinks = [
+  { to: '/funcionalidades/importar-itinerario-con-ia', key: 'importLink' },
+  { to: '/funcionalidades/avisos-whatsapp-equipo', key: 'whatsappLink' },
+  { to: '/funcionalidades/day-sheet', key: 'daySheetLink' },
+  { to: '/funcionalidades/portal-del-equipo', key: 'portalLink' },
+  { to: '/tour-managers', key: 'tourManagersLink' },
+] as const
 </script>
 
 <template>
   <footer class="pt-12 pb-[calc(3rem+env(safe-area-inset-bottom))] mt-16 px-6 border-t border-white/5">
+    <nav
+      :aria-label="t('landing.footer.productNav')"
+      class="max-w-7xl mx-auto mb-10 flex flex-col items-center gap-3 md:flex-row md:gap-8"
+      data-testid="footer-product-nav"
+    >
+      <p
+        class="text-[11px] uppercase tracking-[0.3em] font-bold text-white/50"
+        aria-hidden="true"
+      >
+        {{ t('landing.footer.productHeading') }}
+      </p>
+      <ul class="flex flex-wrap justify-center gap-x-6 gap-y-1 text-[10px] uppercase font-bold tracking-widest">
+        <li
+          v-for="link in productLinks"
+          :key="link.to"
+        >
+          <RouterLink
+            :to="link.to"
+            class="inline-flex min-h-[44px] items-center hover:text-acid-green transition-colors lg:min-h-0"
+          >
+            {{ t(`landing.footer.${link.key}`) }}
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
     <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
       <div class="flex items-center gap-2 group cursor-pointer">
         <img
@@ -77,12 +112,6 @@ const currentYear = new Date().getFullYear()
       </div>
 
       <div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-[10px] uppercase font-bold tracking-widest">
-        <RouterLink
-          to="/tour-managers"
-          class="hover:text-acid-green transition-colors"
-        >
-          {{ t('landing.footer.tourManagersLink') }}
-        </RouterLink>
         <RouterLink
           to="/terms"
           class="hover:text-acid-green transition-colors"

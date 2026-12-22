@@ -9,6 +9,8 @@ import FeatureCard from '@/components/landing/feature-card.vue'
 import LandingFaq, { type FaqSectionItem } from '@/components/landing/faq-section.vue'
 import LeadForm from '@/components/landing/lead-form.vue'
 import WhatsappReminderCard from '@/components/landing/whatsapp-reminder-card.vue'
+import WhatsappDaySheetCard from '@/components/landing/whatsapp-day-sheet-card.vue'
+import DaySheetMockup from '@/components/landing/day-sheet-mockup.vue'
 import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { DEMO_VIDEO, FEATURES, FEATURES_HUB_PATH, type FeatureId } from '@/features/catalog'
 import { featurePageSchema } from '@/features/structuredData'
@@ -133,6 +135,14 @@ function openDemo(event: MouseEvent) {
                 </svg>
                 {{ t(k('ctaSecondary')) }}
               </button>
+              <RouterLink
+                v-else-if="entry.secondaryCta.kind === 'link'"
+                :to="entry.secondaryCta.to"
+                class="glass flex min-h-[44px] items-center justify-center border border-white/20 px-8 py-4 text-center text-lg font-bold uppercase tracking-tighter transition-all hover:border-acid-green"
+                data-testid="feature-cta-secondary"
+              >
+                {{ t(k('ctaSecondary')) }}
+              </RouterLink>
               <a
                 v-else
                 :href="entry.secondaryCta.href"
@@ -188,6 +198,29 @@ function openDemo(event: MouseEvent) {
                 {{ t('tmLanding.steps.watchMeta') }}
               </span>
             </button>
+            <!-- Day sheet: el WhatsApp real de la víspera junto a la página del día que abre -->
+            <div
+              v-else-if="entry.visual === 'daySheet'"
+              class="mx-auto grid max-w-md grid-cols-1 items-center gap-6 sm:max-w-2xl sm:grid-cols-2 lg:max-w-none lg:grid-cols-1 xl:grid-cols-2"
+              role="group"
+              :aria-label="t(k('exampleLabel'))"
+              data-testid="feature-visual-day-sheet"
+            >
+              <WhatsappDaySheetCard />
+              <div class="mx-auto w-full max-w-[280px]">
+                <DaySheetMockup />
+              </div>
+            </div>
+            <!-- Portal: la vista del día en el teléfono (no hay mockup propio del portal) -->
+            <div
+              v-else-if="entry.visual === 'daySheetPhone'"
+              class="mx-auto w-full max-w-[300px]"
+              role="group"
+              :aria-label="t(k('exampleLabel'))"
+              data-testid="feature-visual-portal"
+            >
+              <DaySheetMockup />
+            </div>
             <div
               v-else
               id="ejemplo"

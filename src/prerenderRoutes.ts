@@ -21,6 +21,8 @@ export const PRERENDERED_ROUTES = [
   '/funcionalidades',
   '/funcionalidades/importar-itinerario-con-ia',
   '/funcionalidades/avisos-whatsapp-equipo',
+  '/funcionalidades/day-sheet',
+  '/funcionalidades/portal-del-equipo',
   // Página 404 (ruta comodín `not-found`): nginx la sirve con `error_page 404`.
   '/404',
 ] as const

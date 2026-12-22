@@ -57,12 +57,9 @@ useJsonLd(() =>
   })
 )
 
-// «Qué recibe tu equipo»: destinos de los enlaces. Las páginas de funcionalidad llegan en la F4
-// de la spec (/funcionalidades/day-sheet y /funcionalidades/portal-del-equipo); hasta entonces,
-// la sección del day sheet del soporte, que también explica el portal.
-// TODO(F4): /funcionalidades/day-sheet y /funcionalidades/portal-del-equipo
-const DAY_SHEET_HOW_TO = '/soporte#day-sheet'
-const CREW_PORTAL_HOW_TO = '/soporte#day-sheet'
+// «Qué recibe tu equipo»: destinos de los enlaces (páginas de funcionalidad, spec §4.3.1).
+const DAY_SHEET_HOW_TO = '/funcionalidades/day-sheet'
+const CREW_PORTAL_HOW_TO = '/funcionalidades/portal-del-equipo'
 
 // «Precios por gira»: precios y límites de utils/landingPlans (los de la sección de precios de la
 // portada). Como allí, al montar el fijo se sustituye por el del catálogo si llega en EUR; Custom

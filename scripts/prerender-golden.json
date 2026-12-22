@@ -25,7 +25,7 @@
       "¿Listo para el lobby call?",
       "Cómo funciona Giras: demo de 45 segundos"
     ],
-    "bodyTextSha256": "01badaacc9a638ca6d732c3804b7677962491c50f17ed6051c26d69d80160590"
+    "bodyTextSha256": "f6cb6f2b76813232e0f3463b208f5bc1bb17bec6592f72a71842352e2c326953"
   },
   "/terms": {
     "lang": "es",
@@ -44,7 +44,7 @@
     "h2": [
       "Legal"
     ],
-    "bodyTextSha256": "9ce519fb5a9a2a62e499fa24e27aa6277ff133f713a7ebea8645c1b546ba1cb5"
+    "bodyTextSha256": "2fc332c8041c70e4a35b3b46f107032b735377d5a24f3be39171e86968272aca"
   },
   "/terminos-y-condiciones": {
     "lang": "es",
@@ -63,7 +63,7 @@
     "h2": [
       "Legal"
     ],
-    "bodyTextSha256": "9ce519fb5a9a2a62e499fa24e27aa6277ff133f713a7ebea8645c1b546ba1cb5"
+    "bodyTextSha256": "2fc332c8041c70e4a35b3b46f107032b735377d5a24f3be39171e86968272aca"
   },
   "/privacy": {
     "lang": "es",
@@ -82,7 +82,7 @@
     "h2": [
       "Legal"
     ],
-    "bodyTextSha256": "94b1a9e8cc037c67bc10567970c872d3abf0b412ea3e366ca3d1c459b157584f"
+    "bodyTextSha256": "5b19b323a771c14af675f80e88b3b9109b78d96ffae86bcd6fa794a47f016fd9"
   },
   "/politica-de-privacidad": {
     "lang": "es",
@@ -101,7 +101,7 @@
     "h2": [
       "Legal"
     ],
-    "bodyTextSha256": "94b1a9e8cc037c67bc10567970c872d3abf0b412ea3e366ca3d1c459b157584f"
+    "bodyTextSha256": "5b19b323a771c14af675f80e88b3b9109b78d96ffae86bcd6fa794a47f016fd9"
   },
   "/privacidad": {
     "lang": "es",
@@ -120,7 +120,7 @@
     "h2": [
       "Legal"
     ],
-    "bodyTextSha256": "94b1a9e8cc037c67bc10567970c872d3abf0b412ea3e366ca3d1c459b157584f"
+    "bodyTextSha256": "5b19b323a771c14af675f80e88b3b9109b78d96ffae86bcd6fa794a47f016fd9"
   },
   "/soporte": {
     "lang": "es",
@@ -141,7 +141,7 @@
     "h2": [
       "// README.md"
     ],
-    "bodyTextSha256": "215dd2b8715c831c392ecdc98d2c906e760661e20e7d34508427b94151f0f2a3"
+    "bodyTextSha256": "2b59681b442beb3478561b478b724e1a4580585322586f75954c015dc79c857e"
   },
   "/tour-managers": {
     "lang": "es",
@@ -168,30 +168,32 @@
       "Prueba tu primera gira",
       "Cómo funciona Giras: demo de 45 segundos"
     ],
-    "bodyTextSha256": "00152a1038d085f295173a823061379e34f13a42b2a3d90c0734d0843d464127"
+    "bodyTextSha256": "8ce39ee312cf02ca316e33262e1b692391e45a38d9cd93a52260854b2519d6de"
   },
   "/funcionalidades": {
     "lang": "es",
     "titleCount": 1,
-    "title": "Funcionalidades de Giras: importación con IA y WhatsApp",
-    "description": "Importación del itinerario con IA y avisos personalizados por WhatsApp a cada persona del equipo: así resuelve Giras la logística de tu gira musical.",
+    "title": "Funcionalidades de Giras: IA, WhatsApp y day sheet",
+    "description": "Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.",
     "robots": null,
     "canonical": "https://giras.pro/funcionalidades",
-    "og:title": "Funcionalidades de Giras: importación con IA y WhatsApp",
-    "og:description": "Importación del itinerario con IA y avisos personalizados por WhatsApp a cada persona del equipo: así resuelve Giras la logística de tu gira musical.",
+    "og:title": "Funcionalidades de Giras: IA, WhatsApp y day sheet",
+    "og:description": "Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.",
     "og:url": "https://giras.pro/funcionalidades",
-    "twitter:title": "Funcionalidades de Giras: importación con IA y WhatsApp",
+    "twitter:title": "Funcionalidades de Giras: IA, WhatsApp y day sheet",
     "jsonLd": [
-      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades#webpage\",\"@type\":\"CollectionPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades#breadcrumb\"},\"description\":\"Importación del itinerario con IA y avisos personalizados por WhatsApp a cada persona del equipo: así resuelve Giras la logística de tu gira musical.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"mainEntity\":{\"@id\":\"https://giras.pro/funcionalidades#itemlist\"},\"name\":\"Funcionalidades de Giras: importación con IA y WhatsApp\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades\"},{\"@id\":\"https://giras.pro/funcionalidades#itemlist\",\"@type\":\"ItemList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"name\":\"Importación con IA\",\"position\":1,\"url\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia\"},{\"@type\":\"ListItem\",\"name\":\"Avisos personalizados por WhatsApp\",\"position\":2,\"url\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo\"}]},{\"@id\":\"https://giras.pro/funcionalidades#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2}]}]}"
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades#webpage\",\"@type\":\"CollectionPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades#breadcrumb\"},\"description\":\"Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"mainEntity\":{\"@id\":\"https://giras.pro/funcionalidades#itemlist\"},\"name\":\"Funcionalidades de Giras: IA, WhatsApp y day sheet\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades\"},{\"@id\":\"https://giras.pro/funcionalidades#itemlist\",\"@type\":\"ItemList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"name\":\"Importación con IA\",\"position\":1,\"url\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia\"},{\"@type\":\"ListItem\",\"name\":\"Avisos personalizados por WhatsApp\",\"position\":2,\"url\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo\"},{\"@type\":\"ListItem\",\"name\":\"Day sheet diario\",\"position\":3,\"url\":\"https://giras.pro/funcionalidades/day-sheet\"},{\"@type\":\"ListItem\",\"name\":\"Portal del equipo\",\"position\":4,\"url\":\"https://giras.pro/funcionalidades/portal-del-equipo\"}]},{\"@id\":\"https://giras.pro/funcionalidades#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2}]}]}"
     ],
     "h1Count": 1,
     "h1": "Todo lo que hace Giras por la logística de tu gira",
     "h2": [
       "Importación con IA",
       "Avisos personalizados por WhatsApp",
+      "Day sheet diario",
+      "Portal del equipo",
       "¿Eres tour manager?"
     ],
-    "bodyTextSha256": "1440a3c05d942440d7fd5b71d71869111763cbafcfc3cf0aa4b8c647d87d237b"
+    "bodyTextSha256": "68e67e1ee1adf051ea0bed763312e9405d40517487a944f37c2e2c015d918774"
   },
   "/funcionalidades/importar-itinerario-con-ia": {
     "lang": "es",
@@ -219,7 +221,7 @@
       "Prueba tu primera gira sin tarjeta",
       "Cómo funciona Giras: demo de 45 segundos"
     ],
-    "bodyTextSha256": "c545ca7113b43ee0f510c5ed139452c412e97f6f90770be04d473ede5cd2be44"
+    "bodyTextSha256": "247db764e0345a1f1346474d5214a4adb0533b1b8b376c4453043ce481687070"
   },
   "/funcionalidades/avisos-whatsapp-equipo": {
     "lang": "es",
@@ -246,7 +248,59 @@
       "Sigue explorando",
       "Prueba tu primera gira sin tarjeta"
     ],
-    "bodyTextSha256": "452578f6713a5dd21546b82ece2a6f8d9916bc44b371221d1b546a444a3a27b9"
+    "bodyTextSha256": "d3660f3b3a6a018a95ba83221f1c43acc6d2cb0fc33ef2ed0a027b8e0e54b6a5"
+  },
+  "/funcionalidades/day-sheet": {
+    "lang": "es",
+    "titleCount": 1,
+    "title": "Day sheet diario para tu gira, por WhatsApp y email | Giras",
+    "description": "La víspera, las personas que elijas reciben por WhatsApp y email el day sheet de mañana: horas clave, traslados y contactos. En todos los planes.",
+    "robots": null,
+    "canonical": "https://giras.pro/funcionalidades/day-sheet",
+    "og:title": "Day sheet diario para tu gira, por WhatsApp y email | Giras",
+    "og:description": "La víspera, las personas que elijas reciben por WhatsApp y email el day sheet de mañana: horas clave, traslados y contactos. En todos los planes.",
+    "og:url": "https://giras.pro/funcionalidades/day-sheet",
+    "twitter:title": "Day sheet diario para tu gira, por WhatsApp y email | Giras",
+    "jsonLd": [
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades/day-sheet#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades/day-sheet#breadcrumb\"},\"description\":\"La víspera, las personas que elijas reciben por WhatsApp y email el day sheet de mañana: horas clave, traslados y contactos. En todos los planes.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"name\":\"Day sheet diario para tu gira, por WhatsApp y email | Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades/day-sheet\"},{\"@id\":\"https://giras.pro/funcionalidades/day-sheet#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades/day-sheet\",\"name\":\"Day sheet diario\",\"position\":3}]},{\"@id\":\"https://giras.pro/funcionalidades/day-sheet#faq\",\"@type\":\"FAQPage\",\"isPartOf\":{\"@id\":\"https://giras.pro/funcionalidades/day-sheet#webpage\"},\"mainEntity\":[{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Sí. Starter, Premium y Custom incluyen el day sheet diario. Cada WhatsApp del day sheet cuenta en el cupo del plan, como el resto de WhatsApp; el email no lo consume.\"},\"name\":\"¿El day sheet está en todos los planes?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Sí. Tú lo recibes siempre y eliges qué personas del equipo lo reciben, y si también les llega por WhatsApp o solo por email.\"},\"name\":\"¿Puedo elegir quién recibe el day sheet?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Si hay viaje, ensayo u otras actividades, el day sheet sale igual. Los días libres, sin actividades, sale solo por email.\"},\"name\":\"¿Qué pasa los días sin show?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"El enlace del day sheet muestra siempre la versión actual y marca lo que ha cambiado. Además, los avisos de cambio de Giras llegan a las personas a las que afecta.\"},\"name\":\"¿Y si algo cambia después de enviarlo?\"}]}]}"
+    ],
+    "h1Count": 1,
+    "h1": "Un day sheet para cada día de la gira",
+    "h2": [
+      "Qué lleva el day sheet",
+      "Cuándo y a quién llega",
+      "Sin plantillas ni copiar y pegar",
+      "Preguntas frecuentes sobre el day sheet",
+      "Sigue explorando",
+      "Prueba tu primera gira sin tarjeta"
+    ],
+    "bodyTextSha256": "a6200671865c81c0bcfd66b39ee5e8f26721303227ae627190be65ae3783db7a"
+  },
+  "/funcionalidades/portal-del-equipo": {
+    "lang": "es",
+    "titleCount": 1,
+    "title": "Portal del equipo: la agenda de tu gira, sin app | Giras",
+    "description": "Tu equipo consulta la agenda de la gira, el day sheet de cada día, los documentos y los contactos desde un enlace personal. Sin app ni cuenta.",
+    "robots": null,
+    "canonical": "https://giras.pro/funcionalidades/portal-del-equipo",
+    "og:title": "Portal del equipo: la agenda de tu gira, sin app | Giras",
+    "og:description": "Tu equipo consulta la agenda de la gira, el day sheet de cada día, los documentos y los contactos desde un enlace personal. Sin app ni cuenta.",
+    "og:url": "https://giras.pro/funcionalidades/portal-del-equipo",
+    "twitter:title": "Portal del equipo: la agenda de tu gira, sin app | Giras",
+    "jsonLd": [
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades/portal-del-equipo#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades/portal-del-equipo#breadcrumb\"},\"description\":\"Tu equipo consulta la agenda de la gira, el day sheet de cada día, los documentos y los contactos desde un enlace personal. Sin app ni cuenta.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"name\":\"Portal del equipo: la agenda de tu gira, sin app | Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades/portal-del-equipo\"},{\"@id\":\"https://giras.pro/funcionalidades/portal-del-equipo#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades/portal-del-equipo\",\"name\":\"Portal del equipo\",\"position\":3}]},{\"@id\":\"https://giras.pro/funcionalidades/portal-del-equipo#faq\",\"@type\":\"FAQPage\",\"isPartOf\":{\"@id\":\"https://giras.pro/funcionalidades/portal-del-equipo#webpage\"},\"mainEntity\":[{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"No. El portal se abre en el navegador del teléfono desde su enlace personal, que le llega con los avisos y con el day sheet.\"},\"name\":\"¿El equipo tiene que descargar una app?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Desde la gira desactivas ese enlace o generas uno nuevo para esa persona.\"},\"name\":\"¿Qué pasa si alguien reenvía su enlace?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Mientras dure la gira y unos días más. Al terminar, el portal avisa de la fecha en que caduca el enlace.\"},\"name\":\"¿Hasta cuándo funciona el enlace?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Solo los documentos de la gira que marcas como visibles para el equipo.\"},\"name\":\"¿Qué documentos ve el equipo?\"}]}]}"
+    ],
+    "h1Count": 1,
+    "h1": "La agenda de la gira en el teléfono de cada persona, sin instalar nada",
+    "h2": [
+      "Qué ve tu equipo",
+      "Tú controlas el acceso",
+      "La app es para quien organiza",
+      "Preguntas frecuentes sobre el portal del equipo",
+      "Sigue explorando",
+      "Prueba tu primera gira sin tarjeta"
+    ],
+    "bodyTextSha256": "d88531c880166860cbdbbcce2595ad9d3b58c0ef5679e774f0a0f09f5fd5ebb1"
   },
   "/404": {
     "lang": "es",
@@ -263,6 +317,6 @@
     "h1Count": 1,
     "h1": "Esta página no existe",
     "h2": [],
-    "bodyTextSha256": "73832a32caec810c6490b1dfaf8728b0d115c62a2f772b03e31b46d643cedb27"
+    "bodyTextSha256": "8422a6f445dae8f3fbc6fd1379f19baa57c76c721e60417462fc268fab7b9941"
   }
 }

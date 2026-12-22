@@ -20,7 +20,7 @@ const { t } = useI18n()
     >
       <RouterLink
         to="/"
-        class="flex items-center gap-2 group cursor-pointer"
+        class="flex shrink-0 items-center gap-2 group cursor-pointer"
       >
         <img
           src="/assets/giras_logo.svg"
@@ -37,7 +37,7 @@ const { t } = useI18n()
       </nav>
       -->
 
-      <div class="flex items-center gap-2 sm:gap-4">
+      <div class="flex items-center gap-2 md:gap-4">
         <!--
         <RouterLink
           to="/login"
@@ -49,10 +49,19 @@ const { t } = useI18n()
         <LanguageSwitcher />
 
         <!-- Desde sm: a 375 px el logo, el idioma, «Planes» y «Entrar» ya llenan la cápsula
-             (el pie enlaza también a /tour-managers en todas las páginas públicas). -->
+             (el pie enlaza a /funcionalidades/* y a /tour-managers en todas las públicas).
+             Sin salto de línea y con huecos y márgenes menores hasta md: a 640 px «Tour managers»
+             partía en dos líneas y el logo se encogía. -->
+        <RouterLink
+          to="/funcionalidades"
+          class="hidden sm:block whitespace-nowrap py-2 px-1 md:px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+        >
+          {{ t('landing.header.features') }}
+        </RouterLink>
+
         <RouterLink
           to="/tour-managers"
-          class="hidden sm:block py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+          class="hidden sm:block whitespace-nowrap py-2 px-1 md:px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
         >
           {{ t('landing.header.tourManagers') }}
         </RouterLink>
@@ -66,7 +75,7 @@ const { t } = useI18n()
         >
           <a
             :href="href"
-            class="py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+            class="whitespace-nowrap py-2 px-1 md:px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
             @click="navigate"
           >
             {{ t('landing.header.plans') }}

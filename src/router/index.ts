@@ -228,6 +228,20 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, messages: ['content', 'marketing'] },
   },
   {
+    path: '/funcionalidades/day-sheet',
+    name: 'feature-daySheet',
+    component: () => import('@/views/FeaturePageView.vue'),
+    props: { feature: 'daySheet' },
+    meta: { public: true, messages: ['content'] },
+  },
+  {
+    path: '/funcionalidades/portal-del-equipo',
+    name: 'feature-portal',
+    component: () => import('@/views/FeaturePageView.vue'),
+    props: { feature: 'portal' },
+    meta: { public: true, messages: ['content'] },
+  },
+  {
     // Comodín: cualquier URL que no exista. Se prerenderiza como /404 (prerenderRoutes.ts) y
     // nginx la sirve con código 404; aquí la SPA la pinta igual en navegación interna.
     path: '/:pathMatch(.*)*',

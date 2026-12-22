@@ -28,6 +28,18 @@ export const SITEMAP_PAGES: SitemapPage[] = [
     changefreq: 'monthly',
     priority: '0.7',
   },
+  {
+    path: '/funcionalidades/day-sheet',
+    lastmod: '2026-12-22',
+    changefreq: 'monthly',
+    priority: '0.7',
+  },
+  {
+    path: '/funcionalidades/portal-del-equipo',
+    lastmod: '2026-12-22',
+    changefreq: 'monthly',
+    priority: '0.7',
+  },
   { path: '/soporte', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.5' },
   { path: '/terms', lastmod: '2026-12-14', changefreq: 'yearly', priority: '0.3' },
   { path: '/privacy', lastmod: '2026-12-14', changefreq: 'yearly', priority: '0.3' },

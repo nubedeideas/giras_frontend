@@ -11,6 +11,8 @@ export type CtaSource =
   | 'tm_landing'
   | 'feature_import'
   | 'feature_whatsapp'
+  | 'feature_day_sheet'
+  | 'feature_portal'
 
 // Singleton, module-level — same pattern as useConsent.ts. Keeps only the most
 // recent click: if someone clicks two different plan buttons before submitting,

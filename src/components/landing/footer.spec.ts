@@ -44,6 +44,27 @@ describe('footer de la landing', () => {
     expect(tm?.text()).toBe('Tour managers')
   })
 
+  it('fila «Producto»: las 4 funcionalidades y tour managers, en una nav con nombre', () => {
+    const nav = mountFooter().get('[data-testid="footer-product-nav"]')
+    expect(nav.element.tagName).toBe('NAV')
+    expect(nav.attributes('aria-label')).toBe('Producto')
+    expect(nav.text()).toContain('Producto')
+    expect(nav.findAll('a').map((a) => [a.attributes('href'), a.text()])).toEqual([
+      ['/funcionalidades/importar-itinerario-con-ia', 'Importación con IA'],
+      ['/funcionalidades/avisos-whatsapp-equipo', 'Avisos por WhatsApp'],
+      ['/funcionalidades/day-sheet', 'Day sheet'],
+      ['/funcionalidades/portal-del-equipo', 'Portal del equipo'],
+      ['/tour-managers', 'Tour managers'],
+    ])
+  })
+
+  it('«Tour managers» solo está en la fila «Producto», no en la legal', () => {
+    const hrefs = mountFooter()
+      .findAll('a')
+      .map((a) => a.attributes('href'))
+    expect(hrefs.filter((h) => h === '/tour-managers')).toHaveLength(1)
+  })
+
   it('sin artículos no muestra «Blog»', () => {
     state.override = {}
     const hrefs = mountFooter()

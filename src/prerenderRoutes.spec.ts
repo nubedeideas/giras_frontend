@@ -138,7 +138,7 @@ describe('includedRoutesFor e isPrerendered', () => {
   ]
 
   it('las fijas y después las concretas bajo /blog/, ordenadas y sin duplicados', () => {
-    expect(PRERENDERED_ROUTES).toHaveLength(13)
+    expect(PRERENDERED_ROUTES).toHaveLength(15)
     expect(includedRoutesFor(paths)).toEqual([...PRERENDERED_ROUTES, '/blog/a', '/blog/b'])
   })
 

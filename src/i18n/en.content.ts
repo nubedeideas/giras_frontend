@@ -2,6 +2,181 @@
 // pages are not indexed; this is only for the language switcher.
 const messages = {
   featurePages: {
+    // F4: day sheet and crew portal.
+    daySheet: {
+      meta: {
+        title: "Daily day sheet for your tour, by WhatsApp and email {'|'} Giras",
+        description:
+          'The night before, the people you choose get tomorrow’s day sheet by WhatsApp and email: key times, transfers and contacts. In every plan.',
+        ogImageAlt: 'A day sheet for every day of the tour — Giras',
+      },
+      name: 'Daily day sheet',
+      title: 'A day sheet for every day of the tour',
+      subtitle:
+        'The night before, Giras sends tomorrow’s day sheet by WhatsApp and email, to you and to the team members you choose. It goes out on its own, built from the schedule, in every plan.',
+      ctaSecondary: 'What is a day sheet',
+      exampleLabel: 'Sample day sheet: the WhatsApp message and the day page',
+      whatsapp: {
+        sender: 'Giras',
+        title: 'Day Sheet for {tour}',
+        tour: 'Europe Tour 2026',
+        greeting: 'Hi Ana, tomorrow’s plan is ready, {date}.',
+        date: '04/12/2026',
+        teaser: '5 activities tomorrow: flight {flight}, soundcheck {soundcheck}, show {show}',
+        closing: 'Tap “View Day Sheet” to see times, transfers and contacts.',
+        footer: 'Giras Pro',
+        confirm: 'Confirm',
+        daySheet: 'View Day Sheet',
+      },
+      sections: {
+        contents: {
+          heading: 'What the day sheet includes',
+          items: {
+            dayType: {
+              title: 'The type of day',
+              body: 'Show, travel, rehearsal or day off, at a glance.',
+            },
+            keyTimes: {
+              title: 'The key times',
+              body: 'Departure, flight and show at the very top.',
+            },
+            agenda: {
+              title: 'The full schedule',
+              body: 'Every activity of the tour day, the same for the whole team, each in its city’s local time.',
+            },
+            directions: {
+              title: 'How to get there',
+              body: 'Map link, transfer time and distance from the hotel to the venue.',
+            },
+            contacts: {
+              title: 'The day’s contacts',
+              body: 'With a button to call or message on WhatsApp.',
+            },
+            changes: {
+              title: 'What has changed',
+              body: 'Changes since the last send, highlighted.',
+            },
+          },
+        },
+        delivery: {
+          heading: 'When and to whom it goes',
+          items: {
+            eve: {
+              title: 'The night before, in the tour’s time zone',
+              body: 'It arrives the night before, so everyone goes to bed knowing when their day starts.',
+            },
+            recipients: {
+              title: 'To you and whoever you choose',
+              body: 'You always get it; you choose which team members get it and whether it also goes by WhatsApp. Anyone without a phone number gets it by email, and on days off it only goes by email.',
+            },
+            summary: {
+              title: 'With a summary written by the AI',
+              body: 'The WhatsApp message brings a short summary of the day, a “Confirm” button and the “View Day Sheet” button, which opens the full page from each person’s personal link.',
+            },
+          },
+        },
+        noTemplates: {
+          heading: 'No templates, no copy and paste',
+          body: 'The day sheet is built from the tour schedule. If you change something before it goes out, it goes out updated; if it changes afterwards, the link always shows the current version.',
+        },
+      },
+      faqHeading: 'Day sheet FAQ',
+      faq: [
+        {
+          q: 'Is the day sheet included in every plan?',
+          a: 'Yes. Starter, Premium and Custom include the daily day sheet. Each day sheet WhatsApp message counts towards the plan quota, like any other WhatsApp message; email does not.',
+        },
+        {
+          q: 'Can I choose who gets the day sheet?',
+          a: 'Yes. You always get it and you choose which team members get it, and whether it also reaches them by WhatsApp or only by email.',
+        },
+        {
+          q: 'What happens on days without a show?',
+          a: 'If there is travel, a rehearsal or other activities, the day sheet goes out as usual. On days off, with no activities, it only goes by email.',
+        },
+        {
+          q: 'What if something changes after it is sent?',
+          a: 'The day sheet link always shows the current version and highlights what has changed. On top of that, Giras change notices reach the people affected.',
+        },
+      ],
+    },
+    portal: {
+      meta: {
+        title: "Crew portal: your tour schedule, no app needed {'|'} Giras",
+        description:
+          'Your team checks the tour schedule, each day’s day sheet, the documents and the contacts from a personal link. No app, no account.',
+        ogImageAlt: 'The tour schedule on every team member’s phone, nothing to install — Giras',
+      },
+      name: 'Crew portal',
+      title: 'The tour schedule on every team member’s phone, nothing to install',
+      subtitle:
+        'Every team member has a personal link to their portal: the tour schedule, each day’s day sheet, the documents and the key contacts. No app, no account and no password.',
+      ctaSecondary: 'How the day sheet works',
+      exampleLabel: 'Sample day sheet on a phone',
+      sections: {
+        sees: {
+          heading: 'What your team sees',
+          items: {
+            agenda: {
+              title: 'The schedule, day by day',
+              body: 'The coming days of the tour, the same for the whole team, in each city’s local time and with the status of each activity: confirmed, delayed or cancelled.',
+            },
+            details: {
+              title: 'The details people ask about',
+              body: 'Flight terminal, gate and delay; hotel booking reference; transfer vehicle and driver.',
+            },
+            map: {
+              title: 'The map in one tap',
+              body: 'Every place opens in the phone’s maps app.',
+            },
+            documents: {
+              title: 'Documents and contacts',
+              body: 'The documents you decide to share and the key contacts you add to the tour.',
+            },
+          },
+        },
+        access: {
+          heading: 'You control access',
+          items: {
+            signed: {
+              title: 'One signed link per person',
+              body: 'Each link is unique and personal.',
+            },
+            revoke: {
+              title: 'Deactivate or replace it',
+              body: 'If someone leaves the tour or forwards their link, you deactivate it or create a new one.',
+            },
+            expires: {
+              title: 'It expires after the tour',
+              body: 'A few days after the tour ends, the links stop working.',
+            },
+          },
+        },
+        appForOrganisers: {
+          heading: 'The app is for the organisers',
+          body: 'Only the tour’s tour managers use Giras. The rest of the team needs no account: they get the notifications and open their portal.',
+        },
+      },
+      faqHeading: 'Crew portal FAQ',
+      faq: [
+        {
+          q: 'Does the team have to download an app?',
+          a: 'No. The portal opens in the phone’s browser from their personal link, which reaches them with the notifications and the day sheet.',
+        },
+        {
+          q: 'What if someone forwards their link?',
+          a: 'From the tour you deactivate that link or create a new one for that person.',
+        },
+        {
+          q: 'How long does the link work?',
+          a: 'For as long as the tour lasts and a few days more. When it ends, the portal shows the date the link expires.',
+        },
+        {
+          q: 'Which documents does the team see?',
+          a: 'Only the tour documents you mark as visible to the team.',
+        },
+      ],
+    },
     common: {
       eyebrow: 'Feature',
       breadcrumbLabel: 'Breadcrumb',
@@ -20,6 +195,14 @@ const messages = {
       },
     },
     cards: {
+      daySheet: {
+        title: 'Daily day sheet',
+        body: 'The night before each day, tomorrow’s plan by WhatsApp and email.',
+      },
+      portal: {
+        title: 'Crew portal',
+        body: 'The tour schedule, documents and contacts in a personal link.',
+      },
       import: {
         title: 'AI import',
         body: 'Upload the itinerary as a PDF, Excel file, photo or calendar and the AI builds the schedule and the team.',
@@ -31,9 +214,9 @@ const messages = {
     },
     hub: {
       meta: {
-        title: 'Giras features: AI import and WhatsApp',
+        title: 'Giras features: AI, WhatsApp and day sheet',
         description:
-          'AI itinerary import and personalised WhatsApp notifications for every person on the team: this is how Giras handles the logistics of your music tour.',
+          'AI import, personalised WhatsApp notifications, a daily day sheet and a crew portal: this is how Giras handles the logistics of your music tour.',
         ogImageAlt: 'Everything Giras does for your tour logistics — Giras',
       },
       eyebrow: 'Features',

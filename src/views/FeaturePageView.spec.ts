@@ -59,6 +59,8 @@ const pages = es.featurePages
 describe.each([
   ['import', pages.import],
   ['whatsapp', pages.whatsapp],
+  ['daySheet', pages.daySheet],
+  ['portal', pages.portal],
 ] as const)('FeaturePageView (%s)', (feature, texts) => {
   it('H1 único, breadcrumb, CTA a #prueba y 4 preguntas', async () => {
     const fetchMock = mockApi()
@@ -171,10 +173,43 @@ describe('FeaturePageView: visual de cada página', () => {
     expect(w.get('[data-testid="feature-cta-secondary"]').attributes('href')).toBe('#ejemplo')
     expect(w.find('[data-testid="feature-open-demo"]').exists()).toBe(false)
   })
+
+  it('day sheet: el WhatsApp de la plantilla con sus dos botones y la página del día', () => {
+    mockApi()
+    const w = mountFeature('daySheet')
+    const visual = w.get('[data-testid="feature-visual-day-sheet"]')
+    expect(visual.attributes('aria-label')).toBe(pages.daySheet.exampleLabel)
+    const card = visual.get('[data-testid="whatsapp-day-sheet-card"]')
+    const msg = pages.daySheet.whatsapp
+    const body = card.text().replace(/\s+/g, ' ')
+    expect(body).toContain('Day Sheet de Gira Europa 2026')
+    expect(body).toContain('Hola Ana, ya tienes el plan de mañana, 04/12/2026.')
+    expect(body).toContain(
+      '5 actividades mañana: vuelo 11:35H, prueba de sonido 16:15H, show 21:30H'
+    )
+    expect(body).toContain(msg.closing)
+    expect(card.get('[data-testid="whatsapp-day-sheet-confirm"]').text()).toBe('Confirmar')
+    expect(card.get('[data-testid="whatsapp-day-sheet-open"]').text()).toBe('Ver Day Sheet')
+    expect(visual.findComponent({ name: 'DaySheetMockup' }).exists()).toBe(true)
+    // CTA secundario: el artículo del blog.
+    const cta = w.get('[data-testid="feature-cta-secondary"]')
+    expect(cta.text()).toBe(pages.daySheet.ctaSecondary)
+    expect(cta.findComponent(RouterLinkStub).props('to')).toBe('/blog/que-es-un-day-sheet')
+  })
+
+  it('portal: la vista del día en el teléfono y el CTA lleva al day sheet', () => {
+    mockApi()
+    const w = mountFeature('portal')
+    const visual = w.get('[data-testid="feature-visual-portal"]')
+    expect(visual.findComponent({ name: 'DaySheetMockup' }).exists()).toBe(true)
+    expect(w.find('[data-testid="whatsapp-day-sheet-card"]').exists()).toBe(false)
+    const cta = w.get('[data-testid="feature-cta-secondary"]')
+    expect(cta.findComponent(RouterLinkStub).props('to')).toBe(FEATURES.daySheet.path)
+  })
 })
 
 describe('FeaturesHubView', () => {
-  it('una tarjeta por funcionalidad publicada (H2) y el paso a /tour-managers, sin API', () => {
+  it('una tarjeta por funcionalidad (4, H2) y el paso a /tour-managers, sin API', () => {
     const fetchMock = mockApi()
     wrapper = mount(FeaturesHubView, {
       global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } },
@@ -184,10 +219,12 @@ describe('FeaturesHubView', () => {
     expect(w.findAll('[data-testid^="feature-card-"] h2').map((h) => h.text())).toEqual([
       pages.cards.import.title,
       pages.cards.whatsapp.title,
+      pages.cards.daySheet.title,
+      pages.cards.portal.title,
     ])
     const targets = w.findAllComponents(RouterLinkStub).map((l) => l.props('to'))
-    expect(targets).toContain(FEATURES.import.path)
-    expect(targets).toContain(FEATURES.whatsapp.path)
+    for (const id of ['import', 'whatsapp', 'daySheet', 'portal'] as const)
+      expect(targets).toContain(FEATURES[id].path)
     expect(targets).toContain('/tour-managers')
     expect(targets).toContain('/tour-managers#prueba')
     expect(fetchMock).not.toHaveBeenCalled()

@@ -76,7 +76,7 @@ describe('BlogIndexView', () => {
       'Muy pronto publicaremos el primer artículo.'
     )
     expect(wrapper.find('[data-testid="blog-empty"] a').attributes('href')).toBe('/tour-managers')
-    expect(wrapper.find('ul').exists()).toBe(false)
+    expect(wrapper.find('main ul').exists()).toBe(false)
     expect(wrapper.find('[data-testid="blog-rss"]').exists()).toBe(false)
     expect(headTags).toContain('noindex')
     expect(headTags).not.toContain('application/rss+xml')

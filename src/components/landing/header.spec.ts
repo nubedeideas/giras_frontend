@@ -13,6 +13,7 @@ function makeRouter() {
       { path: '/login', component: Empty },
       { path: '/soporte', component: Empty },
       { path: '/tour-managers', component: Empty },
+      { path: '/funcionalidades', component: Empty },
     ],
   })
 }
@@ -51,6 +52,15 @@ describe('landing header', () => {
     const tm = wrapper.findAll('a').find((a) => a.text() === 'Tour managers')
     expect(tm).toBeDefined()
     expect(tm!.attributes('href')).toBe('/tour-managers')
+  })
+
+  it('enlaza a /funcionalidades desde sm (en móvil va en el pie)', async () => {
+    i18n.global.locale.value = 'es'
+    const wrapper = await mountHeader()
+    const features = wrapper.findAll('a').find((a) => a.text() === 'Funcionalidades')
+    expect(features).toBeDefined()
+    expect(features!.attributes('href')).toBe('/funcionalidades')
+    expect(features!.classes()).toEqual(expect.arrayContaining(['hidden', 'sm:block']))
   })
 
   it('mantiene la bandera del selector de idioma', async () => {

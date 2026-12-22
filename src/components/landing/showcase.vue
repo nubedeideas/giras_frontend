@@ -41,6 +41,9 @@
                     :number="feature.number"
                     :title="feature.title"
                     :desc="feature.desc"
+                    :how-to="feature.howTo"
+                    :how-label="t('landing.showcase.howLink')"
+                    :how-aria="t('landing.showcase.howLinkAria', { title: feature.title })"
                     :aria-current="index === activeStep ? 'step' : undefined"
                     :aria-label="
                       t('landing.showcase.stepAriaLabel', {
@@ -108,6 +111,17 @@
                     <p class="text-[11px] leading-relaxed font-mono text-white/70">
                       {{ steps[activeStep].desc }}
                     </p>
+                    <RouterLink
+                      :to="steps[activeStep].howTo"
+                      :aria-label="
+                        t('landing.showcase.howLinkAria', { title: steps[activeStep].title })
+                      "
+                      class="mt-1 inline-flex min-h-[44px] items-center gap-2 text-xs font-bold uppercase tracking-widest text-acid-green underline-offset-4 hover:underline"
+                      data-testid="showcase-how-link"
+                    >
+                      {{ t('landing.showcase.howLink') }}
+                      <span aria-hidden="true">&rarr;</span>
+                    </RouterLink>
                   </div>
                 </Transition>
               </div>
@@ -328,9 +342,23 @@ const calendarItems = [
   { id: 'show', time: '21:30', color: '#d4f25a' },
 ] as const
 
-type ShowcaseStep = { number: string; title: string; desc: string; mobileHint: string }
+type ShowcaseStep = {
+  number: string
+  title: string
+  desc: string
+  mobileHint: string
+  howTo: string
+}
 
 const STEP_IDS = ['calendar', 'notification', 'daySheet'] as const
+
+// Página de funcionalidad de cada paso (spec 2026-12-22-contenidos-web §4.2/§4.7). Rutas a mano:
+// importar src/features/catalog metería el catálogo en el chunk de la portada.
+const STEP_PAGES: Record<(typeof STEP_IDS)[number], string> = {
+  calendar: '/funcionalidades/importar-itinerario-con-ia',
+  notification: '/funcionalidades/avisos-whatsapp-equipo',
+  daySheet: '/funcionalidades/day-sheet',
+}
 
 const steps = computed<ShowcaseStep[]>(() =>
   STEP_IDS.map((id, index) => ({
@@ -338,6 +366,7 @@ const steps = computed<ShowcaseStep[]>(() =>
     title: t(`landing.showcase.steps.${id}.title`),
     desc: t(`landing.showcase.steps.${id}.desc`),
     mobileHint: t(`landing.showcase.steps.${id}.mobileHint`),
+    howTo: STEP_PAGES[id],
   }))
 )
 

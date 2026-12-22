@@ -67,7 +67,7 @@ describe('BlogAuthorView', () => {
   it('breadcrumb, nombre, bio y solo los artículos del autor, en orden', async () => {
     state.override = eddyPosts()
     const { wrapper } = await mountAuthor()
-    const crumbs = wrapper.findAll('nav li:not([aria-hidden])')
+    const crumbs = wrapper.findAll('main nav li:not([aria-hidden])')
     expect(crumbs.map((c) => c.text())).toEqual(['Inicio', 'Blog', 'Eddy'])
     expect(crumbs[2].attributes('aria-current')).toBe('page')
     expect(wrapper.find('h1').text()).toBe('Eddy')

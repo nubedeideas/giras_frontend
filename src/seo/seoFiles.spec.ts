@@ -94,6 +94,19 @@ describe('llms-full.txt', () => {
     expect(txt).not.toMatch(/google/i)
   })
 
+  it('lista las 4 páginas por funcionalidad y enlaza al hub (sin «móvil»)', () => {
+    const section = llmsFull.split('## Páginas por funcionalidad')[1].split('\n## ')[0]
+    for (const slug of [
+      'importar-itinerario-con-ia',
+      'avisos-whatsapp-equipo',
+      'day-sheet',
+      'portal-del-equipo',
+    ])
+      expect(section).toContain(`https://giras.pro/funcionalidades/${slug}`)
+    expect(llmsFull.split('## Enlaces')[1]).toContain('https://giras.pro/funcionalidades\n')
+    expect(llmsFull).not.toMatch(/móvil/i)
+  })
+
   it('cuenta que la app se instala en el teléfono desde el navegador', () => {
     expect(llmsFull).toMatch(/instalarla en el teléfono desde el propio navegador/)
   })

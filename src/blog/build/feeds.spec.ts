@@ -53,6 +53,18 @@ const OLD_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://giras.pro/funcionalidades/day-sheet</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://giras.pro/funcionalidades/portal-del-equipo</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://giras.pro/soporte</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
@@ -95,9 +107,11 @@ Giras es un producto de Nube de Ideas (España). Web y producto en español. La 
 
 ## Funcionalidades
 
-- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las piezas de Giras.
+- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las cuatro piezas.
 - [Importar el itinerario con IA](https://giras.pro/funcionalidades/importar-itinerario-con-ia): PDF, Excel, CSV, fotos, .ics o texto pegado; la IA propone actividades y equipo y el tour manager revisa antes de crear nada.
 - [Avisos personalizados por WhatsApp](https://giras.pro/funcionalidades/avisos-whatsapp-equipo): recordatorios por tipo de actividad y grupo, con el nombre de cada persona, botón de confirmar y avisos de cambio solo a los afectados.
+- [Day sheet diario](https://giras.pro/funcionalidades/day-sheet): la víspera de cada día, por WhatsApp y email, en todos los planes.
+- [Portal del equipo](https://giras.pro/funcionalidades/portal-del-equipo): agenda, day sheet, documentos y contactos en un enlace personal, sin app ni cuenta.
 
 ## Optional
 

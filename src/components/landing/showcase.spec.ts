@@ -27,9 +27,24 @@ describe('landing showcase', () => {
     expect(wrapper.find('h2').text().replace(/\s+/g, ' ')).toBe(
       'Importa, avisa y envía el day sheet cada día'
     )
-    const link = wrapper.findComponent(RouterLinkStub)
+    const link = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((l) => l.attributes('data-testid') === 'showcase-day-sheet-link')!
     expect(link.props('to')).toBe('/blog/que-es-un-day-sheet')
     expect(link.text()).toContain('Qué es un day sheet')
+  })
+
+  it('cada paso enlaza a su página de funcionalidad («Cómo funciona»)', () => {
+    const links = mountShowcase()
+      .findAllComponents(RouterLinkStub)
+      .filter((l) => l.attributes('data-testid') === 'showcase-how-link')
+    expect(links.map((l) => l.props('to'))).toEqual([
+      '/funcionalidades/importar-itinerario-con-ia',
+      '/funcionalidades/avisos-whatsapp-equipo',
+      '/funcionalidades/day-sheet',
+    ])
+    expect(links.map((l) => l.text())).toEqual(Array(3).fill('Cómo funciona →'))
+    expect(links[2].attributes('aria-label')).toBe('Cómo funciona: Day sheet cada noche')
   })
 
   it('el paso 1 enseña las fuentes de importación y las actividades del día', () => {

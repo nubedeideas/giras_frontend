@@ -144,6 +144,8 @@ describe('FAQ de la portada y de /tour-managers', () => {
       support: (pages.support.faq as unknown as { items: Faq }).items,
       featureImport: content.featurePages.import.faq,
       featureWhatsapp: content.featurePages.whatsapp.faq,
+      featureDaySheet: content.featurePages.daySheet.faq,
+      featurePortal: content.featurePages.portal.faq,
     }
     const seen = new Map<string, string>()
     const dups: string[] = []
@@ -164,7 +166,7 @@ describe('FAQ de la portada y de /tour-managers', () => {
 // Metas de las páginas de funcionalidad (§4.4.1 y §6): title ≤ 60 y description ≤ 155 (ES y EN), tal
 // como salen en el HTML (t() compila `{'|'}` a «|»).
 describe('metas de las páginas de funcionalidad', () => {
-  const pages = ['hub', 'import', 'whatsapp'] as const
+  const pages = ['hub', 'import', 'whatsapp', 'daySheet', 'portal'] as const
 
   it.each(pages.flatMap((p) => [['es', p] as const, ['en', p] as const]))(
     '%s %s: title ≤ 60 y description ≤ 155',
@@ -183,9 +185,11 @@ describe('metas de las páginas de funcionalidad', () => {
     i18n.global.locale.value = 'es'
     const titles = pages.map((p) => i18n.global.t(`featurePages.${p}.meta.title`))
     expect(titles).toEqual([
-      'Funcionalidades de Giras: importación con IA y WhatsApp',
+      'Funcionalidades de Giras: IA, WhatsApp y day sheet',
       'Itinerario de gira con IA desde PDF, Excel o foto | Giras',
       'Avisos por WhatsApp personalizados para tu equipo | Giras',
+      'Day sheet diario para tu gira, por WhatsApp y email | Giras',
+      'Portal del equipo: la agenda de tu gira, sin app | Giras',
     ])
   })
 
@@ -193,7 +197,24 @@ describe('metas de las páginas de funcionalidad', () => {
     for (const c of [esContent, enContent]) {
       expect(c.featurePages.import.faq).toHaveLength(4)
       expect(c.featurePages.whatsapp.faq).toHaveLength(4)
+      expect(c.featurePages.daySheet.faq).toHaveLength(4)
+      expect(c.featurePages.portal.faq).toHaveLength(4)
     }
+  })
+
+  // Hechos del motor (F4): el day sheet es el mismo para todos, sin hora fija ni hora elegible,
+  // días libres solo por email; el portal caduca tras la gira y no menciona el pase.
+  it('day sheet y portal: sin hora, sin «su day sheet» y con los matices del motor', () => {
+    const ds = esContent.featurePages.daySheet
+    const portal = esContent.featurePages.portal
+    const all = [...strings(ds), ...strings(portal)].join(' ')
+    expect(all).not.toMatch(/\d{1,2}:\d{2}(?!H)/)
+    expect(all).not.toMatch(/\b(su|tu) day sheet\b/i)
+    expect(all).not.toMatch(/configura|eliges la hora|a la hora que/i)
+    expect(ds.sections.delivery.items.recipients.body).toContain('los días libres sale solo por email')
+    expect(ds.sections.contents.items.agenda.body).toContain('igual para todo el equipo')
+    expect(portal.sections.sees.items.agenda.body).toContain('igual para todo el equipo')
+    expect(portal.sections.access.items.expires.body).toContain('Unos días después')
   })
 
   it('los textos de avisos no prometen email con el cupo agotado ni Word', () => {

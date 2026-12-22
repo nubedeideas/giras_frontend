@@ -218,14 +218,14 @@ describe('FAQ prerenderizada (spec 2026-12-22-contenidos-web §4.2 y §4.3.3)', 
     expect(html).toContain('href="/soporte#faq"')
   })
 
-  it('portada: enlaces de los items 2-6 (el day sheet, a soporte hasta F4)', async () => {
+  it('portada: enlaces de los items 2-6', async () => {
     const html = await prerender('/')
     const faqHtml = html.slice(html.indexOf('id="preguntas"'))
     for (const href of [
       '/tour-managers',
       '/funcionalidades/importar-itinerario-con-ia',
       '/funcionalidades/avisos-whatsapp-equipo',
-      '/soporte#day-sheet',
+      '/funcionalidades/day-sheet',
       '/#precios',
     ]) {
       expect(faqHtml).toContain(`href="${href}"`)
@@ -316,7 +316,8 @@ describe('/tour-managers ampliada (spec 2026-12-22-contenidos-web §4.3, F2)', (
     expect(body).toContain(es.landing.showcase.daySheetCard.brand)
     expect(body).toContain(es.tmExtra.team.daySheet.caption)
     expect(body).toContain(es.tmExtra.team.portal)
-    expect(html).toContain('href="/soporte#day-sheet"')
+    expect(html).toContain('href="/funcionalidades/day-sheet"')
+    expect(html).toContain('href="/funcionalidades/portal-del-equipo"')
   })
 
   it('precios con los valores fijos (sin API en el prerender) y enlace a /#precios', async () => {

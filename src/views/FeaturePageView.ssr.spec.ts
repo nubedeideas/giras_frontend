@@ -62,6 +62,8 @@ type Node = Record<string, unknown>
 describe.each([
   ['import', es.featurePages.import],
   ['whatsapp', es.featurePages.whatsapp],
+  ['daySheet', es.featurePages.daySheet],
+  ['portal', es.featurePages.portal],
 ] as const)('página de funcionalidad prerenderizada (%s)', (feature, texts) => {
   const { path } = FEATURES[feature]
   const url = `https://giras.pro${path}`
@@ -130,15 +132,19 @@ describe('/funcionalidades prerenderizada', () => {
     expect(headings(html, 'h2')).toEqual([
       es.featurePages.cards.import.title,
       es.featurePages.cards.whatsapp.title,
+      es.featurePages.cards.daySheet.title,
+      es.featurePages.cards.portal.title,
       hub.tourManagers.heading,
     ])
-    for (const id of ['import', 'whatsapp'] as const)
+    for (const id of ['import', 'whatsapp', 'daySheet', 'portal'] as const)
       expect(html).toContain(`href="${FEATURES[id].path}"`)
     const nodes = jsonLd(html)[0]['@graph'] as Node[]
     expect(nodes.map((n) => n['@type'])).toEqual(['CollectionPage', 'ItemList', 'BreadcrumbList'])
     expect((nodes[1].itemListElement as Node[]).map((i) => i.url)).toEqual([
       `https://giras.pro${FEATURES.import.path}`,
       `https://giras.pro${FEATURES.whatsapp.path}`,
+      `https://giras.pro${FEATURES.daySheet.path}`,
+      `https://giras.pro${FEATURES.portal.path}`,
     ])
   })
 })

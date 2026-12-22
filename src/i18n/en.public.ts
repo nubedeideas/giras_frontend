@@ -73,6 +73,7 @@ export default {
     },
     header: {
       cta: 'Sign in',
+      features: 'Features',
       plans: 'Plans',
       tourManagers: 'Tour managers',
       // Deliberately identical (or near-identical) in es.ts/en.ts: it's the label of the
@@ -145,6 +146,8 @@ export default {
       headingPart1: 'Import, notify and send',
       headingHighlight: 'the day sheet every day',
       daySheetLink: 'What a day sheet is and what it includes',
+      howLink: 'How it works',
+      howLinkAria: 'How it works: {title}',
       activeStepLabel: 'Active step',
       flowAriaLabel: 'Three-step automated flow',
       stepAriaLabel: 'Step {n} of {total}: {title}',
@@ -306,6 +309,12 @@ export default {
       },
     },
     footer: {
+      productHeading: 'Product',
+      productNav: 'Product',
+      importLink: 'AI import',
+      whatsappLink: 'WhatsApp notifications',
+      daySheetLink: 'Day sheet',
+      portalLink: 'Crew portal',
       termsLink: 'Terms & Conditions',
       privacyLink: 'Privacy',
       blogLink: 'Blog',

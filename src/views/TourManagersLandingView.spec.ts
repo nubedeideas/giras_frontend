@@ -140,10 +140,12 @@ describe('TourManagersLandingView', () => {
       '/blog/que-es-un-day-sheet'
     )
     expect(team.get('[data-testid="tm-team-day-sheet-how"]').attributes('to')).toBe(
-      '/soporte#day-sheet'
+      '/funcionalidades/day-sheet'
     )
     // (RouterLink va con stub sin slot: el texto del enlace lo comprueba LandingSeo.ssr.spec.)
-    expect(team.get('[data-testid="tm-team-portal"]').attributes('to')).toBe('/soporte#day-sheet')
+    expect(team.get('[data-testid="tm-team-portal"]').attributes('to')).toBe(
+      '/funcionalidades/portal-del-equipo'
+    )
   })
 
   it('«Precios por gira»: los tres planes de utils/landingPlans y enlace a /#precios', () => {

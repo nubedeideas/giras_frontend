@@ -2,9 +2,191 @@
 // 2026-12-22-contenidos-web-spec.md §4.1 y §4.4, fases F3-F5). Se carga bajo demanda en esas rutas
 // (`meta.messages: ['content']`). La estructura de cada página (qué secciones, en qué orden, qué
 // puntos) está en src/features/catalog.ts; aquí solo los textos. Arrays (`faq`) con tm().
-// F3: hub, importación y avisos. Day sheet y portal llegan en F4; el glosario en F5.
+// F3: hub, importación y avisos. F4: day sheet y portal. El glosario llega en F5.
 const messages = {
   featurePages: {
+    // F4: day sheet y portal (§4.4.5 y §4.4.6), ajustados al motor real: el day sheet es el mismo
+    // para todo el equipo (lo personal es el enlace), sale la víspera en la zona de la gira a una
+    // hora que no elige el TM, va siempre a los TM y a quien se elija, y los días libres solo
+    // por email. El portal: agenda de la gira igual para todos, caducidad tras la gira y
+    // revocación del enlace.
+    daySheet: {
+      meta: {
+        title: "Day sheet diario para tu gira, por WhatsApp y email {'|'} Giras",
+        description:
+          'La víspera, las personas que elijas reciben por WhatsApp y email el day sheet de mañana: horas clave, traslados y contactos. En todos los planes.',
+        ogImageAlt: 'Un day sheet para cada día de la gira — Giras',
+      },
+      name: 'Day sheet diario',
+      title: 'Un day sheet para cada día de la gira',
+      subtitle:
+        'La víspera por la noche, Giras te envía el day sheet de mañana por WhatsApp y email, a ti y a las personas del equipo que elijas. Sale solo, a partir de la agenda, en todos los planes.',
+      ctaSecondary: 'Qué es un day sheet',
+      exampleLabel: 'Day sheet de ejemplo: el mensaje de WhatsApp y la página del día',
+      // Copia del cuerpo de la plantilla `giras_v2_day_sheet` (backend, _whatsapp_templates_v2.py,
+      // «4.16 Day Sheet») con datos de ejemplo: fecha en DD/MM/AAAA como la envía el motor y un
+      // resumen de una línea como el que redacta la IA (horas «HH:mmH»).
+      whatsapp: {
+        sender: 'Giras',
+        title: 'Day Sheet de {tour}',
+        tour: 'Gira Europa 2026',
+        greeting: 'Hola Ana, ya tienes el plan de mañana, {date}.',
+        date: '04/12/2026',
+        teaser: '5 actividades mañana: vuelo {flight}, prueba de sonido {soundcheck}, show {show}',
+        closing: 'Pulsa «Ver Day Sheet» para ver horarios, traslados y contactos.',
+        footer: 'Giras Pro',
+        confirm: 'Confirmar',
+        daySheet: 'Ver Day Sheet',
+      },
+      sections: {
+        contents: {
+          heading: 'Qué lleva el day sheet',
+          items: {
+            dayType: {
+              title: 'El tipo de día',
+              body: 'Show, viaje, ensayo o día libre, de un vistazo.',
+            },
+            keyTimes: {
+              title: 'Las horas clave',
+              body: 'Salida, vuelo y show arriba del todo.',
+            },
+            agenda: {
+              title: 'La agenda completa',
+              body: 'Todas las actividades del día de la gira, igual para todo el equipo, cada una en la hora local de su ciudad.',
+            },
+            directions: {
+              title: 'Cómo llegar',
+              body: 'Enlace al mapa, tiempo de traslado y distancia del hotel al recinto.',
+            },
+            contacts: {
+              title: 'Los contactos del día',
+              body: 'Con botón para llamar o escribir por WhatsApp.',
+            },
+            changes: {
+              title: 'Lo que ha cambiado',
+              body: 'Los cambios desde el último envío, marcados.',
+            },
+          },
+        },
+        delivery: {
+          heading: 'Cuándo y a quién llega',
+          items: {
+            eve: {
+              title: 'La víspera, en la hora de la gira',
+              body: 'Llega la noche anterior, para que todo el mundo se acueste sabiendo a qué hora empieza su día.',
+            },
+            recipients: {
+              title: 'A ti y a quien elijas',
+              body: 'Tú lo recibes siempre; eliges qué personas del equipo lo reciben y si también va por WhatsApp. Quien no tiene teléfono lo recibe por email, y los días libres sale solo por email.',
+            },
+            summary: {
+              title: 'Con un resumen escrito por la IA',
+              body: 'El WhatsApp trae un resumen corto del día, un botón «Confirmar» y el botón «Ver Day Sheet», que abre la página completa desde el enlace personal de cada uno.',
+            },
+          },
+        },
+        noTemplates: {
+          heading: 'Sin plantillas ni copiar y pegar',
+          body: 'El day sheet sale de la agenda de la gira. Si cambias algo antes del envío, sale ya actualizado; si cambia después, el enlace muestra siempre la versión al día.',
+        },
+      },
+      faqHeading: 'Preguntas frecuentes sobre el day sheet',
+      faq: [
+        {
+          q: '¿El day sheet está en todos los planes?',
+          a: 'Sí. Starter, Premium y Custom incluyen el day sheet diario. Cada WhatsApp del day sheet cuenta en el cupo del plan, como el resto de WhatsApp; el email no lo consume.',
+        },
+        {
+          q: '¿Puedo elegir quién recibe el day sheet?',
+          a: 'Sí. Tú lo recibes siempre y eliges qué personas del equipo lo reciben, y si también les llega por WhatsApp o solo por email.',
+        },
+        {
+          q: '¿Qué pasa los días sin show?',
+          a: 'Si hay viaje, ensayo u otras actividades, el day sheet sale igual. Los días libres, sin actividades, sale solo por email.',
+        },
+        {
+          q: '¿Y si algo cambia después de enviarlo?',
+          a: 'El enlace del day sheet muestra siempre la versión actual y marca lo que ha cambiado. Además, los avisos de cambio de Giras llegan a las personas a las que afecta.',
+        },
+      ],
+    },
+    portal: {
+      meta: {
+        title: "Portal del equipo: la agenda de tu gira, sin app {'|'} Giras",
+        description:
+          'Tu equipo consulta la agenda de la gira, el day sheet de cada día, los documentos y los contactos desde un enlace personal. Sin app ni cuenta.',
+        ogImageAlt: 'La agenda de la gira en el teléfono de cada persona, sin instalar nada — Giras',
+      },
+      name: 'Portal del equipo',
+      title: 'La agenda de la gira en el teléfono de cada persona, sin instalar nada',
+      subtitle:
+        'Cada persona del equipo tiene un enlace personal a su portal: la agenda de la gira, el day sheet de cada día, los documentos y los contactos clave. Sin app, sin cuenta y sin contraseña.',
+      ctaSecondary: 'Cómo funciona el day sheet',
+      exampleLabel: 'Day sheet de ejemplo en el teléfono',
+      sections: {
+        sees: {
+          heading: 'Qué ve tu equipo',
+          items: {
+            agenda: {
+              title: 'La agenda, día a día',
+              body: 'Los próximos días de la gira, igual para todo el equipo, en la hora local de cada ciudad y con el estado de cada actividad: confirmada, retrasada o cancelada.',
+            },
+            details: {
+              title: 'Los detalles que se preguntan',
+              body: 'Terminal, puerta y retraso del vuelo; localizador del hotel; vehículo y conductor del traslado.',
+            },
+            map: {
+              title: 'El mapa a un toque',
+              body: 'Cada lugar se abre en el mapa del teléfono.',
+            },
+            documents: {
+              title: 'Documentos y contactos',
+              body: 'Los documentos que decidas compartir y los contactos clave que anotes en la gira.',
+            },
+          },
+        },
+        access: {
+          heading: 'Tú controlas el acceso',
+          items: {
+            signed: {
+              title: 'Un enlace firmado por persona',
+              body: 'Cada enlace es único y personal.',
+            },
+            revoke: {
+              title: 'Lo desactivas o lo cambias',
+              body: 'Si alguien deja la gira o reenvía su enlace, lo desactivas o generas uno nuevo.',
+            },
+            expires: {
+              title: 'Caduca después de la gira',
+              body: 'Unos días después de que acabe la gira, los enlaces dejan de funcionar.',
+            },
+          },
+        },
+        appForOrganisers: {
+          heading: 'La app es para quien organiza',
+          body: 'Solo los tour managers de la gira entran en Giras. El resto del equipo no necesita cuenta: recibe los avisos y abre su portal.',
+        },
+      },
+      faqHeading: 'Preguntas frecuentes sobre el portal del equipo',
+      faq: [
+        {
+          q: '¿El equipo tiene que descargar una app?',
+          a: 'No. El portal se abre en el navegador del teléfono desde su enlace personal, que le llega con los avisos y con el day sheet.',
+        },
+        {
+          q: '¿Qué pasa si alguien reenvía su enlace?',
+          a: 'Desde la gira desactivas ese enlace o generas uno nuevo para esa persona.',
+        },
+        {
+          q: '¿Hasta cuándo funciona el enlace?',
+          a: 'Mientras dure la gira y unos días más. Al terminar, el portal avisa de la fecha en que caduca el enlace.',
+        },
+        {
+          q: '¿Qué documentos ve el equipo?',
+          a: 'Solo los documentos de la gira que marcas como visibles para el equipo.',
+        },
+      ],
+    },
     common: {
       eyebrow: 'Funcionalidad',
       breadcrumbLabel: 'Ruta de navegación',
@@ -24,6 +206,14 @@ const messages = {
     },
     // Tarjetas de cada funcionalidad: hub y «Sigue explorando» (§4.4.2).
     cards: {
+      daySheet: {
+        title: 'Day sheet diario',
+        body: 'La víspera de cada día, el plan de mañana por WhatsApp y email.',
+      },
+      portal: {
+        title: 'Portal del equipo',
+        body: 'La agenda, los documentos y los contactos de la gira en un enlace personal.',
+      },
       import: {
         title: 'Importación con IA',
         body: 'Sube el itinerario en PDF, Excel, foto o calendario y la IA monta la agenda y el equipo.',
@@ -35,9 +225,9 @@ const messages = {
     },
     hub: {
       meta: {
-        title: 'Funcionalidades de Giras: importación con IA y WhatsApp',
+        title: 'Funcionalidades de Giras: IA, WhatsApp y day sheet',
         description:
-          'Importación del itinerario con IA y avisos personalizados por WhatsApp a cada persona del equipo: así resuelve Giras la logística de tu gira musical.',
+          'Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.',
         ogImageAlt: 'Todo lo que hace Giras por la logística de tu gira — Giras',
       },
       eyebrow: 'Funcionalidades',
