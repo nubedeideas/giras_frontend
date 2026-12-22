@@ -2,7 +2,7 @@
 title: "Qué hace un tour manager: funciones y día a día"
 description: "Qué hace un tour manager en una gira musical: sus funciones, un día de show hora a hora y cómo reparte el trabajo con producción y el resto del crew."
 slug: que-hace-un-tour-manager
-date: "2026-12-22"
+date: "2026-11-24"
 author: eddy
 cover: /blog/que-hace-un-tour-manager.jpg
 coverAlt: "Tour manager con una tablilla y el teléfono en un pasillo de backstage entre flight cases mientras un técnico pasa con un rollo de cable"

@@ -86,7 +86,7 @@ Lo que funciona es un mensaje personal, a la hora de siempre y por el canal que 
 
 ## Cómo lo hace Giras
 
-Giras prepara el day sheet de cada día a partir de la agenda de la gira y lo envía la víspera por la noche, por email y, si lo activas, por WhatsApp: las horas clave, la agenda completa, los traslados con distancia y tiempo desde el hotel y los contactos del día, igual para todo el equipo.
+Giras prepara el day sheet de cada día a partir de la agenda de la gira y lo envía la víspera por la noche, por email y por WhatsApp (si lo prefieres, lo dejas solo en email): las horas clave, la agenda completa, los traslados con distancia y tiempo desde el hotel y los contactos del día, igual para todo el equipo.
 
 Cada persona lo abre desde su enlace personal, sin instalar nada ni crear cuenta, y el WhatsApp lleva un botón para confirmar que lo ha visto. Si algo cambia después, el aviso del cambio va a quien le afecta, y tú eliges si sale automático o después de revisarlo. Lo tienes explicado en [el day sheet de Giras](/funcionalidades/day-sheet), en el [centro de soporte](/soporte#day-sheet) y en [Giras para tour managers](/tour-managers).
 

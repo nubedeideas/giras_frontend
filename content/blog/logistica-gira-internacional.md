@@ -2,7 +2,7 @@
 title: "Logística de una gira internacional sin errores"
 description: "Logística de una gira internacional: zonas horarias, vuelos y traslados, con un ejemplo de Madrid a Ciudad de México y Bogotá para que nadie llegue tarde."
 slug: logistica-gira-internacional
-date: "2026-12-22"
+date: "2026-12-15"
 author: eddy
 cover: /blog/logistica-gira-internacional.jpg
 coverAlt: "Técnico de espaldas empujando un carro con flight cases y una cincha verde lima hacia la salida de un aeropuerto al amanecer"

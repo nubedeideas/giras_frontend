@@ -2,7 +2,7 @@
 title: "Cómo organizar una gira musical paso a paso"
 description: "Cómo organizar una gira musical en orden: objetivo, presupuesto, routing, promotores, crew, itinerario y avisos al equipo, con un ejemplo de routing."
 slug: como-organizar-una-gira
-date: "2026-12-22"
+date: "2026-12-01"
 author: eddy
 cover: /blog/como-organizar-una-gira.jpg
 coverAlt: "Dos músicos cargando fundas de guitarra y maletas en una furgoneta al anochecer, con un mapa de carreteras y una cincha verde lima"

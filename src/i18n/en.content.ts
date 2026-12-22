@@ -67,7 +67,7 @@ const messages = {
             },
             recipients: {
               title: 'To you and whoever you choose',
-              body: 'You always get it, and you choose which team members get it. It goes by email to anyone with an address and, if you turn on WhatsApp for the tour, also by WhatsApp to anyone with a phone number. On days with no activities it only goes by email.',
+              body: 'You always get it, and you choose which team members get it. It goes by email to anyone with an address and by WhatsApp to anyone with a phone number; if you prefer, you turn off WhatsApp for the tour and it only goes by email. On days with no activities it only goes by email.',
             },
             summary: {
               title: 'With a summary written by the AI',

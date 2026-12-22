@@ -2,7 +2,7 @@
 title: "Advance de un show: checklist para tour managers"
 description: "Advance de un show paso a paso: qué confirmar con la sala y el promotor antes de cada concierto, con checklist, un ejemplo y cómo pasarlo al day sheet."
 slug: advance-show-checklist
-date: "2026-12-22"
+date: "2026-11-17"
 author: eddy
 cover: /blog/advance-show-checklist.jpg
 coverAlt: "Tour manager de espaldas trabajando con un portátil sobre un flight case en backstage, con una pulsera verde lima y la sala vacía al fondo"

@@ -2,7 +2,7 @@
 title: "Grupo de WhatsApp de la gira: cómo avisar al equipo"
 description: "Por qué el grupo de WhatsApp de la gira no basta para avisar al equipo y cómo lograr que cada persona reciba su horario, lo confirme y sepa de cada cambio."
 slug: avisar-equipo-gira-whatsapp
-date: "2026-12-22"
+date: "2026-10-27"
 author: eddy
 cover: /blog/avisar-equipo-gira-whatsapp.jpg
 coverAlt: "Técnico de espaldas con el teléfono en la mano por un pasillo de backstage, con flight cases al fondo y un cable verde lima junto a la pared"

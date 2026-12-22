@@ -2,7 +2,7 @@
 title: "Hoja de ruta de gira: cómo hacerla (con plantilla)"
 description: "Cómo hacer la hoja de ruta de gira paso a paso: qué incluir, una plantilla por días lista para copiar, un ejemplo de tres días y los errores típicos."
 slug: hoja-de-ruta-gira
-date: "2026-12-22"
+date: "2026-11-03"
 author: eddy
 cover: /blog/hoja-de-ruta-gira.jpg
 coverAlt: "Mano escribiendo en una hoja con una tabla de horarios sobre un flight case, junto a una carpeta de anillas, un portátil, un café y una pulsera verde lima"

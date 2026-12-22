@@ -2,7 +2,7 @@
 title: "Horarios del día de show: lobby call y call time"
 description: "Horarios del día de show explicados: lobby call, bus call, call time, load-in y prueba de sonido, con un ejemplo de concierto y cómo avisar a cada persona."
 slug: horarios-dia-de-show
-date: "2026-12-22"
+date: "2026-11-10"
 author: eddy
 cover: /blog/horarios-dia-de-show.jpg
 coverAlt: "Escenario al aire libre durante el montaje, con un técnico empujando un flight case, una batería al fondo y un cable verde lima por el suelo"

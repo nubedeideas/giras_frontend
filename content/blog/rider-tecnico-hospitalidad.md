@@ -2,7 +2,7 @@
 title: "Rider técnico y de hospitalidad: qué incluir"
 description: "Qué incluir en un rider técnico y en el de hospitalidad, con un ejemplo de input list y stage plot para una banda, y cómo compartirlo con tu equipo."
 slug: rider-tecnico-hospitalidad
-date: "2026-12-22"
+date: "2026-12-08"
 author: eddy
 cover: /blog/rider-tecnico-hospitalidad.jpg
 coverAlt: "Plano impreso pegado a un flight case junto a un cable verde lima, con un técnico ajustando un micrófono en el escenario al fondo"

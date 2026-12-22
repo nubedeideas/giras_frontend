@@ -77,7 +77,7 @@ const messages = {
             },
             recipients: {
               title: 'A ti y a quien elijas',
-              body: 'Tú lo recibes siempre y eliges qué personas del equipo lo reciben. Llega por email a quien tiene dirección y, si activas el WhatsApp para la gira, también por WhatsApp a quien tiene teléfono. Los días sin actividades sale solo por email.',
+              body: 'Tú lo recibes siempre y eliges qué personas del equipo lo reciben. Llega por email a quien tiene dirección y por WhatsApp a quien tiene teléfono; si lo prefieres, apagas el WhatsApp para la gira y sale solo por email. Los días sin actividades sale solo por email.',
             },
             summary: {
               title: 'Con un resumen escrito por la IA',
