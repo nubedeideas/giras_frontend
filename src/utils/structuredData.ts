@@ -39,6 +39,16 @@ export interface PlanOffer {
 
 type Node = Record<string, unknown>
 
+export interface FaqItem {
+  q: string
+  a: string
+}
+
+/** URL absoluta de una ruta del sitio (`/` → `https://giras.pro/`). */
+export function pageUrl(path: string): string {
+  return `${SITE_URL}${path}`
+}
+
 /** Envuelve los nodos en un único bloque JSON-LD. */
 export function graphSchema(nodes: Node[]) {
   return { '@context': 'https://schema.org', '@graph': nodes }
@@ -148,28 +158,60 @@ export function webPageNode(opts: {
   }
 }
 
-/** Portada: declara organización, sitio y aplicación, más su WebPage. */
-export function homeSchema(opts: { name: string; description: string; offers: PlanOffer[] }) {
+/**
+ * FAQPage de una página, dentro de su @graph y parte de su WebPage (spec
+ * 2026-12-22-contenidos-web §4.1). Solo las preguntas visibles en esa página; solo el texto.
+ */
+export function faqNode(url: string, items: FaqItem[]): Node {
+  return {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    isPartOf: { '@id': `${url}#webpage` },
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  }
+}
+
+/** Portada: declara organización, sitio y aplicación, más su WebPage (y su FAQ si la hay). */
+export function homeSchema(opts: {
+  name: string
+  description: string
+  offers: PlanOffer[]
+  faq?: FaqItem[]
+}) {
   return graphSchema([
     organizationNode(),
     websiteNode(),
     softwareNode(opts.description, opts.offers),
     webPageNode({ path: '/', name: opts.name, description: opts.description }),
+    ...(opts.faq?.length ? [faqNode(pageUrl('/'), opts.faq)] : []),
   ])
 }
 
-/** Landing para un público: solo su WebPage (con vídeos); la app y la organización van por @id. */
+/**
+ * Landing para un público: su WebPage (con vídeos) y su FAQ si la hay; la app y la organización
+ * van por @id.
+ */
 export function landingPageSchema(opts: {
   path: string
   name: string
   description: string
   audience: string
   videos: VideoInfo[]
+  faq?: FaqItem[]
 }) {
-  return graphSchema([webPageNode(opts)])
+  const { faq, ...page } = opts
+  return graphSchema([
+    webPageNode(page),
+    ...(faq?.length ? [faqNode(pageUrl(opts.path), faq)] : []),
+  ])
 }
 
-export function faqPageSchema(items: { q: string; a: string }[]) {
+/** FAQPage suelto de /soporte (fuera del @graph). */
+export function faqPageSchema(items: FaqItem[]) {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

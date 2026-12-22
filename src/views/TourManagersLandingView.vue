@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
+import LandingFaq, { type FaqSectionItem } from '@/components/landing/faq-section.vue'
 import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { landingPageSchema } from '@/utils/structuredData'
 import { trackDemoOpen, type DemoPlacement } from '@/utils/analytics'
 import { useLeadForm } from '@/composables/useLeadForm'
 
-const { t } = useI18n()
+const { t, tm } = useI18n()
+
+// FAQ de tour managers (spec 2026-12-22-contenidos-web §4.3.3). tm(): `items` es un array.
+const faqItems = computed(() => tm('tmExtra.faq.items') as unknown as FaqSectionItem[])
 
 usePageMeta({
   title: t('tmLanding.meta.title'),
@@ -44,6 +48,7 @@ useJsonLd(
         uploadDate: '2026-12-13T12:00:00+01:00',
       },
     ],
+    faq: faqItems.value.map(({ q, a }) => ({ q, a })),
   })
 )
 
@@ -516,6 +521,15 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
+
+      <!-- Preguntas frecuentes -->
+      <LandingFaq
+        id="preguntas"
+        class="reveal-up"
+        :heading="t('tmExtra.faq.heading')"
+        :items="faqItems"
+        :more-link="{ to: '/soporte#faq', label: t('tmExtra.faq.more') }"
+      />
 
       <!-- CTA final -->
       <section

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import '@/assets/landing.css'
 import { usePageMeta, useJsonLd } from '@/composables/usePageMeta'
@@ -12,10 +12,33 @@ import LandingShowcase from '@/components/landing/showcase.vue'
 import LandingSocialProof from '@/components/landing/social-proof.vue'
 import LandingPricing from '@/components/landing/pricing-section.vue'
 import LandingBentoFeatures from '@/components/landing/bento-features.vue'
+import LandingFaq, { type FaqSectionItem } from '@/components/landing/faq-section.vue'
 import LandingCTASection from '@/components/landing/cta-section.vue'
 import LandingFooter from '@/components/landing/footer.vue'
 
-const { t } = useI18n()
+const { t, tm } = useI18n()
+
+// FAQ (spec 2026-12-22-contenidos-web §4.2). Enlace por item (índice → ruta); los items 3-5
+// apuntan a /soporte hasta que existan las páginas de funcionalidades (F3/F4).
+const FAQ_LINKS: Record<number, { to: string; label: string }> = {
+  1: { to: '/tour-managers', label: 'tourManagers' },
+  2: { to: '/soporte#agenda', label: 'schedule' },
+  3: { to: '/soporte#notificaciones', label: 'notifications' },
+  4: { to: '/soporte#day-sheet', label: 'daySheet' },
+  5: { to: '/#precios', label: 'pricing' },
+}
+
+// tm() (no t()): `items` es un array.
+const faqItems = computed<FaqSectionItem[]>(() =>
+  (tm('landingFaq.items') as unknown as { q: string; a: string }[]).map((item, index) => {
+    const link = FAQ_LINKS[index]
+    return {
+      q: item.q,
+      a: item.a,
+      ...(link ? { link: { to: link.to, label: t(`landingFaq.links.${link.label}`) } } : {}),
+    }
+  })
+)
 
 usePageMeta({
   title: t('landing.meta.title'),
@@ -32,6 +55,7 @@ useJsonLd(
     offers: LANDING_PLANS.flatMap((p) =>
       p.price === null ? [] : [{ name: p.name, price: String(p.price), priceCurrency: 'EUR' }]
     ),
+    faq: faqItems.value.map(({ q, a }) => ({ q, a })),
   })
 )
 
@@ -81,6 +105,13 @@ onUnmounted(() => {
         <LandingSocialProof />
         <LandingPricing />
         <LandingBentoFeatures />
+        <LandingFaq
+          id="preguntas"
+          class="reveal-up mx-auto max-w-7xl px-6 py-16"
+          :heading="t('landingFaq.heading')"
+          :items="faqItems"
+          :more-link="{ to: '/soporte#faq', label: t('landingFaq.more') }"
+        />
         <LandingCTASection />
       </main>
       <LandingFooter />

@@ -81,6 +81,16 @@ describe('i18n por bloques: instancia recién creada', () => {
     await ensureRouteMessages({ meta: {} })
     expect(i18n.global.te('nav.home', 'es')).toBe(true)
   })
+
+  it('la portada y /tour-managers cargan marketing (FAQ) y nada de app ni pages', async () => {
+    const { i18n, ensureRouteMessages } = await fresh()
+    expect(i18n.global.te('landingFaq.heading', 'es')).toBe(false)
+    await ensureRouteMessages({ meta: { messages: ['marketing'] } })
+    expect(i18n.global.t('landingFaq.heading')).toBe('Preguntas frecuentes sobre Giras')
+    expect(i18n.global.te('tmExtra.faq.heading', 'es')).toBe(true)
+    expect(i18n.global.te('nav.home', 'es')).toBe(false)
+    expect(i18n.global.te('privacy.metaTitle', 'es')).toBe(false)
+  })
 })
 
 describe('setLocale', () => {
@@ -102,6 +112,14 @@ describe('setLocale', () => {
     expect(i18n.global.t('nav.home')).toBe('Home')
     // `pages` no se había pedido en español: tampoco en inglés.
     expect(i18n.global.te('privacy.metaTitle', 'en')).toBe(false)
+  })
+
+  it('lleva al inglés el bloque marketing si la página lo había cargado', async () => {
+    const { i18n, ensureRouteMessages, setLocale } = await fresh()
+    await ensureRouteMessages({ meta: { messages: ['marketing'] } })
+    await setLocale('en')
+    expect(i18n.global.t('landingFaq.heading')).toBe('Frequently asked questions about Giras')
+    expect(i18n.global.te('nav.home', 'en')).toBe(false)
   })
 
   it('un bloque pedido por una navegación durante el cambio también se carga en el nuevo', async () => {

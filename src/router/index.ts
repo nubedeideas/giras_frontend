@@ -25,7 +25,8 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'landing',
     component: () => import('@/views/LandingView.vue'),
-    meta: { public: true, messages: [] },
+    // `marketing`: la FAQ (spec 2026-12-22-contenidos-web §4.1), fuera del entry.
+    meta: { public: true, messages: ['marketing'] },
   },
   {
     path: '/login',
@@ -52,7 +53,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/tour-managers',
     name: 'tour-managers',
     component: () => import('@/views/TourManagersLandingView.vue'),
-    meta: { public: true, messages: [] },
+    meta: { public: true, messages: ['marketing'] },
   },
   {
     // URL antigua de la landing de campañas: se mantiene como redirect.

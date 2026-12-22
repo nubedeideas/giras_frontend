@@ -9,7 +9,17 @@ import esApp from './es.app'
 import enPublic from './en.public'
 import enPages from './en.pages'
 import enApp from './en.app'
-import { PAGES_NAMESPACES, PUBLIC_NAMESPACES } from './scopes'
+import esMarketing from './es.marketing'
+import enMarketing from './en.marketing'
+import esContent from './es.content'
+import enContent from './en.content'
+import {
+  CONTENT_NAMESPACES,
+  MARKETING_NAMESPACES,
+  MESSAGE_SCOPES,
+  PAGES_NAMESPACES,
+  PUBLIC_NAMESPACES,
+} from './scopes'
 
 // Reparto de los textos por bloques (spec 2026-12-14-landing-ligera, §4.2 y §6.2).
 
@@ -24,8 +34,22 @@ function leafKeys(obj: unknown, prefix = ''): string[] {
 const sorted = (keys: Iterable<string>) => [...keys].sort()
 
 const blocks = {
-  es: { public: esPublic, pages: esPages, app: esApp, all: es },
-  en: { public: enPublic, pages: enPages, app: enApp, all: en },
+  es: {
+    public: esPublic,
+    pages: esPages,
+    app: esApp,
+    marketing: esMarketing,
+    content: esContent,
+    all: es,
+  },
+  en: {
+    public: enPublic,
+    pages: enPages,
+    app: enApp,
+    marketing: enMarketing,
+    content: enContent,
+    all: en,
+  },
 }
 
 describe('bloques de textos', () => {
@@ -33,23 +57,31 @@ describe('bloques de textos', () => {
     '%s: claves de primer nivel disjuntas y su unión es el total',
     (l) => {
       const b = blocks[l]
-      const parts = [b.public, b.pages, b.app].map((m) => Object.keys(m))
+      const parts = [b.public, b.pages, b.app, b.marketing, b.content].map((m) => Object.keys(m))
       const flat = parts.flat()
       expect(new Set(flat).size).toBe(flat.length)
       expect(sorted(flat)).toEqual(sorted(Object.keys(b.all)))
     }
   )
 
-  it.each(['public', 'pages', 'app'] as const)('%s: mismas claves en es y en', (scope) => {
+  const SCOPES = ['public', 'pages', 'app', 'marketing', 'content'] as const
+
+  it('MESSAGE_SCOPES son los bloques de la tabla', () => {
+    expect(sorted(MESSAGE_SCOPES)).toEqual(sorted(SCOPES))
+  })
+
+  it.each(SCOPES)('%s: mismas claves en es y en', (scope) => {
     const esKeys = new Set(leafKeys(blocks.es[scope]))
     const enKeys = new Set(leafKeys(blocks.en[scope]))
     expect([...esKeys].filter((k) => !enKeys.has(k))).toEqual([])
     expect([...enKeys].filter((k) => !esKeys.has(k))).toEqual([])
   })
 
-  it.each(['es', 'en'] as const)('%s: PUBLIC_NAMESPACES y PAGES_NAMESPACES son los reales', (l) => {
+  it.each(['es', 'en'] as const)('%s: las listas de namespaces son las reales', (l) => {
     expect(sorted(Object.keys(blocks[l].public))).toEqual(sorted(PUBLIC_NAMESPACES))
     expect(sorted(Object.keys(blocks[l].pages))).toEqual(sorted(PAGES_NAMESPACES))
+    expect(sorted(Object.keys(blocks[l].marketing))).toEqual(sorted(MARKETING_NAMESPACES))
+    expect(sorted(Object.keys(blocks[l].content))).toEqual(sorted(CONTENT_NAMESPACES))
   })
 })
 
@@ -161,8 +193,8 @@ describe('textos por ruta', () => {
       .filter((r) => r.meta?.messages !== undefined)
       .map((r) => [tableName(String(r.name)), r.meta!.messages] as const)
     expect(Object.fromEntries(declared)).toEqual({
-      landing: [],
-      'tour-managers': [],
+      landing: ['marketing'],
+      'tour-managers': ['marketing'],
       'not-found': [],
       support: ['pages'],
       terms: ['pages'],
@@ -180,13 +212,19 @@ describe('textos por ruta', () => {
   })
 
   it('las rutas con meta.messages [] solo usan textos de public', () => {
-    const roots = [
-      ...SHELL,
-      ROUTE_VIEWS.landing,
-      ROUTE_VIEWS['tour-managers'],
-      ROUTE_VIEWS['not-found'],
-    ]
-    expect(outside(roots, PUBLIC_NAMESPACES)).toEqual([])
+    expect(outside([...SHELL, ROUTE_VIEWS['not-found']], PUBLIC_NAMESPACES)).toEqual([])
+  })
+
+  it.each(['landing', 'tour-managers'])('%s solo usa textos de public y marketing', (name) => {
+    const allowed = [...PUBLIC_NAMESPACES, ...MARKETING_NAMESPACES]
+    expect(outside([...SHELL, ROUTE_VIEWS[name]], allowed)).toEqual([])
+  })
+
+  it('control positivo: la portada y /tour-managers sí usan textos de marketing', () => {
+    const roots = [ROUTE_VIEWS.landing, ROUTE_VIEWS['tour-managers']]
+    const keys = keysUsedFrom(roots).map((k) => k.key)
+    expect(keys).toContain('landingFaq.heading')
+    expect(keys).toContain('tmExtra.faq.items')
   })
 
   it.each(['support', 'terms', 'privacy', 'login', 'blog', 'blog-post-*', 'blog-author-*'])(

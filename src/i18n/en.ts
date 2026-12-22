@@ -4,5 +4,13 @@
 import publicMessages from './en.public'
 import pagesMessages from './en.pages'
 import appMessages from './en.app'
+import marketingMessages from './en.marketing'
+import contentMessages from './en.content'
 
-export default { ...publicMessages, ...pagesMessages, ...appMessages }
+export default {
+  ...publicMessages,
+  ...pagesMessages,
+  ...appMessages,
+  ...marketingMessages,
+  ...contentMessages,
+}

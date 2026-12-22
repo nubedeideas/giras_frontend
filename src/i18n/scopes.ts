@@ -5,15 +5,24 @@
 //   El español va estático en el chunk de entrada.
 // - `pages` (es.pages.ts / en.pages.ts): soporte, términos, privacidad y blog.
 // - `app` (es.app.ts / en.app.ts): todo lo demás.
+// - `marketing` (es.marketing.ts / en.marketing.ts): contenido extra de la portada y de
+//   /tour-managers (FAQ) que no cabe en el entry (spec 2026-12-22-contenidos-web-spec.md §4.1).
+// - `content` (es.content.ts / en.content.ts): páginas de funcionalidades y glosario.
 // Las rutas declaran qué bloques necesitan en `meta.messages`; sin declararlo cargan `app`.
 
 export type Locale = 'es' | 'en'
 
-export type MessageScope = 'public' | 'pages' | 'app'
+export type MessageScope = 'public' | 'pages' | 'app' | 'marketing' | 'content'
 
 export const LOCALES: readonly Locale[] = ['es', 'en']
 
-export const MESSAGE_SCOPES: readonly MessageScope[] = ['public', 'pages', 'app']
+export const MESSAGE_SCOPES: readonly MessageScope[] = [
+  'public',
+  'pages',
+  'app',
+  'marketing',
+  'content',
+]
 
 /** Claves de primer nivel de `public` (las planas del login incluidas). */
 export const PUBLIC_NAMESPACES: readonly string[] = [
@@ -31,3 +40,9 @@ export const PUBLIC_NAMESPACES: readonly string[] = [
 
 /** Claves de primer nivel de `pages`. */
 export const PAGES_NAMESPACES: readonly string[] = ['privacy', 'termsPage', 'support', 'blog']
+
+/** Claves de primer nivel de `marketing`. */
+export const MARKETING_NAMESPACES: readonly string[] = ['landingFaq', 'tmExtra']
+
+/** Claves de primer nivel de `content` (vacío hasta F3: `featurePages`, `glossaryPage`). */
+export const CONTENT_NAMESPACES: readonly string[] = []

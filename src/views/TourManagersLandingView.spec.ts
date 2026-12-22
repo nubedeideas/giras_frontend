@@ -67,6 +67,16 @@ describe('TourManagersLandingView', () => {
     expect(w.get('a[href="#prueba"]').text()).toBe(es.tmLanding.hero.ctaPrimary)
   })
 
+  it('pinta la FAQ de tour managers (6 preguntas) con enlace al soporte', () => {
+    const w = mountView()
+    const faq = w.get('#preguntas')
+    expect(faq.get('h2').text()).toBe(es.tmExtra.faq.heading)
+    expect(faq.findAll('details summary h3').map((h) => h.text())).toEqual(
+      es.tmExtra.faq.items.map((item) => item.q)
+    )
+    expect(faq.get('[data-testid="faq-more-link"]').attributes('to')).toBe('/soporte#faq')
+  })
+
   it('el botón de sonido quita y pone el silencio', async () => {
     const w = mountView()
     const button = w.get('[data-testid="tm-hero-sound"]')

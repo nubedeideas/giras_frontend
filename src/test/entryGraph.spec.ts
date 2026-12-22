@@ -104,7 +104,8 @@ describe('páginas públicas (F1)', () => {
 // F2: los textos van por bloques (i18n/index.ts). En el entry solo entra `es.public`.
 const isMessagesAggregator = (f: string) => f === '/src/i18n/es.ts' || f === '/src/i18n/en.ts'
 const isLazyMessages = (f: string) =>
-  /^\/src\/i18n\/(es|en)\.(app|pages)\.ts$/.test(f) || f === '/src/i18n/en.public.ts'
+  /^\/src\/i18n\/(es|en)\.(app|pages|marketing|content)\.ts$/.test(f) ||
+  f === '/src/i18n/en.public.ts'
 const isProduction = (f: string) => !f.endsWith('.spec.ts') && !f.startsWith('/src/test/')
 
 describe('chunk de entrada (F2)', () => {
@@ -118,8 +119,20 @@ describe('chunk de entrada (F2)', () => {
     expect(forbiddenIn(graph, isMessagesAggregator)).toEqual([])
   })
 
-  it('main.ts no alcanza los bloques perezosos (app, pages, en.public)', () => {
+  it('main.ts no alcanza los bloques perezosos (app, pages, marketing, content, en.public)', () => {
     expect(forbiddenIn(graph, isLazyMessages)).toEqual([])
+  })
+
+  it('control positivo: el detector reconoce los bloques marketing y content', () => {
+    expect(isLazyMessages('/src/i18n/es.marketing.ts')).toBe(true)
+    expect(isLazyMessages('/src/i18n/es.content.ts')).toBe(true)
+    expect(isLazyMessages('/src/i18n/es.public.ts')).toBe(false)
+  })
+
+  it('la portada y /tour-managers no importan el bloque marketing de forma estática', () => {
+    for (const root of ['/src/views/LandingView.vue', '/src/views/TourManagersLandingView.vue']) {
+      expect(forbiddenIn(reachable(root), isLazyMessages)).toEqual([])
+    }
   })
 
   it('ningún archivo de producción importa los agregadores (ni con import())', () => {

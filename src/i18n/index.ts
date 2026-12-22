@@ -44,11 +44,15 @@ const loaders: Record<Locale, Record<MessageScope, Loader>> = {
     public: async () => ({ default: esPublic }),
     pages: () => import('./es.pages'),
     app: () => import('./es.app'),
+    marketing: () => import('./es.marketing'),
+    content: () => import('./es.content'),
   },
   en: {
     public: () => import('./en.public'),
     pages: () => import('./en.pages'),
     app: () => import('./en.app'),
+    marketing: () => import('./en.marketing'),
+    content: () => import('./en.content'),
   },
 }
 

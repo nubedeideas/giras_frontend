@@ -90,6 +90,7 @@ describe('portada prerenderizada', () => {
       'Importa, avisa y envía el day sheet cada día',
       'Precios por gira: Starter, Premium y Custom',
       'Por qué Giras: IA que lee tus documentos y WhatsApp Business oficial',
+      'Preguntas frecuentes sobre Giras',
       '¿Listo para el lobby call?',
     ])
   })
@@ -124,7 +125,7 @@ describe('portada prerenderizada', () => {
       (ld['@graph'] as Record<string, unknown>[]).map((n) => [n['@type'], n])
     )
     expect(Object.keys(byType).sort()).toEqual(
-      ['Organization', 'SoftwareApplication', 'WebPage', 'WebSite'].sort()
+      ['FAQPage', 'Organization', 'SoftwareApplication', 'WebPage', 'WebSite'].sort()
     )
     expect(byType.Organization).toMatchObject({
       '@id': 'https://giras.pro/#organization',
@@ -170,6 +171,69 @@ describe('portada prerenderizada', () => {
   })
 })
 
+/** Preguntas y respuestas de los <details> del HTML. */
+const faqDetails = (html: string) =>
+  [...html.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)].map((m) => ({
+    q: text(m[1].match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/)![1]),
+    a: text(m[1].match(/<p\b[^>]*>([\s\S]*?)<\/p>/)![1]),
+  }))
+
+function faqPage(html: string) {
+  const graph = jsonLd(html)[0]['@graph'] as Record<string, unknown>[]
+  return graph.find((n) => n['@type'] === 'FAQPage') as Record<string, unknown>
+}
+
+const mainEntity = (faq: Record<string, unknown>) =>
+  (faq.mainEntity as { name: string; acceptedAnswer: { text: string } }[]).map((e) => ({
+    q: e.name,
+    a: e.acceptedAnswer.text,
+  }))
+
+describe('FAQ prerenderizada (spec 2026-12-22-contenidos-web §4.2 y §4.3.3)', () => {
+  it('portada: 8 preguntas en el HTML, sin JS, iguales al FAQPage del @graph', async () => {
+    const html = await prerender('/')
+    expect(html).toContain('id="preguntas"')
+    const visible = faqDetails(html)
+    expect(visible).toEqual(es.landingFaq.items)
+    const faq = faqPage(html)
+    expect(faq).toMatchObject({
+      '@id': 'https://giras.pro/#faq',
+      isPartOf: { '@id': 'https://giras.pro/#webpage' },
+    })
+    expect(mainEntity(faq)).toEqual(visible)
+    expect(html).toContain('href="/soporte#faq"')
+  })
+
+  it('portada: enlaces de los items 2-6 (soporte hasta que existan las funcionalidades)', async () => {
+    const html = await prerender('/')
+    const faqHtml = html.slice(html.indexOf('id="preguntas"'))
+    for (const href of [
+      '/tour-managers',
+      '/soporte#agenda',
+      '/soporte#notificaciones',
+      '/soporte#day-sheet',
+      '/#precios',
+    ]) {
+      expect(faqHtml).toContain(`href="${href}"`)
+    }
+  })
+
+  it('/tour-managers: 6 preguntas antes del CTA, iguales al FAQPage', async () => {
+    const html = await prerender('/tour-managers')
+    const visible = faqDetails(html)
+    expect(visible).toEqual(es.tmExtra.faq.items)
+    expect(html.indexOf('id="preguntas"')).toBeLessThan(html.indexOf('id="prueba"'))
+    const faq = faqPage(html)
+    expect(faq).toMatchObject({
+      '@id': 'https://giras.pro/tour-managers#faq',
+      isPartOf: { '@id': 'https://giras.pro/tour-managers#webpage' },
+    })
+    expect(mainEntity(faq)).toEqual(visible)
+    expect(html).toContain('href="/soporte#faq"')
+    expect(headings(html, 'h2')).toContain('Preguntas frecuentes de tour managers')
+  })
+})
+
 describe('/tour-managers prerenderizada', () => {
   it('title, description, eyebrow y H1 sin cambios', async () => {
     const html = await prerender('/tour-managers')
@@ -190,7 +254,7 @@ describe('/tour-managers prerenderizada', () => {
     const blocks = jsonLd(await prerender('/tour-managers'))
     expect(blocks).toHaveLength(1)
     const graph = blocks[0]['@graph'] as Record<string, unknown>[]
-    expect(graph.map((n) => n['@type'])).toEqual(['WebPage'])
+    expect(graph.map((n) => n['@type'])).toEqual(['WebPage', 'FAQPage'])
     const ids = declaredIds(blocks[0])
     expect(new Set(ids).size).toBe(ids.length)
     expect(JSON.stringify(blocks[0])).not.toContain('"SoftwareApplication"')
