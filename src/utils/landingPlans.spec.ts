@@ -50,8 +50,8 @@ describe('sección de precios de la portada con LANDING_PLANS', () => {
     expect(text).toContain('500 notificaciones incluidas')
     expect(text).toContain('Hasta 20 shows por gira')
     expect(text).toContain('1.000 notificaciones incluidas')
-    expect(text).toContain('179€')
-    expect(text).toContain('300€')
+    expect(text.replace(/\u00a0/g, ' ')).toContain('179 €')
+    expect(text.replace(/\u00a0/g, ' ')).toContain('300 €')
 
     i18n.global.locale.value = 'en'
     const en = mountPricing().text()

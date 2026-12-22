@@ -219,7 +219,6 @@ export default {
         'Todos los planes incluyen importación del itinerario, envío por WhatsApp Business API, day sheet y el motor de notificaciones.',
       featuredBadge: 'Más elegido',
       perTourSuffix: '/gira',
-      perYearSuffix: '/año',
       plans: {
         starter: {
           tagline: 'Para artistas y promotores que arrancan su primera gira',
@@ -252,7 +251,6 @@ export default {
         },
         custom: {
           priceLabel: 'A Medida',
-          ctaHire: 'Contratar Custom',
           tagline: 'Para agencias con varias giras en simultáneo',
           limit: 'Más de 20 shows por gira',
           notifications: 'Volumen de notificaciones a medida',

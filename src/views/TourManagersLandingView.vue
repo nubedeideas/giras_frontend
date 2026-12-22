@@ -11,7 +11,7 @@ import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { landingPageSchema } from '@/utils/structuredData'
 import { trackDemoOpen, type DemoPlacement } from '@/utils/analytics'
 import { useLeadForm } from '@/composables/useLeadForm'
-import { formatPlanPrice, useLivePlanPrices } from '@/composables/useLivePlanPrices'
+import { useLivePlanPrices } from '@/composables/useLivePlanPrices'
 import { LANDING_PLANS, formatPlanCount } from '@/utils/landingPlans'
 
 const { t, tm, locale } = useI18n()
@@ -60,22 +60,17 @@ useJsonLd(() =>
 // «Qué recibe tu equipo»: destinos de los enlaces. Las páginas de funcionalidad llegan en la F4
 // de la spec (/funcionalidades/day-sheet y /funcionalidades/portal-del-equipo); hasta entonces,
 // la sección del day sheet del soporte, que también explica el portal.
+// TODO(F4): /funcionalidades/day-sheet y /funcionalidades/portal-del-equipo
 const DAY_SHEET_HOW_TO = '/soporte#day-sheet'
 const CREW_PORTAL_HOW_TO = '/soporte#day-sheet'
 
 // «Precios por gira»: precios y límites de utils/landingPlans (los de la sección de precios de la
-// portada). Como allí, al montar el precio fijo se sustituye por el del catálogo público; Custom
+// portada). Como allí, al montar el fijo se sustituye por el del catálogo si llega en EUR; Custom
 // es a medida y anual, sin importe.
-const { livePrices } = useLivePlanPrices()
+const { displayPrice } = useLivePlanPrices()
 const pricingPlans = computed(() =>
   LANDING_PLANS.map((plan) => {
-    const live = livePrices.value[plan.id]
-    let price = t('tmExtra.pricing.customPrice')
-    if (plan.price !== null) {
-      price = live
-        ? formatPlanPrice(live.price, live.currency, locale.value)
-        : formatPlanPrice(plan.price, 'EUR', locale.value)
-    }
+    const price = displayPrice(plan, locale.value) ?? t('tmExtra.pricing.customPrice')
     return {
       id: plan.id,
       name: plan.name,

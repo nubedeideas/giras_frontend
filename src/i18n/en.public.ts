@@ -218,7 +218,6 @@ export default {
         'Every plan includes itinerary import, WhatsApp Business API delivery, the day sheet and the notification engine.',
       featuredBadge: 'Most Popular',
       perTourSuffix: '/tour',
-      perYearSuffix: '/year',
       plans: {
         starter: {
           tagline: 'For artists and promoters starting their first tour',
@@ -251,7 +250,6 @@ export default {
         },
         custom: {
           priceLabel: 'Custom Pricing',
-          ctaHire: 'Get Custom',
           tagline: 'For agencies running several tours at once',
           limit: 'More than 20 shows per tour',
           notifications: 'Custom notification volume',

@@ -301,7 +301,7 @@ describe('/tour-managers ampliada (spec 2026-12-22-contenidos-web §4.3, F2)', (
     const body = text(html)
     expect(body).toContain('Traslado programado')
     // text() separa las etiquetas con espacios: la gira va en <b>.
-    expect(body).toContain('Hola Ana, tienes un traslado de la gira Gira Norte 2026 .')
+    expect(body).toContain('Hola Ana, tienes un traslado de la gira Gira Europa 2026 .')
     expect(body).toContain('Estate en el punto de recogida unos minutos antes.')
     expect(body).toContain('Giras Pro Confirmar Ver Day Sheet')
     expect(body).toContain(es.tmExtra.team.whatsapp.caption)

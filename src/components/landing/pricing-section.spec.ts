@@ -37,28 +37,41 @@ describe('landing pricing', () => {
     const text = wrapper.text().replace(/\u00a0/g, ' ')
     expect(text).toContain('179 €')
     expect(text).toContain('300 €')
-    expect(text).not.toContain('179€')
   })
 
-  it('con decimales y otra moneda formatea sin mostrar el código suelto', async () => {
+  it('adopta el precio vivo en EUR, con decimales si los tiene', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(jsonResponse(plansResponse('179.50', '300.00', 'USD')))
+      vi.fn().mockResolvedValue(jsonResponse(plansResponse('179.50', '320.00')))
     )
     const wrapper = mountPricing()
     await flushPromises()
     const text = wrapper.text().replace(/\u00a0/g, ' ')
-    expect(text).toContain('179,50 US$')
-    expect(text).not.toMatch(/\bUSD\b/)
+    expect(text).toContain('179,50 €')
+    expect(text).toContain('320 €')
+  })
+
+  it('un catálogo en otra moneda no se pinta: quedan los fijos en EUR (nunca USD)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(plansResponse('199.00', '350.00', 'USD')))
+    )
+    const wrapper = mountPricing()
+    await flushPromises()
+    const text = wrapper.text().replace(/\u00a0/g, ' ')
+    expect(text).toContain('179 €')
+    expect(text).toContain('300 €')
+    expect(text).not.toMatch(/US\$|\bUSD\b|\$/)
+    expect(text).not.toContain('199')
   })
 
   it('si la API falla mantiene los precios fijos', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')))
     const wrapper = mountPricing()
     await flushPromises()
-    const text = wrapper.text()
-    expect(text).toContain('179€')
-    expect(text).toContain('300€')
+    const text = wrapper.text().replace(/\u00a0/g, ' ')
+    expect(text).toContain('179 €')
+    expect(text).toContain('300 €')
   })
 })
 
@@ -103,17 +116,18 @@ describe('botones de precios (F7)', () => {
     expect(w.get('[data-test="pricing-cta-custom"]').attributes('href')).toBe('#cta')
   })
 
-  it('Custom con precio: «/año», «Contratar Custom» y /login?plan=custom', async () => {
+  it('Custom con precio en el catálogo no se pinta: «A Medida» y formulario', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(jsonResponse(plansResponse('179.00', '300.00', 'EUR', '1200.00')))
     )
     const w = mountWithLinks()
     await flushPromises()
-    expect(linkTo(w, 'custom')).toEqual({ path: '/login', query: { plan: 'custom' } })
+    expect(linkTo(w, 'custom')).toBeUndefined()
+    expect(w.get('[data-test="pricing-cta-custom"]').attributes('href')).toBe('#cta')
     const text = w.text().replace(/\u00a0/g, ' ')
-    expect(text).toMatch(/1200 €\s*\/año/)
-    expect(text).toContain('Contratar Custom')
-    expect(text).not.toContain('A Medida')
+    expect(text).not.toContain('1200')
+    expect(text).toContain('A Medida')
+    expect(text).toContain('Consultar')
   })
 })

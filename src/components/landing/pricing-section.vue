@@ -3,17 +3,17 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCtaSource } from '@/composables/useCtaSource'
 import type { CtaSource } from '@/composables/useCtaSource'
-import { formatPlanPrice, useLivePlanPrices } from '@/composables/useLivePlanPrices'
-import { LANDING_PLANS, formatPlanCount } from '@/utils/landingPlans'
+import { useLivePlanPrices } from '@/composables/useLivePlanPrices'
+import { LANDING_PLANS, formatPlanCount, type LandingPlan } from '@/utils/landingPlans'
 
 defineOptions({ name: 'LandingPricing' })
 
 const { t, tm, locale } = useI18n()
 const { setCtaSource } = useCtaSource()
 
-// Precio y moneda reales del catálogo; hasta que lleguen (y en el HTML prerenderizado) se
-// muestra el valor fijo de utils/landingPlans.
-const { livePrices } = useLivePlanPrices()
+// Precio fijo de utils/landingPlans y, al montar, el del catálogo si llega en EUR (Custom nunca):
+// el filtro vive en useLivePlanPrices, compartido con /tour-managers.
+const { displayPrice } = useLivePlanPrices()
 
 type PlanId = 'starter' | 'premium' | 'custom'
 
@@ -24,17 +24,18 @@ const CTA_SOURCE_BY_PLAN: Record<PlanId, CtaSource> = {
 }
 
 type PlanBase = {
+  plan: LandingPlan
   id: PlanId
   name: string
-  price: string
-  priceSuffix: string
   maxShows: number | null
   whatsappLimit: number | null
   featured?: boolean
 }
 
 type Plan = PlanBase & {
-  /** Starter/Premium siempre; Custom solo con precio en el catálogo. Si no, formulario (#cta). */
+  price: string
+  priceSuffix: string
+  /** Starter/Premium al login; Custom (a medida, sin importe) al formulario (#cta). */
   hireable: boolean
   tagline: string
   limit: string
@@ -45,33 +46,28 @@ type Plan = PlanBase & {
 
 // Nombres y precios fijos de utils/landingPlans (los mismos que el JSON-LD y llms-full.txt).
 const planBases: PlanBase[] = LANDING_PLANS.map((p) => ({
+  plan: p,
   id: p.id,
   name: p.name,
-  price: p.price === null ? '' : `${p.price}€`,
-  priceSuffix: p.price === null ? '' : '/gira',
   maxShows: p.maxShows,
   whatsappLimit: p.whatsappLimit,
   featured: p.id === 'premium',
 }))
 
 function planPrice(base: PlanBase): string {
-  const live = livePrices.value[base.id]
-  if (live) return formatPlanPrice(live.price, live.currency, locale.value)
-  // "Custom" sin precio de catálogo: su hueco de precio es texto («A Medida»), así que a
-  // diferencia de los importes fijos 179€/300€ se traduce.
-  return base.id === 'custom' ? t('landing.pricing.plans.custom.priceLabel') : base.price
+  // Custom no tiene importe: su hueco de precio es texto («A Medida») y se traduce.
+  return displayPrice(base.plan, locale.value) ?? t('landing.pricing.plans.custom.priceLabel')
 }
 
 function planSuffix(base: PlanBase): string {
-  // "/gira" y "/año" son prosa, no parte del importe: se traducen. Custom es anual.
-  if (base.id !== 'custom') return t('landing.pricing.perTourSuffix')
-  return livePrices.value.custom ? t('landing.pricing.perYearSuffix') : ''
+  // "/gira" es prosa, no parte del importe: se traduce. Custom, sin sufijo.
+  return base.plan.price === null ? '' : t('landing.pricing.perTourSuffix')
 }
 
 const plans = computed<Plan[]>(() =>
   planBases.map((base) => ({
     ...base,
-    hireable: base.id !== 'custom' || Boolean(livePrices.value.custom),
+    hireable: base.id !== 'custom',
     price: planPrice(base),
     priceSuffix: planSuffix(base),
     tagline: t(`landing.pricing.plans.${base.id}.tagline`),
@@ -85,10 +81,7 @@ const plans = computed<Plan[]>(() =>
     // tm() (not t()) is required here — t() only resolves compiled string leaves
     // and returns the key itself unresolved when it points at an array.
     features: tm(`landing.pricing.plans.${base.id}.features`) as unknown as string[],
-    cta:
-      base.id === 'custom' && livePrices.value.custom
-        ? t('landing.pricing.plans.custom.ctaHire')
-        : t(`landing.pricing.plans.${base.id}.cta`),
+    cta: t(`landing.pricing.plans.${base.id}.cta`),
   }))
 )
 </script>

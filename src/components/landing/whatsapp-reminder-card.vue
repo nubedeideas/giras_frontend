@@ -7,7 +7,9 @@ defineOptions({ name: 'WhatsappReminderCard' })
 // del cuerpo de la plantilla `giras_v2_traslado` (backend, _whatsapp_templates_v2.py, «4.3
 // Traslado») con datos de ejemplo, el pie fijo «Giras Pro» y sus dos botones («Confirmar» y la
 // URL «Ver Day Sheet»). Textos en `tmExtra.team.whatsapp` (bloque marketing). Si cambia la
-// plantilla, cambia esto. Los botones son decorativos: no son enlaces ni botones reales.
+// plantilla, cambia esto. Los botones son decorativos: no son enlaces ni botones reales. Los
+// datos son los del día de day-sheet-mockup.vue (vie 4/12, Barcelona, Hotel Ritz → Palau,
+// 25 min, antes de la prueba de sonido de las 16:15).
 const { t } = useI18n()
 
 const base = 'tmExtra.team.whatsapp.message'
@@ -81,7 +83,7 @@ const plainLines = [
                 tag="span"
               >
                 <template #time>
-                  <span class="font-time tnum">16:35</span>
+                  <span class="font-time tnum">16:05</span>
                 </template>
               </I18nT>
             </li>
@@ -98,7 +100,7 @@ const plainLines = [
           </p>
         </div>
         <div
-          class="grid grid-cols-1 divide-y divide-black/10 border-t border-black/10 text-center text-sm font-bold text-[#027eb5]"
+          class="grid grid-cols-1 divide-y divide-black/10 border-t border-black/10 text-center text-sm font-bold text-[#01628d]"
         >
           <span
             class="py-2.5"

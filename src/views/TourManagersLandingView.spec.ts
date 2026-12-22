@@ -28,12 +28,17 @@ const heroVideo = (w: VueWrapper) =>
 const demoVideo = (w: VueWrapper) =>
   w.get('[role="dialog"] video').element as HTMLVideoElement
 
-const plansResponse = (starter = '179.00', premium = '300.00') => ({
+const plansResponse = (
+  starter = '179.00',
+  premium = '300.00',
+  currency = 'EUR',
+  custom = '0.00'
+) => ({
   count: 3,
   results: [
-    { uuid: 's', code: 'starter', name: 'Starter', price: starter, currency: 'EUR' },
-    { uuid: 'p', code: 'premium', name: 'Premium', price: premium, currency: 'EUR' },
-    { uuid: 'c', code: 'custom', name: 'Custom', price: '0.00', currency: 'EUR' },
+    { uuid: 's', code: 'starter', name: 'Starter', price: starter, currency },
+    { uuid: 'p', code: 'premium', name: 'Premium', price: premium, currency },
+    { uuid: 'c', code: 'custom', name: 'Custom', price: custom, currency },
   ],
 })
 
@@ -114,16 +119,21 @@ describe('TourManagersLandingView', () => {
     const card = team.get('[data-testid="whatsapp-reminder-card"]')
     const message = es.tmExtra.team.whatsapp.message
     expect(card.text()).toContain(message.title)
-    expect(card.text()).toContain('Hola Ana, tienes un traslado de la gira Gira Norte 2026.')
-    expect(card.text()).toContain('Recogida: 12/03 a las 16:00 · Hotel Centro')
-    expect(card.text()).toContain('Destino: Auditorio Norte · llegada estimada 16:35')
+    // Mismo día que el day sheet de al lado: Gira Europa 2026, vie 4/12, Hotel Ritz → Palau.
+    expect(card.text()).toContain('Hola Ana, tienes un traslado de la gira Gira Europa 2026.')
+    expect(card.text()).toContain('Recogida: 04/12 a las 15:40 · Hotel Ritz')
+    expect(card.text()).toContain('Destino: Palau Sant Jordi · llegada estimada 16:05')
+    expect(card.text()).toContain('Trayecto: 6,8 km · 25 min en coche')
+    expect(card.text()).toContain('Vehículo: Autobús · matrícula 1234 ABC')
+    expect(card.text()).toContain('Conductor: Luis · +34 600 00 00 00')
+    expect(card.text()).toContain(es.landing.showcase.daySheetCard.tour)
     expect(card.text()).toContain(message.closing)
     expect(card.get('[data-testid="whatsapp-reminder-confirm"]').text()).toBe('Confirmar')
     expect(card.get('[data-testid="whatsapp-reminder-day-sheet"]').text()).toBe('Ver Day Sheet')
     // Horas en Space Mono con cifras tabulares.
     expect(card.findAll('.font-time.tnum').map((s) => s.text())).toEqual([
-      '12/03 a las 16:00',
-      '16:35',
+      '04/12 a las 15:40',
+      '16:05',
     ])
     expect(team.findComponent({ name: 'DaySheetMockup' }).exists()).toBe(true)
     expect(team.get('[data-testid="tm-team-day-sheet-article"]').attributes('to')).toBe(
@@ -154,7 +164,7 @@ describe('TourManagersLandingView', () => {
     expect(pricing.get('[data-testid="tm-pricing-more"]').attributes('to')).toBe('/#precios')
   })
 
-  it('«Precios por gira» adopta el precio del catálogo público, como la portada', async () => {
+  it('«Precios por gira» adopta el precio del catálogo en EUR, como la portada', async () => {
     const fetchMock = mockApi(undefined, plansResponse('189.00', '320.00'))
     const w = mountView()
     await flushPromises()
@@ -164,15 +174,36 @@ describe('TourManagersLandingView', () => {
     expect(text).toContain('189 €')
     expect(text).toContain('320 €')
     expect(text).not.toContain('179 €')
-    // Custom (0 en el catálogo) sigue siendo a medida.
     expect(text).toContain('a medida, anual')
+  })
+
+  it('«Precios por gira» ignora un catálogo en USD y el precio de Custom', async () => {
+    mockApi(undefined, plansResponse('199.00', '350.00', 'USD', '1200.00'))
+    const w = mountView()
+    await flushPromises()
+    const text = w.get('[data-testid="tm-pricing"]').text().replace(/\u00a0/g, ' ')
+    expect(text).toContain('179 €')
+    expect(text).toContain('300 €')
+    expect(text).not.toMatch(/US\$|USD|\$/)
+    expect(text).not.toContain('199')
+    expect(text).not.toContain('1200')
+    expect(text).toContain('a medida, anual')
+  })
+
+  it('Custom con precio en EUR en el catálogo tampoco se pinta', async () => {
+    mockApi(undefined, plansResponse('179.00', '300.00', 'EUR', '1200.00'))
+    const w = mountView()
+    await flushPromises()
+    const custom = w.get('[data-testid="tm-pricing-custom"]').text().replace(/\u00a0/g, ' ')
+    expect(custom).not.toContain('1200')
+    expect(custom).toContain('a medida, anual')
   })
 
   it('en inglés, el aviso y los precios salen traducidos', () => {
     i18n.global.locale.value = 'en'
     const w = mountView()
     const card = w.get('[data-testid="whatsapp-reminder-card"]')
-    expect(card.text()).toContain('Hi Ana, you have a transfer on the Gira Norte 2026 tour.')
+    expect(card.text()).toContain('Hi Ana, you have a transfer on the Gira Europa 2026 tour.')
     expect(card.get('[data-testid="whatsapp-reminder-confirm"]').text()).toBe('Confirm')
     const premium = w.get('[data-testid="tm-pricing-premium"]').text()
     expect(premium).toContain('€300/tour')
