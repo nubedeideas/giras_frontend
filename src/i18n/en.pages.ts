@@ -282,7 +282,7 @@ export default {
     },
     daySheet: {
       heading: '04 / Day Sheet and Crew',
-      body: "Every night at 23:55, tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from a unique, personal link, cryptographically signed for each team member, and from that same portal they see the whole tour and the documents you share.",
+      body: "Every night, the evening before and in tour time, Giras sends the next day's day sheet by email and WhatsApp to whoever you choose: key times, full schedule, transfers with travel times and the day's contacts with call and WhatsApp buttons. The crew opens it from a unique, personal link, cryptographically signed for each team member, and from that same portal they see the whole tour and the documents you share.",
     },
     integrations: {
       heading: '05 / Integrations',

@@ -161,7 +161,7 @@ export default {
         },
         daySheet: {
           title: 'Day sheet every night',
-          desc: "At 23:55, tour time, every team member gets tomorrow's day by WhatsApp and email: key times, schedule, transfers with travel times and contacts, in a personal, signed link.",
+          desc: "The night before, tour time, every team member gets tomorrow's day by WhatsApp and email: key times, schedule, transfers with travel times and contacts, in their personal, signed link.",
           mobileHint: 'Day sheet',
         },
       },
@@ -207,8 +207,8 @@ export default {
       stat3Value: '1 tap',
       stat3Sr: '1 tap',
       stat3Label: 'Read confirmation',
-      stat4Value: '23:55',
-      stat4Sr: 'At 23:55',
+      stat4Value: 'Night before',
+      stat4Sr: 'The night before',
       stat4Label: 'Day sheet every night',
     },
     pricing: {

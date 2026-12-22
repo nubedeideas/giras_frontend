@@ -162,7 +162,7 @@ export default {
         },
         daySheet: {
           title: 'Day sheet cada noche',
-          desc: 'A las 23:55, hora de la gira, cada miembro del equipo recibe su día de mañana por WhatsApp y email: horas clave, agenda, traslados con tiempos y contactos, en un enlace personal y firmado.',
+          desc: 'La víspera por la noche, hora de la gira, cada miembro del equipo recibe el día de mañana por WhatsApp y email: horas clave, agenda, traslados con tiempos y contactos, en su enlace personal y firmado.',
           mobileHint: 'Day sheet',
         },
       },
@@ -208,8 +208,8 @@ export default {
       stat3Value: '1 toque',
       stat3Sr: '1 toque',
       stat3Label: 'Confirmación de lectura',
-      stat4Value: '23:55',
-      stat4Sr: 'A las 23:55',
+      stat4Value: 'Víspera',
+      stat4Sr: 'La víspera por la noche',
       stat4Label: 'Day sheet cada noche',
     },
     pricing: {

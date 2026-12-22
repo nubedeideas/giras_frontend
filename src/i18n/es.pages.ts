@@ -282,7 +282,7 @@ export default {
     },
     daySheet: {
       heading: '04 / Day Sheet y Crew',
-      body: 'Cada noche a las 23:55, hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde un enlace único y personal, firmado criptográficamente para cada miembro del equipo, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
+      body: 'Cada noche, la víspera y en la hora de la gira, Giras envía el day sheet del día siguiente por email y WhatsApp a quien elijas: horas clave, agenda completa, traslados con tiempos y los contactos del día con botón de llamada y WhatsApp. El crew lo abre desde un enlace único y personal, firmado criptográficamente para cada miembro del equipo, y desde ese mismo portal ve toda la gira y los documentos que compartas.',
     },
     integrations: {
       heading: '05 / Integraciones',

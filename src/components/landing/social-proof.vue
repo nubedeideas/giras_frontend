@@ -78,7 +78,7 @@ const { t } = useI18n()
             </svg>
           </template>
         </Stat>
-        <!-- 23:55: luna con reloj -->
+        <!-- Day sheet la víspera: luna con reloj -->
         <Stat
           :value="t('landing.socialProof.stat4Value')"
           :sr-value="t('landing.socialProof.stat4Sr')"
