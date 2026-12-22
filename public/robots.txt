@@ -3,6 +3,7 @@ Allow: /
 # `Disallow: /tour` is a prefix rule and would also block the public TM landing:
 # the longer Allow wins in Google and Bing.
 Allow: /tour-managers
+Disallow: /login
 Disallow: /notifs
 Disallow: /calendar
 Disallow: /contacts
@@ -14,26 +15,8 @@ Disallow: /auth/
 Disallow: /crew/
 Disallow: /w/
 
-# AI answer-engine crawlers — explicitly allowed for GEO visibility
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
+# No per-bot groups on purpose (GPTBot, ClaudeBot, PerplexityBot...): a crawler obeys only its
+# most specific group, so a group with just `Allow: /` made it ignore every Disallow above.
+# The `*` group already lets AI answer engines read every public page.
 
 Sitemap: https://giras.pro/sitemap.xml

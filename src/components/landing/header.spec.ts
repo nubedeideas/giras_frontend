@@ -12,6 +12,7 @@ function makeRouter() {
       { path: '/', component: Empty },
       { path: '/login', component: Empty },
       { path: '/soporte', component: Empty },
+      { path: '/tour-managers', component: Empty },
     ],
   })
 }
@@ -42,6 +43,14 @@ describe('landing header', () => {
     const login = wrapper.findAll('a').find((a) => a.text() === 'Entrar')
     expect(login).toBeDefined()
     expect(login!.attributes('href')).toBe('/login')
+  })
+
+  it('enlaza a la landing de tour managers', async () => {
+    i18n.global.locale.value = 'es'
+    const wrapper = await mountHeader()
+    const tm = wrapper.findAll('a').find((a) => a.text() === 'Tour managers')
+    expect(tm).toBeDefined()
+    expect(tm!.attributes('href')).toBe('/tour-managers')
   })
 
   it('mantiene la bandera del selector de idioma', async () => {

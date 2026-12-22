@@ -48,6 +48,15 @@ const { t } = useI18n()
         -->
         <LanguageSwitcher />
 
+        <!-- Desde sm: a 375 px el logo, el idioma, «Planes» y «Entrar» ya llenan la cápsula
+             (el pie enlaza también a /tour-managers en todas las páginas públicas). -->
+        <RouterLink
+          to="/tour-managers"
+          class="hidden sm:block py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+        >
+          {{ t('landing.header.tourManagers') }}
+        </RouterLink>
+
         <!-- `custom`: en la portada el RouterLink sería exact-active (el router no compara el hash)
              y pondría aria-current="page" en «Planes». -->
         <RouterLink

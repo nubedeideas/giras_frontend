@@ -2,21 +2,28 @@
   "/": {
     "lang": "es",
     "titleCount": 1,
-    "title": "Giras — Software de logística para giras musicales y tour managers",
-    "description": "Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.",
+    "title": "Gestiona la logística de tu gira musical por WhatsApp | Giras",
+    "description": "Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.",
     "robots": null,
     "canonical": "https://giras.pro/",
-    "og:title": "Giras — Software de logística para giras musicales y tour managers",
-    "og:description": "Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.",
+    "og:title": "Gestiona la logística de tu gira musical por WhatsApp | Giras",
+    "og:description": "Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.",
     "og:url": "https://giras.pro/",
-    "twitter:title": "Giras — Software de logística para giras musicales y tour managers",
+    "twitter:title": "Gestiona la logística de tu gira musical por WhatsApp | Giras",
     "jsonLd": [
-      "{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"description\":\"Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.\",\"logo\":\"https://giras.pro/web-app-manifest-512x512.png\",\"name\":\"Giras\",\"sameAs\":[\"https://x.com/giraspro_\",\"https://www.instagram.com/giraspro/\"],\"url\":\"https://giras.pro\"}",
-      "{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"applicationCategory\":\"BusinessApplication\",\"description\":\"Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.\",\"name\":\"Giras\",\"offers\":[{\"@type\":\"Offer\",\"name\":\"Starter\",\"price\":\"179\",\"priceCurrency\":\"EUR\"},{\"@type\":\"Offer\",\"name\":\"Premium\",\"price\":\"300\",\"priceCurrency\":\"EUR\"}],\"operatingSystem\":\"Web\",\"url\":\"https://giras.pro\"}"
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/#organization\",\"@type\":\"Organization\",\"description\":\"Giras es una plataforma española de gestión y logística de giras musicales, desarrollada por Nube de Ideas.\",\"email\":\"giras@nubedeideas.com\",\"legalName\":\"Nube de Ideas\",\"logo\":{\"@type\":\"ImageObject\",\"height\":512,\"url\":\"https://giras.pro/web-app-manifest-512x512.png\",\"width\":512},\"name\":\"Giras\",\"sameAs\":[\"https://x.com/giraspro_\",\"https://www.instagram.com/giraspro/\"],\"url\":\"https://giras.pro\"},{\"@id\":\"https://giras.pro/#website\",\"@type\":\"WebSite\",\"inLanguage\":\"es\",\"name\":\"Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro\"},{\"@id\":\"https://giras.pro/#software\",\"@type\":\"SoftwareApplication\",\"applicationCategory\":\"BusinessApplication\",\"description\":\"Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.\",\"featureList\":[\"Importa itinerarios en PDF, Excel, foto, iCal o calendario y la IA crea la agenda de la gira\",\"Avisos personalizados por WhatsApp a cada persona del equipo\",\"Day sheet diario para cada persona del equipo\",\"Confirmación de lectura de cada aviso\",\"Grupos por rol: backline, producción, músicos, catering, iluminación\"],\"name\":\"Giras\",\"offers\":[{\"@type\":\"Offer\",\"name\":\"Starter\",\"price\":\"179\",\"priceCurrency\":\"EUR\",\"priceSpecification\":{\"@type\":\"UnitPriceSpecification\",\"price\":\"179\",\"priceCurrency\":\"EUR\",\"unitText\":\"gira\"},\"url\":\"https://giras.pro/#precios\"},{\"@type\":\"Offer\",\"name\":\"Premium\",\"price\":\"300\",\"priceCurrency\":\"EUR\",\"priceSpecification\":{\"@type\":\"UnitPriceSpecification\",\"price\":\"300\",\"priceCurrency\":\"EUR\",\"unitText\":\"gira\"},\"url\":\"https://giras.pro/#precios\"}],\"operatingSystem\":\"Web, iOS, Android\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro\"},{\"@id\":\"https://giras.pro/#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"description\":\"Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"name\":\"Gestiona la logística de tu gira musical por WhatsApp | Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/\"}]}"
     ],
     "h1Count": 1,
-    "h1": "Tu gira, en piloto automático.",
-    "bodyTextSha256": "836350edc2b21e6f7401d54de3882adfa0fd71ecf31ef5ce372f0ab98a01d873"
+    "h1": "La logística de tu gira, en piloto automático.",
+    "h2": [
+      "01 / El problema: avisar a mano a todo el equipo",
+      "02 / Cómo funciona: de tu itinerario al WhatsApp de cada persona",
+      "Importa, avisa y envía el day sheet cada día",
+      "Precios por gira: Starter, Premium y Custom",
+      "Por qué Giras: IA que lee tus documentos y WhatsApp Business oficial",
+      "¿Listo para el lobby call?"
+    ],
+    "bodyTextSha256": "034ee6c6f259d129bb6a7ad193afb2c7307e65ea07d6175c849d7d27bc188dfb"
   },
   "/terms": {
     "lang": "es",
@@ -32,7 +39,10 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Términos &amp; Condiciones",
-    "bodyTextSha256": "0160615f1a87a1cb110f7f6e1718c497affc66377712451d011d5064768aaae2"
+    "h2": [
+      "Legal"
+    ],
+    "bodyTextSha256": "9ce519fb5a9a2a62e499fa24e27aa6277ff133f713a7ebea8645c1b546ba1cb5"
   },
   "/terminos-y-condiciones": {
     "lang": "es",
@@ -48,7 +58,10 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Términos &amp; Condiciones",
-    "bodyTextSha256": "0160615f1a87a1cb110f7f6e1718c497affc66377712451d011d5064768aaae2"
+    "h2": [
+      "Legal"
+    ],
+    "bodyTextSha256": "9ce519fb5a9a2a62e499fa24e27aa6277ff133f713a7ebea8645c1b546ba1cb5"
   },
   "/privacy": {
     "lang": "es",
@@ -64,7 +77,10 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Política de Privacidad",
-    "bodyTextSha256": "c6fc7df8f4380ee78f9eec49de052fcd639e051ffdccc4e559074428edafbca0"
+    "h2": [
+      "Legal"
+    ],
+    "bodyTextSha256": "94b1a9e8cc037c67bc10567970c872d3abf0b412ea3e366ca3d1c459b157584f"
   },
   "/politica-de-privacidad": {
     "lang": "es",
@@ -80,7 +96,10 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Política de Privacidad",
-    "bodyTextSha256": "c6fc7df8f4380ee78f9eec49de052fcd639e051ffdccc4e559074428edafbca0"
+    "h2": [
+      "Legal"
+    ],
+    "bodyTextSha256": "94b1a9e8cc037c67bc10567970c872d3abf0b412ea3e366ca3d1c459b157584f"
   },
   "/privacidad": {
     "lang": "es",
@@ -96,7 +115,10 @@
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Política de Privacidad",
-    "bodyTextSha256": "c6fc7df8f4380ee78f9eec49de052fcd639e051ffdccc4e559074428edafbca0"
+    "h2": [
+      "Legal"
+    ],
+    "bodyTextSha256": "94b1a9e8cc037c67bc10567970c872d3abf0b412ea3e366ca3d1c459b157584f"
   },
   "/soporte": {
     "lang": "es",
@@ -114,40 +136,50 @@
     ],
     "h1Count": 1,
     "h1": "Centro de Soporte",
-    "bodyTextSha256": "8a7608b6b570bc60fd5f946ea6b1d04909f0c9816c5a938207d053b014eb1800"
+    "h2": [
+      "// README.md"
+    ],
+    "bodyTextSha256": "a3dc357a35035d200477529e43e0e1a044481a3317cf5f01c4c70ff17986c2f9"
   },
   "/tour-managers": {
     "lang": "es",
     "titleCount": 1,
-    "title": "Giras para tour managers: avisos por WhatsApp a todo tu equipo",
-    "description": "Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.",
+    "title": "App para tour managers: avisos por WhatsApp a tu equipo | Giras",
+    "description": "Deja de reenviar horarios: Giras lee tu hoja de ruta con IA y avisa por WhatsApp a cada persona del equipo, con su day sheet diario. Prueba sin tarjeta.",
     "robots": null,
     "canonical": "https://giras.pro/tour-managers",
-    "og:title": "Giras para tour managers: avisos por WhatsApp a todo tu equipo",
-    "og:description": "Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.",
+    "og:title": "App para tour managers: avisos por WhatsApp a tu equipo | Giras",
+    "og:description": "Deja de reenviar horarios: Giras lee tu hoja de ruta con IA y avisa por WhatsApp a cada persona del equipo, con su day sheet diario. Prueba sin tarjeta.",
     "og:url": "https://giras.pro/tour-managers",
-    "twitter:title": "Giras para tour managers: avisos por WhatsApp a todo tu equipo",
+    "twitter:title": "App para tour managers: avisos por WhatsApp a tu equipo | Giras",
     "jsonLd": [
-      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/tour-managers#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/tour-managers#app\"},\"audience\":{\"@type\":\"Audience\",\"audienceType\":\"Tour managers\"},\"description\":\"Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@type\":\"WebSite\",\"name\":\"Giras\",\"url\":\"https://giras.pro\"},\"name\":\"Giras para tour managers: avisos por WhatsApp a todo tu equipo\",\"url\":\"https://giras.pro/tour-managers\",\"video\":[{\"@type\":\"VideoObject\",\"contentUrl\":\"https://giras.pro/video/giras-tm-20s.mp4\",\"description\":\"Sube tu hoja de ruta, Giras programa los avisos y cada persona del equipo recibe su horario y su Day Sheet por WhatsApp.\",\"duration\":\"PT20S\",\"inLanguage\":\"es\",\"name\":\"Giras en 20 segundos: avisos por WhatsApp para tu gira\",\"thumbnailUrl\":\"https://giras.pro/video/giras-tm-20s-poster.jpg\",\"uploadDate\":\"2026-12-13T12:00:00+01:00\"},{\"@type\":\"VideoObject\",\"contentUrl\":\"https://giras.pro/video/giras-demo-45s.mp4\",\"description\":\"Cómo Giras importa hojas de cálculo, PDF, fotos y calendarios, monta el itinerario y el equipo, programa los avisos y detecta los cambios de tu calendario.\",\"duration\":\"PT45S\",\"inLanguage\":\"es\",\"name\":\"Demo de Giras: de la hoja de ruta a los WhatsApp del equipo\",\"thumbnailUrl\":\"https://giras.pro/video/giras-demo-45s-poster.jpg\",\"uploadDate\":\"2026-12-13T12:00:00+01:00\"}]},{\"@id\":\"https://giras.pro/tour-managers#app\",\"@type\":\"SoftwareApplication\",\"applicationCategory\":\"BusinessApplication\",\"description\":\"Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.\",\"name\":\"Giras\",\"operatingSystem\":\"Web\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"Giras\",\"url\":\"https://giras.pro\"},\"url\":\"https://giras.pro\"}]}"
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/tour-managers#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"audience\":{\"@type\":\"Audience\",\"audienceType\":\"Tour managers\"},\"description\":\"Deja de reenviar horarios: Giras lee tu hoja de ruta con IA y avisa por WhatsApp a cada persona del equipo, con su day sheet diario. Prueba sin tarjeta.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"name\":\"App para tour managers: avisos por WhatsApp a tu equipo | Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/tour-managers\",\"video\":[{\"@type\":\"VideoObject\",\"contentUrl\":\"https://giras.pro/video/giras-tm-20s.mp4\",\"description\":\"Sube tu hoja de ruta, Giras programa los avisos y cada persona del equipo recibe su horario y su Day Sheet por WhatsApp.\",\"duration\":\"PT20S\",\"inLanguage\":\"es\",\"name\":\"Giras en 20 segundos: avisos por WhatsApp para tu gira\",\"thumbnailUrl\":\"https://giras.pro/video/giras-tm-20s-poster.jpg\",\"uploadDate\":\"2026-12-13T12:00:00+01:00\"},{\"@type\":\"VideoObject\",\"contentUrl\":\"https://giras.pro/video/giras-demo-45s.mp4\",\"description\":\"Cómo Giras importa hojas de cálculo, PDF, fotos y calendarios, monta el itinerario y el equipo, programa los avisos y detecta los cambios de tu calendario.\",\"duration\":\"PT45S\",\"inLanguage\":\"es\",\"name\":\"Demo de Giras: de la hoja de ruta a los WhatsApp del equipo\",\"thumbnailUrl\":\"https://giras.pro/video/giras-demo-45s-poster.jpg\",\"uploadDate\":\"2026-12-13T12:00:00+01:00\"}]}]}"
     ],
     "h1Count": 1,
     "h1": "Deja de ser el call center de tu gira.",
-    "bodyTextSha256": "0dee1f1ea1f10783cc3068450115555491f40359a3ab62a58737c91f62378541"
+    "h2": [
+      "Menos mensajes sueltos. Más gira.",
+      "Tres pasos y tu equipo está avisado.",
+      "Prueba tu primera gira",
+      "Cómo funciona Giras: demo de 45 segundos"
+    ],
+    "bodyTextSha256": "066904b7b9ed06961c6d9ecfb10042b65ddf9812749c4f56e207e491c6460bb1"
   },
   "/404": {
     "lang": "es",
     "titleCount": 1,
     "title": "Página no encontrada — Giras",
-    "description": "Automatiza la comunicación logística de tu gira. Sin caos.",
+    "description": "Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.",
     "robots": "noindex, nofollow",
     "canonical": "https://giras.pro/",
-    "og:title": "Giras — Automatiza la logística de tu gira",
-    "og:description": "Automatiza la comunicación logística de tu gira. Sin caos.",
+    "og:title": "Gestiona la logística de tu gira musical por WhatsApp | Giras",
+    "og:description": "Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.",
     "og:url": "https://giras.pro/",
-    "twitter:title": "Giras — Automatiza la logística de tu gira",
+    "twitter:title": "Gestiona la logística de tu gira musical por WhatsApp | Giras",
     "jsonLd": [],
     "h1Count": 1,
     "h1": "Esta página no existe",
-    "bodyTextSha256": "c5acefc83ab75bd4b5261cb1f2bb1921af9f3a9e2c2c5706e5af4e7a3c2d9b3c"
+    "h2": [],
+    "bodyTextSha256": "73832a32caec810c6490b1dfaf8728b0d115c62a2f772b03e31b46d643cedb27"
   }
 }

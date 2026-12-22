@@ -65,19 +65,22 @@ export default {
 
   landing: {
     meta: {
-      title: 'Giras — Software de logística para giras musicales y tour managers',
+      // `{'|'}`: una barra suelta es el separador de plurales de vue-i18n y cortaba el título.
+      title: "Gestiona la logística de tu gira musical por WhatsApp {'|'} Giras",
       description:
-        'Importa tu itinerario, Giras monta la agenda y avisa a tu crew por WhatsApp, email y day sheet. Sin lobby calls manuales, sin caos de backstage.',
+        'Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.',
+      ogImageAlt: 'Giras: itinerario de la gira, avisos por WhatsApp y day sheet del equipo',
     },
     header: {
       cta: 'Entrar',
       plans: 'Planes',
+      tourManagers: 'Tour managers',
       // Deliberately identical (or near-identical) in es.ts/en.ts: it's the label of the
       // control that changes the language, so it must read in both languages at once.
       langSwitcher: { label: 'Idioma / Language' },
     },
     hero: {
-      headlinePart1: 'Tu gira, ',
+      headlinePart1: 'La logística de tu gira, ',
       headlineHighlight: 'en piloto',
       headlineLine2: 'automático.',
       subheadLine1: 'La IA de Giras lee tus documentos',
@@ -103,6 +106,8 @@ export default {
       },
       trafficControl: {
         title: 'Avisos de hoy',
+        // Hueco del reloj en el HTML prerenderizado: la hora real se pone al montar.
+        clockPlaceholder: '--:--:--',
         items: {
           departure: { label: 'Salida hotel', status: 'Enviado 12/12' },
           flight: { label: 'Vuelo MAD › BCN', status: 'Enviado 12/12' },
@@ -112,17 +117,17 @@ export default {
       },
     },
     narrative: {
-      step1Eyebrow: '01 / El Problema',
+      step1Eyebrow: '01 / El problema: avisar a mano a todo el equipo',
       step1Part1: 'Perder tiempo enviando',
-      step1Quote: '"Lobby Call a las 8am"',
-      step1Part2: 'individualmente a 15 personas no es management.',
-      step1Highlight: 'Es esclavitud técnica.',
-      step2Eyebrow: '02 / El Método',
+      step1Quote: '"Lobby call a las 8:00"',
+      step1Part2: 'uno a uno a 15 personas no es management.',
+      step1Highlight: 'Es trabajo manual que no te toca.',
+      step2Eyebrow: '02 / Cómo funciona: de tu itinerario al WhatsApp de cada persona',
       step2Part1: 'Tu calendario manda. Giras escucha.',
       step2Part2: 'Cada actividad de tu agenda activa una',
       step2Quote: 'notificación programada',
       step2Part3: 'para el equipo correcto.',
-      beforeTitle: 'Antes: El Caos',
+      beforeTitle: 'Antes: el caos',
       beforeItems: [
         'Copiar y pegar textos a las 2 AM.',
         'Músicos que "no vieron el mensaje".',
@@ -138,14 +143,15 @@ export default {
       ],
     },
     showcase: {
-      headingPart1: 'Del itinerario al',
-      headingHighlight: 'bolsillo del crew',
+      headingPart1: 'Importa, avisa y envía',
+      headingHighlight: 'el day sheet cada día',
+      daySheetLink: 'Qué es un day sheet y qué incluye',
       activeStepLabel: 'Paso activo',
       flowAriaLabel: 'Flujo automatizado en tres pasos',
       stepAriaLabel: 'Paso {n} de {total}: {title}',
       steps: {
         notification: {
-          title: 'Notificación Automática',
+          title: 'Notificación automática',
           desc: 'Envío por WhatsApp Business API en el momento exacto, con confirmación de lectura y recordatorio a quien no ha confirmado.',
           mobileHint: 'Notificación',
         },
@@ -196,21 +202,19 @@ export default {
       stat1Value: '3 min',
       stat1Sr: '3 minutos',
       stat1Label: 'De un PDF a la gira montada',
-      stat2Value: '100%',
-      stat2Sr: '100 %',
-      stat2Label: 'WhatsApp Business API oficial',
+      stat2Value: 'Oficial',
+      stat2Sr: 'Oficial',
+      stat2Label: 'API de WhatsApp Business',
       stat3Value: '1 toque',
       stat3Sr: '1 toque',
       stat3Label: 'Confirmación de lectura',
       stat4Value: '23:55',
       stat4Sr: 'A las 23:55',
       stat4Label: 'Day sheet cada noche',
-      testimonial:
-        'Giras es el miembro del crew que nunca duerme, nunca se equivoca y nunca se queja. Transforma completamente la forma en que manejas la logística.',
     },
     pricing: {
-      heading: 'Un Plan Para',
-      headingHighlight: 'Cada Tamaño De Gira',
+      heading: 'Precios por gira:',
+      headingHighlight: 'Starter, Premium y Custom',
       subhead:
         'Todos los planes incluyen importación del itinerario, envío por WhatsApp Business API, day sheet y el motor de notificaciones.',
       featuredBadge: 'Más elegido',
@@ -224,6 +228,7 @@ export default {
           features: [
             'Importa desde calendario, hojas de cálculo, Excel, PDF o foto',
             'Envío por WhatsApp Business (API oficial)',
+            'Day sheet diario por WhatsApp y email',
             'Motor de reglas de notificación',
             'Gestión de contactos y crew',
             '1 gira activa',
@@ -239,7 +244,6 @@ export default {
             'Todo lo incluido en Starter',
             'Formateo inteligente de mensajes con IA',
             'Grupos multi-crew (backline, catering, iluminación...)',
-            'Envío de Day-Sheet automático night-before',
             'Confirmación de entrega en tiempo real',
             'Informes y analítica de gira',
             'Soporte prioritario',
@@ -265,29 +269,29 @@ export default {
       },
     },
     bentoFeatures: {
-      heading: 'Diferenciadores',
-      headingHighlight: 'Técnicos',
+      heading: 'Por qué Giras:',
+      headingHighlight: 'IA que lee tus documentos y WhatsApp Business oficial',
       deepSync: {
         title: 'Importación inteligente',
         desc: 'Lee tu itinerario desde Excel, PDF, fotos, iCal, hojas de cálculo o el calendario, propone los traslados y check-ins que faltan y detecta conflictos de agenda.',
       },
       whatsappApi: {
         title: 'WhatsApp Business API',
-        desc: 'Sin bloqueos de cuenta. Usamos canales oficiales para asegurar que el 100% de los mensajes lleguen.',
+        desc: 'Usamos la API oficial de WhatsApp Business, con plantillas aprobadas por Meta y confirmación de lectura.',
       },
       multiCrew: {
-        title: 'Multi-Crew',
+        title: 'Multi-crew',
         desc: 'Crea grupos para Backline, Catering, Iluminación y Músicos.',
       },
       rulesEngine: {
-        title: 'Reglas de Notificación',
+        title: 'Reglas de notificación',
         desc: "Programación flexible: 'X horas antes de la actividad', 'a la hora exacta', grupos por rol y recordatorio a quien no ha confirmado.",
       },
     },
     cta: {
-      heading: '¿Listo Para El',
-      headingHighlight: 'Lobby Call?',
-      subheadLine1: 'Empieza con tu primer tour.',
+      heading: '¿Listo para el',
+      headingHighlight: 'lobby call?',
+      subheadLine1: 'Empieza con tu primera gira.',
       subheadLine2: 'Solo tú, tu itinerario y tu equipo conectado.',
       successTitle: '¡Estás dentro!',
       successSub: 'Te avisamos cuando tu acceso esté listo.',
@@ -309,6 +313,7 @@ export default {
       privacyLink: 'Privacidad',
       blogLink: 'Blog',
       supportLink: 'Soporte',
+      tourManagersLink: 'Tour managers',
       instagramLabel: 'Síguenos en Instagram',
       xLabel: 'Síguenos en X',
     },
@@ -316,9 +321,11 @@ export default {
 
   tmLanding: {
     meta: {
-      title: 'Giras para tour managers: avisos por WhatsApp a todo tu equipo',
+      // `{'|'}`: una barra suelta es el separador de plurales de vue-i18n y cortaba el título.
+      title: "App para tour managers: avisos por WhatsApp a tu equipo {'|'} Giras",
       description:
-        'Sube tu hoja de ruta y Giras avisa por WhatsApp a cada persona del equipo: horarios, cambios y Day Sheet. Prueba tu primera gira sin tarjeta.',
+        'Deja de reenviar horarios: Giras lee tu hoja de ruta con IA y avisa por WhatsApp a cada persona del equipo, con su day sheet diario. Prueba sin tarjeta.',
+      ogImageAlt: 'Giras para tour managers: avisos por WhatsApp a cada persona del equipo',
       heroVideoName: 'Giras en 20 segundos: avisos por WhatsApp para tu gira',
       heroVideoDescription:
         'Sube tu hoja de ruta, Giras programa los avisos y cada persona del equipo recibe su horario y su Day Sheet por WhatsApp.',
@@ -327,7 +334,7 @@ export default {
         'Cómo Giras importa hojas de cálculo, PDF, fotos y calendarios, monta el itinerario y el equipo, programa los avisos y detecta los cambios de tu calendario.',
     },
     hero: {
-      eyebrow: 'Para tour managers',
+      eyebrow: 'App para tour managers',
       titleBefore: 'Deja de ser el ',
       titleHighlight: 'call center',
       titleAfter: ' de tu gira.',
@@ -356,6 +363,7 @@ export default {
         daySheet: {
           title: 'El Day Sheet llega solo la víspera.',
           body: 'Cada uno tiene su día en el móvil, sin instalar nada.',
+          link: 'Qué es un day sheet y qué incluye',
         },
         confirmed: {
           title: 'Sabes quién lo ha confirmado.',

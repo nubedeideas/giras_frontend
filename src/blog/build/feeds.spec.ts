@@ -18,18 +18,19 @@ const posts = buildCollection(blogFixtureFiles, {
 }).posts.map((p) => p.meta)
 const published = posts.filter((p) => !p.draft)
 
-// Copia literal del antiguo public/sitemap.xml (último commit antes del blog).
+// Antiguo public/sitemap.xml (último commit antes del blog), con el lastmod de / y
+// /tour-managers al día de los textos SEO (2026-12-22).
 const OLD_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://giras.pro/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://giras.pro/tour-managers</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -54,12 +55,13 @@ const OLD_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 </urlset>
 `
 
-// Copia literal del antiguo public/llms.txt.
+// Antiguo public/llms.txt con los cambios de la spec 2026-12-22-seo-home-tm (§7.3.8): inglés
+// matizado y legal + redes en `## Optional`.
 const OLD_LLMS = `# Giras
 
 > Giras (giras.pro) es un software de logística para giras musicales pensado para tour managers. Importa el itinerario de la gira desde Excel, PDF, fotos, iCal, hojas de cálculo o un calendario, lo convierte en una agenda revisable y avisa automáticamente a cada persona del equipo por WhatsApp (API oficial de WhatsApp Business) y email: horarios, cambios de última hora y un Day Sheet personal cada noche.
 
-Giras es un producto de Nube de Ideas (España). Web y producto en español; también disponible en inglés.
+Giras es un producto de Nube de Ideas (España). Web y producto en español. La app también se puede usar en inglés.
 
 ## Para quién
 
@@ -73,10 +75,12 @@ Giras es un producto de Nube de Ideas (España). Web y producto en español; tam
 - [Centro de soporte y preguntas frecuentes](https://giras.pro/soporte): importación, notificaciones, Day Sheet, integraciones, planes y cupo.
 - [Descripción completa para asistentes de IA](https://giras.pro/llms-full.txt)
 
-## Legal
+## Optional
 
 - [Términos y condiciones](https://giras.pro/terms)
 - [Política de privacidad](https://giras.pro/privacy)
+- [Giras en X](https://x.com/giraspro_)
+- [Giras en Instagram](https://www.instagram.com/giraspro/)
 `
 
 describe('buildSitemap', () => {
@@ -175,10 +179,10 @@ describe('buildLlmsTxt', () => {
     ).toBe(llmsBase)
   })
 
-  it('con artículos inserta ## Blog justo antes de ## Legal y el resto queda igual', () => {
+  it('con artículos inserta ## Blog justo antes de ## Optional y el resto queda igual', () => {
     const out = buildLlmsTxt(llmsBase, posts)
     const section = llmsBlogSection(posts)
-    expect(out.indexOf('## Blog')).toBe(out.indexOf('## Legal') - section.length)
+    expect(out.indexOf('## Blog')).toBe(out.indexOf('## Optional') - section.length)
     expect(out.replace(section, '')).toBe(llmsBase)
     expect(section).toContain('- [Blog de Giras](https://giras.pro/blog): ')
     expect(section.split('\n')[3]).toBe(
@@ -187,7 +191,7 @@ describe('buildLlmsTxt', () => {
     expect(section).not.toContain('borrador')
   })
 
-  it('sin ## Legal, la sección va al final', () => {
+  it('sin ## Optional, la sección va al final', () => {
     const out = buildLlmsTxt('# Giras\n', [makeMeta()])
     expect(out.startsWith('# Giras\n\n## Blog\n')).toBe(true)
   })

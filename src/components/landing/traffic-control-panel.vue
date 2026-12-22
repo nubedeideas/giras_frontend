@@ -12,9 +12,10 @@
           compact ? 'text-[8px]' : 'text-[9px]',
         ]"
       >{{ t('landing.hero.trafficControl.title') }}</span>
-      <span :class="['font-mono uppercase opacity-50', compact ? 'text-[7px]' : 'text-[9px]']">{{
-        timeString
-      }}</span>
+      <span
+        :class="['font-mono uppercase opacity-50', compact ? 'text-[7px]' : 'text-[9px]']"
+        data-testid="traffic-clock"
+      >{{ timeString ?? t('landing.hero.trafficControl.clockPlaceholder') }}</span>
     </div>
     <div :class="compact ? 'space-y-1.5' : 'space-y-3'">
       <ScheduleItem
@@ -36,7 +37,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ScheduleItem from './schedule-item.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 
@@ -48,13 +49,23 @@ const items = [
   { id: 'show', time: '21:30', tone: 'scheduled', active: false },
 ] as const
 
-const timeString = ref(new Date().toLocaleTimeString())
+// Sin hora en el prerender (ni en el primer render del cliente, para hidratar igual): el HTML
+// estático llevaba la hora del build. Se pone al montar, en 24 h y en el idioma de la interfaz.
+const timeString = ref<string | null>(null)
 let timer: ReturnType<typeof setInterval>
 
+function tick() {
+  timeString.value = new Intl.DateTimeFormat(locale.value, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date())
+}
+
 onMounted(() => {
-  timer = setInterval(() => {
-    timeString.value = new Date().toLocaleTimeString()
-  }, 1000)
+  tick()
+  timer = setInterval(tick, 1000)
 })
 
 onUnmounted(() => clearInterval(timer))

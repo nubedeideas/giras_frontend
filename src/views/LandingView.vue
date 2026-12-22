@@ -3,7 +3,8 @@ import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import '@/assets/landing.css'
 import { usePageMeta, useJsonLd } from '@/composables/usePageMeta'
-import { organizationSchema, softwareApplicationSchema } from '@/utils/structuredData'
+import { homeSchema } from '@/utils/structuredData'
+import { LANDING_PLANS } from '@/utils/landingPlans'
 import LandingHeader from '@/components/landing/header.vue'
 import LandingHero from '@/components/landing/hero.vue'
 import LandingNarrative from '@/components/landing/narrative.vue'
@@ -20,15 +21,18 @@ usePageMeta({
   title: t('landing.meta.title'),
   description: t('landing.meta.description'),
   path: '/',
+  ogImageAlt: t('landing.meta.ogImageAlt'),
 })
 
-useJsonLd(organizationSchema('https://giras.pro/web-app-manifest-512x512.png', t('landing.meta.description')))
-
+// Un solo bloque @graph: organización, sitio, aplicación (con precios por gira) y la página.
 useJsonLd(
-  softwareApplicationSchema(t('landing.meta.description'), [
-    { name: 'Starter', price: '179', priceCurrency: 'EUR' },
-    { name: 'Premium', price: '300', priceCurrency: 'EUR' },
-  ])
+  homeSchema({
+    name: t('landing.meta.title'),
+    description: t('landing.meta.description'),
+    offers: LANDING_PLANS.flatMap((p) =>
+      p.price === null ? [] : [{ name: p.name, price: String(p.price), priceCurrency: 'EUR' }]
+    ),
+  })
 )
 
 let observer: IntersectionObserver

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { RouterLinkStub, mount } from '@vue/test-utils'
 import i18n from '@/i18n'
 import Showcase from './showcase.vue'
 
-const mountShowcase = () => mount(Showcase, { global: { plugins: [i18n] } })
+const mountShowcase = () =>
+  mount(Showcase, { global: { plugins: [i18n], stubs: { RouterLink: RouterLinkStub } } })
 
 describe('landing showcase', () => {
   afterEach(() => {
@@ -16,9 +17,19 @@ describe('landing showcase', () => {
       .map((h) => h.text())
     expect(titles).toEqual([
       'Tu agenda, de cualquier fuente',
-      'Notificación Automática',
+      'Notificación automática',
       'Day sheet cada noche',
     ])
+  })
+
+  it('el H2 nombra los tres pasos y enlaza al artículo del day sheet', () => {
+    const wrapper = mountShowcase()
+    expect(wrapper.find('h2').text().replace(/\s+/g, ' ')).toBe(
+      'Importa, avisa y envía el day sheet cada día'
+    )
+    const link = wrapper.findComponent(RouterLinkStub)
+    expect(link.props('to')).toBe('/blog/que-es-un-day-sheet')
+    expect(link.text()).toContain('Qué es un day sheet')
   })
 
   it('el paso 1 enseña las fuentes de importación y las actividades del día', () => {

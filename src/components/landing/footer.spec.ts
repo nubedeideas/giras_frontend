@@ -37,6 +37,13 @@ describe('footer de la landing', () => {
     expect(hrefs.indexOf('/blog')).toBe(hrefs.indexOf('/soporte') - 1)
   })
 
+  it('enlaza a la landing de tour managers', () => {
+    const tm = mountFooter()
+      .findAll('a')
+      .find((a) => a.attributes('href') === '/tour-managers')
+    expect(tm?.text()).toBe('Tour managers')
+  })
+
   it('sin artículos no muestra «Blog»', () => {
     state.override = {}
     const hrefs = mountFooter()

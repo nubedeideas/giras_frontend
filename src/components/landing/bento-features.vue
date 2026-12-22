@@ -11,7 +11,7 @@ const { t } = useI18n()
     class="py-16 mt-16 px-6"
   >
     <div class="max-w-7xl mx-auto">
-      <h2 class="font-header text-6xl uppercase mb-16 reveal-up">
+      <h2 class="font-header text-5xl uppercase mb-16 reveal-up md:text-6xl">
         {{ t('landing.bentoFeatures.heading') }} <br>
         <span class="opacity-40 italic underline decoration-acid-green">{{
           t('landing.bentoFeatures.headingHighlight')

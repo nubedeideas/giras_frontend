@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
@@ -15,8 +16,10 @@ usePageMeta({
   description: t('tmLanding.meta.description'),
   path: '/tour-managers',
   ogImage: 'https://giras.pro/video/og-tour-managers.jpg',
+  ogImageAlt: t('tmLanding.meta.ogImageAlt'),
 })
 
+// Solo su WebPage con los vídeos: la aplicación (#software) y la organización van por @id.
 useJsonLd(
   landingPageSchema({
     path: '/tour-managers',
@@ -381,6 +384,15 @@ onBeforeUnmount(() => {
               <p class="text-sm leading-relaxed text-white/70">
                 {{ t(`tmLanding.pains.items.${pain.id}.body`) }}
               </p>
+              <RouterLink
+                v-if="pain.id === 'daySheet'"
+                to="/blog/que-es-un-day-sheet"
+                class="inline-flex min-h-[44px] items-center gap-2 text-xs font-bold uppercase tracking-widest text-acid-green underline-offset-4 hover:underline lg:min-h-0"
+                data-testid="tm-day-sheet-link"
+              >
+                {{ t('tmLanding.pains.items.daySheet.link') }}
+                <span aria-hidden="true">&rarr;</span>
+              </RouterLink>
             </div>
           </li>
         </ul>

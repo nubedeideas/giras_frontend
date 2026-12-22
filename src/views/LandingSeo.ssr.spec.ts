@@ -1,0 +1,242 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { createHead, transformHtmlTemplate } from '@unhead/vue/server'
+import i18n from '@/i18n'
+import es from '@/i18n/es'
+import { routes } from '@/router'
+import App from '@/App.vue'
+
+// HTML prerenderizado de la portada y de /tour-managers, como en el build (App.vue + router real),
+// para las metas, encabezados y JSON-LD de la spec 2026-12-22-seo-home-tm-analisis §7.
+
+const TEMPLATE =
+  '<!DOCTYPE html><html lang="es"><head></head><body><div id="app"><!--app-html--></div></body></html>'
+
+async function prerender(path: string) {
+  i18n.global.locale.value = 'es'
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  await router.push(path)
+  await router.isReady()
+  const app = createSSRApp({ render: () => h(App) })
+  // vite-ssg registra ClientOnly; en el prerender no pinta nada.
+  app.component('ClientOnly', () => null)
+  const head = createHead({ disableDefaults: true })
+  app.use(router).use(i18n).use(head)
+  const appHtml = await renderToString(app)
+  return transformHtmlTemplate(head, TEMPLATE.replace('<!--app-html-->', appHtml))
+}
+
+const meta = (html: string, attr: 'name' | 'property', key: string) =>
+  html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]*)">`))?.[1]
+
+const decode = (s: string) =>
+  s
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+
+const text = (s: string) =>
+  decode(s.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const headings = (html: string, tag: 'h1' | 'h2') =>
+  [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) =>
+    text(m[1])
+  )
+
+function jsonLd(html: string) {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => JSON.parse(m[1])
+  )
+}
+
+/** Todos los objetos con @id declarados (con @type) dentro de un bloque. */
+function declaredIds(node: unknown, out: string[] = []): string[] {
+  if (Array.isArray(node)) node.forEach((n) => declaredIds(n, out))
+  else if (node && typeof node === 'object') {
+    const o = node as Record<string, unknown>
+    if (typeof o['@id'] === 'string' && o['@type']) out.push(o['@id'])
+    Object.values(o).forEach((v) => declaredIds(v, out))
+  }
+  return out
+}
+
+describe('portada prerenderizada', () => {
+  it('title, description, og:image:alt y sin robots', async () => {
+    const html = await prerender('/')
+    expect(html).toContain(
+      '<title>Gestiona la logística de tu gira musical por WhatsApp | Giras</title>'
+    )
+    expect(meta(html, 'name', 'description')).toBe(
+      'Sube tu itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa por WhatsApp a cada persona del equipo. Day sheet cada día.'
+    )
+    expect(meta(html, 'property', 'og:image:alt')).toBe(es.landing.meta.ogImageAlt)
+    expect(meta(html, 'name', 'twitter:image:alt')).toBe(es.landing.meta.ogImageAlt)
+    expect(html).not.toContain('name="robots"')
+  })
+
+  it('H1 y H2 en sentence case con las palabras clave', async () => {
+    const html = await prerender('/')
+    expect(headings(html, 'h1')).toEqual(['La logística de tu gira, en piloto automático.'])
+    expect(headings(html, 'h2')).toEqual([
+      '01 / El problema: avisar a mano a todo el equipo',
+      '02 / Cómo funciona: de tu itinerario al WhatsApp de cada persona',
+      'Importa, avisa y envía el day sheet cada día',
+      'Precios por gira: Starter, Premium y Custom',
+      'Por qué Giras: IA que lee tus documentos y WhatsApp Business oficial',
+      '¿Listo para el lobby call?',
+    ])
+  })
+
+  it('enlaza a /tour-managers y al artículo del day sheet; sin testimonio ni «100 %»', async () => {
+    const html = await prerender('/')
+    expect(html).toContain('href="/tour-managers"')
+    expect(html).toContain('href="/blog/que-es-un-day-sheet"')
+    const body = text(html)
+    expect(body).not.toContain('nunca duerme')
+    expect(body).not.toMatch(/100\s?%/)
+    expect(body).not.toContain('Sin bloqueos de cuenta')
+    expect(body).not.toContain('esclavitud')
+    expect(body).toContain('Es trabajo manual que no te toca.')
+    expect(body).toContain('Empieza con tu primera gira.')
+  })
+
+  it('el panel «Avisos de hoy» no lleva la hora del build', async () => {
+    const html = await prerender('/')
+    expect(html).not.toMatch(/\d{1,2}:\d{2}:\d{2}/)
+    expect(html).toMatch(/data-testid="traffic-clock"[^>]*>--:--:--</)
+  })
+
+  it('un solo JSON-LD con @graph: organización, sitio, aplicación y página, @id únicos', async () => {
+    const blocks = jsonLd(await prerender('/'))
+    expect(blocks).toHaveLength(1)
+    const [ld] = blocks
+    expect(ld['@context']).toBe('https://schema.org')
+    const ids = declaredIds(ld)
+    expect(new Set(ids).size).toBe(ids.length)
+    const byType = Object.fromEntries(
+      (ld['@graph'] as Record<string, unknown>[]).map((n) => [n['@type'], n])
+    )
+    expect(Object.keys(byType).sort()).toEqual(
+      ['Organization', 'SoftwareApplication', 'WebPage', 'WebSite'].sort()
+    )
+    expect(byType.Organization).toMatchObject({
+      '@id': 'https://giras.pro/#organization',
+      name: 'Giras',
+      legalName: 'Nube de Ideas',
+      email: 'giras@nubedeideas.com',
+      logo: { url: 'https://giras.pro/web-app-manifest-512x512.png' },
+    })
+    expect(byType.Organization.description).not.toBe(es.landing.meta.description)
+    expect(byType.WebSite).toMatchObject({
+      '@id': 'https://giras.pro/#website',
+      inLanguage: 'es',
+      publisher: { '@id': 'https://giras.pro/#organization' },
+    })
+    const app = byType.SoftwareApplication as Record<string, unknown>
+    expect(app).toMatchObject({
+      '@id': 'https://giras.pro/#software',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, iOS, Android',
+      publisher: { '@id': 'https://giras.pro/#organization' },
+    })
+    expect(app.aggregateRating).toBeUndefined()
+    expect((app.featureList as string[]).length).toBe(5)
+    expect(app.offers).toEqual([
+      expect.objectContaining({
+        name: 'Starter',
+        price: '179',
+        priceCurrency: 'EUR',
+        url: 'https://giras.pro/#precios',
+        priceSpecification: expect.objectContaining({ unitText: 'gira', price: '179' }),
+      }),
+      expect.objectContaining({
+        name: 'Premium',
+        price: '300',
+        priceSpecification: expect.objectContaining({ unitText: 'gira', price: '300' }),
+      }),
+    ])
+    expect(byType.WebPage).toMatchObject({
+      '@id': 'https://giras.pro/#webpage',
+      isPartOf: { '@id': 'https://giras.pro/#website' },
+      about: { '@id': 'https://giras.pro/#software' },
+    })
+  })
+})
+
+describe('/tour-managers prerenderizada', () => {
+  it('title, description, eyebrow y H1 sin cambios', async () => {
+    const html = await prerender('/tour-managers')
+    expect(html).toContain(
+      '<title>App para tour managers: avisos por WhatsApp a tu equipo | Giras</title>'
+    )
+    expect(meta(html, 'name', 'description')).toBe(
+      'Deja de reenviar horarios: Giras lee tu hoja de ruta con IA y avisa por WhatsApp a cada persona del equipo, con su day sheet diario. Prueba sin tarjeta.'
+    )
+    expect(meta(html, 'property', 'og:image:alt')).toBe(es.tmLanding.meta.ogImageAlt)
+    expect(text(html)).toContain('App para tour managers')
+    expect(headings(html, 'h1')).toEqual(['Deja de ser el call center de tu gira.'])
+    expect(html).toContain('href="/blog/que-es-un-day-sheet"')
+    expect(html).not.toContain('name="robots"')
+  })
+
+  it('reutiliza #software y #organization por @id, sin declarar otra aplicación', async () => {
+    const blocks = jsonLd(await prerender('/tour-managers'))
+    expect(blocks).toHaveLength(1)
+    const graph = blocks[0]['@graph'] as Record<string, unknown>[]
+    expect(graph.map((n) => n['@type'])).toEqual(['WebPage'])
+    const ids = declaredIds(blocks[0])
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(JSON.stringify(blocks[0])).not.toContain('"SoftwareApplication"')
+    expect(graph[0]).toMatchObject({
+      '@id': 'https://giras.pro/tour-managers#webpage',
+      about: { '@id': 'https://giras.pro/#software' },
+      publisher: { '@id': 'https://giras.pro/#organization' },
+      isPartOf: { '@id': 'https://giras.pro/#website' },
+    })
+    expect((graph[0].video as unknown[]).length).toBe(2)
+  })
+})
+
+describe('noindex de las rutas no públicas (App.vue)', () => {
+  // Rutas con vista vacía: aquí solo cuenta lo que añade App.vue (las vistas reales de la app
+  // necesitan pinia y sesión).
+  async function prerenderStub(path: string) {
+    const Empty = () => h('p', 'vista')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: Empty }],
+    })
+    await router.push(path)
+    await router.isReady()
+    const app = createSSRApp({ render: () => h(App) })
+    app.component('ClientOnly', () => null)
+    const head = createHead({ disableDefaults: true })
+    app.use(router).use(i18n).use(head)
+    const appHtml = await renderToString(app)
+    return transformHtmlTemplate(head, TEMPLATE.replace('<!--app-html-->', appHtml))
+  }
+
+  it.each(['/login', '/auth/callback', '/home', '/calendar', '/crew/abc', '/w/abc'])(
+    '%s lleva noindex, nofollow',
+    async (path) => {
+      const html = await prerenderStub(path)
+      expect(html.match(/<meta name="robots"[^>]*>/g)).toEqual([
+        '<meta name="robots" content="noindex, nofollow">',
+      ])
+    }
+  )
+
+  it.each(['/', '/tour-managers', '/tour-managers/', '/soporte', '/terms', '/blog/un-articulo'])(
+    '%s no lleva robots desde App.vue',
+    async (path) => {
+      expect(await prerenderStub(path)).not.toContain('name="robots"')
+    }
+  )
+})

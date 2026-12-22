@@ -49,7 +49,7 @@ describe('i18n por bloques: instancia recién creada', () => {
     const { i18n } = await fresh()
     const { te, t, availableLocales } = i18n.global
     expect(te('landing.hero.headlinePart1', 'es')).toBe(true)
-    expect(t('landing.hero.headlinePart1')).toBe('Tu gira, ')
+    expect(t('landing.hero.headlinePart1')).toBe('La logística de tu gira, ')
     expect(te('nav.home', 'es')).toBe(false)
     expect(te('privacy.metaTitle', 'es')).toBe(false)
     expect(availableLocales).toEqual(['es'])
@@ -88,10 +88,10 @@ describe('setLocale', () => {
     const { i18n, setLocale } = await fresh()
     const pending = setLocale('en')
     expect(i18n.global.locale.value).toBe('es')
-    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Tu gira, ')
+    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('La logística de tu gira, ')
     await pending
     expect(i18n.global.locale.value).toBe('en')
-    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Your tour, ')
+    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Your tour logistics, ')
   })
 
   it('lleva al idioma nuevo los bloques ya cargados en el actual', async () => {
@@ -138,7 +138,7 @@ describe('setLocale', () => {
     await setLocale('en')
     expect(loads.enPublic).toBe(2)
     expect(i18n.global.locale.value).toBe('en')
-    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Your tour, ')
+    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Your tour logistics, ')
   })
 
   it('ensureMessages propaga el fallo y olvida la promesa para reintentar', async () => {
@@ -185,7 +185,7 @@ describe('idioma inicial en inglés', () => {
     // Sin cargar, la clave cruda: por eso la guarda espera a los textos antes de pintar.
     expect(i18n.global.te('landing.hero.headlinePart1', 'en')).toBe(false)
     await ensureRouteMessages({ meta: { messages: [] } })
-    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Your tour, ')
+    expect(i18n.global.t('landing.hero.headlinePart1')).toBe('Your tour logistics, ')
     expect(loads.enPublic).toBe(1)
   })
 })

@@ -59,7 +59,7 @@ describe('language-switcher', () => {
     // Descargando: todo sigue en español y sin claves crudas.
     expect(i18n.global.locale.value).toBe('es')
     expect(wrapper.find('.fi.fi-es').exists()).toBe(true)
-    expect(wrapper.get('[data-test="hero"]').text()).toBe('Tu gira,')
+    expect(wrapper.get('[data-test="hero"]').text()).toBe('La logística de tu gira,')
     expect(wrapper.get('button[aria-haspopup="listbox"]').attributes('aria-label')).not.toMatch(RAW)
 
     gate.open()
@@ -67,7 +67,7 @@ describe('language-switcher', () => {
     await vi.waitFor(() => expect(i18n.global.locale.value).toBe('en'))
     await flushPromises()
     expect(wrapper.find('.fi.fi-gb').exists()).toBe(true)
-    expect(wrapper.get('[data-test="hero"]').text()).toBe('Your tour,')
+    expect(wrapper.get('[data-test="hero"]').text()).toBe('Your tour logistics,')
     expect(wrapper.get('button[aria-haspopup="listbox"]').attributes('aria-label')).toBe(
       'Idioma / Language'
     )
@@ -90,7 +90,7 @@ describe('language-switcher', () => {
 
     expect(i18n.global.locale.value).toBe('es')
     expect(wrapper.find('.fi.fi-es').exists()).toBe(true)
-    expect(wrapper.get('[data-test="hero"]').text()).toBe('Tu gira,')
+    expect(wrapper.get('[data-test="hero"]').text()).toBe('La logística de tu gira,')
     expect(document.body.textContent).not.toMatch(/error|chunk/i)
     wrapper.unmount()
   })

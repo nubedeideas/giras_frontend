@@ -13,8 +13,8 @@ export interface SitemapPage {
 }
 
 export const SITEMAP_PAGES: SitemapPage[] = [
-  { path: '/', lastmod: '2026-12-14', changefreq: 'weekly', priority: '1.0' },
-  { path: '/tour-managers', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.8' },
+  { path: '/', lastmod: '2026-12-22', changefreq: 'weekly', priority: '1.0' },
+  { path: '/tour-managers', lastmod: '2026-12-22', changefreq: 'monthly', priority: '0.8' },
   { path: '/soporte', lastmod: '2026-12-14', changefreq: 'monthly', priority: '0.5' },
   { path: '/terms', lastmod: '2026-12-14', changefreq: 'yearly', priority: '0.3' },
   { path: '/privacy', lastmod: '2026-12-14', changefreq: 'yearly', priority: '0.3' },

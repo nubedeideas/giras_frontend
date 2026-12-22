@@ -78,6 +78,12 @@ const currentYear = new Date().getFullYear()
 
       <div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-[10px] uppercase font-bold tracking-widest">
         <RouterLink
+          to="/tour-managers"
+          class="hover:text-acid-green transition-colors"
+        >
+          {{ t('landing.footer.tourManagersLink') }}
+        </RouterLink>
+        <RouterLink
           to="/terms"
           class="hover:text-acid-green transition-colors"
         >

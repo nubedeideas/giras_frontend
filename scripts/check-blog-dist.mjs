@@ -138,7 +138,7 @@ if (!existsSync(llmsFile)) fail('falta dist/llms.txt')
 else {
   const llms = read(llmsFile)
   if (!llms.startsWith('# Giras')) fail('llms.txt no empieza por «# Giras»')
-  if (!llms.includes('## Legal')) fail('llms.txt sin «## Legal»')
+  if (!llms.includes('## Optional')) fail('llms.txt sin «## Optional»')
 }
 
 const rss = existsSync(join(DIST, 'blog/rss.xml'))

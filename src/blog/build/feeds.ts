@@ -124,12 +124,12 @@ export function llmsBlogSection(posts: BlogPostMeta[]): string {
   return `## Blog\n\n${lines.join('\n')}\n\n`
 }
 
-/** El llms.txt base con la sección del blog antes de `## Legal` (o al final). */
+/** El llms.txt base con la sección del blog antes de `## Optional` (o al final). */
 export function buildLlmsTxt(base: string, posts: BlogPostMeta[]): string {
   const section = llmsBlogSection(posts)
   if (!section) return base
-  const legal = base.search(/^## Legal\b/m)
-  if (legal >= 0) return base.slice(0, legal) + section + base.slice(legal)
+  const optional = base.search(/^## Optional\b/m)
+  if (optional >= 0) return base.slice(0, optional) + section + base.slice(optional)
   const sep = base.endsWith('\n\n') ? '' : base.endsWith('\n') ? '\n' : '\n\n'
   return base + sep + section.replace(/\n$/, '')
 }

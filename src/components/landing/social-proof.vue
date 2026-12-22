@@ -34,7 +34,7 @@ const { t } = useI18n()
             </svg>
           </template>
         </Stat>
-        <!-- 100 %: escudo con check (API oficial) -->
+        <!-- Oficial: escudo con check (API de WhatsApp Business) -->
         <Stat
           :value="t('landing.socialProof.stat2Value')"
           :sr-value="t('landing.socialProof.stat2Sr')"
@@ -104,12 +104,6 @@ const { t } = useI18n()
             </svg>
           </template>
         </Stat>
-      </div>
-
-      <div class="mt-12 border-t border-black/10 pt-12">
-        <div class="max-w-3xl mx-auto italic text-xl md:text-3xl text-center font-header uppercase tracking-tight">
-          "{{ t('landing.socialProof.testimonial') }}"
-        </div>
       </div>
     </div>
   </section>

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { defineComponent, h, type SetupContext } from 'vue'
+import { createHead } from '@unhead/vue/client'
 import App from './App.vue'
 
 afterEach(() => {
@@ -19,7 +20,10 @@ describe('App', () => {
     await router.isReady()
     // ClientOnly lo registra vite-ssg; en el test basta un stub.
     mount(App, {
-      global: { plugins: [router], stubs: { ClientOnly: true, ConsentBanner: true } },
+      global: {
+        plugins: [router, createHead()],
+        stubs: { ClientOnly: true, ConsentBanner: true },
+      },
     })
     expect(document.documentElement.classList.contains('spa-boot')).toBe(false)
     expect(document.documentElement.classList.contains('spa-boot-dark')).toBe(false)
@@ -40,7 +44,9 @@ describe('App', () => {
       setup: (_: unknown, { slots }: SetupContext) => () => slots.default?.(),
     }
     const ConsentBanner = { name: 'ConsentBanner', render: () => h('aside') }
-    const w = mount(App, { global: { plugins: [router], stubs: { ClientOnly, ConsentBanner } } })
+    const w = mount(App, {
+      global: { plugins: [router, createHead()], stubs: { ClientOnly, ConsentBanner } },
+    })
     expect(w.findComponent({ name: 'ConsentBanner' }).exists()).toBe(shown)
   })
 })

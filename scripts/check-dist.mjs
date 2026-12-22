@@ -4,7 +4,7 @@
 // 2. Marcadores prohibidos: literales que solo existen en código de la app y no deben llegar al
 //    JS inicial de las páginas públicas (con autocomprobación de que existen en dist/assets).
 // 3. HTML esencial de cada ruta prerenderizada contra `scripts/prerender-golden.json`
-//    (title, metas, canonical, JSON-LD, h1 y hash del texto visible) y ninguna clave i18n cruda.
+//    (title, metas, canonical, JSON-LD, h1, h2 y hash del texto visible) y ninguna clave i18n cruda.
 // 4. Páginas bajo `dist/blog/` a cualquier profundidad (artículos `/blog/<slug>` y páginas de
 //    autor `/blog/autor/<slug>`, spec 2026-12-14-blog-markdown): el mismo presupuesto de página,
 //    marcadores y claves crudas, pero fuera de la golden (es contenido que cambia cada semana).
@@ -102,7 +102,6 @@ function entryChunk(html) {
 // --- HTML esencial ------------------------------------------------------------------------
 const normalize = (s) =>
   s
-    .replace(/\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?/g, '<HORA>') // reloj del panel (toLocaleTimeString: 12 h o 24 h según el locale de Node)
     .replace(/©\s*\d{4}/g, '© <AÑO>') // año del pie
     .replace(/\s+/g, ' ')
     .trim()
@@ -151,6 +150,7 @@ function essentials(route, html) {
   const h1s = [...body.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => normalize(stripTags(m[1])))
   head.h1Count = h1s.length
   head.h1 = h1s[0] ?? null
+  head.h2 = [...body.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => normalize(stripTags(m[1])))
   const visible = normalize(
     stripTags(body.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/g, ' ').replace(/<!--[\s\S]*?-->/g, ' '))
   )
@@ -244,7 +244,11 @@ function checkPage(route, { inGolden }) {
   for (const k of rawKeys(html)) fail(`${route}: clave i18n cruda «${k}»`)
 
   if (!inGolden) return
-  const { head } = essentials(route, html)
+  const { head, body } = essentials(route, html)
+  // El reloj del panel «Avisos de hoy» se pinta al montar: el HTML estático no lleva horas con
+  // segundos (antes salía la hora del build y cambiaba el hash del texto en cada build).
+  const clock = body.match(/\b\d{1,2}:\d{2}:\d{2}\b/)
+  if (clock) fail(`${route}: hora con segundos en el HTML prerenderizado («${clock[0]}»)`)
   newGolden[route] = head
   if (!UPDATE_GOLDEN) {
     const exp = golden[route]

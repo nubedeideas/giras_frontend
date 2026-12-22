@@ -1,6 +1,6 @@
 # Giras — descripción completa
 
-> Giras (giras.pro) es un software de logística para giras musicales pensado para tour managers. Importa el itinerario de la gira, monta la agenda y avisa automáticamente a cada persona del equipo por WhatsApp y email: horarios, cambios y un Day Sheet personal cada noche. El objetivo es que el tour manager deje de enviar a mano los mismos mensajes ("lobby call a las 8:00") a 15 o 20 personas.
+> Giras (giras.pro) es una plataforma de gestión y logística de giras musicales para tour managers, artistas, promotores y agencias. Sube el itinerario en PDF, Excel, foto o calendario: la IA de Giras crea la agenda y avisa automáticamente por WhatsApp y email a cada persona del equipo: horarios, cambios y un Day Sheet personal cada día. El objetivo es que el tour manager deje de enviar a mano los mismos mensajes ("lobby call a las 8:00") a 15 o 20 personas.
 
 Producto de Nube de Ideas (España). Web: https://giras.pro. Contacto: giras@nubedeideas.com. Última actualización de este archivo: diciembre de 2026.
 
@@ -36,15 +36,19 @@ Si se agota el cupo de WhatsApp del plan, los avisos siguen saliendo por email y
 
 ## Planes y precios (por gira)
 
-- **Starter — 179 € por gira.** Hasta 10 shows y 500 notificaciones incluidas. Importación del itinerario, WhatsApp Business, motor de reglas, gestión del equipo, 1 gira activa, soporte por email.
-- **Premium — 300 € por gira.** Hasta 20 shows y 1.000 notificaciones. Todo lo de Starter más formateo de mensajes con IA, grupos multi-crew, Day Sheet automático, confirmación en tiempo real, informes de gira y soporte prioritario.
+- **Starter — 179 € por gira.** Hasta 10 shows y 500 notificaciones incluidas. Importación del itinerario, WhatsApp Business, Day Sheet diario por WhatsApp y email, motor de reglas, gestión del equipo, 1 gira activa, soporte por email.
+- **Premium — 300 € por gira.** Hasta 20 shows y 1.000 notificaciones. Todo lo de Starter más formateo de mensajes con IA, grupos multi-crew, confirmación en tiempo real, informes de gira y soporte prioritario.
 - **Custom — precio a medida, anual.** Para agencias con varias giras a la vez: más de 20 shows por gira, volumen de notificaciones a medida, panel multi-gira con roles, onboarding a medida y gestor de cuenta.
+
+Todos los planes incluyen la importación del itinerario, el envío por WhatsApp Business, el Day Sheet diario y el motor de notificaciones.
 
 La primera gira se puede probar sin tarjeta: https://giras.pro/tour-managers
 
 ## Preguntas frecuentes
 
 **¿El equipo tiene que instalar algo?** No. Reciben los avisos por WhatsApp y email, y el Day Sheet se abre en el navegador del móvil desde un enlace personal.
+
+**¿Hay que descargar una app?** No hace falta tienda de aplicaciones: Giras funciona en el navegador y el tour manager puede instalarla en el teléfono desde el propio navegador.
 
 **¿Qué pasa si cambia un horario?** Editas la actividad en Giras (o cambia en tu calendario u hoja vinculada), revisas el cambio y Giras reprograma los recordatorios y, si quieres, avisa solo a las personas afectadas.
 

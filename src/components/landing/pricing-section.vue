@@ -5,6 +5,7 @@ import { useCtaSource } from '@/composables/useCtaSource'
 import type { CtaSource } from '@/composables/useCtaSource'
 import { useBilling } from '@/composables/useBilling'
 import { formatMoney } from '@/utils/money'
+import { LANDING_PLANS } from '@/utils/landingPlans'
 
 defineOptions({ name: 'LandingPricing' })
 
@@ -62,11 +63,14 @@ type Plan = PlanBase & {
   cta: string
 }
 
-const planBases: PlanBase[] = [
-  { id: 'starter', name: 'Starter', price: '179€', priceSuffix: '/gira' },
-  { id: 'premium', name: 'Premium', price: '300€', priceSuffix: '/gira', featured: true },
-  { id: 'custom', name: 'Custom', price: '', priceSuffix: '' },
-]
+// Nombres y precios fijos de utils/landingPlans (los mismos que el JSON-LD y llms-full.txt).
+const planBases: PlanBase[] = LANDING_PLANS.map((p) => ({
+  id: p.id,
+  name: p.name,
+  price: p.price === null ? '' : `${p.price}€`,
+  priceSuffix: p.price === null ? '' : '/gira',
+  featured: p.id === 'premium',
+}))
 
 function planPrice(base: PlanBase): string {
   const live = livePrices.value[base.id]

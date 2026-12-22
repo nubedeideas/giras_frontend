@@ -65,19 +65,22 @@ export default {
 
   landing: {
     meta: {
-      title: 'Giras — Tour logistics software for music tours and tour managers',
+      // `{'|'}`: a bare pipe is vue-i18n's plural separator and truncated the title.
+      title: "Manage your music tour logistics over WhatsApp {'|'} Giras",
       description:
-        'Import your itinerary, Giras builds the schedule and alerts your crew by WhatsApp, email and day sheet. No manual lobby calls, no backstage chaos.',
+        'Upload your itinerary as a PDF, Excel, photo or calendar: the Giras AI builds the schedule and messages each crew member on WhatsApp. A day sheet every day.',
+      ogImageAlt: 'Giras: tour itinerary, WhatsApp updates and the crew day sheet',
     },
     header: {
       cta: 'Sign in',
       plans: 'Plans',
+      tourManagers: 'Tour managers',
       // Deliberately identical (or near-identical) in es.ts/en.ts: it's the label of the
       // control that changes the language, so it must read in both languages at once.
       langSwitcher: { label: 'Idioma / Language' },
     },
     hero: {
-      headlinePart1: 'Your tour, ',
+      headlinePart1: 'Your tour logistics, ',
       headlineHighlight: 'on auto',
       headlineLine2: 'pilot.',
       subheadLine1: 'The Giras AI reads your documents',
@@ -103,6 +106,7 @@ export default {
       },
       trafficControl: {
         title: "Today's alerts",
+        clockPlaceholder: '--:--:--',
         items: {
           departure: { label: 'Hotel departure', status: 'Sent 12/12' },
           flight: { label: 'Flight MAD › BCN', status: 'Sent 12/12' },
@@ -112,17 +116,17 @@ export default {
       },
     },
     narrative: {
-      step1Eyebrow: '01 / The Problem',
+      step1Eyebrow: '01 / The problem: messaging the whole crew by hand',
       step1Part1: 'Wasting time sending',
-      step1Quote: '"Lobby Call at 8am"',
-      step1Part2: "individually to 15 people isn't management.",
-      step1Highlight: "It's technical slavery.",
-      step2Eyebrow: '02 / The Method',
+      step1Quote: '"Lobby call at 8:00"',
+      step1Part2: "one by one to 15 people isn't management.",
+      step1Highlight: "It's manual work you shouldn't be doing.",
+      step2Eyebrow: "02 / How it works: from your itinerary to everyone's WhatsApp",
       step2Part1: 'Your calendar leads. Giras listens.',
       step2Part2: 'Every activity in your schedule triggers a',
       step2Quote: 'scheduled notification',
       step2Part3: 'for the right team.',
-      beforeTitle: 'Before: The Chaos',
+      beforeTitle: 'Before: the chaos',
       beforeItems: [
         'Copy-pasting texts at 2 AM.',
         'Musicians who "never saw the message".',
@@ -138,14 +142,15 @@ export default {
       ],
     },
     showcase: {
-      headingPart1: 'From the itinerary to',
-      headingHighlight: "the crew's pocket",
+      headingPart1: 'Import, notify and send',
+      headingHighlight: 'the day sheet every day',
+      daySheetLink: 'What a day sheet is and what it includes',
       activeStepLabel: 'Active step',
       flowAriaLabel: 'Three-step automated flow',
       stepAriaLabel: 'Step {n} of {total}: {title}',
       steps: {
         notification: {
-          title: 'Automatic Notification',
+          title: 'Automatic notification',
           desc: "Sent through the WhatsApp Business API at the exact moment, with read confirmation and a nudge to anyone who hasn't confirmed.",
           mobileHint: 'Notification',
         },
@@ -196,21 +201,19 @@ export default {
       stat1Value: '3 min',
       stat1Sr: '3 minutes',
       stat1Label: 'From a PDF to a built tour',
-      stat2Value: '100%',
-      stat2Sr: '100%',
-      stat2Label: 'Official WhatsApp Business API',
+      stat2Value: 'Official',
+      stat2Sr: 'Official',
+      stat2Label: 'WhatsApp Business API',
       stat3Value: '1 tap',
       stat3Sr: '1 tap',
       stat3Label: 'Read confirmation',
       stat4Value: '23:55',
       stat4Sr: 'At 23:55',
       stat4Label: 'Day sheet every night',
-      testimonial:
-        'Giras is the crew member who never sleeps, never makes a mistake, and never complains. It has completely transformed the way we handle logistics.',
     },
     pricing: {
-      heading: 'A Plan For',
-      headingHighlight: 'Every Tour Size',
+      heading: 'Pricing per tour:',
+      headingHighlight: 'Starter, Premium and Custom',
       subhead:
         'Every plan includes itinerary import, WhatsApp Business API delivery, the day sheet and the notification engine.',
       featuredBadge: 'Most Popular',
@@ -224,6 +227,7 @@ export default {
           features: [
             'Import from calendar, spreadsheets, Excel, PDF or photo',
             'WhatsApp Business delivery (official API)',
+            'Daily day sheet by WhatsApp and email',
             'Notification rules engine',
             'Contact and crew management',
             '1 active tour',
@@ -239,7 +243,6 @@ export default {
             'Everything in Starter',
             'AI-powered smart message formatting',
             'Multi-crew groups (backline, catering, lighting...)',
-            'Automatic night-before Day Sheet delivery',
             'Real-time delivery confirmation',
             'Tour reports and analytics',
             'Priority support',
@@ -265,28 +268,28 @@ export default {
       },
     },
     bentoFeatures: {
-      heading: 'Technical',
-      headingHighlight: 'Differentiators',
+      heading: 'Why Giras:',
+      headingHighlight: 'AI that reads your documents and official WhatsApp Business',
       deepSync: {
         title: 'Smart import',
         desc: 'Reads your itinerary from Excel, PDF, photos, iCal, spreadsheets or the calendar, proposes the missing transfers and check-ins, and flags schedule conflicts.',
       },
       whatsappApi: {
         title: 'WhatsApp Business API',
-        desc: 'No account blocks. We use official channels to make sure 100% of messages get delivered.',
+        desc: 'We use the official WhatsApp Business API, with Meta-approved templates and read confirmation.',
       },
       multiCrew: {
-        title: 'Multi-Crew',
+        title: 'Multi-crew',
         desc: 'Create groups for Backline, Catering, Lighting, and Musicians.',
       },
       rulesEngine: {
-        title: 'Notification Rules',
+        title: 'Notification rules',
         desc: "Flexible scheduling: 'X hours before the activity', 'at the exact time', role groups and a nudge to anyone who hasn't confirmed.",
       },
     },
     cta: {
-      heading: 'Ready For The',
-      headingHighlight: 'Lobby Call?',
+      heading: 'Ready for the',
+      headingHighlight: 'lobby call?',
       subheadLine1: 'Start with your first tour.',
       subheadLine2: 'Just you, your itinerary and your crew, connected.',
       successTitle: "You're In!",
@@ -309,6 +312,7 @@ export default {
       privacyLink: 'Privacy',
       blogLink: 'Blog',
       supportLink: 'Support',
+      tourManagersLink: 'Tour managers',
       instagramLabel: 'Follow us on Instagram',
       xLabel: 'Follow us on X',
     },
@@ -316,9 +320,11 @@ export default {
 
   tmLanding: {
     meta: {
-      title: 'Giras for tour managers: WhatsApp updates for your whole crew',
+      // `{'|'}`: a bare pipe is vue-i18n's plural separator and truncated the title.
+      title: "App for tour managers: WhatsApp updates for your crew {'|'} Giras",
       description:
-        'Upload your itinerary and Giras messages everyone on your crew on WhatsApp: schedules, changes and the Day Sheet. Try your first tour, no card needed.',
+        'Stop forwarding schedules: Giras reads your itinerary with AI and messages each crew member on WhatsApp, with their daily day sheet. Try it, no card needed.',
+      ogImageAlt: 'Giras for tour managers: WhatsApp updates for every crew member',
       heroVideoName: 'Giras in 20 seconds: WhatsApp updates for your tour',
       heroVideoDescription:
         'Upload your itinerary, Giras schedules the updates and every crew member gets their schedule and Day Sheet on WhatsApp.',
@@ -327,7 +333,7 @@ export default {
         'How Giras imports spreadsheets, PDFs, photos and calendars, builds the itinerary and the crew, schedules the updates and picks up changes from your calendar.',
     },
     hero: {
-      eyebrow: 'For tour managers',
+      eyebrow: 'App for tour managers',
       titleBefore: "Stop being your tour's ",
       titleHighlight: 'call center',
       titleAfter: '.',
@@ -356,6 +362,7 @@ export default {
         daySheet: {
           title: 'The Day Sheet arrives on its own the night before.',
           body: 'Everyone has their day on their phone, with nothing to install.',
+          link: 'What a day sheet is and what it includes',
         },
         confirmed: {
           title: 'You know who has confirmed.',

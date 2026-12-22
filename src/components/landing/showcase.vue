@@ -111,6 +111,16 @@
                   </div>
                 </Transition>
               </div>
+
+              <!-- Fuera de los pasos (son botones) y siempre en el HTML: enlace al artículo del blog -->
+              <RouterLink
+                to="/blog/que-es-un-day-sheet"
+                class="inline-flex min-h-[44px] items-center gap-2 text-xs font-bold uppercase tracking-widest text-acid-green underline-offset-4 hover:underline lg:min-h-0"
+                data-testid="showcase-day-sheet-link"
+              >
+                {{ t('landing.showcase.daySheetLink') }}
+                <span aria-hidden="true">&rarr;</span>
+              </RouterLink>
             </div>
 
             <!-- min-h tuned per breakpoint so the tallest card (calendar / whatsapp / day sheet) never gets clipped by contain:paint -->
@@ -281,6 +291,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import FeatureStep from './feature-step.vue'
 import DaySheetMockup from './day-sheet-mockup.vue'

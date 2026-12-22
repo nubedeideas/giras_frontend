@@ -14,8 +14,15 @@ describe('landing social proof', () => {
       expect(icon.find('svg').exists()).toBe(true)
     }
     const sr = wrapper.findAll('.sr-only').map((s) => s.text())
-    expect(sr).toEqual(['3 minutos', '100 %', '1 toque', 'A las 23:55'])
+    expect(sr).toEqual(['3 minutos', 'Oficial', '1 toque', 'A las 23:55'])
     expect(wrapper.text()).toContain('Day sheet cada noche')
+  })
+
+  it('sin claims absolutos ni testimonio anónimo', () => {
+    const text = mount(SocialProof, { global: { plugins: [i18n] } }).text()
+    expect(text).toContain('API de WhatsApp Business')
+    expect(text).not.toMatch(/100\s?%/)
+    expect(text).not.toContain('nunca duerme')
   })
 
   it('sin slot de icono, stat sigue pintando el valor grande', () => {
