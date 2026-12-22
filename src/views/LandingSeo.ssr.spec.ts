@@ -92,7 +92,15 @@ describe('portada prerenderizada', () => {
       'Por qué Giras: IA que lee tus documentos y WhatsApp Business oficial',
       'Preguntas frecuentes sobre Giras',
       '¿Listo para el lobby call?',
+      // Título del modal del vídeo demo («Ver cómo funciona» del hero): va el último, como en TM.
+      'Cómo funciona Giras: demo de 45 segundos',
     ])
+  })
+
+  it('el modal del vídeo demo va en la página, cerrado y sin descargar el vídeo', async () => {
+    const html = await prerender('/')
+    expect(html).toContain('data-testid="home-hero-demo"')
+    expect(html).toMatch(/<video[^>]*src="\/video\/giras-demo-45s\.mp4"[^>]*preload="none"/)
   })
 
   it('enlaza a /tour-managers y al artículo del day sheet; sin testimonio ni «100 %»', async () => {

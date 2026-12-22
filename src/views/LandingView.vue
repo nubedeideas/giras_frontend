@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import '@/assets/landing.css'
 import { usePageMeta, useJsonLd } from '@/composables/usePageMeta'
@@ -15,6 +15,8 @@ import LandingBentoFeatures from '@/components/landing/bento-features.vue'
 import LandingFaq, { type FaqSectionItem } from '@/components/landing/faq-section.vue'
 import LandingCTASection from '@/components/landing/cta-section.vue'
 import LandingFooter from '@/components/landing/footer.vue'
+import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
+import { trackDemoOpen } from '@/utils/analytics'
 
 const { t, tm } = useI18n()
 
@@ -61,6 +63,15 @@ useJsonLd(() =>
   })
 )
 
+// Modal «Cómo funciona» (vídeo demo de 45 s), el mismo de /tour-managers. Se abre dentro del clic
+// del hero para que el play() con sonido cuente como gesto del usuario (Safari).
+const demoModal = ref<InstanceType<typeof DemoVideoModal> | null>(null)
+
+function openDemo(event: MouseEvent) {
+  trackDemoOpen('home_hero')
+  demoModal.value?.open(event.currentTarget as HTMLElement | null)
+}
+
 let observer: IntersectionObserver
 
 onMounted(() => {
@@ -101,7 +112,7 @@ onUnmounted(() => {
     <div class="min-h-screen grid-bg">
       <LandingHeader />
       <main>
-        <LandingHero />
+        <LandingHero @open-demo="openDemo" />
         <LandingNarrative />
         <LandingShowcase />
         <LandingSocialProof />
@@ -118,5 +129,6 @@ onUnmounted(() => {
       </main>
       <LandingFooter />
     </div>
+    <DemoVideoModal ref="demoModal" />
   </div>
 </template>
