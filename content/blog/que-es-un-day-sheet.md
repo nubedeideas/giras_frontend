@@ -1,13 +1,13 @@
 ---
 title: "Qué es un day sheet y cómo enviarlo a tu equipo"
-description: "Qué es un day sheet, qué debe llevar (con un ejemplo de día de show), cuándo enviarlo y cómo hacer que cada persona del equipo lea solo lo suyo."
+description: "Qué es un day sheet, qué debe llevar (con un ejemplo de día de show), cuándo enviarlo y cómo conseguir que todo el equipo de la gira lo lea a tiempo."
 slug: que-es-un-day-sheet
 date: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-22"
 author: eddy
 cover: /blog/que-es-un-day-sheet.jpg
 coverAlt: "Hoja con el horario del día en una tablilla sobre un flight case, junto a un café y una pulsera de acceso verde, con un técnico mirando el móvil frente al escenario"
-tags: [day sheet, logística de gira, tour manager]
+tags: [day sheet, logística de giras, tour manager]
 draft: false
 ---
 
@@ -72,7 +72,7 @@ El PDF por email se pierde entre facturas y newsletters. El mensaje en el grupo 
 
 Lo que funciona es un mensaje personal, a la hora de siempre y por el canal que la gente ya mira. Tres reglas prácticas:
 
-1. **A cada persona, lo suyo.** El técnico de luces no tiene que leer el vuelo del management. Cuanto más corta es la hoja, más se lee.
+1. **Corto y al grano.** Solo lo que hace falta ese día: horas clave, direcciones, traslados y contactos. Cuanto más corta es la hoja, más se lee.
 2. **Siempre a la misma hora.** Si el equipo sabe que el day sheet llega cada noche a la misma hora, deja de preguntar.
 3. **Los cambios, aparte y solo a quien afecten.** Si el soundcheck se retrasa una hora, avisa a quien tiene que estar en el soundcheck, no a las veinte personas de la gira.
 
@@ -86,7 +86,9 @@ Lo que funciona es un mensaje personal, a la hora de siempre y por el canal que 
 
 ## Cómo lo hace Giras
 
-Giras prepara el Day Sheet de cada persona a partir de la agenda de la gira y se lo envía cada noche por WhatsApp y email: sus horas clave, sus traslados con tiempos y los contactos del día. Se abre desde un enlace personal, sin instalar nada ni crear cuenta. Si algo cambia, avisa solo a quien le afecta, y cada mensaje lleva un botón para confirmar que se ha leído. Tienes los detalles en el [centro de soporte](/soporte#day-sheet) y en [Giras para tour managers](/tour-managers).
+Giras prepara el day sheet de cada día a partir de la agenda de la gira y lo envía la víspera por la noche, por email y, si lo activas, por WhatsApp: las horas clave, la agenda completa, los traslados con distancia y tiempo desde el hotel y los contactos del día, igual para todo el equipo.
+
+Cada persona lo abre desde su enlace personal, sin instalar nada ni crear cuenta, y el WhatsApp lleva un botón para confirmar que lo ha visto. Si algo cambia después, los avisos de cambio llegan a quien le afecta. Lo tienes explicado en [el day sheet de Giras](/funcionalidades/day-sheet), en el [centro de soporte](/soporte#day-sheet) y en [Giras para tour managers](/tour-managers).
 
 ## Preguntas frecuentes
 
