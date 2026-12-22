@@ -20,7 +20,7 @@ En una gira, el tour manager reenvía horarios uno a uno por WhatsApp, responde 
 - **Grupos por rol:** backline, producción, músicos, catering, iluminación… Giras sugiere los grupos a partir del equipo y el tour manager los ajusta.
 - **Confirmación de lectura:** cada mensaje lleva un botón para confirmar; el tour manager ve quién lo ha leído y puede recordárselo a quien no.
 - **Avisos bajo demanda:** un aviso urgente a toda la gira o a un grupo, enviado al momento.
-- **Day Sheet cada noche:** la víspera por la noche (hora de la gira, hora de envío configurable), cada miembro del equipo recibe por WhatsApp y email su día siguiente: horas clave, agenda, traslados con tiempos y contactos del día. Se abre desde un enlace personal y firmado, sin instalar nada ni crear cuenta.
+- **Day Sheet cada noche:** la víspera por la noche (hora de la gira), cada miembro del equipo recibe por WhatsApp y email su día siguiente: horas clave, agenda, traslados con tiempos y contactos del día. Se abre desde un enlace personal y firmado, sin instalar nada ni crear cuenta.
 - **Alerta del día de show:** la mañana del show, la agenda del día a todo el equipo.
 - **Cambios sincronizados:** si cambia un evento en el calendario o en la hoja vinculada, el cambio llega a revisión y, al confirmarlo, Giras reprograma los recordatorios.
 - **Portal del equipo:** cada persona ve la gira y los documentos compartidos desde su enlace personal.

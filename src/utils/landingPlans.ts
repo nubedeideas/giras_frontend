@@ -1,5 +1,5 @@
 // Planes que pinta la landing (sección de precios) y que declara el JSON-LD de la portada.
-// `public/llms-full.txt` repite nombres y precios a mano: `llmsFull.spec.ts` comprueba que
+// `public/llms-full.txt` repite nombres y precios a mano: `seo/seoFiles.spec.ts` comprueba que
 // coinciden. Puro, sin imports (va en el chunk de la portada).
 
 export interface LandingPlan {
