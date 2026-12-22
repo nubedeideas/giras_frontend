@@ -222,8 +222,8 @@ export default {
       plans: {
         starter: {
           tagline: 'For artists and promoters starting their first tour',
-          limit: 'Up to 10 shows per tour',
-          notifications: '500 notifications included',
+          limit: 'Up to {shows} shows per tour',
+          notifications: '{count} notifications included',
           features: [
             'Import from calendar, spreadsheets, Excel, PDF or photo',
             'WhatsApp Business delivery (official API)',
@@ -237,8 +237,8 @@ export default {
         },
         premium: {
           tagline: 'For big tours with a multidisciplinary crew',
-          limit: 'Up to 20 shows per tour',
-          notifications: '1,000 notifications included',
+          limit: 'Up to {shows} shows per tour',
+          notifications: '{count} notifications included',
           features: [
             'Everything in Starter',
             'AI-powered smart message formatting',

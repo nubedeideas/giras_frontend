@@ -49,6 +49,61 @@ export default {
     },
   },
   tmExtra: {
+    // «Qué recibe tu equipo» (§4.3.1). El mensaje copia el cuerpo de la plantilla de WhatsApp
+    // `giras_v2_traslado` con datos de ejemplo (whatsapp-reminder-card.vue).
+    team: {
+      eyebrow: 'Lo que llega a cada teléfono',
+      heading: 'Qué recibe tu equipo',
+      intro:
+        'Tú subes el itinerario una vez. A partir de ahí, cada persona recibe por WhatsApp sus avisos con su nombre y, la víspera de cada día, el day sheet con todo lo que necesita.',
+      whatsapp: {
+        heading: 'Un aviso por WhatsApp',
+        sender: 'Giras',
+        message: {
+          title: 'Traslado programado',
+          greeting: 'Hola Ana, tienes un traslado de la gira {tour}.',
+          tour: 'Gira Norte 2026',
+          activity: 'Traslado hotel - recinto',
+          pickup: 'Recogida: {when} · Hotel Centro',
+          pickupWhen: '12/03 a las 16:00',
+          destination: 'Destino: Auditorio Norte · llegada estimada {time}',
+          distance: 'Trayecto: 12,4 km · 25 min',
+          vehicle: 'Vehículo: Van · matrícula 1234 ABC',
+          driver: 'Conductor: Luis · +34 600 000 000',
+          route: 'Ruta: (enlace al mapa)',
+          closing: 'Estate en el punto de recogida unos minutos antes.',
+        },
+        footer: 'Giras Pro',
+        confirm: 'Confirmar',
+        daySheet: 'Ver Day Sheet',
+        caption:
+          'Cada aviso lleva el nombre de quien lo recibe y un botón para confirmar. Tú ves quién lo ha leído.',
+      },
+      daySheet: {
+        heading: 'El day sheet de mañana',
+        caption:
+          'Horas clave, agenda, traslados y contactos del día, la víspera por la noche. Sin instalar nada.',
+        whatIs: 'Qué es un day sheet',
+        howItWorks: 'Cómo funciona el day sheet',
+      },
+      portal:
+        '¿Y el resto de la gira? Cada persona tiene su portal con la agenda, los documentos y los contactos.',
+    },
+    // «Precios por gira» (§4.3.2). Precios y límites: utils/landingPlans.ts.
+    pricing: {
+      heading: 'Precios por gira, sin cuota mensual',
+      perTour: '/gira',
+      customPrice: 'a medida, anual',
+      plans: {
+        starter: 'Hasta {shows} shows y {count} notificaciones por WhatsApp.',
+        premium:
+          'Hasta {shows} shows y {count} notificaciones por WhatsApp. Grupos por rol e informes de gira.',
+        custom: 'Para agencias con varias giras a la vez.',
+      },
+      included:
+        'Todos los planes incluyen la importación con IA, los avisos por WhatsApp y email y el day sheet diario. Tu primera gira empieza sin tarjeta.',
+      more: 'Ver los planes completos',
+    },
     faq: {
       heading: 'Preguntas frecuentes de tour managers',
       more: 'Más preguntas en el centro de soporte',

@@ -5,12 +5,16 @@ import { useI18n } from 'vue-i18n'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
 import LandingFaq, { type FaqSectionItem } from '@/components/landing/faq-section.vue'
+import WhatsappReminderCard from '@/components/landing/whatsapp-reminder-card.vue'
+import DaySheetMockup from '@/components/landing/day-sheet-mockup.vue'
 import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { landingPageSchema } from '@/utils/structuredData'
 import { trackDemoOpen, type DemoPlacement } from '@/utils/analytics'
 import { useLeadForm } from '@/composables/useLeadForm'
+import { formatPlanPrice, useLivePlanPrices } from '@/composables/useLivePlanPrices'
+import { LANDING_PLANS, formatPlanCount } from '@/utils/landingPlans'
 
-const { t, tm } = useI18n()
+const { t, tm, locale } = useI18n()
 
 // FAQ de tour managers (spec 2026-12-22-contenidos-web §4.3.3). tm(): `items` es un array.
 const faqItems = computed(() => tm('tmExtra.faq.items') as unknown as FaqSectionItem[])
@@ -50,6 +54,38 @@ useJsonLd(() =>
       },
     ],
     faq: faqItems.value.map(({ q, a }) => ({ q, a })),
+  })
+)
+
+// «Qué recibe tu equipo»: destinos de los enlaces. Las páginas de funcionalidad llegan en la F4
+// de la spec (/funcionalidades/day-sheet y /funcionalidades/portal-del-equipo); hasta entonces,
+// la sección del day sheet del soporte, que también explica el portal.
+const DAY_SHEET_HOW_TO = '/soporte#day-sheet'
+const CREW_PORTAL_HOW_TO = '/soporte#day-sheet'
+
+// «Precios por gira»: precios y límites de utils/landingPlans (los de la sección de precios de la
+// portada). Como allí, al montar el precio fijo se sustituye por el del catálogo público; Custom
+// es a medida y anual, sin importe.
+const { livePrices } = useLivePlanPrices()
+const pricingPlans = computed(() =>
+  LANDING_PLANS.map((plan) => {
+    const live = livePrices.value[plan.id]
+    let price = t('tmExtra.pricing.customPrice')
+    if (plan.price !== null) {
+      price = live
+        ? formatPlanPrice(live.price, live.currency, locale.value)
+        : formatPlanPrice(plan.price, 'EUR', locale.value)
+    }
+    return {
+      id: plan.id,
+      name: plan.name,
+      price,
+      suffix: plan.price === null ? '' : t('tmExtra.pricing.perTour'),
+      body: t(`tmExtra.pricing.plans.${plan.id}`, {
+        shows: plan.maxShows === null ? '' : formatPlanCount(plan.maxShows, locale.value),
+        count: plan.whatsappLimit === null ? '' : formatPlanCount(plan.whatsappLimit, locale.value),
+      }),
+    }
   })
 )
 
@@ -489,6 +525,80 @@ onBeforeUnmount(() => {
         </ol>
       </section>
 
+      <!-- Qué recibe tu equipo: un aviso real de WhatsApp y el day sheet -->
+      <section
+        class="reveal-up space-y-10"
+        aria-labelledby="tm-team-title"
+        data-testid="tm-team"
+      >
+        <div class="space-y-3">
+          <p class="text-[11px] font-bold uppercase tracking-[0.4em] text-acid-green">
+            {{ t('tmExtra.team.eyebrow') }}
+          </p>
+          <h2
+            id="tm-team-title"
+            class="font-header text-5xl uppercase leading-none md:text-6xl"
+          >
+            {{ t('tmExtra.team.heading') }}
+          </h2>
+          <p class="max-w-2xl text-sm leading-relaxed text-white/70 md:text-base">
+            {{ t('tmExtra.team.intro') }}
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-12 md:grid-cols-2 md:gap-8">
+          <div class="space-y-5">
+            <h3 class="text-base font-bold uppercase tracking-tight text-white">
+              {{ t('tmExtra.team.whatsapp.heading') }}
+            </h3>
+            <WhatsappReminderCard />
+            <p class="max-w-md text-sm leading-relaxed text-white/70">
+              {{ t('tmExtra.team.whatsapp.caption') }}
+            </p>
+          </div>
+
+          <div class="space-y-5">
+            <h3 class="text-base font-bold uppercase tracking-tight text-white">
+              {{ t('tmExtra.team.daySheet.heading') }}
+            </h3>
+            <div class="max-w-xs">
+              <DaySheetMockup />
+            </div>
+            <p class="max-w-md text-sm leading-relaxed text-white/70">
+              {{ t('tmExtra.team.daySheet.caption') }}
+            </p>
+            <div class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6">
+              <RouterLink
+                to="/blog/que-es-un-day-sheet"
+                class="inline-flex min-h-[44px] items-center gap-2 text-xs font-bold uppercase tracking-widest text-acid-green underline-offset-4 hover:underline lg:min-h-0"
+                data-testid="tm-team-day-sheet-article"
+              >
+                {{ t('tmExtra.team.daySheet.whatIs') }}
+                <span aria-hidden="true">&rarr;</span>
+              </RouterLink>
+              <RouterLink
+                :to="DAY_SHEET_HOW_TO"
+                class="inline-flex min-h-[44px] items-center gap-2 text-xs font-bold uppercase tracking-widest text-acid-green underline-offset-4 hover:underline lg:min-h-0"
+                data-testid="tm-team-day-sheet-how"
+              >
+                {{ t('tmExtra.team.daySheet.howItWorks') }}
+                <span aria-hidden="true">&rarr;</span>
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-sm leading-relaxed text-white/70 md:text-base">
+          <RouterLink
+            :to="CREW_PORTAL_HOW_TO"
+            class="inline-flex min-h-[44px] items-center text-white underline decoration-acid-green underline-offset-4 hover:text-acid-green lg:min-h-0"
+            data-testid="tm-team-portal"
+          >
+            {{ t('tmExtra.team.portal') }}
+          </RouterLink>
+        </p>
+      </section>
+
       <!-- Franja de confianza -->
       <section
         class="reveal-up border-y border-white/10 py-8"
@@ -521,6 +631,57 @@ onBeforeUnmount(() => {
             </span>
           </li>
         </ul>
+      </section>
+
+      <!-- Precios por gira -->
+      <section
+        class="reveal-up space-y-8"
+        aria-labelledby="tm-pricing-title"
+        data-testid="tm-pricing"
+      >
+        <h2
+          id="tm-pricing-title"
+          class="font-header text-5xl uppercase leading-none md:text-6xl"
+        >
+          {{ t('tmExtra.pricing.heading') }}
+        </h2>
+        <ul class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <li
+            v-for="plan in pricingPlans"
+            :key="plan.id"
+            class="glass space-y-3 border p-6"
+            :class="plan.id === 'premium' ? 'border-acid-green' : 'border-white/10'"
+            :data-testid="`tm-pricing-${plan.id}`"
+          >
+            <h3
+              class="font-header text-3xl uppercase leading-none"
+              :class="plan.id === 'premium' ? 'acid-green' : 'text-white'"
+            >
+              {{ plan.name }}
+            </h3>
+            <p class="flex items-baseline gap-1">
+              <span class="font-header text-4xl uppercase leading-none">{{ plan.price }}</span>
+              <span
+                v-if="plan.suffix"
+                class="font-mono text-xs text-white/60"
+              >{{ plan.suffix }}</span>
+            </p>
+            <p class="text-sm leading-relaxed text-white/70">
+              {{ plan.body }}
+            </p>
+          </li>
+        </ul>
+        <p class="max-w-3xl text-sm leading-relaxed text-white/70 md:text-base">
+          {{ t('tmExtra.pricing.included') }}
+        </p>
+        <RouterLink
+          to="/#precios"
+          class="inline-flex min-h-[44px] items-center gap-2 text-xs font-bold uppercase tracking-widest text-acid-green underline-offset-4 hover:underline lg:min-h-0"
+          data-testid="tm-pricing-more"
+        >
+          {{ t('tmExtra.pricing.more') }}
+          <span aria-hidden="true">&rarr;</span>
+        </RouterLink>
       </section>
 
       <!-- Preguntas frecuentes -->

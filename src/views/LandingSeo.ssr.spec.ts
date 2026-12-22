@@ -274,6 +274,64 @@ describe('/tour-managers prerenderizada', () => {
   })
 })
 
+/** Palabras del texto de <main>: tokens con alguna letra o cifra (fuera emojis, «·» y flechas). */
+function mainWords(html: string) {
+  const main = html.match(/<main\b[\s\S]*?<\/main>/)![0]
+  return text(main.replace(/<script\b[\s\S]*?<\/script>/g, ' '))
+    .split(' ')
+    .filter((w) => /[\p{L}\p{N}]/u.test(w))
+}
+
+describe('/tour-managers ampliada (spec 2026-12-22-contenidos-web §4.3, F2)', () => {
+  it('orden: cómo funciona → qué recibe tu equipo → precios → FAQ → CTA', async () => {
+    const html = await prerender('/tour-managers')
+    expect(headings(html, 'h2')).toEqual([
+      'Menos mensajes sueltos. Más gira.',
+      'Tres pasos y tu equipo está avisado.',
+      'Qué recibe tu equipo',
+      'Precios por gira, sin cuota mensual',
+      'Preguntas frecuentes de tour managers',
+      'Prueba tu primera gira',
+      'Cómo funciona Giras: demo de 45 segundos',
+    ])
+  })
+
+  it('aviso de WhatsApp (giras_v2_traslado), day sheet y portal en el HTML', async () => {
+    const html = await prerender('/tour-managers')
+    const body = text(html)
+    expect(body).toContain('Traslado programado')
+    // text() separa las etiquetas con espacios: la gira va en <b>.
+    expect(body).toContain('Hola Ana, tienes un traslado de la gira Gira Norte 2026 .')
+    expect(body).toContain('Estate en el punto de recogida unos minutos antes.')
+    expect(body).toContain('Giras Pro Confirmar Ver Day Sheet')
+    expect(body).toContain(es.tmExtra.team.whatsapp.caption)
+    expect(body).toContain(es.landing.showcase.daySheetCard.brand)
+    expect(body).toContain(es.tmExtra.team.daySheet.caption)
+    expect(body).toContain(es.tmExtra.team.portal)
+    expect(html).toContain('href="/soporte#day-sheet"')
+  })
+
+  it('precios con los valores fijos (sin API en el prerender) y enlace a /#precios', async () => {
+    const html = await prerender('/tour-managers')
+    const body = text(html).replace(/\u00a0/g, ' ')
+    expect(body).toContain(
+      'Starter 179 € /gira Hasta 10 shows y 500 notificaciones por WhatsApp.'
+    )
+    expect(body).toContain(
+      'Premium 300 € /gira Hasta 20 shows y 1.000 notificaciones por WhatsApp.'
+    )
+    expect(body).toContain('Custom a medida, anual Para agencias con varias giras a la vez.')
+    expect(body).toContain(es.tmExtra.pricing.included)
+    expect(html).toContain('href="/#precios"')
+  })
+
+  it('entre 700 y 850 palabras en <main>', async () => {
+    const words = mainWords(await prerender('/tour-managers')).length
+    expect(words).toBeGreaterThanOrEqual(700)
+    expect(words).toBeLessThanOrEqual(850)
+  })
+})
+
 describe('noindex de las rutas no públicas (App.vue)', () => {
   // Rutas con vista vacía: aquí solo cuenta lo que añade App.vue (las vistas reales de la app
   // necesitan pinia y sesión).

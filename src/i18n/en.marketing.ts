@@ -47,6 +47,58 @@ export default {
     },
   },
   tmExtra: {
+    team: {
+      eyebrow: 'What lands on every phone',
+      heading: 'What your team gets',
+      intro:
+        'You upload the itinerary once. From then on, each person gets their notifications by WhatsApp with their name and, the night before each day, the day sheet with everything they need.',
+      whatsapp: {
+        heading: 'A WhatsApp notification',
+        sender: 'Giras',
+        message: {
+          title: 'Transfer scheduled',
+          greeting: 'Hi Ana, you have a transfer on the {tour} tour.',
+          tour: 'Gira Norte 2026',
+          activity: 'Hotel - venue transfer',
+          pickup: 'Pickup: {when} · Hotel Centro',
+          pickupWhen: '12/03 at 16:00',
+          destination: 'Destination: Auditorio Norte · estimated arrival {time}',
+          distance: 'Journey: 12.4 km · 25 min',
+          vehicle: 'Vehicle: Van · plate 1234 ABC',
+          driver: 'Driver: Luis · +34 600 000 000',
+          route: 'Route: (map link)',
+          closing: 'Be at the pickup point a few minutes early.',
+        },
+        footer: 'Giras Pro',
+        confirm: 'Confirm',
+        daySheet: 'View Day Sheet',
+        caption:
+          'Every notification carries the name of whoever receives it and a button to confirm. You see who has read it.',
+      },
+      daySheet: {
+        heading: "Tomorrow's day sheet",
+        caption:
+          "The day's key times, schedule, transfers and contacts, the night before. Nothing to install.",
+        whatIs: 'What is a day sheet',
+        howItWorks: 'How the day sheet works',
+      },
+      portal:
+        'And the rest of the tour? Each person has their own portal with the schedule, the documents and the contacts.',
+    },
+    pricing: {
+      heading: 'Per-tour pricing, no monthly fee',
+      perTour: '/tour',
+      customPrice: 'custom, yearly',
+      plans: {
+        starter: 'Up to {shows} shows and {count} WhatsApp notifications.',
+        premium:
+          'Up to {shows} shows and {count} WhatsApp notifications. Role groups and tour reports.',
+        custom: 'For agencies running several tours at once.',
+      },
+      included:
+        'Every plan includes AI import, WhatsApp and email notifications and the daily day sheet. Your first tour starts with no card required.',
+      more: 'See the full plans',
+    },
     faq: {
       heading: 'Frequently asked questions from tour managers',
       more: 'More questions in the support centre',

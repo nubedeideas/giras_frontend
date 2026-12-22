@@ -1,41 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCtaSource } from '@/composables/useCtaSource'
 import type { CtaSource } from '@/composables/useCtaSource'
-import { useBilling } from '@/composables/useBilling'
-import { formatMoney } from '@/utils/money'
-import { LANDING_PLANS } from '@/utils/landingPlans'
+import { formatPlanPrice, useLivePlanPrices } from '@/composables/useLivePlanPrices'
+import { LANDING_PLANS, formatPlanCount } from '@/utils/landingPlans'
 
 defineOptions({ name: 'LandingPricing' })
 
 const { t, tm, locale } = useI18n()
 const { setCtaSource } = useCtaSource()
-const { listPlans } = useBilling()
 
-// Precio y moneda reales del catálogo (GET /api/subscriptions/plans/, público). Hasta que
-// llegue la respuesta (y en el HTML prerenderizado) se muestra el valor fijo de abajo.
-const livePrices = ref<Record<string, { price: string; currency: string }>>({})
-
-const formatPlanPrice = (price: string, currency: string): string => {
-  const value = Number(price)
-  const digits = Number.isInteger(value) ? 0 : 2
-  return formatMoney(value, currency, locale.value, digits)
-}
-
-onMounted(async () => {
-  try {
-    const response = await listPlans()
-    const items = Array.isArray(response) ? response : response.results
-    const prices: Record<string, { price: string; currency: string }> = {}
-    for (const plan of items) {
-      if (Number(plan.price) > 0) prices[plan.code] = { price: plan.price, currency: plan.currency }
-    }
-    livePrices.value = prices
-  } catch {
-    // Sin catálogo (API caída): se mantienen los precios fijos.
-  }
-})
+// Precio y moneda reales del catálogo; hasta que lleguen (y en el HTML prerenderizado) se
+// muestra el valor fijo de utils/landingPlans.
+const { livePrices } = useLivePlanPrices()
 
 type PlanId = 'starter' | 'premium' | 'custom'
 
@@ -50,6 +28,8 @@ type PlanBase = {
   name: string
   price: string
   priceSuffix: string
+  maxShows: number | null
+  whatsappLimit: number | null
   featured?: boolean
 }
 
@@ -69,12 +49,14 @@ const planBases: PlanBase[] = LANDING_PLANS.map((p) => ({
   name: p.name,
   price: p.price === null ? '' : `${p.price}€`,
   priceSuffix: p.price === null ? '' : '/gira',
+  maxShows: p.maxShows,
+  whatsappLimit: p.whatsappLimit,
   featured: p.id === 'premium',
 }))
 
 function planPrice(base: PlanBase): string {
   const live = livePrices.value[base.id]
-  if (live) return formatPlanPrice(live.price, live.currency)
+  if (live) return formatPlanPrice(live.price, live.currency, locale.value)
   // "Custom" sin precio de catálogo: su hueco de precio es texto («A Medida»), así que a
   // diferencia de los importes fijos 179€/300€ se traduce.
   return base.id === 'custom' ? t('landing.pricing.plans.custom.priceLabel') : base.price
@@ -93,8 +75,13 @@ const plans = computed<Plan[]>(() =>
     price: planPrice(base),
     priceSuffix: planSuffix(base),
     tagline: t(`landing.pricing.plans.${base.id}.tagline`),
-    limit: t(`landing.pricing.plans.${base.id}.limit`),
-    notifications: t(`landing.pricing.plans.${base.id}.notifications`),
+    // Límites de utils/landingPlans (los del resumen de /tour-managers); Custom, a medida.
+    limit: t(`landing.pricing.plans.${base.id}.limit`, {
+      shows: base.maxShows === null ? '' : formatPlanCount(base.maxShows, locale.value),
+    }),
+    notifications: t(`landing.pricing.plans.${base.id}.notifications`, {
+      count: base.whatsappLimit === null ? '' : formatPlanCount(base.whatsappLimit, locale.value),
+    }),
     // tm() (not t()) is required here — t() only resolves compiled string leaves
     // and returns the key itself unresolved when it points at an array.
     features: tm(`landing.pricing.plans.${base.id}.features`) as unknown as string[],

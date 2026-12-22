@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import i18n from '@/i18n'
 import es from '@/i18n/es'
 import en from '@/i18n/en'
-import { jsonResponse, mockFetch } from '@/test/http'
+import { jsonResponse } from '@/test/http'
 import { routes } from '@/router'
 import TourManagersLandingView from './TourManagersLandingView.vue'
 
@@ -28,12 +28,40 @@ const heroVideo = (w: VueWrapper) =>
 const demoVideo = (w: VueWrapper) =>
   w.get('[role="dialog"] video').element as HTMLVideoElement
 
+const plansResponse = (starter = '179.00', premium = '300.00') => ({
+  count: 3,
+  results: [
+    { uuid: 's', code: 'starter', name: 'Starter', price: starter, currency: 'EUR' },
+    { uuid: 'p', code: 'premium', name: 'Premium', price: premium, currency: 'EUR' },
+    { uuid: 'c', code: 'custom', name: 'Custom', price: '0.00', currency: 'EUR' },
+  ],
+})
+
+/**
+ * `fetch` por URL: al montar, el resumen de precios pide el catálogo público (en paralelo con lo
+ * que haga el test), así que no vale responder por orden de llamada.
+ */
+function mockApi(lead?: Response, plans = plansResponse()) {
+  const fn = vi.fn<typeof fetch>((input) => {
+    const url = String(input)
+    if (url.includes('/subscriptions/plans/')) return Promise.resolve(jsonResponse(plans))
+    if (url.includes('/leads/') && lead) return Promise.resolve(lead)
+    return Promise.reject(new Error(`URL no mockeada: ${url}`))
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+const leadCalls = (fn: ReturnType<typeof mockApi>) =>
+  fn.mock.calls.filter(([url]) => String(url).includes('/leads/'))
+
 const pushedEvents = (name: string) =>
   (window.dataLayer as Array<Record<string, unknown>>).filter((e) => e.event === name)
 
 beforeEach(() => {
   i18n.global.locale.value = 'es'
   window.dataLayer = []
+  mockApi()
   play = vi.fn(function (this: HTMLMediaElement) {
     this.dispatchEvent(new Event('play'))
     return Promise.resolve()
@@ -76,6 +104,79 @@ describe('TourManagersLandingView', () => {
       es.tmExtra.faq.items.map((item) => item.q)
     )
     expect(faq.get('[data-testid="faq-more-link"]').attributes('to')).toBe('/soporte#faq')
+  })
+
+  it('«Qué recibe tu equipo»: el aviso de WhatsApp con sus dos botones y el day sheet', () => {
+    const w = mountView()
+    const team = w.get('[data-testid="tm-team"]')
+    expect(team.get('h2').text()).toBe(es.tmExtra.team.heading)
+    expect(team.text()).toContain(es.tmExtra.team.intro)
+    const card = team.get('[data-testid="whatsapp-reminder-card"]')
+    const message = es.tmExtra.team.whatsapp.message
+    expect(card.text()).toContain(message.title)
+    expect(card.text()).toContain('Hola Ana, tienes un traslado de la gira Gira Norte 2026.')
+    expect(card.text()).toContain('Recogida: 12/03 a las 16:00 · Hotel Centro')
+    expect(card.text()).toContain('Destino: Auditorio Norte · llegada estimada 16:35')
+    expect(card.text()).toContain(message.closing)
+    expect(card.get('[data-testid="whatsapp-reminder-confirm"]').text()).toBe('Confirmar')
+    expect(card.get('[data-testid="whatsapp-reminder-day-sheet"]').text()).toBe('Ver Day Sheet')
+    // Horas en Space Mono con cifras tabulares.
+    expect(card.findAll('.font-time.tnum').map((s) => s.text())).toEqual([
+      '12/03 a las 16:00',
+      '16:35',
+    ])
+    expect(team.findComponent({ name: 'DaySheetMockup' }).exists()).toBe(true)
+    expect(team.get('[data-testid="tm-team-day-sheet-article"]').attributes('to')).toBe(
+      '/blog/que-es-un-day-sheet'
+    )
+    expect(team.get('[data-testid="tm-team-day-sheet-how"]').attributes('to')).toBe(
+      '/soporte#day-sheet'
+    )
+    // (RouterLink va con stub sin slot: el texto del enlace lo comprueba LandingSeo.ssr.spec.)
+    expect(team.get('[data-testid="tm-team-portal"]').attributes('to')).toBe('/soporte#day-sheet')
+  })
+
+  it('«Precios por gira»: los tres planes de utils/landingPlans y enlace a /#precios', () => {
+    const w = mountView()
+    const pricing = w.get('[data-testid="tm-pricing"]')
+    expect(pricing.get('h2').text()).toBe(es.tmExtra.pricing.heading)
+    const card = (id: string) =>
+      pricing.get(`[data-testid="tm-pricing-${id}"]`).text().replace(/\u00a0/g, ' ')
+    expect(card('starter')).toContain('179 €/gira')
+    expect(card('starter')).toContain('Hasta 10 shows y 500 notificaciones por WhatsApp.')
+    expect(card('premium')).toContain('300 €/gira')
+    expect(card('premium')).toContain(
+      'Hasta 20 shows y 1.000 notificaciones por WhatsApp. Grupos por rol e informes de gira.'
+    )
+    expect(card('custom')).toContain('a medida, anual')
+    expect(card('custom')).toContain(es.tmExtra.pricing.plans.custom)
+    expect(pricing.text()).toContain(es.tmExtra.pricing.included)
+    expect(pricing.get('[data-testid="tm-pricing-more"]').attributes('to')).toBe('/#precios')
+  })
+
+  it('«Precios por gira» adopta el precio del catálogo público, como la portada', async () => {
+    const fetchMock = mockApi(undefined, plansResponse('189.00', '320.00'))
+    const w = mountView()
+    await flushPromises()
+    const urls = fetchMock.mock.calls.map(([url]) => String(url))
+    expect(urls.some((url) => url.includes('/subscriptions/plans/'))).toBe(true)
+    const text = w.get('[data-testid="tm-pricing"]').text().replace(/\u00a0/g, ' ')
+    expect(text).toContain('189 €')
+    expect(text).toContain('320 €')
+    expect(text).not.toContain('179 €')
+    // Custom (0 en el catálogo) sigue siendo a medida.
+    expect(text).toContain('a medida, anual')
+  })
+
+  it('en inglés, el aviso y los precios salen traducidos', () => {
+    i18n.global.locale.value = 'en'
+    const w = mountView()
+    const card = w.get('[data-testid="whatsapp-reminder-card"]')
+    expect(card.text()).toContain('Hi Ana, you have a transfer on the Gira Norte 2026 tour.')
+    expect(card.get('[data-testid="whatsapp-reminder-confirm"]').text()).toBe('Confirm')
+    const premium = w.get('[data-testid="tm-pricing-premium"]').text()
+    expect(premium).toContain('€300/tour')
+    expect(premium).toContain('Up to 20 shows and 1,000 WhatsApp notifications.')
   })
 
   it('el JSON-LD (con su FAQPage) sigue al idioma activo', async () => {
@@ -249,7 +350,7 @@ describe('TourManagersLandingView', () => {
   })
 
   it('el formulario envía el lead con cta_source "tm_landing" y muestra el éxito', async () => {
-    const fetchMock = mockFetch(jsonResponse({ success: true }, 201))
+    const fetchMock = mockApi(jsonResponse({ success: true }, 201))
     const w = mountView()
     const input = w.get('#prueba input[type="email"]')
     ;(input.element as HTMLInputElement).value = 'tm@banda.es'
@@ -257,8 +358,8 @@ describe('TourManagersLandingView', () => {
     await w.get('#prueba form').trigger('submit')
     await flushPromises()
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchMock.mock.calls[0]
+    expect(leadCalls(fetchMock)).toHaveLength(1)
+    const [url, init] = leadCalls(fetchMock)[0]
     expect(String(url)).toBe('http://api.test/api/leads/')
     const body = JSON.parse(String(init?.body))
     expect(body.email).toBe('tm@banda.es')
@@ -273,11 +374,11 @@ describe('TourManagersLandingView', () => {
   })
 
   it('valida el email sin llamar a la API y traduce el 429', async () => {
-    const fetchMock = mockFetch(jsonResponse({ detail: 'Throttled' }, 429))
+    const fetchMock = mockApi(jsonResponse({ detail: 'Throttled' }, 429))
     const w = mountView()
     await w.get('#prueba form').trigger('submit')
     expect(w.get('#tm-cta-error').text()).toBe(es.landing.cta.errors.required)
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(leadCalls(fetchMock)).toHaveLength(0)
 
     const input = w.get('#prueba input[type="email"]')
     ;(input.element as HTMLInputElement).value = 'tm@banda.es'

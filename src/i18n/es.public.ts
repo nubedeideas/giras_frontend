@@ -223,8 +223,8 @@ export default {
       plans: {
         starter: {
           tagline: 'Para artistas y promotores que arrancan su primera gira',
-          limit: 'Hasta 10 shows por gira',
-          notifications: '500 notificaciones incluidas',
+          limit: 'Hasta {shows} shows por gira',
+          notifications: '{count} notificaciones incluidas',
           features: [
             'Importa desde calendario, hojas de cálculo, Excel, PDF o foto',
             'Envío por WhatsApp Business (API oficial)',
@@ -238,8 +238,8 @@ export default {
         },
         premium: {
           tagline: 'Para giras grandes con crew multidisciplinar',
-          limit: 'Hasta 20 shows por gira',
-          notifications: '1.000 notificaciones incluidas',
+          limit: 'Hasta {shows} shows por gira',
+          notifications: '{count} notificaciones incluidas',
           features: [
             'Todo lo incluido en Starter',
             'Formateo inteligente de mensajes con IA',

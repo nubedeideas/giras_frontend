@@ -4,7 +4,7 @@ import robots from '../../public/robots.txt?raw'
 import llmsBase from './llms.base.txt?raw'
 import indexHtml from '../../index.html?raw'
 import es from '@/i18n/es'
-import { LANDING_PLANS } from '@/utils/landingPlans'
+import { LANDING_PLANS, formatPlanCount } from '@/utils/landingPlans'
 import { SITEMAP_PAGES } from './sitemapPages'
 
 // Archivos SEO estáticos (spec 2026-12-22-seo-home-tm-analisis §7.3).
@@ -64,6 +64,14 @@ describe('llms-full.txt', () => {
     expect(plansIn(llmsFull)).toEqual(
       Object.fromEntries(LANDING_PLANS.map((p) => [p.name, p.price]))
     )
+  })
+
+  it('los límites de shows y notificaciones coinciden con los de la landing', () => {
+    for (const plan of LANDING_PLANS.filter((p) => p.maxShows !== null)) {
+      const line = llmsFull.split('\n').find((l) => l.startsWith(`- **${plan.name} `))
+      expect(line).toContain(`Hasta ${plan.maxShows} shows`)
+      expect(line).toContain(`${formatPlanCount(plan.whatsappLimit!, 'es')} notificaciones`)
+    }
   })
 
   it('el day sheet va en todos los planes, también en Starter', () => {
