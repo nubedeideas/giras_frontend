@@ -91,6 +91,14 @@ describe('renderMarkdown', () => {
 })
 
 describe('extractFaq (renderMarkdown().faq)', () => {
+  it('un h4 dentro de una respuesta no la corta', () => {
+    const body = '## Preguntas frecuentes\n\n### ¿A?\n\nResp A.\n\n#### Sub\n\nResto de A.\n\n### ¿B?\n\nResp B.'
+    expect(faq(body)).toEqual([
+      { q: '¿A?', a: 'Resp A. Sub Resto de A.' },
+      { q: '¿B?', a: 'Resp B.' },
+    ])
+  })
+
   it('caso normal: cada ### de «Preguntas frecuentes» con su respuesta en texto plano', () => {
     const body = [
       '## Otra sección',

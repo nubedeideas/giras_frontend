@@ -58,7 +58,7 @@ Un ejemplo vale más que una lista. Este es el día de un concierto en Valencia,
 | 23:45 | Curfew de la sala | — |
 | 00:00 | Load-out | Backline y producción |
 
-Fíjate en una cosa: no todo el mundo necesita todas las filas. El backliner vive entre las 14:30 y la 01:00. Al management le importan el check-in y el show. Ahí está el problema de mandar la misma hoja a todos.
+Fíjate en una cosa: no todo el mundo necesita todas las filas. El backliner vive entre las 14:30 y la 01:00. Al management le importan el check-in y el show. Por eso el day sheet tiene que poder leerse en diez segundos: las horas clave arriba y el detalle debajo, para que cada uno encuentre lo suyo sin leerlo todo.
 
 ## Cuándo enviar el day sheet
 
@@ -88,7 +88,7 @@ Lo que funciona es un mensaje personal, a la hora de siempre y por el canal que 
 
 Giras prepara el day sheet de cada día a partir de la agenda de la gira y lo envía la víspera por la noche, por email y, si lo activas, por WhatsApp: las horas clave, la agenda completa, los traslados con distancia y tiempo desde el hotel y los contactos del día, igual para todo el equipo.
 
-Cada persona lo abre desde su enlace personal, sin instalar nada ni crear cuenta, y el WhatsApp lleva un botón para confirmar que lo ha visto. Si algo cambia después, los avisos de cambio llegan a quien le afecta. Lo tienes explicado en [el day sheet de Giras](/funcionalidades/day-sheet), en el [centro de soporte](/soporte#day-sheet) y en [Giras para tour managers](/tour-managers).
+Cada persona lo abre desde su enlace personal, sin instalar nada ni crear cuenta, y el WhatsApp lleva un botón para confirmar que lo ha visto. Si algo cambia después, el aviso del cambio va a quien le afecta, y tú eliges si sale automático o después de revisarlo. Lo tienes explicado en [el day sheet de Giras](/funcionalidades/day-sheet), en el [centro de soporte](/soporte#day-sheet) y en [Giras para tour managers](/tour-managers).
 
 ## Preguntas frecuentes
 

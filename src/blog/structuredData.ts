@@ -14,7 +14,7 @@ export const SOFTWARE_ID = `${SITE_URL}/#software`
 /** Sección de los artículos en BlogPosting.articleSection. */
 export const BLOG_ARTICLE_SECTION = 'Logística de giras'
 
-/** Medidas de las portadas (JPG 1200×630, las valida el build). */
+/** Medidas de las portadas: JPG 1200×630 por convención (skill blog-giras, `cover.sh`); el build solo valida existencia y peso. */
 const COVER_WIDTH = 1200
 const COVER_HEIGHT = 630
 

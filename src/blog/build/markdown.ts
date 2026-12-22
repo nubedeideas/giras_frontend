@@ -161,10 +161,13 @@ export function extractFaq(tokens: Token[]): BlogFaqItem[] {
     const token = tokens[i]
     if (token.type === 'heading_open') {
       if (token.tag === 'h1' || token.tag === 'h2') break
-      flush()
-      if (token.tag === 'h3') question = plainInlineText(tokens[i + 1]) || null
-      i += 2
-      continue
+      if (token.tag === 'h3') {
+        flush()
+        question = plainInlineText(tokens[i + 1]) || null
+        i += 2
+        continue
+      }
+      // h4-h6 dentro de una respuesta: su texto se queda en la respuesta (lo añade la rama `inline`)
     }
     if (!question) continue
     if (token.type === 'bullet_list_open' || token.type === 'ordered_list_open') {
