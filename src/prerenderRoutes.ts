@@ -17,6 +17,10 @@ export const PRERENDERED_ROUTES = [
   '/soporte',
   '/tour-managers',
   '/blog',
+  // Funcionalidades (spec 2026-12-22-contenidos-web §4.4): hub y una ruta por página.
+  '/funcionalidades',
+  '/funcionalidades/importar-itinerario-con-ia',
+  '/funcionalidades/avisos-whatsapp-equipo',
   // Página 404 (ruta comodín `not-found`): nginx la sirve con `error_page 404`.
   '/404',
 ] as const

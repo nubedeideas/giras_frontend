@@ -105,6 +105,11 @@ const ROUTE_VIEWS: Record<string, string> = {
   'blog-post-*': '/src/views/BlogPostView.vue',
   // Una ruta por autor con página (`blog-author-<slug>`), todas con la misma vista.
   'blog-author-*': '/src/views/BlogAuthorView.vue',
+  // Funcionalidades (spec 2026-12-22-contenidos-web §4.4): el hub y una ruta por página, todas
+  // con FeaturePageView.
+  features: '/src/views/FeaturesHubView.vue',
+  'feature-import': '/src/views/FeaturePageView.vue',
+  'feature-whatsapp': '/src/views/FeaturePageView.vue',
 }
 
 /** Nombre de la tabla para una ruta: los artículos y los autores del blog comparten entrada. */
@@ -203,6 +208,9 @@ describe('textos por ruta', () => {
       blog: ['pages'],
       'blog-post-*': ['pages'],
       'blog-author-*': ['pages'],
+      features: ['content'],
+      'feature-import': ['content'],
+      'feature-whatsapp': ['content', 'marketing'],
     })
     expect(sorted(new Set(declared.map(([name]) => name)))).toEqual(
       sorted(Object.keys(ROUTE_VIEWS))
@@ -225,6 +233,34 @@ describe('textos por ruta', () => {
     const keys = keysUsedFrom(roots).map((k) => k.key)
     expect(keys).toContain('landingFaq.heading')
     expect(keys).toContain('tmExtra.faq.items')
+  })
+
+  it('el hub de funcionalidades solo usa textos de public y content', () => {
+    const allowed = [...PUBLIC_NAMESPACES, ...CONTENT_NAMESPACES]
+    expect(outside([...SHELL, ROUTE_VIEWS.features], allowed)).toEqual([])
+  })
+
+  // FeaturePageView es la misma vista para todas las páginas: alcanza el aviso de WhatsApp
+  // (`tmExtra.team.whatsapp`, bloque marketing) aunque solo lo pinta la de avisos, que carga
+  // `marketing` (features/catalog.spec.ts comprueba que el visual y los bloques casan).
+  it('las páginas de funcionalidad usan public y content, y de marketing solo el aviso', () => {
+    const allowed = [...PUBLIC_NAMESPACES, ...CONTENT_NAMESPACES]
+    const rest = outside([...SHELL, ROUTE_VIEWS['feature-import']], allowed)
+    expect(rest.length).toBeGreaterThan(0)
+    expect(
+      rest.filter(
+        (entry) =>
+          !entry.startsWith('/src/components/landing/whatsapp-reminder-card.vue: tmExtra.team.')
+      )
+    ).toEqual([])
+  })
+
+  it('control positivo: las páginas de funcionalidad sí usan textos de content', () => {
+    const keys = keysUsedFrom([ROUTE_VIEWS.features, ROUTE_VIEWS['feature-import']]).map(
+      (k) => k.key
+    )
+    expect(keys).toContain('featurePages.common.cta.heading')
+    expect(keys).toContain('featurePages.hub.title')
   })
 
   it.each(['support', 'terms', 'privacy', 'login', 'blog', 'blog-post-*', 'blog-author-*'])(

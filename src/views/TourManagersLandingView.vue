@@ -7,10 +7,10 @@ import DemoVideoModal from '@/components/landing/demo-video-modal.vue'
 import LandingFaq, { type FaqSectionItem } from '@/components/landing/faq-section.vue'
 import WhatsappReminderCard from '@/components/landing/whatsapp-reminder-card.vue'
 import DaySheetMockup from '@/components/landing/day-sheet-mockup.vue'
+import LeadForm from '@/components/landing/lead-form.vue'
 import { useJsonLd, usePageMeta } from '@/composables/usePageMeta'
 import { landingPageSchema } from '@/utils/structuredData'
 import { trackDemoOpen, type DemoPlacement } from '@/utils/analytics'
-import { useLeadForm } from '@/composables/useLeadForm'
 import { useLivePlanPrices } from '@/composables/useLivePlanPrices'
 import { LANDING_PLANS, formatPlanCount } from '@/utils/landingPlans'
 
@@ -83,10 +83,6 @@ const pricingPlans = computed(() =>
     }
   })
 )
-
-const { email, emailError, isLoading, submitted, onEmailInput, handleSubmit } = useLeadForm({
-  ctaSource: 'tm_landing',
-})
 
 // Iconos (trazos tipo Lucide, 24×24).
 const pains = [
@@ -705,59 +701,10 @@ onBeforeUnmount(() => {
           {{ t('tmLanding.cta.text') }}
         </p>
 
-        <div
-          v-if="submitted"
-          class="py-8"
-          role="status"
-          data-testid="tm-cta-success"
-        >
-          <p class="font-header text-4xl uppercase text-acid-green">
-            {{ t('tmLanding.cta.successTitle') }}
-          </p>
-          <p class="mt-2 text-sm text-white/70">
-            {{ t('tmLanding.cta.successSub') }}
-          </p>
-        </div>
-
-        <form
-          v-else
-          class="mx-auto mt-10 max-w-lg"
-          novalidate
-          @submit.prevent="handleSubmit"
-        >
-          <div class="flex flex-col gap-4 sm:flex-row">
-            <input
-              :value="email"
-              type="email"
-              :placeholder="t('tmLanding.cta.emailPlaceholder')"
-              :disabled="isLoading"
-              autocomplete="email"
-              inputmode="email"
-              :aria-label="t('tmLanding.cta.emailAriaLabel')"
-              :aria-invalid="Boolean(emailError)"
-              :aria-describedby="emailError ? 'tm-cta-error' : undefined"
-              class="min-h-[44px] flex-1 border bg-white/5 px-6 py-4 text-sm font-bold uppercase transition-colors focus:border-acid-green focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-              :class="emailError ? 'border-red-500/80' : 'border-white/10'"
-              @input="onEmailInput"
-            >
-            <button
-              type="submit"
-              :disabled="isLoading"
-              class="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center whitespace-nowrap bg-acid-green px-8 py-4 text-sm font-bold uppercase tracking-tighter text-black transition-all duration-200 sm:w-auto"
-              :class="isLoading ? 'shadow-hard-loading cursor-wait' : 'shadow-hard hover:scale-105'"
-            >
-              {{ isLoading ? t('tmLanding.cta.submitLoading') : t('tmLanding.cta.submit') }}
-            </button>
-          </div>
-          <p
-            v-if="emailError"
-            id="tm-cta-error"
-            class="mt-4 text-xs font-bold uppercase tracking-[0.12em] text-red-400"
-            role="alert"
-          >
-            {{ emailError }}
-          </p>
-        </form>
+        <LeadForm
+          cta-source="tm_landing"
+          id-prefix="tm-cta"
+        />
 
         <p class="mt-8 text-[11px] uppercase tracking-[0.2em] text-white/60">
           {{ t('tmLanding.cta.note') }}

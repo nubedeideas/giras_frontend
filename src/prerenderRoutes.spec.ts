@@ -79,6 +79,17 @@ describe('script de arranque', () => {
     }
   })
 
+  it('no marca el hub ni las páginas de funcionalidad', () => {
+    for (const path of [
+      '/funcionalidades',
+      '/funcionalidades/',
+      '/funcionalidades/importar-itinerario-con-ia',
+      '/funcionalidades/avisos-whatsapp-equipo',
+    ]) {
+      expect(runBootAt(path).contains('spa-boot')).toBe(false)
+    }
+  })
+
   it('/blogger no es del blog: se marca como cualquier URL desconocida', () => {
     expect(runBootAt('/blogger').contains('spa-boot')).toBe(true)
   })
@@ -127,7 +138,7 @@ describe('includedRoutesFor e isPrerendered', () => {
   ]
 
   it('las fijas y después las concretas bajo /blog/, ordenadas y sin duplicados', () => {
-    expect(PRERENDERED_ROUTES).toHaveLength(10)
+    expect(PRERENDERED_ROUTES).toHaveLength(13)
     expect(includedRoutesFor(paths)).toEqual([...PRERENDERED_ROUTES, '/blog/a', '/blog/b'])
   })
 

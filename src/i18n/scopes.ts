@@ -44,5 +44,5 @@ export const PAGES_NAMESPACES: readonly string[] = ['privacy', 'termsPage', 'sup
 /** Claves de primer nivel de `marketing`. */
 export const MARKETING_NAMESPACES: readonly string[] = ['landingFaq', 'tmExtra']
 
-/** Claves de primer nivel de `content` (vacío hasta F3: `featurePages`, `glossaryPage`). */
-export const CONTENT_NAMESPACES: readonly string[] = []
+/** Claves de primer nivel de `content` (`glossaryPage` llega con el glosario, F5). */
+export const CONTENT_NAMESPACES: readonly string[] = ['featurePages']

@@ -204,6 +204,30 @@ export const routes: RouteRecordRaw[] = [
   // Páginas de autor (/blog/autor/<slug>): `autor` es un slug reservado para los artículos.
   ...blogAuthorRoutes(authorPages),
   {
+    // Funcionalidades (spec 2026-12-22-contenidos-web §4.4): hub y una ruta por página, todas
+    // prerenderizadas y públicas. Rutas y `messages` repetidos a mano de src/features/catalog.ts
+    // (importarlo metería el catálogo en el chunk de entrada); features/catalog.spec.ts lo vigila.
+    path: '/funcionalidades',
+    name: 'features',
+    component: () => import('@/views/FeaturesHubView.vue'),
+    meta: { public: true, messages: ['content'] },
+  },
+  {
+    path: '/funcionalidades/importar-itinerario-con-ia',
+    name: 'feature-import',
+    component: () => import('@/views/FeaturePageView.vue'),
+    props: { feature: 'import' },
+    meta: { public: true, messages: ['content'] },
+  },
+  {
+    // `marketing`: el aviso de ejemplo (whatsapp-reminder-card.vue) lee `tmExtra.team.whatsapp`.
+    path: '/funcionalidades/avisos-whatsapp-equipo',
+    name: 'feature-whatsapp',
+    component: () => import('@/views/FeaturePageView.vue'),
+    props: { feature: 'whatsapp' },
+    meta: { public: true, messages: ['content', 'marketing'] },
+  },
+  {
     // Comodín: cualquier URL que no exista. Se prerenderiza como /404 (prerenderRoutes.ts) y
     // nginx la sirve con código 404; aquí la SPA la pinta igual en navegación interna.
     path: '/:pathMatch(.*)*',

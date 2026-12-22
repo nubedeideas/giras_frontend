@@ -80,6 +80,30 @@ describe('vhost y prefijos prerenderizados (blog)', () => {
   })
 })
 
+// Funcionalidades (spec 2026-12-22-contenidos-web §4.8): rutas prerenderizadas exactas. Una URL que
+// no existe bajo /funcionalidades/ tiene que dar 404 real en nginx, no la SPA.
+describe('vhost y funcionalidades', () => {
+  const spa = () => new RegExp(`^/(${spaSegments().join('|')})(/|$)`)
+
+  it('funcionalidades no está en la lista de la SPA', () => {
+    expect(spaSegments()).not.toContain('funcionalidades')
+    for (const path of [
+      '/funcionalidades',
+      '/funcionalidades/importar-itinerario-con-ia',
+      '/funcionalidades/avisos-whatsapp-equipo',
+      '/funcionalidades/no-existe',
+    ]) {
+      expect(spa().test(path)).toBe(false)
+    }
+  })
+
+  it('toda ruta del router bajo /funcionalidades está prerenderizada', () => {
+    const paths = routePaths().filter((p) => firstSegment(p) === 'funcionalidades')
+    expect(paths.length).toBeGreaterThan(0)
+    expect(paths.filter((p) => !isPrerendered(p))).toEqual([])
+  })
+})
+
 // PWA (spec 2026-12-21-pwa-spec §4.1 y §4.2).
 describe('vhost y PWA', () => {
   function block(location: string): string {

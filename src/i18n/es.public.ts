@@ -395,7 +395,7 @@ export default {
       label: 'Por qué es fácil empezar',
       items: {
         noInstall: 'Tu equipo no instala nada',
-        youDecide: 'Tú decides cuándo avisar de un cambio',
+        youDecide: 'Tú eliges cómo salen los avisos de cambio',
         noCard: 'Empieza sin tarjeta',
       },
     },

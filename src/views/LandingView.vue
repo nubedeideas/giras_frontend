@@ -20,14 +20,13 @@ import { trackDemoOpen } from '@/utils/analytics'
 
 const { t, tm } = useI18n()
 
-// FAQ (spec 2026-12-22-contenidos-web §4.2). Enlace por item (índice → ruta); los items 3-5
-// apuntan a /soporte hasta que existan las páginas de funcionalidades (F3/F4).
-// TODO(F3/F4): cambiar los enlaces 2-4 (items 3-5) a /funcionalidades/importar-itinerario-con-ia,
-// /funcionalidades/avisos-whatsapp-equipo y /funcionalidades/day-sheet (spec §4.2).
+// FAQ (spec 2026-12-22-contenidos-web §4.2). Enlace por item (índice → ruta); los items 3 y 4
+// van a sus páginas de funcionalidad (F3) y el 5 a /soporte hasta que exista la del day sheet.
+// TODO(F4): enlace 4 (item 5) a /funcionalidades/day-sheet (spec §4.2).
 const FAQ_LINKS: Record<number, { to: string; label: string }> = {
   1: { to: '/tour-managers', label: 'tourManagers' },
-  2: { to: '/soporte#agenda', label: 'schedule' },
-  3: { to: '/soporte#notificaciones', label: 'notifications' },
+  2: { to: '/funcionalidades/importar-itinerario-con-ia', label: 'schedule' },
+  3: { to: '/funcionalidades/avisos-whatsapp-equipo', label: 'notifications' },
   4: { to: '/soporte#day-sheet', label: 'daySheet' },
   5: { to: '/#precios', label: 'pricing' },
 }
