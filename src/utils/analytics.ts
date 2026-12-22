@@ -5,7 +5,7 @@
  * El Consent Mode de index.html decide qué llega a Analytics; aquí solo se empujan eventos.
  */
 
-export type DemoPlacement = 'hero' | 'steps'
+export type DemoPlacement = 'hero' | 'steps' | 'feature_import'
 export type LoginMethod = 'google' | 'magic_link' | 'magic_code' | 'demo'
 
 // Parámetros de query que sí llegan a GA4: campañas y click ids de Google Ads (no son datos

@@ -94,6 +94,8 @@ describe('páginas públicas (F1)', () => {
     '/src/views/BlogIndexView.vue',
     '/src/views/BlogPostView.vue',
     '/src/views/BlogAuthorView.vue',
+    '/src/views/FeaturesHubView.vue',
+    '/src/views/FeaturePageView.vue',
     '/src/layouts/PublicLayout.vue',
   ])('%s no alcanza stores, luxon ni AppLayout', (root) => {
     const graph = reachable(root)
@@ -207,6 +209,33 @@ describe('chunk de entrada (blog)', () => {
       expect(forbiddenIn(reachable(root, { dynamic: true }), isBlogBuild)).toEqual([])
     }
   })
+})
+
+// Funcionalidades (spec 2026-12-22-contenidos-web §4.4 y §6): el catálogo, su JSON-LD y las vistas
+// van en chunks propios; el router repite las rutas a mano para no importar el catálogo.
+describe('chunk de entrada (funcionalidades)', () => {
+  const graph = reachable('/src/main.ts')
+
+  it('main.ts no alcanza src/features/ ni las vistas de funcionalidades', () => {
+    expect(forbiddenIn(graph, (f) => f.startsWith('/src/features/'))).toEqual([])
+    expect(graph.has('/src/views/FeaturesHubView.vue')).toBe(false)
+    expect(graph.has('/src/views/FeaturePageView.vue')).toBe(false)
+  })
+
+  it('control positivo: FeaturePageView alcanza el catálogo y su JSON-LD', () => {
+    const view = reachable('/src/views/FeaturePageView.vue')
+    expect(view.has('/src/features/catalog.ts')).toBe(true)
+    expect(view.has('/src/features/structuredData.ts')).toBe(true)
+  })
+
+  it.each(['/src/views/FeaturesHubView.vue', '/src/views/FeaturePageView.vue'])(
+    '%s no alcanza src/blog/ ni los bloques de textos de forma estática',
+    (root) => {
+      const view = reachable(root)
+      expect(forbiddenIn(view, (f) => f.startsWith('/src/blog/'))).toEqual([])
+      expect(forbiddenIn(view, isLazyMessages)).toEqual([])
+    }
+  )
 })
 
 // PWA (spec 2026-12-21-pwa-spec §4.7): en el entry solo entra `pwa/installCapture.ts`. El registro

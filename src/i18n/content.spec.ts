@@ -6,6 +6,7 @@ import esContent from './es.content'
 import enContent from './en.content'
 import esPages from './es.pages'
 import enPages from './en.pages'
+import i18n from '@/i18n'
 
 // Textos de los bloques `marketing` y `content` (spec 2026-12-22-contenidos-web §4.0, §4.6 y §6).
 
@@ -129,13 +130,20 @@ describe('FAQ de la portada y de /tour-managers', () => {
       .trim()
 
   it.each([
-    ['es', esMarketing, esPages],
-    ['en', enMarketing, enPages],
-  ] as const)('%s: ninguna pregunta repetida entre portada, TM y soporte', (_l, mk, pages) => {
+    ['es', esMarketing, esPages, esContent],
+    ['en', enMarketing, enPages, enContent],
+  ] as const)('%s: ninguna pregunta repetida entre portada, TM, funcionalidades y soporte', (
+    _l,
+    mk,
+    pages,
+    content
+  ) => {
     const pagesFaq: Record<string, Faq> = {
       home: mk.landingFaq.items,
       tourManagers: mk.tmExtra.faq.items,
       support: (pages.support.faq as unknown as { items: Faq }).items,
+      featureImport: content.featurePages.import.faq,
+      featureWhatsapp: content.featurePages.whatsapp.faq,
     }
     const seen = new Map<string, string>()
     const dups: string[] = []
@@ -150,5 +158,47 @@ describe('FAQ de la portada y de /tour-managers', () => {
     expect(dups).toEqual([])
     // Control: el soporte sí aporta preguntas a la comparación.
     expect(pagesFaq.support.length).toBeGreaterThan(0)
+  })
+})
+
+// Metas de las páginas de funcionalidad (§4.4.1 y §6): title ≤ 60 y description ≤ 155 (ES), tal
+// como salen en el HTML (t() compila `{'|'}` a «|»).
+describe('metas de las páginas de funcionalidad', () => {
+  const pages = ['hub', 'import', 'whatsapp'] as const
+
+  it.each(pages)('%s: title ≤ 60 y description ≤ 155', (page) => {
+    i18n.global.locale.value = 'es'
+    const title = i18n.global.t(`featurePages.${page}.meta.title`)
+    const description = i18n.global.t(`featurePages.${page}.meta.description`)
+    expect(title.length).toBeLessThanOrEqual(60)
+    expect(description.length).toBeLessThanOrEqual(155)
+    expect(description.length).toBeGreaterThan(100)
+  })
+
+  it('los title son los aprobados y no comparten la frase principal', () => {
+    i18n.global.locale.value = 'es'
+    const titles = pages.map((p) => i18n.global.t(`featurePages.${p}.meta.title`))
+    expect(titles).toEqual([
+      'Funcionalidades de Giras: IA, WhatsApp y day sheet',
+      'Itinerario de gira con IA desde PDF, Excel o foto | Giras',
+      'Avisos por WhatsApp personalizados para tu equipo | Giras',
+    ])
+  })
+
+  it('cada página tiene 4 preguntas en ES y en EN', () => {
+    for (const c of [esContent, enContent]) {
+      expect(c.featurePages.import.faq).toHaveLength(4)
+      expect(c.featurePages.whatsapp.faq).toHaveLength(4)
+    }
+  })
+
+  it('los textos de avisos no prometen email con el cupo agotado ni Word', () => {
+    const official = esContent.featurePages.whatsapp.sections.official.body
+    expect(official).toContain('Giras deja de enviar WhatsApp')
+    expect(official).toContain('no hay cargos sorpresa')
+    expect(official).not.toMatch(/email|app/)
+    expect(esContent.featurePages.whatsapp.sections.changes.items.urgent.body).toContain(
+      'WhatsApp, email o en la app'
+    )
   })
 })

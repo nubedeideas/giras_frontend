@@ -210,13 +210,13 @@ describe('FAQ prerenderizada (spec 2026-12-22-contenidos-web §4.2 y §4.3.3)', 
     expect(html).toContain('href="/soporte#faq"')
   })
 
-  it('portada: enlaces de los items 2-6 (soporte hasta que existan las funcionalidades)', async () => {
+  it('portada: enlaces de los items 2-6 (el day sheet, a soporte hasta F4)', async () => {
     const html = await prerender('/')
     const faqHtml = html.slice(html.indexOf('id="preguntas"'))
     for (const href of [
       '/tour-managers',
-      '/soporte#agenda',
-      '/soporte#notificaciones',
+      '/funcionalidades/importar-itinerario-con-ia',
+      '/funcionalidades/avisos-whatsapp-equipo',
       '/soporte#day-sheet',
       '/#precios',
     ]) {

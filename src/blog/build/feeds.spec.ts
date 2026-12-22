@@ -19,7 +19,7 @@ const posts = buildCollection(blogFixtureFiles, {
 const published = posts.filter((p) => !p.draft)
 
 // Antiguo public/sitemap.xml (último commit antes del blog), con el lastmod de / y
-// /tour-managers al día de los textos SEO (2026-12-22).
+// /tour-managers al día de los textos SEO (2026-12-22) y las funcionalidades (contenidos F3).
 const OLD_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -33,6 +33,24 @@ const OLD_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
     <lastmod>2026-12-22</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://giras.pro/funcionalidades</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://giras.pro/funcionalidades/importar-itinerario-con-ia</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://giras.pro/funcionalidades/avisos-whatsapp-equipo</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://giras.pro/soporte</loc>
@@ -56,7 +74,7 @@ const OLD_SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 `
 
 // Antiguo public/llms.txt con los cambios de la spec 2026-12-22-seo-home-tm (§7.3.8): inglés
-// matizado y legal + redes en `## Optional`.
+// matizado y legal + redes en `## Optional`; sección «Funcionalidades» (contenidos F3).
 const OLD_LLMS = `# Giras
 
 > Giras (giras.pro) es un software de logística para giras musicales pensado para tour managers. Importa el itinerario de la gira desde Excel, PDF, fotos, iCal, hojas de cálculo o un calendario, lo convierte en una agenda revisable y avisa automáticamente a cada persona del equipo por WhatsApp (API oficial de WhatsApp Business) y email: horarios, cambios de última hora y el Day Sheet del día siguiente cada noche.
@@ -75,6 +93,12 @@ Giras es un producto de Nube de Ideas (España). Web y producto en español. La 
 - [Centro de soporte y preguntas frecuentes](https://giras.pro/soporte): importación, notificaciones, Day Sheet, integraciones, planes y cupo.
 - [Descripción completa para asistentes de IA](https://giras.pro/llms-full.txt)
 
+## Funcionalidades
+
+- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las piezas de Giras.
+- [Importar el itinerario con IA](https://giras.pro/funcionalidades/importar-itinerario-con-ia): PDF, Excel, CSV, fotos, .ics o texto pegado; la IA propone actividades y equipo y el tour manager revisa antes de crear nada.
+- [Avisos personalizados por WhatsApp](https://giras.pro/funcionalidades/avisos-whatsapp-equipo): recordatorios por tipo de actividad y grupo, con el nombre de cada persona, botón de confirmar y avisos de cambio solo a los afectados.
+
 ## Optional
 
 - [Términos y condiciones](https://giras.pro/terms)
@@ -91,7 +115,7 @@ describe('buildSitemap', () => {
   it('con artículos añade /blog y cada artículo publicado, en orden', () => {
     const xml = buildSitemap(SITEMAP_PAGES, posts)
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-    expect(locs.slice(5)).toEqual([
+    expect(locs.slice(SITEMAP_PAGES.length)).toEqual([
       'https://giras.pro/blog',
       'https://giras.pro/blog/segundo-articulo',
       'https://giras.pro/blog/primer-articulo',

@@ -16,6 +16,12 @@ Giras es un producto de Nube de Ideas (España). Web y producto en español. La 
 - [Centro de soporte y preguntas frecuentes](https://giras.pro/soporte): importación, notificaciones, Day Sheet, integraciones, planes y cupo.
 - [Descripción completa para asistentes de IA](https://giras.pro/llms-full.txt)
 
+## Funcionalidades
+
+- [Funcionalidades de Giras](https://giras.pro/funcionalidades): resumen de las piezas de Giras.
+- [Importar el itinerario con IA](https://giras.pro/funcionalidades/importar-itinerario-con-ia): PDF, Excel, CSV, fotos, .ics o texto pegado; la IA propone actividades y equipo y el tour manager revisa antes de crear nada.
+- [Avisos personalizados por WhatsApp](https://giras.pro/funcionalidades/avisos-whatsapp-equipo): recordatorios por tipo de actividad y grupo, con el nombre de cada persona, botón de confirmar y avisos de cambio solo a los afectados.
+
 ## Optional
 
 - [Términos y condiciones](https://giras.pro/terms)

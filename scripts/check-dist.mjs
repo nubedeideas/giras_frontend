@@ -159,7 +159,7 @@ function essentials(route, html) {
 }
 
 const RAW_KEY =
-  /^(loginTagline|continueGoogle|loginNote|auth|consent|landing|tmLanding|notFound|termsPage|privacy|support|blog|nav|common)(\.[\w]+)+$/
+  /^(loginTagline|continueGoogle|loginNote|auth|consent|landing|tmLanding|notFound|termsPage|privacy|support|blog|landingFaq|tmExtra|featurePages|nav|common)(\.[\w]+)+$/
 function rawKeys(html) {
   const found = new Set()
   const noCode = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ')
@@ -267,7 +267,7 @@ for (const route of blogArticleRoutes()) checkPage(route, { inGolden: false })
 
 // --- Service worker (PWA) --------------------------------------------------------------------
 const SW_FILE = join(DIST, 'sw.js')
-const SW_FORBIDDEN_PREFIXES = ['blog/', 'crew/', '404/', 'tour-managers/', 'video/']
+const SW_FORBIDDEN_PREFIXES = ['blog/', 'crew/', '404/', 'tour-managers/', 'funcionalidades/', 'video/']
 let precacheBytes = null
 if (!existsSync(SW_FILE)) {
   fail('falta dist/sw.js (service worker de la PWA)')

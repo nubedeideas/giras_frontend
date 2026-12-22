@@ -169,6 +169,84 @@
     ],
     "bodyTextSha256": "b7ab1691c64228fb02eee2afc9fc029a720ddadce36ce09c23e7571564ddfbee"
   },
+  "/funcionalidades": {
+    "lang": "es",
+    "titleCount": 1,
+    "title": "Funcionalidades de Giras: IA, WhatsApp y day sheet",
+    "description": "Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.",
+    "robots": null,
+    "canonical": "https://giras.pro/funcionalidades",
+    "og:title": "Funcionalidades de Giras: IA, WhatsApp y day sheet",
+    "og:description": "Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.",
+    "og:url": "https://giras.pro/funcionalidades",
+    "twitter:title": "Funcionalidades de Giras: IA, WhatsApp y day sheet",
+    "jsonLd": [
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades#webpage\",\"@type\":\"CollectionPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades#breadcrumb\"},\"description\":\"Importación con IA, avisos personalizados por WhatsApp, day sheet diario y portal del equipo: así resuelve Giras la logística de tu gira musical.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"mainEntity\":{\"@id\":\"https://giras.pro/funcionalidades#itemlist\"},\"name\":\"Funcionalidades de Giras: IA, WhatsApp y day sheet\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades\"},{\"@id\":\"https://giras.pro/funcionalidades#itemlist\",\"@type\":\"ItemList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"name\":\"Importación con IA\",\"position\":1,\"url\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia\"},{\"@type\":\"ListItem\",\"name\":\"Avisos personalizados por WhatsApp\",\"position\":2,\"url\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo\"}]},{\"@id\":\"https://giras.pro/funcionalidades#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2}]}]}"
+    ],
+    "h1Count": 1,
+    "h1": "Todo lo que hace Giras por la logística de tu gira",
+    "h2": [
+      "Importación con IA",
+      "Avisos personalizados por WhatsApp",
+      "¿Eres tour manager?"
+    ],
+    "bodyTextSha256": "a468d91c1908faf6349bfbd01074a4da44f5eebe59251b41e6a877a68b5f11af"
+  },
+  "/funcionalidades/importar-itinerario-con-ia": {
+    "lang": "es",
+    "titleCount": 1,
+    "title": "Itinerario de gira con IA desde PDF, Excel o foto | Giras",
+    "description": "Sube el itinerario en PDF, Excel, foto, CSV o calendario y la IA de Giras monta la agenda y el equipo. Tú revisas antes de crear nada. Prueba sin tarjeta.",
+    "robots": null,
+    "canonical": "https://giras.pro/funcionalidades/importar-itinerario-con-ia",
+    "og:title": "Itinerario de gira con IA desde PDF, Excel o foto | Giras",
+    "og:description": "Sube el itinerario en PDF, Excel, foto, CSV o calendario y la IA de Giras monta la agenda y el equipo. Tú revisas antes de crear nada. Prueba sin tarjeta.",
+    "og:url": "https://giras.pro/funcionalidades/importar-itinerario-con-ia",
+    "twitter:title": "Itinerario de gira con IA desde PDF, Excel o foto | Giras",
+    "jsonLd": [
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia#breadcrumb\"},\"description\":\"Sube el itinerario en PDF, Excel, foto, CSV o calendario y la IA de Giras monta la agenda y el equipo. Tú revisas antes de crear nada. Prueba sin tarjeta.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"name\":\"Itinerario de gira con IA desde PDF, Excel o foto | Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia\",\"video\":[{\"@type\":\"VideoObject\",\"contentUrl\":\"https://giras.pro/video/giras-demo-45s.mp4\",\"description\":\"Cómo Giras importa hojas de cálculo, PDF, fotos y calendarios, monta el itinerario y el equipo, programa los avisos y detecta los cambios de tu calendario.\",\"duration\":\"PT45S\",\"inLanguage\":\"es\",\"name\":\"Demo de Giras: de la hoja de ruta a los WhatsApp del equipo\",\"thumbnailUrl\":\"https://giras.pro/video/giras-demo-45s-poster.jpg\",\"uploadDate\":\"2026-12-13T12:00:00+01:00\"}]},{\"@id\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia\",\"name\":\"Importación con IA\",\"position\":3}]},{\"@id\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia#faq\",\"@type\":\"FAQPage\",\"isPartOf\":{\"@id\":\"https://giras.pro/funcionalidades/importar-itinerario-con-ia#webpage\"},\"mainEntity\":[{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"PDF (también escaneados), Excel (.xlsx y .xls), CSV, imágenes JPG, PNG o WEBP, calendarios .ics y texto pegado. También puedes vincular un calendario, una hoja de cálculo o una suscripción iCal.\"},\"name\":\"¿Qué formatos puedo subir?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"No. Todo lo que lee la IA pasa por una pantalla de revisión. Solo se crea lo que confirmas, y los avisos se programan después.\"},\"name\":\"¿La IA crea actividades sin que yo las vea?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Sí. Si el documento trae nombres, teléfonos o roles, Giras propone los contactos y te avisa si alguno ya existe o le falta el teléfono.\"},\"name\":\"¿Puedo importar también el equipo?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Puedes volver a subir el documento o, mejor, vincular el calendario o la hoja: los cambios te llegan a revisar y Giras reprograma los avisos al confirmarlos.\"},\"name\":\"¿Qué pasa si después cambia el itinerario?\"}]}]}"
+    ],
+    "h1Count": 1,
+    "h1": "Importa el itinerario de tu gira con IA",
+    "h2": [
+      "Sube lo que ya tienes",
+      "Cómo funciona",
+      "Lo que Giras añade al importar",
+      "Cuando el itinerario cambia",
+      "Preguntas frecuentes sobre la importación con IA",
+      "Sigue explorando",
+      "Prueba tu primera gira sin tarjeta",
+      "Cómo funciona Giras: demo de 45 segundos"
+    ],
+    "bodyTextSha256": "c0f8516326a441553fcf053d442907eccbb6ccd4eea561bb42a8f11ff9fc0141"
+  },
+  "/funcionalidades/avisos-whatsapp-equipo": {
+    "lang": "es",
+    "titleCount": 1,
+    "title": "Avisos por WhatsApp personalizados para tu equipo | Giras",
+    "description": "Avisos personalizados por WhatsApp a cada persona del equipo: solo sus horarios, traslados y cambios, con botón para confirmar. Sin reenviar mensajes.",
+    "robots": null,
+    "canonical": "https://giras.pro/funcionalidades/avisos-whatsapp-equipo",
+    "og:title": "Avisos por WhatsApp personalizados para tu equipo | Giras",
+    "og:description": "Avisos personalizados por WhatsApp a cada persona del equipo: solo sus horarios, traslados y cambios, con botón para confirmar. Sin reenviar mensajes.",
+    "og:url": "https://giras.pro/funcionalidades/avisos-whatsapp-equipo",
+    "twitter:title": "Avisos por WhatsApp personalizados para tu equipo | Giras",
+    "jsonLd": [
+      "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@id\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo#webpage\",\"@type\":\"WebPage\",\"about\":{\"@id\":\"https://giras.pro/#software\"},\"breadcrumb\":{\"@id\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo#breadcrumb\"},\"description\":\"Avisos personalizados por WhatsApp a cada persona del equipo: solo sus horarios, traslados y cambios, con botón para confirmar. Sin reenviar mensajes.\",\"inLanguage\":\"es\",\"isPartOf\":{\"@id\":\"https://giras.pro/#website\"},\"name\":\"Avisos por WhatsApp personalizados para tu equipo | Giras\",\"publisher\":{\"@id\":\"https://giras.pro/#organization\"},\"url\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo\"},{\"@id\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo#breadcrumb\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/\",\"name\":\"Inicio\",\"position\":1},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades\",\"name\":\"Funcionalidades\",\"position\":2},{\"@type\":\"ListItem\",\"item\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo\",\"name\":\"Avisos por WhatsApp\",\"position\":3}]},{\"@id\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo#faq\",\"@type\":\"FAQPage\",\"isPartOf\":{\"@id\":\"https://giras.pro/funcionalidades/avisos-whatsapp-equipo#webpage\"},\"mainEntity\":[{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Desde el número de WhatsApp Business de Giras. No se usa tu número personal ni hace falta crear grupos.\"},\"name\":\"¿Desde qué número llegan los WhatsApp?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Los recordatorios también pueden salir por email: eliges el canal en cada tipo de actividad. Además, desde su enlace personal consulta la agenda y el day sheet.\"},\"name\":\"¿Qué pasa si alguien no tiene WhatsApp?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Sí. Cada tipo de actividad tiene su antelación y su canal, y puedes cambiarlos para tu gira.\"},\"name\":\"¿Puedo elegir con cuánta antelación sale cada recordatorio?\"},{\"@type\":\"Question\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Cada mensaje de WhatsApp enviado a una persona. Los emails y los avisos dentro de la app no consumen el cupo.\"},\"name\":\"¿Qué cuenta como notificación del plan?\"}]}]}"
+    ],
+    "h1Count": 1,
+    "h1": "Avisos personalizados por WhatsApp para cada persona del equipo",
+    "h2": [
+      "Cada persona recibe solo lo suyo",
+      "Sabes quién lo ha leído",
+      "Cambios de última hora, sin cadena de mensajes",
+      "WhatsApp oficial, sin cargos sorpresa",
+      "Preguntas frecuentes sobre los avisos por WhatsApp",
+      "Sigue explorando",
+      "Prueba tu primera gira sin tarjeta"
+    ],
+    "bodyTextSha256": "6f1abe164aa5b2b996cc4b223374e5ef1288b76c75c8765b33143978e2482395"
+  },
   "/404": {
     "lang": "es",
     "titleCount": 1,

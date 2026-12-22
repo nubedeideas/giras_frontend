@@ -3,7 +3,7 @@
   "pageMaxBrotli": { "default": 102400 },
   "swPrecacheMaxBytes": 1177800,
   "forbiddenMarkers": {
-    "routes": ["/", "/tour-managers", "/404", "/blog", "/blog/*"],
+    "routes": ["/", "/tour-managers", "/404", "/blog", "/blog/*", "/funcionalidades", "/funcionalidades/*"],
     "enabled": [
       "Invalid DateTime",
       "gs_refresh_token",
