@@ -313,7 +313,7 @@ export default {
     },
     plans: {
       heading: '06 / Planes y Cupo',
-      body: 'Cada gira tiene su plan, con un número de shows y de mensajes de WhatsApp incluidos. Ves el consumo en Inicio y en Configuración › Suscripción. Si se agota el cupo de WhatsApp, los recordatorios siguen saliendo por email y por el inbox de la app hasta que amplíes el plan: nunca se envía nada que no esté incluido.',
+      body: 'Cada gira tiene su plan, con un número de shows y de mensajes de WhatsApp incluidos. Ves el consumo en Inicio y en Configuración › Suscripción. Giras deja de enviar WhatsApp cuando se acaba el cupo y nunca envía nada que no esté incluido: no hay cargos sorpresa. Puedes ampliar el plan cuando quieras.',
     },
     faq: {
       heading: '07 / Preguntas Frecuentes',

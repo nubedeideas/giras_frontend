@@ -310,7 +310,7 @@ export default {
     },
     plans: {
       heading: '06 / Plans and Quota',
-      body: "Each tour has its own plan, with a number of shows and WhatsApp messages included. You see usage on the home screen and in Settings › Subscription. If the WhatsApp quota runs out, reminders keep going out by email and the in-app inbox until you upgrade the plan: nothing that isn't included is ever sent.",
+      body: "Each tour has its own plan, with a number of shows and WhatsApp messages included. You see usage on the home screen and in Settings › Subscription. Giras stops sending WhatsApp messages when the quota runs out and never sends anything that isn't included: there are no surprise charges. You can upgrade the plan whenever you want.",
     },
     faq: {
       heading: '07 / FAQ',
