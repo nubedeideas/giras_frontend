@@ -1,13 +1,13 @@
-// Textos del bloque «content»: páginas de funcionalidades y glosario (spec
-// 2026-12-22-contenidos-web-spec.md §4.1 y §4.4, fases F3-F5). Se carga bajo demanda en esas rutas
+// Textos del bloque «content»: páginas de funcionalidades (spec
+// 2026-12-22-contenidos-web-spec.md §4.1 y §4.4, fases F3-F4). Se carga bajo demanda en esas rutas
 // (`meta.messages: ['content']`). La estructura de cada página (qué secciones, en qué orden, qué
 // puntos) está en src/features/catalog.ts; aquí solo los textos. Arrays (`faq`) con tm().
-// F3: hub, importación y avisos. F4: day sheet y portal. El glosario llega en F5.
+// F3: hub, importación y avisos. F4: day sheet y portal.
 const messages = {
   featurePages: {
     // F4: day sheet y portal (§4.4.5 y §4.4.6), ajustados al motor real: el day sheet es el mismo
     // para todo el equipo (lo personal es el enlace), sale la víspera en la zona de la gira a una
-    // hora que no elige el TM, va siempre a los TM y a quien se elija, y los días libres solo
+    // hora que no elige el TM, va siempre a los TM y a quien se elija, y los días sin actividades solo
     // por email. El portal: agenda de la gira igual para todos, caducidad tras la gira y
     // revocación del enlace.
     daySheet: {
@@ -77,7 +77,7 @@ const messages = {
             },
             recipients: {
               title: 'A ti y a quien elijas',
-              body: 'Tú lo recibes siempre; eliges qué personas del equipo lo reciben y si también va por WhatsApp. Quien no tiene teléfono lo recibe por email, y los días libres sale solo por email.',
+              body: 'Tú lo recibes siempre y eliges qué personas del equipo lo reciben. Llega por email a quien tiene dirección y, si activas el WhatsApp para la gira, también por WhatsApp a quien tiene teléfono. Los días sin actividades sale solo por email.',
             },
             summary: {
               title: 'Con un resumen escrito por la IA',
@@ -94,15 +94,15 @@ const messages = {
       faq: [
         {
           q: '¿El day sheet está en todos los planes?',
-          a: 'Sí. Starter, Premium y Custom incluyen el day sheet diario. Cada WhatsApp del day sheet cuenta en el cupo del plan, como el resto de WhatsApp; el email no lo consume.',
+          a: 'Sí. Starter, Premium y Custom incluyen el day sheet diario. Cada WhatsApp del day sheet cuenta en el cupo del plan, como el resto de WhatsApp; el email no lo consume. Si el cupo se agota, el day sheet sigue saliendo por email.',
         },
         {
           q: '¿Puedo elegir quién recibe el day sheet?',
-          a: 'Sí. Tú lo recibes siempre y eliges qué personas del equipo lo reciben, y si también les llega por WhatsApp o solo por email.',
+          a: 'Sí. Tú lo recibes siempre y eliges qué personas del equipo lo reciben. También decides, para toda la gira, si además del email sale por WhatsApp.',
         },
         {
           q: '¿Qué pasa los días sin show?',
-          a: 'Si hay viaje, ensayo u otras actividades, el day sheet sale igual. Los días libres, sin actividades, sale solo por email.',
+          a: 'Si hay viaje, ensayo u otras actividades, el day sheet sale igual. Los días sin ninguna actividad sale solo por email, sin WhatsApp ni cupo.',
         },
         {
           q: '¿Y si algo cambia después de enviarlo?',

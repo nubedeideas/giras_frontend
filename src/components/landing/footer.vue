@@ -9,7 +9,7 @@ const hasBlog = Object.keys(postLoaders).length > 0
 const currentYear = new Date().getFullYear()
 
 // Fila «Producto» (spec 2026-12-22-contenidos-web §4.7). Rutas a mano: el pie va en el chunk de
-// entrada y no puede importar src/features/catalog. TODO(F5): «Glosario» → /glosario.
+// entrada y no puede importar src/features/catalog.
 const productLinks = [
   { to: '/funcionalidades/importar-itinerario-con-ia', key: 'importLink' },
   { to: '/funcionalidades/avisos-whatsapp-equipo', key: 'whatsappLink' },
@@ -32,7 +32,7 @@ const productLinks = [
       >
         {{ t('landing.footer.productHeading') }}
       </p>
-      <ul class="flex flex-wrap justify-center gap-x-6 gap-y-1 text-[10px] uppercase font-bold tracking-widest">
+      <ul class="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs uppercase font-bold tracking-widest">
         <li
           v-for="link in productLinks"
           :key="link.to"
@@ -111,7 +111,7 @@ const productLinks = [
         </div>
       </div>
 
-      <div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-[10px] uppercase font-bold tracking-widest">
+      <div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-xs uppercase font-bold tracking-widest">
         <RouterLink
           to="/terms"
           class="hover:text-acid-green transition-colors"

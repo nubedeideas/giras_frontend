@@ -1,4 +1,4 @@
-// "content" block: feature pages and glossary (F3-F5). Same keys as es.content.ts. The English
+// "content" block: feature pages (F3-F4). Same keys as es.content.ts. The English
 // pages are not indexed; this is only for the language switcher.
 const messages = {
   featurePages: {
@@ -67,7 +67,7 @@ const messages = {
             },
             recipients: {
               title: 'To you and whoever you choose',
-              body: 'You always get it; you choose which team members get it and whether it also goes by WhatsApp. Anyone without a phone number gets it by email, and on days off it only goes by email.',
+              body: 'You always get it, and you choose which team members get it. It goes by email to anyone with an address and, if you turn on WhatsApp for the tour, also by WhatsApp to anyone with a phone number. On days with no activities it only goes by email.',
             },
             summary: {
               title: 'With a summary written by the AI',
@@ -84,15 +84,15 @@ const messages = {
       faq: [
         {
           q: 'Is the day sheet included in every plan?',
-          a: 'Yes. Starter, Premium and Custom include the daily day sheet. Each day sheet WhatsApp message counts towards the plan quota, like any other WhatsApp message; email does not.',
+          a: 'Yes. Starter, Premium and Custom include the daily day sheet. Each day sheet WhatsApp message counts towards the plan quota, like any other WhatsApp message; email does not. If the quota runs out, the day sheet still goes out by email.',
         },
         {
           q: 'Can I choose who gets the day sheet?',
-          a: 'Yes. You always get it and you choose which team members get it, and whether it also reaches them by WhatsApp or only by email.',
+          a: 'Yes. You always get it and you choose which team members get it. You also decide, for the whole tour, whether it goes by WhatsApp as well as email.',
         },
         {
           q: 'What happens on days without a show?',
-          a: 'If there is travel, a rehearsal or other activities, the day sheet goes out as usual. On days off, with no activities, it only goes by email.',
+          a: 'If there is travel, a rehearsal or other activities, the day sheet goes out as usual. On days with no activities at all it only goes by email, with no WhatsApp and no quota used.',
         },
         {
           q: 'What if something changes after it is sent?',

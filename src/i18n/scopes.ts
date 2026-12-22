@@ -7,7 +7,7 @@
 // - `app` (es.app.ts / en.app.ts): todo lo demás.
 // - `marketing` (es.marketing.ts / en.marketing.ts): contenido extra de la portada y de
 //   /tour-managers (FAQ) que no cabe en el entry (spec 2026-12-22-contenidos-web-spec.md §4.1).
-// - `content` (es.content.ts / en.content.ts): páginas de funcionalidades y glosario.
+// - `content` (es.content.ts / en.content.ts): páginas de funcionalidades.
 // Las rutas declaran qué bloques necesitan en `meta.messages`; sin declararlo cargan `app`.
 
 export type Locale = 'es' | 'en'
@@ -44,5 +44,5 @@ export const PAGES_NAMESPACES: readonly string[] = ['privacy', 'termsPage', 'sup
 /** Claves de primer nivel de `marketing`. */
 export const MARKETING_NAMESPACES: readonly string[] = ['landingFaq', 'tmExtra']
 
-/** Claves de primer nivel de `content` (`glossaryPage` llega con el glosario, F5). */
+/** Claves de primer nivel de `content`. */
 export const CONTENT_NAMESPACES: readonly string[] = ['featurePages']

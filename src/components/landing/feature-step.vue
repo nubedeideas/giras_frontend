@@ -3,6 +3,7 @@
        siempre está en el HTML prerenderizado, también en los pasos no activos. -->
   <div>
     <button
+      v-bind="$attrs"
       :class="[
         'w-full text-left group border-l-2 pl-6 py-6 transition-all duration-500 outline-none focus-visible:ring-2 focus-visible:ring-acid-green focus-visible:ring-offset-2 focus-visible:ring-offset-black',
         active
@@ -42,6 +43,9 @@
 
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+
+// `aria-label` y `aria-current` (los pasa showcase.vue) son del botón, no del div envoltorio.
+defineOptions({ inheritAttrs: false })
 
 defineProps<{
   number: string

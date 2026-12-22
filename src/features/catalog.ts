@@ -3,10 +3,7 @@
 // FeaturesHubView. Puro y sin imports de Vue; el router NO lo importa (entraría en el chunk de
 // entrada): repite las rutas a mano y `catalog.spec.ts` comprueba que coinciden.
 //
-// F3: importación y avisos; F4: day sheet y portal. TODO(F5): enlaces al glosario por página
-// (importación: itinerario, hoja-de-ruta, advance; avisos: lobby-call, bus-call, call-time,
-// traslado; day sheet: day-sheet, hoja-de-ruta, dia-libre, apertura-de-puertas; portal: crew,
-// tour-manager, rooming-list).
+// F3: importación y avisos; F4: day sheet y portal.
 
 import type { CtaSource } from '@/composables/useCtaSource'
 import type { MessageScope } from '@/i18n/scopes'

@@ -37,7 +37,7 @@ const { t } = useI18n()
       </nav>
       -->
 
-      <div class="flex items-center gap-2 md:gap-4">
+      <div class="flex items-center gap-2 sm:gap-4">
         <!--
         <RouterLink
           to="/login"
@@ -48,20 +48,20 @@ const { t } = useI18n()
         -->
         <LanguageSwitcher />
 
-        <!-- Desde sm: a 375 px el logo, el idioma, «Planes» y «Entrar» ya llenan la cápsula
-             (el pie enlaza a /funcionalidades/* y a /tour-managers en todas las públicas).
-             Sin salto de línea y con huecos y márgenes menores hasta md: a 640 px «Tour managers»
-             partía en dos líneas y el logo se encogía. -->
+        <!-- A 375 px el logo, el idioma, «Planes» y «Entrar» ya llenan la cápsula: «Funcionalidades»
+             sale desde sm y «Tour managers» desde md (entre 640 y 767 px no cabían los dos sin
+             partir líneas ni pegar el logo al idioma). El pie enlaza a las dos en todas las
+             páginas públicas. Objetivos de 44 px por debajo de lg. -->
         <RouterLink
           to="/funcionalidades"
-          class="hidden sm:block whitespace-nowrap py-2 px-1 md:px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+          class="hidden sm:inline-flex min-h-[44px] items-center lg:min-h-0 whitespace-nowrap py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
         >
           {{ t('landing.header.features') }}
         </RouterLink>
 
         <RouterLink
           to="/tour-managers"
-          class="hidden sm:block whitespace-nowrap py-2 px-1 md:px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+          class="hidden md:inline-flex min-h-[44px] items-center lg:min-h-0 whitespace-nowrap py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
         >
           {{ t('landing.header.tourManagers') }}
         </RouterLink>
@@ -75,7 +75,7 @@ const { t } = useI18n()
         >
           <a
             :href="href"
-            class="whitespace-nowrap py-2 px-1 md:px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
+            class="inline-flex min-h-[44px] items-center lg:min-h-0 whitespace-nowrap py-2 px-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-acid-green transition-colors"
             @click="navigate"
           >
             {{ t('landing.header.plans') }}
@@ -84,7 +84,7 @@ const { t } = useI18n()
 
         <RouterLink
           to="/login"
-          class="border-2 border-acid-green text-acid-green bg-transparent px-4 sm:px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest hover:scale-105 hover:bg-acid-green hover:text-black transition-all shadow-lg active:scale-95"
+          class="inline-flex min-h-[44px] items-center lg:min-h-0 border-2 border-acid-green text-acid-green bg-transparent px-4 sm:px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest hover:scale-105 hover:bg-acid-green hover:text-black transition-all shadow-lg active:scale-95"
         >
           {{ t('landing.header.cta') }}
         </RouterLink>

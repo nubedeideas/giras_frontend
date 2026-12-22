@@ -11,7 +11,6 @@ import { featuresHubSchema } from '@/features/structuredData'
 
 // Hub /funcionalidades (spec 2026-12-22-contenidos-web §4.4.2): una tarjeta por funcionalidad
 // publicada, en el orden de prioridades, y el paso a /tour-managers. Sin FAQ ni formulario.
-// TODO(F5): «¿Dudas con algún término?» + enlace a /glosario.
 const { t } = useI18n()
 
 const crumbs = computed(() => [

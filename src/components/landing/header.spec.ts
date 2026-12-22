@@ -60,7 +60,19 @@ describe('landing header', () => {
     const features = wrapper.findAll('a').find((a) => a.text() === 'Funcionalidades')
     expect(features).toBeDefined()
     expect(features!.attributes('href')).toBe('/funcionalidades')
-    expect(features!.classes()).toEqual(expect.arrayContaining(['hidden', 'sm:block']))
+    expect(features!.classes()).toEqual(
+      expect.arrayContaining(['hidden', 'sm:inline-flex', 'min-h-[44px]', 'lg:min-h-0'])
+    )
+  })
+
+  it('«Tour managers» solo desde md, y todos los enlaces con 44 px por debajo de lg', async () => {
+    i18n.global.locale.value = 'es'
+    const wrapper = await mountHeader()
+    const links = wrapper.findAll('a')
+    const tm = links.find((a) => a.text() === 'Tour managers')!
+    expect(tm.classes()).toEqual(expect.arrayContaining(['hidden', 'md:inline-flex']))
+    for (const a of links.filter((l) => l.text() !== ''))
+      expect(a.classes(), a.text()).toEqual(expect.arrayContaining(['min-h-[44px]', 'lg:min-h-0']))
   })
 
   it('mantiene la bandera del selector de idioma', async () => {

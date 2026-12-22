@@ -211,7 +211,10 @@ describe('metas de las páginas de funcionalidad', () => {
     expect(all).not.toMatch(/\d{1,2}:\d{2}(?!H)/)
     expect(all).not.toMatch(/\b(su|tu) day sheet\b/i)
     expect(all).not.toMatch(/configura|eliges la hora|a la hora que/i)
-    expect(ds.sections.delivery.items.recipients.body).toContain('los días libres sale solo por email')
+    expect(ds.sections.delivery.items.recipients.body).toContain(
+      'Los días sin actividades sale solo por email'
+    )
+    expect(all).not.toMatch(/días libres/)
     expect(ds.sections.contents.items.agenda.body).toContain('igual para todo el equipo')
     expect(portal.sections.sees.items.agenda.body).toContain('igual para todo el equipo')
     expect(portal.sections.access.items.expires.body).toContain('Unos días después')

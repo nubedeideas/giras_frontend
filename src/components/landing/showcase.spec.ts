@@ -34,6 +34,24 @@ describe('landing showcase', () => {
     expect(link.text()).toContain('Qué es un day sheet')
   })
 
+  it('el aria-label y el aria-current del paso van en el botón, no en el envoltorio', async () => {
+    const wrapper = mountShowcase()
+    const buttons = wrapper.findAll('button[aria-pressed]')
+    expect(buttons[0].attributes('aria-current')).toBe('step')
+    expect(buttons[0].attributes('aria-label')).toBe(
+      'Paso 1 de 3: Tu agenda, de cualquier fuente'
+    )
+    expect(buttons[1].attributes('aria-current')).toBeUndefined()
+    for (const button of buttons) {
+      const wrapperDiv = button.element.parentElement!
+      expect(wrapperDiv.tagName).toBe('DIV')
+      expect(wrapperDiv.hasAttribute('aria-label')).toBe(false)
+      expect(wrapperDiv.hasAttribute('aria-current')).toBe(false)
+    }
+    await buttons[2].trigger('click')
+    expect(wrapper.findAll('button[aria-pressed]')[2].attributes('aria-current')).toBe('step')
+  })
+
   it('cada paso enlaza a su página de funcionalidad («Cómo funciona»)', () => {
     const links = mountShowcase()
       .findAllComponents(RouterLinkStub)
