@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { headingId, renderMarkdown } from './markdown'
 
+const faq = (body: string) => renderMarkdown(body).faq
+
 const html = (body: string) => renderMarkdown(body).html
 
 describe('renderMarkdown', () => {
@@ -76,5 +78,104 @@ describe('renderMarkdown', () => {
     expect(renderMarkdown(Array(10).fill('palabra').join(' ')).readingMinutes).toBe(1)
     expect(renderMarkdown(Array(401).fill('palabra').join(' ')).readingMinutes).toBe(3)
     expect(renderMarkdown('').readingMinutes).toBe(1)
+  })
+
+  it('wordCount: palabras del texto visible, sin sintaxis ni URLs', () => {
+    expect(renderMarkdown('').wordCount).toBe(0)
+    expect(
+      renderMarkdown('## Dos palabras\n\nUn [enlace largo](https://example.com/a/b) y **negrita**.')
+        .wordCount
+    ).toBe(7)
+    expect(renderMarkdown('| hora | qué |\n|---|---|\n| 10:00 | prueba |').wordCount).toBe(4)
+  })
+})
+
+describe('extractFaq (renderMarkdown().faq)', () => {
+  it('caso normal: cada ### de «Preguntas frecuentes» con su respuesta en texto plano', () => {
+    const body = [
+      '## Otra sección',
+      '',
+      '### ¿Esta no?',
+      '',
+      'No cuenta: está fuera de la sección.',
+      '',
+      '## Preguntas frecuentes',
+      '',
+      '### ¿Quién prepara el day sheet?',
+      '',
+      'El tour manager,',
+      'con los datos del promotor.',
+      '',
+      'Y el management.',
+      '',
+      '### ¿Cuándo se envía?',
+      '',
+      'La noche anterior.',
+      '',
+      '## Después',
+      '',
+      '### ¿Tampoco esta?',
+      '',
+      'Fuera.',
+    ].join('\n')
+    expect(faq(body)).toEqual([
+      {
+        q: '¿Quién prepara el day sheet?',
+        a: 'El tour manager, con los datos del promotor. Y el management.',
+      },
+      { q: '¿Cuándo se envía?', a: 'La noche anterior.' },
+    ])
+  })
+
+  it('sin sección o con menos de 2 preguntas → []', () => {
+    expect(faq('## Qué es\n\n### ¿Algo?\n\nSí.\n\n### ¿Otra?\n\nNo.')).toEqual([])
+    expect(faq('## Preguntas frecuentes\n\n### ¿Solo una?\n\nSí.')).toEqual([])
+    expect(faq('## Preguntas frecuentes\n\nTexto sin preguntas.')).toEqual([])
+  })
+
+  it('enlaces, negritas, cursivas y código se quedan en su texto', () => {
+    const body = [
+      '## Preguntas frecuentes',
+      '',
+      '### ¿Hay una **plantilla**?',
+      '',
+      'Sí: mira el [ejemplo](/blog/que-es-un-day-sheet#ejemplo) y **la tabla**, o _pregunta_ en `soporte`.',
+      '',
+      '### ¿Funciona con "WhatsApp"?',
+      '',
+      'Sí, con [Giras](https://giras.pro).',
+    ].join('\n')
+    expect(faq(body)).toEqual([
+      {
+        q: '¿Hay una plantilla?',
+        a: 'Sí: mira el ejemplo y la tabla, o pregunta en soporte.',
+      },
+      { q: '¿Funciona con «WhatsApp»?', a: 'Sí, con Giras.' },
+    ])
+  })
+
+  it('una lista se convierte en texto: elementos con «; » y punto final', () => {
+    const body = [
+      '## Preguntas frecuentes',
+      '',
+      '### ¿Qué lleva?',
+      '',
+      'Tres cosas:',
+      '',
+      '- Horarios.',
+      '- Traslados con **hora de salida**',
+      '- Contactos;',
+      '',
+      'Y nada más.',
+      '',
+      '### ¿Y en orden?',
+      '',
+      '1. Primero',
+      '2. Después',
+    ].join('\n')
+    expect(faq(body)).toEqual([
+      { q: '¿Qué lleva?', a: 'Tres cosas: Horarios; Traslados con hora de salida; Contactos. Y nada más.' },
+      { q: '¿Y en orden?', a: 'Primero; Después.' },
+    ])
   })
 })

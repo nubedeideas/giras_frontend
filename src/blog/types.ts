@@ -18,14 +18,27 @@ export interface BlogPostMeta {
   draft: boolean
   /** ceil(palabras / 200), mínimo 1 */
   readingMinutes: number
+  /** Palabras del texto visible del cuerpo, calculadas en build (BlogPosting.wordCount). */
+  wordCount: number
   /** `date` a las 00:00 de Madrid con su desfase (`2026-12-14T00:00:00+01:00`), calculado en build. */
   publishedTime: string
   /** `updated ?? date` con la misma forma que `publishedTime`. */
   modifiedTime: string
 }
 
-/** Artículo completo: metadatos y cuerpo ya convertido a HTML en el build. */
+/** Una pregunta de la sección «Preguntas frecuentes» del artículo, en texto plano. */
+export interface BlogFaqItem {
+  q: string
+  a: string
+}
+
+/**
+ * Artículo completo: metadatos, cuerpo ya convertido a HTML y FAQ extraída en el build. La FAQ va
+ * aquí y no en `meta` para que no entre en el chunk del índice (`virtual:blog/posts`).
+ */
 export interface BlogPost {
   meta: BlogPostMeta
   html: string
+  /** Vacío si el artículo no tiene sección de preguntas frecuentes con al menos 2 preguntas. */
+  faq: BlogFaqItem[]
 }

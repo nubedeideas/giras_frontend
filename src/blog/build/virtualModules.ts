@@ -42,5 +42,5 @@ export function postsModuleCode(metas: BlogPostMeta[]): string {
 
 /** Un artículo: metadatos y HTML (un chunk por artículo). */
 export function postModuleCode(post: BlogPost): string {
-  return `export default ${embed({ meta: post.meta, html: post.html })}\n`
+  return `export default ${embed({ meta: post.meta, html: post.html, faq: post.faq })}\n`
 }

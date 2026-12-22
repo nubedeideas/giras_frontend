@@ -38,6 +38,7 @@ export function makeMeta(overrides: Partial<BlogPostMeta> = {}): BlogPostMeta {
     tags: ['day sheet', 'equipo'],
     draft: false,
     readingMinutes: 1,
+    wordCount: 120,
     ...overrides,
   }
   return {

@@ -88,7 +88,7 @@ describe('BlogAuthorView', () => {
   it('head: title, bio recortada, canonical, og:type profile, ProfilePage y breadcrumb', async () => {
     state.override = eddyPosts()
     const { headTags } = await mountAuthor()
-    expect(headTags).toContain('<title>Eddy — Blog de Giras</title>')
+    expect(headTags).toContain('<title>Eddy | Blog de Giras</title>')
     expect(headTags).toContain('<link rel="canonical" href="https://giras.pro/blog/autor/eddy">')
     expect(headTags).toContain('<meta property="og:type" content="profile">')
     const description = headTags.match(/<meta name="description" content="([^"]*)">/)![1]

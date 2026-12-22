@@ -21,7 +21,7 @@ vi.mock('@/views/BlogPostView.vue', () => ({
   }),
 }))
 
-const post = (slug: string) => ({ meta: makeMeta({ slug }), html: `<p>${slug}</p>` })
+const post = (slug: string) => ({ meta: makeMeta({ slug }), html: `<p>${slug}</p>`, faq: [] })
 
 describe('blogPostRoutes', () => {
   const loaders = {

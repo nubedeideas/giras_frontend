@@ -381,7 +381,7 @@ export default {
       button: 'Try Giras',
     },
     author: {
-      metaTitle: '{name} — Giras blog',
+      metaTitle: "{name} {'|'} Giras blog",
       eyebrow: 'Author',
       postsTitle: 'Articles by {name}',
       empty: '{name} has not published any articles yet.',

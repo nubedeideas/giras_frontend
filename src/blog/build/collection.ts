@@ -90,10 +90,12 @@ export function buildCollection(files: BlogSourceFile[], opts: CollectionOptions
       meta: {
         ...meta,
         readingMinutes: rendered.readingMinutes,
+        wordCount: rendered.wordCount,
         publishedTime: madridDateTime(meta.date),
         modifiedTime: madridDateTime(meta.updated ?? meta.date),
       },
       html: rendered.html,
+      faq: rendered.faq,
     })
   }
 

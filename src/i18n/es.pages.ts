@@ -384,7 +384,7 @@ export default {
       button: 'Prueba Giras',
     },
     author: {
-      metaTitle: '{name} — Blog de Giras',
+      metaTitle: "{name} {'|'} Blog de Giras",
       eyebrow: 'Autor',
       postsTitle: 'Artículos de {name}',
       empty: '{name} todavía no ha publicado ningún artículo.',

@@ -6,7 +6,7 @@ import type { BlogPostMeta } from '../types'
 
 export type FrontmatterMeta = Omit<
   BlogPostMeta,
-  'readingMinutes' | 'publishedTime' | 'modifiedTime'
+  'readingMinutes' | 'wordCount' | 'publishedTime' | 'modifiedTime'
 >
 
 export interface SplitResult {

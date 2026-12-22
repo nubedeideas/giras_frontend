@@ -41,11 +41,16 @@ describe('módulos virtuales', () => {
     const meta = makeMeta()
     const code = postsModuleCode([meta])
     expect(code).not.toContain('html')
+    expect(code).not.toContain('faq')
     expect(evaluate(code).posts).toEqual([meta])
   })
 
   it('post: el HTML va embebido como JSON; un </script> no rompe el JS', () => {
-    const post = { meta: makeMeta(), html: '<p>a</p><script>alert(1)</script>\u2028"`${x}`' }
+    const post = {
+      meta: makeMeta(),
+      html: '<p>a</p><script>alert(1)</script>\u2028"`${x}`',
+      faq: [{ q: '¿</script>?', a: 'Sí.' }],
+    }
     const code = postModuleCode(post)
     expect(code).not.toContain('</script>')
     expect(evaluate(code).default).toEqual(post)

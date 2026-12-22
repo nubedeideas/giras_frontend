@@ -2,10 +2,15 @@
 // el HTML crudo del .md sale escapado, así que el cliente puede pintar el resultado con v-html sin
 // sanitizador. Solo lo importan vite-plugins/blog.ts y los tests (nunca el cliente).
 import MarkdownIt, { type Token } from 'markdown-it'
+import type { BlogFaqItem } from '../types'
 
 export interface RenderResult {
   html: string
   readingMinutes: number
+  /** Palabras del texto visible (sin sintaxis Markdown ni URLs de enlaces). */
+  wordCount: number
+  /** Preguntas de la sección `## Preguntas frecuentes` (vacío si no hay al menos 2). */
+  faq: BlogFaqItem[]
   errors: string[]
 }
 
@@ -25,10 +30,14 @@ export function headingId(text: string): string {
   return id || 'seccion'
 }
 
+/** Palabras de un texto: solo cuentan las que tienen letras o cifras. */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+}
+
 /** Minutos de lectura: ceil(palabras / 200), mínimo 1. Solo cuentan palabras con letras o cifras. */
 export function readingMinutes(body: string): number {
-  const words = body.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
-  return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE))
+  return Math.max(1, Math.ceil(countWords(body) / WORDS_PER_MINUTE))
 }
 
 /** `https://giras.pro/soporte#x` → `/soporte#x`; el resto, igual. */
@@ -84,6 +93,103 @@ function inlineText(token: Token | undefined): string {
     .join('')
 }
 
+/** Espacios seguidos (incluidos saltos de línea) → uno; sin espacios en los extremos. */
+const normalizeSpaces = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * Texto plano de un token `inline`: el texto de enlaces, negritas y código se conserva; la
+ * sintaxis, las URLs y las imágenes no. Los saltos de línea cuentan como espacio.
+ */
+export function plainInlineText(token: Token | undefined): string {
+  if (!token?.children) return normalizeSpaces(token?.content ?? '')
+  const text = token.children
+    .map((c) => {
+      if (c.type === 'text' || c.type === 'code_inline') return c.content
+      if (c.type === 'softbreak' || c.type === 'hardbreak') return ' '
+      return ''
+    })
+    .join('')
+  return normalizeSpaces(text)
+}
+
+/** Texto visible del documento entero (para `wordCount`): inlines y bloques de código. */
+function plainDocumentText(tokens: Token[]): string {
+  return tokens
+    .map((t) => {
+      if (t.type === 'inline') return plainInlineText(t)
+      if (t.type === 'fence' || t.type === 'code_block') return t.content
+      return ''
+    })
+    .join(' ')
+}
+
+export const FAQ_HEADING = 'preguntas frecuentes'
+export const FAQ_MIN_QUESTIONS = 2
+
+const ENDS_WITH_PUNCTUATION = /[.!?:;…]$/
+
+const isFaqHeading = (tokens: Token[], i: number) =>
+  tokens[i].type === 'heading_open' &&
+  tokens[i].tag === 'h2' &&
+  plainInlineText(tokens[i + 1]).toLowerCase().replace(/[.:]$/, '') === FAQ_HEADING
+
+/**
+ * Preguntas frecuentes del artículo para el FAQPage: cada `###` de la sección
+ * `## Preguntas frecuentes` es una pregunta y su respuesta es todo el texto hasta el siguiente
+ * encabezado, en texto plano. Los párrafos se unen con un espacio; los elementos de una lista, con
+ * «; » y un punto final si no lo llevan. Con menos de 2 preguntas devuelve [].
+ */
+export function extractFaq(tokens: Token[]): BlogFaqItem[] {
+  const start = tokens.findIndex((_, i) => isFaqHeading(tokens, i))
+  if (start === -1) return []
+
+  const items: BlogFaqItem[] = []
+  let question: string | null = null
+  let parts: string[] = []
+  // Elementos de la lista abierta (las listas anidadas se aplanan en la de fuera).
+  let listItems: string[] | null = null
+  let listDepth = 0
+
+  const flush = () => {
+    const answer = normalizeSpaces(parts.join(' '))
+    if (question && answer) items.push({ q: question, a: answer })
+    question = null
+    parts = []
+  }
+
+  for (let i = start + 3; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type === 'heading_open') {
+      if (token.tag === 'h1' || token.tag === 'h2') break
+      flush()
+      if (token.tag === 'h3') question = plainInlineText(tokens[i + 1]) || null
+      i += 2
+      continue
+    }
+    if (!question) continue
+    if (token.type === 'bullet_list_open' || token.type === 'ordered_list_open') {
+      if (listDepth === 0) listItems = []
+      listDepth++
+    } else if (token.type === 'bullet_list_close' || token.type === 'ordered_list_close') {
+      listDepth--
+      if (listDepth === 0 && listItems) {
+        const joined = listItems.filter(Boolean).join('; ')
+        if (joined) parts.push(ENDS_WITH_PUNCTUATION.test(joined) ? joined : `${joined}.`)
+        listItems = null
+      }
+    } else if (token.type === 'inline') {
+      const text = plainInlineText(token)
+      if (listItems) listItems.push(text.replace(/[.;]$/, ''))
+      else parts.push(text)
+    } else if (token.type === 'fence' || token.type === 'code_block') {
+      parts.push(normalizeSpaces(token.content))
+    }
+  }
+  flush()
+
+  return items.length >= FAQ_MIN_QUESTIONS ? items : []
+}
+
 /** Convierte el cuerpo de un artículo. Los errores (h1, imagen sin alt) se devuelven, no se lanzan. */
 export function renderMarkdown(body: string): RenderResult {
   const errors: string[] = []
@@ -114,6 +220,8 @@ export function renderMarkdown(body: string): RenderResult {
   return {
     html: md.renderer.render(tokens, md.options, {}),
     readingMinutes: readingMinutes(body),
+    wordCount: countWords(plainDocumentText(tokens)),
+    faq: extractFaq(tokens),
     errors,
   }
 }

@@ -7,12 +7,20 @@ import { createHead, transformHtmlTemplate } from '@unhead/vue/server'
 import { postLoaders } from 'virtual:blog/routes'
 import i18n from '@/i18n'
 import { routes } from '@/router'
+import { buildCollection } from '@/blog/build/collection'
 import type { BlogPost } from '@/blog/types'
 import BlogPostView from './BlogPostView.vue'
 
 // HTML prerenderizado de un artículo, como en el build (main.ts + onPageRendered de vite.config).
 const TEMPLATE =
   '<!DOCTYPE html><html lang="es"><head></head><body><div id="app"><!--app-html--></div></body></html>'
+
+// Artículos reales de content/blog (el resto de tests usan los fixtures de src/test/blog-fixtures).
+const realArticles = import.meta.glob('/content/blog/*.md', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
 
 // Metas de index.html que la vista debe sustituir, no duplicar.
 const INDEX_HEAD = '<meta name="author" content="Giras">'
@@ -42,7 +50,7 @@ function jsonLd(html: string) {
 describe('BlogPostView prerenderizado', () => {
   it('head completo, JSON-LD y cuerpo del artículo', async () => {
     const html = await prerender('/blog/segundo-articulo')
-    expect(html).toContain('<title>Horarios &lt;de&gt; gira &amp; equipo — Giras</title>')
+    expect(html).toContain('<title>Horarios &lt;de&gt; gira &amp; equipo | Giras</title>')
     expect(html).toContain('<link rel="canonical" href="https://giras.pro/blog/segundo-articulo">')
     expect(html).toContain('<meta property="og:type" content="article">')
     expect(html).toContain(
@@ -71,8 +79,12 @@ describe('BlogPostView prerenderizado', () => {
 
     const types = jsonLd(html).map((s) => s['@type'])
     expect(types).toEqual(expect.arrayContaining(['BlogPosting', 'BreadcrumbList']))
+    // Sin sección de preguntas frecuentes no hay FAQPage.
+    expect(types).not.toContain('FAQPage')
     const posting = jsonLd(html).find((s) => s['@type'] === 'BlogPosting')
     expect(posting.headline).toBe('Horarios <de> gira & equipo')
+    expect(posting['@id']).toBe('https://giras.pro/blog/segundo-articulo#article')
+    expect(posting.publisher['@id']).toBe('https://giras.pro/#organization')
     expect(posting.datePublished).toBe('2026-12-07T00:00:00+01:00')
     // Autor sin página: el nombre va sin enlace.
     expect(stripMarkers(html)).toMatch(/data-testid="blog-byline"[^>]*>Por Equipo de Giras<\/span>/)
@@ -114,5 +126,41 @@ describe('BlogPostView prerenderizado', () => {
       '<meta name="robots" content="noindex, nofollow">',
     ])
     expect(html).toContain('data-testid="blog-draft-badge"')
+  })
+
+  it('artículo real que-es-un-day-sheet: FAQPage desde su sección de preguntas frecuentes', async () => {
+    const file = 'que-es-un-day-sheet.md'
+    const raw = realArticles[`/content/blog/${file}`]
+    const [post] = buildCollection([{ name: file, raw }], {
+      includeDrafts: true,
+      today: '2999-12-31',
+    }).posts
+    const html = await prerender('/blog', () => h(BlogPostView, { post }))
+
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ''
+    expect(title.length).toBeLessThanOrEqual(60)
+    expect(html).toContain(`<meta property="og:title" content="${title}">`)
+
+    const faq = jsonLd(html).find((s) => s['@type'] === 'FAQPage')
+    expect(faq['@id']).toBe('https://giras.pro/blog/que-es-un-day-sheet#faq')
+    expect(faq.mainEntity.length).toBeGreaterThanOrEqual(2)
+    expect(faq.mainEntity[0]).toEqual({
+      '@type': 'Question',
+      name: '¿Quién prepara el day sheet de una gira?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: expect.stringMatching(/^Normalmente el tour manager/),
+      },
+    })
+    for (const q of faq.mainEntity) {
+      expect(q.name).toMatch(/^¿.+\?$/)
+      // Texto plano: ni sintaxis Markdown ni HTML.
+      expect(q.acceptedAnswer.text).not.toMatch(/[*_[\]<>]|\]\(/)
+    }
+
+    const posting = jsonLd(html).find((s) => s['@type'] === 'BlogPosting')
+    expect(posting.wordCount).toBe(post.meta.wordCount)
+    expect(posting.wordCount).toBeGreaterThan(300)
+    expect(posting.image).toMatchObject({ '@type': 'ImageObject', width: 1200, height: 630 })
   })
 })

@@ -4,10 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import { useJsonLd, useNoIndex, usePageMeta, useRobots } from '@/composables/usePageMeta'
-import { blogPostingSchema, breadcrumbSchema } from '@/blog/structuredData'
+import { blogFaqSchema, blogPostingSchema, breadcrumbSchema } from '@/blog/structuredData'
 import { blogAuthor, blogAuthorPath } from '@/blog/authors'
 import { formatBlogDate } from '@/blog/format'
-import { useBlogRssLink } from '@/blog/head'
+import { blogPostTitle, useBlogRssLink } from '@/blog/head'
 import { handleInternalLinkClick } from '@/blog/internalLinks'
 import type { BlogPost } from '@/blog/types'
 import '@/assets/blog.css'
@@ -27,7 +27,7 @@ const author = blogAuthor(meta.author)
 const authorPath = blogAuthorPath(author)
 
 usePageMeta({
-  title: `${meta.title} — Giras`,
+  title: blogPostTitle(meta.title),
   description: meta.description,
   path,
   ogType: 'article',
@@ -49,6 +49,9 @@ useJsonLd(
     { name: meta.title, path },
   ])
 )
+// FAQPage desde la sección «Preguntas frecuentes» del Markdown (extraída en build).
+const faqSchema = blogFaqSchema(meta.slug, props.post.faq)
+if (faqSchema) useJsonLd(faqSchema)
 useBlogRssLink()
 // Una sola meta robots: noindex en borrador (solo dev) o vista previa grande en Discover/buscador.
 if (meta.draft) useNoIndex()
