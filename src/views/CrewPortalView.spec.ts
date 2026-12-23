@@ -182,7 +182,7 @@ describe('CrewPortalView', () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
       'noindex, nofollow'
     )
-    expect(document.title).toBe('Mi agenda · Gira Otoño')
+    expect(document.title).toBe('Mi agenda · Artista — Gira Otoño')
     // Sin sesión: la vista no toca el store de auth.
     expect(authSpy).not.toHaveBeenCalled()
   })

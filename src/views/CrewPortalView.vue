@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
+import { tourDisplayTitle } from '@/utils/tourTitle'
 import { useNoIndex } from '@/composables/usePageMeta'
 import { useCrewPortal, type CrewDay } from '@/composables/useCrewPortal'
 import Pill from '@/components/ui/Pill.vue'
@@ -24,7 +25,7 @@ useNoIndex()
 useHead({
   title: computed(() =>
     portal.value
-      ? t('crewPortal.pageTitle', { tour: portal.value.tour.name })
+      ? t('crewPortal.pageTitle', { tour: tourDisplayTitle(portal.value.tour) })
       : t('crewPortal.loadingTitle')
   ),
   // El token va en la URL: ninguna petición a terceros (foto, mapas) debe llevarlo de Referer.
