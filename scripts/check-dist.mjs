@@ -15,6 +15,9 @@
 //    incluye `index.html` con la revisión (md5) del HTML final (vite-ssg regenera el SW tras
 //    prerenderizar), no precachea blog, crew, 404, tour-managers ni vídeos, pesa como mucho
 //    `swPrecacheMaxBytes` y no lleva el marcador de la sesión (`gs_refresh_token`).
+// 6. Página base del crew `dist/crew.html` (scripts/crew-shell.mjs, la sirve el vhost en /crew/ y
+//    /w/): noindex, vista previa con el icono cuadrado (`og-square.png` existe), `#app` vacío, la
+//    misma entrada que index.html, sin JSON-LD, sin canonical y fuera del precache del SW.
 //
 // Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
 // regenera la golden: solo cuando un cambio de texto es intencionado y revisado en el diff.
@@ -267,7 +270,7 @@ for (const route of blogArticleRoutes()) checkPage(route, { inGolden: false })
 
 // --- Service worker (PWA) --------------------------------------------------------------------
 const SW_FILE = join(DIST, 'sw.js')
-const SW_FORBIDDEN_PREFIXES = ['blog/', 'crew/', '404/', 'tour-managers/', 'funcionalidades/', 'video/']
+const SW_FORBIDDEN_PREFIXES = ['blog/', 'crew/', 'crew.html', '404/', 'tour-managers/', 'funcionalidades/', 'video/']
 let precacheBytes = null
 if (!existsSync(SW_FILE)) {
   fail('falta dist/sw.js (service worker de la PWA)')
@@ -297,6 +300,27 @@ if (!existsSync(SW_FILE)) {
   else if (precacheBytes > budget.swPrecacheMaxBytes)
     fail(`sw.js: precache de ${precacheBytes} B > ${budget.swPrecacheMaxBytes}`)
   if (sw.includes('gs_refresh_token')) fail('sw.js contiene «gs_refresh_token»')
+}
+
+// 6. Página base del crew.
+const CREW_FILE = join(DIST, 'crew.html')
+if (!existsSync(CREW_FILE)) {
+  fail('falta dist/crew.html (página base del crew: scripts/crew-shell.mjs)')
+} else {
+  const crew = readFileSync(CREW_FILE, 'utf8')
+  const meta = (key) =>
+    [...crew.matchAll(/<meta\b[^>]*>/g)].map((m) => m[0]).find((t) => attr(t, 'name') === key || attr(t, 'property') === key)
+  if (!/noindex/.test(attr(meta('robots') ?? '', 'content') ?? '')) fail('crew.html sin meta robots noindex')
+  const image = attr(meta('og:image') ?? '', 'content') ?? ''
+  if (image !== 'https://giras.pro/og-square.png') fail(`crew.html: og:image inesperada (${image})`)
+  if (!existsSync(join(DIST, 'og-square.png'))) fail('falta dist/og-square.png (vista previa del crew)')
+  if (attr(meta('twitter:card') ?? '', 'content') !== 'summary') fail('crew.html: twitter:card debe ser summary')
+  if (!/<div id="app"><\/div>/.test(crew)) fail('crew.html: #app debe ir vacío')
+  if (/application\/ld\+json/.test(crew)) fail('crew.html no debe llevar JSON-LD')
+  if (/rel="canonical"/.test(crew)) fail('crew.html no debe llevar canonical')
+  if (entryChunk(crew) !== entry) fail('crew.html no carga la misma entrada que index.html')
+  if ([...crew.matchAll(/<title\b/g)].length !== 1) fail('crew.html debe tener un solo <title>')
+  rows.push(['crew.html (página base del crew)', crew.length, '', ''])
 }
 
 const pad = (s, n) => String(s).padStart(n)

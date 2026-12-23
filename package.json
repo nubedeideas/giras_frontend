@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc && vite-ssg build",
+    "build": "vue-tsc && vite-ssg build && node scripts/crew-shell.mjs",
     "preview": "vite preview",
     "check:dist": "node scripts/check-dist.mjs",
     "check:blog": "node scripts/check-blog-dist.mjs",

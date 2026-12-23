@@ -43,6 +43,15 @@ describe('vhost de CloudPanel', () => {
     expect(vhost).toContain('error_page 404 /404/index.html;')
   })
 
+  it('/crew/ y /w/ sirven la página base ligera del crew (crew.html)', () => {
+    for (const prefix of ['crew', 'w']) {
+      const block = vhost.match(new RegExp(`location \\^~ /${prefix}/ \\{([^}]*)\\}`))
+      expect(block, prefix).not.toBeNull()
+      expect(block![1]).toContain('try_files /crew.html =404;')
+      expect(block![1]).toContain('X-Robots-Tag "noindex, nofollow, noarchive"')
+    }
+  })
+
   it('/landing redirige con 301 a /tour-managers', () => {
     expect(vhost).toMatch(/location = \/landing \{\s*return 301 \/tour-managers;/)
   })
