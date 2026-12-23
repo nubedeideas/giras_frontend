@@ -45,10 +45,21 @@ describe('vhost de CloudPanel', () => {
 
   it('/crew/ y /w/ sirven la página base ligera del crew (crew.html)', () => {
     for (const prefix of ['crew', 'w']) {
-      const block = vhost.match(new RegExp(`location \\^~ /${prefix}/ \\{([^}]*)\\}`))
+      const block = vhost.match(new RegExp(`location \\^~ /${prefix}/ \\{([\\s\\S]*?)\\n  \\}`))
       expect(block, prefix).not.toBeNull()
       expect(block![1]).toContain('try_files /crew.html =404;')
       expect(block![1]).toContain('X-Robots-Tag "noindex, nofollow, noarchive"')
+    }
+  })
+
+  it('/crew/ y /w/ mandan los bots de vista previa a la tarjeta del backend', () => {
+    for (const prefix of ['crew', 'w']) {
+      const block = vhost.match(new RegExp(`location \\^~ /${prefix}/ \\{([\\s\\S]*?)\\n  \\}`))
+      expect(block, prefix).not.toBeNull()
+      expect(block![1]).toMatch(/if \(\$http_user_agent ~\* "\([^"]*WhatsApp[^"]*facebookexternalhit/)
+      expect(block![1]).toContain(`rewrite ^/${prefix}/([^/]+) /api/crew/$1/preview/ break;`)
+      expect(block![1]).toContain('proxy_pass http://127.0.0.1:8030;')
+      expect(block![1]).toContain('proxy_set_header X-Forwarded-Proto https;')
     }
   })
 
