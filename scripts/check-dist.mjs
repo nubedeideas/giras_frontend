@@ -16,7 +16,7 @@
 //    prerenderizar), no precachea blog, crew, 404, tour-managers ni vídeos, pesa como mucho
 //    `swPrecacheMaxBytes` y no lleva el marcador de la sesión (`gs_refresh_token`).
 // 6. Página base del crew `dist/crew.html` (scripts/crew-shell.mjs, la sirve el vhost en /crew/ y
-//    /w/): noindex, vista previa con el icono cuadrado (`og-square.png` existe), `#app` vacío, la
+//    /w/): noindex, vista previa con el icono cuadrado (`og-thumb.png` existe, < 300 px), `#app` vacío, la
 //    misma entrada que index.html, sin JSON-LD, sin canonical y fuera del precache del SW.
 //
 // Uso: `pnpm check:dist` tras `pnpm build`. `node scripts/check-dist.mjs --update-golden`
@@ -312,8 +312,10 @@ if (!existsSync(CREW_FILE)) {
     [...crew.matchAll(/<meta\b[^>]*>/g)].map((m) => m[0]).find((t) => attr(t, 'name') === key || attr(t, 'property') === key)
   if (!/noindex/.test(attr(meta('robots') ?? '', 'content') ?? '')) fail('crew.html sin meta robots noindex')
   const image = attr(meta('og:image') ?? '', 'content') ?? ''
-  if (image !== 'https://giras.pro/og-square.png') fail(`crew.html: og:image inesperada (${image})`)
-  if (!existsSync(join(DIST, 'og-square.png'))) fail('falta dist/og-square.png (vista previa del crew)')
+  if (image !== 'https://giras.pro/og-thumb.png') fail(`crew.html: og:image inesperada (${image})`)
+  if (!existsSync(join(DIST, 'og-thumb.png'))) fail('falta dist/og-thumb.png (vista previa del crew)')
+  const width = Number(attr(meta('og:image:width') ?? '', 'content'))
+  if (!(width > 0 && width < 300)) fail(`crew.html: og:image:width ${width}: debe ser < 300 para la miniatura de WhatsApp`)
   if (attr(meta('twitter:card') ?? '', 'content') !== 'summary') fail('crew.html: twitter:card debe ser summary')
   if (!/<div id="app"><\/div>/.test(crew)) fail('crew.html: #app debe ir vacío')
   if (/application\/ld\+json/.test(crew)) fail('crew.html no debe llevar JSON-LD')

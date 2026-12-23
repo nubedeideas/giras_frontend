@@ -4,7 +4,7 @@
 // Se genera tras `vite-ssg build` a partir de `dist/index.html`: mismo arranque de la SPA (app.js,
 // app.css, fuentes, scripts inline de spa-boot y consentimiento), pero sin el cuerpo prerenderizado
 // de la home, sin sus chunks precargados y con metas propias: noindex y vista previa con el icono
-// cuadrado de Giras (WhatsApp lo muestra como miniatura, no como banner). El vhost sirve este
+// cuadrado de Giras de 256 px (WhatsApp lo muestra como miniatura a la izquierda, no como banner). El vhost sirve este
 // archivo en los bloques `/crew/` y `/w/` (deploy/cloudpanel-vhost.conf). No entra en el precache
 // del service worker: el SW no navega a /crew ni /w.
 //
@@ -18,9 +18,11 @@ const SITE = 'https://giras.pro'
 export const CREW_META = {
   title: 'Tu gira en Giras',
   description: 'Agenda, avisos y day sheet de tu gira, siempre al día.',
-  image: `${SITE}/og-square.png`,
+  image: `${SITE}/og-thumb.png`,
   imageAlt: 'Logotipo de Giras',
-  imageSize: 512,
+  // < 300 px de ancho: WhatsApp usa la vista previa pequeña (miniatura a la izquierda del
+  // texto). Con 300 px o más pinta la imagen grande encima.
+  imageSize: 256,
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
