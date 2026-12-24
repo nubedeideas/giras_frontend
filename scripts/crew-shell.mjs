@@ -66,6 +66,8 @@ export function buildCrewShell(html) {
   out = out.replace(/<link\b[^>]*>\s*/g, (tag) => {
     const rel = /\brel="([^"]+)"/.exec(tag)?.[1]
     const href = /\bhref="([^"]+)"/.exec(tag)?.[1] || ''
+    // Sin manifest: la app instalable es del TM; el crew no debe ver «Instalar app» en el navegador.
+    if (rel === 'manifest') return ''
     if ((rel === 'modulepreload' || rel === 'stylesheet') && href.startsWith('/assets/')) {
       return /^\/assets\/app-[^/]+\.(?:js|css)$/.test(href) ? tag : ''
     }

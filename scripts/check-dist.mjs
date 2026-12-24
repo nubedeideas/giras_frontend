@@ -320,6 +320,7 @@ if (!existsSync(CREW_FILE)) {
   if (!/<div id="app"><\/div>/.test(crew)) fail('crew.html: #app debe ir vacío')
   if (/application\/ld\+json/.test(crew)) fail('crew.html no debe llevar JSON-LD')
   if (/rel="canonical"/.test(crew)) fail('crew.html no debe llevar canonical')
+  if (/rel="manifest"/.test(crew)) fail('crew.html no debe enlazar el manifest (la PWA es solo del TM)')
   if (entryChunk(crew) !== entry) fail('crew.html no carga la misma entrada que index.html')
   if ([...crew.matchAll(/<title\b/g)].length !== 1) fail('crew.html debe tener un solo <title>')
   rows.push(['crew.html (página base del crew)', crew.length, '', ''])
